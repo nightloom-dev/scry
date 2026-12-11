@@ -1,0 +1,39 @@
+{
+  "quoteId": "q_1",
+  "mint": "BPSNNGDxoCyzDn29YgroS3MV4dqku18a2gAkKciiWyNL",
+  "inLamports": "100000000",
+  "outAmount": "1520000000",
+  "outDecimals": 6,
+  "expectedOutUi": 1531.2,
+  "quotedOutUi": 1520.0,
+  "deviationBps": 73,
+  "priceImpactPct": 0.8,
+  "refPriceUsd": 0.0131,
+  "check": "OK",
+  "checkReasons": [],
+  "lossUsd": 0.15,
+  "verdictLevel": "CLEAN",
+  "guardSupported": true,
+  "bundle": {
+    "cluster": "devnet",
+    "transactions": [
+      {
+        "purpose": "buy",
+        "tx": "AQAB",
+        "description": {
+          "key": "tx.buy",
+          "params": {}
+        }
+      },
+      {
+        "purpose": "arm",
+        "tx": "AQAB",
+        "description": {
+          "key": "tx.arm",
+          "params": {}
+        }
+      }
+    ]
+  },
+  "expiresAt": "2026-12-11T19:31:00.000Z"
+}

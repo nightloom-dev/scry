@@ -1,0 +1,28 @@
+node_modules/
+target/
+dist/
+test-results/
+playwright-report/
+__pycache__/
+
+# secrets: keys live only in .env; git has .env.example with empty values
+.env
+.env.*
+!.env.example
+
+# Mobile (Expo CNG: expo prebuild generates android/)
+apps/mobile/android/
+apps/mobile/ios/
+.expo/
+*.apk
+*.aab
+*.keystore
+!debug.keystore
+google-services.json
+# Anchor
+programs/**/.anchor/
+programs/**/test-ledger/
+infra/landing/img/
+
+# key files for the keeper and drill authority (mounted into the worker only)
+infra/secrets/

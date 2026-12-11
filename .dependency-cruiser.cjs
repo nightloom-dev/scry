@@ -1,0 +1,47 @@
+// Архитектурные границы (ADR-0003). Имена правил — это check: depcruise:<имя> в INVARIANTS.md.
+// Новое правило = ADR + строка в INVARIANTS.md.
+/** @type {import('dependency-cruiser').IConfiguration} */
+module.exports = {
+  forbidden: [
+    {
+      name: 'no-cross-app',
+      comment: 'apps/mobile и apps/server не импортируют друг друга, programs/ и tools/: только через @scry/shared',
+      severity: 'error',
+      from: { path: '^apps/(mobile|server)/' },
+      to: { path: '^(apps/|programs/|tools/)', pathNot: '^apps/$1/' },
+    },
+    {
+      name: 'shared-is-leaf',
+      comment: '@scry/shared не зависит от приложений, программ и утилит',
+      severity: 'error',
+      from: { path: '^packages/shared/' },
+      to: { path: '^(apps|tools|programs)/' },
+    },
+    {
+      name: 'no-circular',
+      severity: 'error',
+      from: {},
+      to: { circular: true },
+    },
+    {
+      name: 'no-test-imports-in-src',
+      comment: 'Прод-код не импортирует тесты и e2e',
+      severity: 'error',
+      from: { path: '^(apps|packages|tools)/', pathNot: '\\.test\\.tsx?$' },
+      to: { path: '(\\.test\\.tsx?$|^e2e/)' },
+    },
+    {
+      name: 'not-to-unresolvable',
+      severity: 'error',
+      from: {},
+      to: { couldNotResolve: true },
+    },
+  ],
+  options: {
+    doNotFollow: { path: 'node_modules' },
+    exclude: { path: '(node_modules|/android/|/ios/|/\\.expo/|/target/)' },
+    tsPreCompilationDeps: true,
+    tsConfig: { fileName: 'tsconfig.base.json' },
+    enhancedResolveOptions: { exportsFields: ['exports'], conditionNames: ['import', 'require', 'node', 'default', 'react-native'] },
+  },
+};

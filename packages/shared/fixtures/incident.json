@@ -1,0 +1,54 @@
+{
+  "id": "inc_1",
+  "mint": "GMMthHrj6JBSHntQHCDy2NdAAVy3EY797bC7nU1zyZdT",
+  "symbol": "DRILL",
+  "level": 3,
+  "signal": "S1",
+  "status": "auto_executed",
+  "drill": true,
+  "cluster": "devnet",
+  "headline": {
+    "key": "headline.lp_removed",
+    "params": {
+      "pct": 42
+    }
+  },
+  "executionTx": "EFMA5482qvnJzvNzqrUy6vTHV4QfYFygM14xjLzk3RaJVxhWo9yMPYE5chNrbAeDNqf3tv3xGwabZXGH9nLcU82",
+  "savedUsd": 16,
+  "call": "answered",
+  "createdAt": "2026-12-11T19:30:00.000Z",
+  "events": [
+    {
+      "at": "2026-12-11T19:30:00.000Z",
+      "kind": "signal",
+      "text": {
+        "key": "event.signal.S1",
+        "params": {
+          "pct": 42
+        }
+      },
+      "tx": null
+    },
+    {
+      "at": "2026-12-11T19:30:00.000Z",
+      "kind": "tx",
+      "text": {
+        "key": "event.auto_exit",
+        "params": {
+          "sec": 1.4
+        }
+      },
+      "tx": "EFMA5482qvnJzvNzqrUy6vTHV4QfYFygM14xjLzk3RaJVxhWo9yMPYE5chNrbAeDNqf3tv3xGwabZXGH9nLcU82"
+    }
+  ],
+  "chart": [
+    [
+      1765481400000,
+      0.021
+    ],
+    [
+      1765481415000,
+      0.012
+    ]
+  ]
+}

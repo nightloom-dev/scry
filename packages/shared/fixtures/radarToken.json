@@ -1,0 +1,12 @@
+{
+  "mint": "3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F",
+  "checks1h": 12,
+  "checks24h": 214,
+  "sgtCheckers24h": 214,
+  "votes": {
+    "danger": 31,
+    "clone": 5,
+    "safe": 2
+  },
+  "savingFlags": 1
+}

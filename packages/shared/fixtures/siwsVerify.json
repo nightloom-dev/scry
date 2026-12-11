@@ -1,0 +1,9 @@
+{
+  "accessToken": "jwt.access",
+  "refreshToken": "jwt.refresh",
+  "expiresAt": "2026-12-11T19:45:00.000Z",
+  "user": {
+    "address": "LQVcTQajEfHFgC7dJeWJ6R3uBsqZrSdp9rTzv344p4A",
+    "sgtMints": []
+  }
+}
