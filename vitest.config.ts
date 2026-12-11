@@ -1,6 +1,9 @@
 import { defineConfig } from 'vitest/config';
 
-// Unit-тесты — только src/ и tests/. e2e/ гоняет Playwright, worktree воркеров (.claude/, .longhaul/tmp/) — свои.
+// Проекты — пакеты монорепо и e2e/api (ADR-0003). Worktree воркеров (.claude/, .longhaul/tmp/) не входят.
 export default defineConfig({
-  test: { include: ['src/**/*.test.ts', 'tests/**/*.test.ts'] },
+  test: {
+    projects: ['packages/*', 'apps/*', 'tools/*', 'e2e/api'],
+    passWithNoTests: true,
+  },
 });

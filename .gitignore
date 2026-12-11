@@ -19,3 +19,16 @@ __pycache__/
 .env
 .env.*
 !.env.example
+
+# Mobile (Expo CNG: android/ генерирует expo prebuild)
+apps/mobile/android/
+apps/mobile/ios/
+.expo/
+*.apk
+*.aab
+*.keystore
+!debug.keystore
+google-services.json
+# Anchor
+programs/**/.anchor/
+programs/**/test-ledger/

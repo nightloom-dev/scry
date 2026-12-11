@@ -25,7 +25,7 @@ Android SDK и Solana-тулчейна там, где они не нужны.
 
 Вариант 1.
 
-**Раскладка.** `pnpm-workspace.yaml`: `apps/*`, `packages/*`, `tools/*`. `.npmrc`: `node-linker=hoisted`.
+**Раскладка.** `pnpm-workspace.yaml`: `apps/*`, `packages/*`, `tools/*` и `nodeLinker: hoisted` (pnpm ≥ 10 читает настройки оттуда, не из `.npmrc`).
 Пакеты: `apps/mobile` (`@scry/mobile`), `apps/server` (`@scry/server`), `packages/shared`
 (`@scry/shared`), `tools/drill-capture` (`@scry/drill-capture`). `programs/scry-guard` — Anchor-воркспейс
 вне pnpm (Cargo), его TS-клиент/тесты — внутри `programs/scry-guard`. `drill-packs/`, `infra/` — данные и
@@ -79,7 +79,7 @@ merger); config plugin — только для того, что нельзя о�
   `depcruise:shared-is-leaf`; новый INV-10 «DTO-контракт `packages/shared/src/api/` воркер не меняет»,
   `check: verify:protected-paths`.
 - `worker_protected` в `verify.toml`: `docs/spec/`, `packages/shared/src/api/`, `tsconfig.base.json`,
-  `eslint.config.js`, `.dependency-cruiser.cjs`, `vitest.config.ts`, `pnpm-workspace.yaml`, `.npmrc`.
+  `eslint.config.js`, `.dependency-cruiser.cjs`, `vitest.config.ts`, `pnpm-workspace.yaml`.
 - `deps.allow` — пакеты стека §3.3 ниже со ссылкой на ADR-0003; прямые зависимости сгенерированного
   шаблона `expo-kit-wallet` разрешены этим ADR и вносятся списком в M0 после генерации.
   Любая другая новая зависимость — отдельный ADR.
