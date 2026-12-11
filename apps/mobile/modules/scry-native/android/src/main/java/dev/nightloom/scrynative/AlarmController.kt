@@ -56,11 +56,14 @@ object AlarmController {
       .setOngoing(true)
       .setTimeoutAfter(TIMEOUT_MS)
       .setContentIntent(answer)
-      .setStyle(NotificationCompat.CallStyle.forIncomingCall(person, decline, answer))
       .apply {
-        // §4.10: без права full-screen — обычное heads-up того же канала.
         if (Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent()) {
+          setStyle(NotificationCompat.CallStyle.forIncomingCall(person, decline, answer))
           setFullScreenIntent(PendingIntent.getActivity(ctx, id + 1, open, FLAGS), true)
+        } else {
+          // §4.10: без права full-screen — обычное heads-up того же канала. CallStyle без full-screen/FGS система отвергает (IllegalArgumentException).
+          addAction(0, ctx.getString(R.string.scry_answer), answer)
+          addAction(0, ctx.getString(R.string.scry_dismiss), decline)
         }
       }
       .build()

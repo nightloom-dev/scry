@@ -5,4 +5,5 @@
   <string name="scry_incoming">SCRY · входящая тревога</string>
   <string name="scry_computed_by">Computed by SCRY</string>
   <string name="scry_answer">Ответить</string>
+  <string name="scry_dismiss">Отклонить</string>
 </resources>

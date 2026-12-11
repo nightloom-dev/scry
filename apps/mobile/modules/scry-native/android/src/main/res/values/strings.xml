@@ -5,4 +5,5 @@
   <string name="scry_incoming">SCRY · incoming alarm</string>
   <string name="scry_computed_by">Computed by SCRY</string>
   <string name="scry_answer">Answer</string>
+  <string name="scry_dismiss">Dismiss</string>
 </resources>
