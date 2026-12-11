@@ -15,8 +15,8 @@ object LaunchParser {
   private val SYMBOL = Regex("[A-Za-z][A-Za-z0-9]{1,14}")
   private val XRAY_LINK = Regex("^scry://xray/(token|wallet|ticker)/([^/?#]+)/?(?:[?#].*)?$")
 
-  /** copy: content:// → file:// в cacheDir или null (не картинка, слишком большая, нет доступа). */
-  fun parse(d: IntentData, copy: (String) -> String?): Map<String, Any?>? = when (d.action) {
+  /** copy(uri, тип из интента): content:// → file:// в cacheDir или null (не картинка, слишком большая, нет доступа). */
+  fun parse(d: IntentData, copy: (uri: String, declaredType: String?) -> String?): Map<String, Any?>? = when (d.action) {
     "android.intent.action.PROCESS_TEXT" -> mapOf("source" to "process_text", "text" to d.text)
     "android.intent.action.SEND", "android.intent.action.SEND_MULTIPLE" -> share(d, copy)
     "android.intent.action.VIEW" -> d.dataUri?.let(::deeplink)
@@ -24,8 +24,9 @@ object LaunchParser {
   }
 
   // SEND_MULTIPLE: payload несёт одну картинку (LaunchPayload.imageUri) — берём первую, что удалось скопировать.
-  private fun share(d: IntentData, copy: (String) -> String?): Map<String, Any?>? {
-    val image = d.streams.firstNotNullOfOrNull(copy)
+  private fun share(d: IntentData, copy: (uri: String, declaredType: String?) -> String?): Map<String, Any?>? {
+    // Только content://: file:// от чужого приложения мог бы указать на приватные файлы SCRY.
+    val image = d.streams.filter { it.startsWith("content://") }.firstNotNullOfOrNull { copy(it, d.mimeType) }
     return when {
       image != null -> mapOf("source" to "share_image", "imageUri" to image, "text" to d.text)
       d.text != null -> mapOf("source" to "share_text", "text" to d.text)

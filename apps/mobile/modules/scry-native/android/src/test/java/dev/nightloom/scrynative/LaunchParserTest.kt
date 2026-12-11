@@ -6,8 +6,8 @@ import org.junit.Test
 
 class LaunchParserTest {
   private val mint = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
-  private val noCopy: (String) -> String? = { error("copy не должна вызываться") }
-  private val cp: (String) -> String? = { if (it.endsWith("bad")) null else "file:///cache/${it.substringAfterLast('/')}.jpg" }
+  private val noCopy: (String, String?) -> String? = { _, _ -> error("copy не должна вызываться") }
+  private val cp: (String, String?) -> String? = { u, t -> if (u.endsWith("bad") || t?.startsWith("image/") != true) null else "file:///cache/${u.substringAfterLast('/')}.jpg" }
 
   @Test fun processText() {
     val p = LaunchParser.parse(IntentData("android.intent.action.PROCESS_TEXT", "text/plain", text = "BONK"), noCopy)
@@ -31,6 +31,11 @@ class LaunchParserTest {
 
   @Test fun shareImageCopyFailsNoText() {
     assertNull(LaunchParser.parse(IntentData("android.intent.action.SEND", "image/png", streams = listOf("content://m/bad")), cp))
+  }
+
+  @Test fun fileSchemeStreamIsRejected() {
+    val p = LaunchParser.parse(IntentData("android.intent.action.SEND", "image/png", streams = listOf("file:///data/data/dev.nightloom.scry/x")), cp)
+    assertNull(p)
   }
 
   @Test fun multipleTakesFirstCopyable() {

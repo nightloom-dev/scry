@@ -17,9 +17,9 @@ object LaunchStore {
 
   /** Возвращает свой payload входа: шторка гасит в onDestroy только его, а не более свежий. */
   fun set(context: Context, intent: Intent): Map<String, Any?>? {
-    // Права на content-URI живут только в onCreate/onNewIntent — копируем сразу, синхронно.
+    // Грант на content-URI живёт, пока жива Activity — копируем сразу, синхронно, до первого кадра шторки.
     // ponytail: копия ≤10 МБ в главном потоке; вынести в поток, если шторка заметно залипает.
-    val p = LaunchParser.parse(toData(intent)) { copyToCache(context, it, intent.type) } ?: return null
+    val p = LaunchParser.parse(toData(intent)) { uri, type -> copyToCache(context, uri, type) } ?: return null
     payload = p
     emit?.invoke(p)
     return p
