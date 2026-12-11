@@ -37,6 +37,8 @@
 | A-30 | Откуда «тикер из ссылки» для A-25 | Slug CoinGecko `/coins/<slug>` (по грамматике тикера), параметры `?symbol=`/`?ticker=`; совпадение без учёта регистра, дубль с `$`-тикером не добавляется | M1 | open |
 | A-31 | §4.4 «извлечение mint/pool/wallet из пути» ссылки — на клиенте или сервере | Клиент отправляет `link{url}` целиком (только хосты §4.3.3, без двойников), разбор пути — сервер (§5.4.4) | M1 | open |
 | A-32 | Грамматика обрезанного адреса §4.4 ловит прозу (`wait...what`) | Принимаем, только если в prefix+suffix есть цифра или заглавная буква | M1 | open |
+| A-33 | §4.2 использует типы `EntityRef`, `Pin`, `AlarmPayload` без определения | `EntityRef` = `EntityInput` (@scry/shared); `Pin` = `{mint, level: Level \| null, incidentLevel}` по `PinMessage`; `AlarmPayload` = поля `AlarmPush` без `type`. События модуля — объекты (`onPushToken` → `{token}`), JS-обёртка разворачивает | M0 | open |
+| A-34 | §4.13 Brand Kit-логотип в атрибуции к M0 | В M0 — текст «Powered by CoinGecko API» со ссылкой; логотип — scry-0ow.18 (M1) | M1 | open |
 
 ## Нужен спайк
 
