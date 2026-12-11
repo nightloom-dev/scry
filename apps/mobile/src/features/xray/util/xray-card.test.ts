@@ -1,0 +1,47 @@
+import type { Fact, Verdict } from '@scry/shared';
+import { describe, expect, it } from 'vitest';
+import { en } from '../../../lib/i18n/en';
+import { groupFacts, LEVEL_VIEW, pickVerdict } from './xray-card';
+
+const src = [{ endpoint: '/x', fetchedAt: '2026-12-11T00:00:00Z' }];
+const fact = (rule: string, group: Fact['group'], severity: Fact['severity']): Fact => ({
+  rule, group, severity, title: { key: 'k', params: {} }, sources: src,
+});
+const verdict = (level: Verdict['level']) => ({ level }) as Verdict;
+
+describe('groupFacts', () => {
+  it('порядок групп по §4.6, пустые опущены, внутри — по серьёзности', () => {
+    const g = groupFacts([
+      fact('a', 'context', 'positive'), fact('b', 'liquidity', 'warn'), fact('c', 'liquidity', 'critical'),
+      fact('d', 'creator', 'info'), fact('e', 'liquidity', 'info'),
+    ]);
+    expect(g.map((x) => x.group)).toEqual(['creator', 'liquidity', 'context']);
+    expect(g[1]!.facts.map((f) => f.rule)).toEqual(['c', 'b', 'e']);
+    expect(g[1]!.titleKey).toBe('xray.group.liquidity');
+  });
+  it('пустой список -> нет групп', () => expect(groupFacts([])).toEqual([]));
+});
+
+describe('pickVerdict', () => {
+  it('только быстрый -> не уточнён', () => {
+    const q = verdict('CLEAN');
+    expect(pickVerdict(q, undefined)).toEqual({ verdict: q, refined: false });
+  });
+  it('глубокий заменяет быстрый и помечен «уточнено»', () => {
+    const d = verdict('DANGER');
+    expect(pickVerdict(verdict('CLEAN'), d)).toEqual({ verdict: d, refined: true });
+  });
+  it('ничего -> undefined', () => expect(pickVerdict()).toEqual({ verdict: undefined, refined: false }));
+});
+
+describe('LEVEL_VIEW (§11.5)', () => {
+  it('у каждого уровня свой цвет, иконка и существующий ключ текста', () => {
+    const v = Object.values(LEVEL_VIEW);
+    expect(new Set(v.map((x) => x.icon)).size).toBe(3);
+    expect(new Set(v.map((x) => x.textClass)).size).toBe(3);
+    for (const x of v) expect(en).toHaveProperty([x.labelKey]);
+  });
+  it('все group-ключи есть в словаре', () => {
+    for (const k of ['creator', 'liquidity', 'smart_money', 'crowd', 'flow', 'context', 'community']) expect(en).toHaveProperty([`xray.group.${k}`]);
+  });
+});
