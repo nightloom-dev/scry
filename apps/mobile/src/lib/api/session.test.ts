@@ -12,6 +12,23 @@ const enc = (s: string) => new TextEncoder().encode(s);
 // Форма wallet-ui 4.4.2: байты = TextEncoder(base64-строка).
 const signIn = async () => fromWalletUi({ account: { address: 'A', addressBase64: 'QQ==' }, signature: enc('AQI='), signedMessage: enc('Aw==') });
 
+describe('ensureInstall single-flight', () => {
+  it('два параллельных вызова → один authInstall; после ошибки можно повторить', async () => {
+    const store = memoryStore();
+    const f = vi.fn(async () => json(200, fixtures.authInstall));
+    const api = createApi({ baseUrl: 'http://x', store, fetch: f as unknown as typeof fetch });
+    await Promise.all([ensureInstall(api, store, '1'), ensureInstall(api, store, '1')]);
+    expect(f).toHaveBeenCalledTimes(1);
+
+    const bad = vi.fn(async () => json(500, err('boom')));
+    const store2 = memoryStore();
+    const api2 = createApi({ baseUrl: 'http://x', store: store2, fetch: bad as unknown as typeof fetch });
+    await expect(ensureInstall(api2, store2, '1')).rejects.toThrow();
+    await expect(ensureInstall(api2, store2, '1')).rejects.toThrow();
+    expect(bad).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('SIWS и хранение сессии (mock)', () => {
   it('installToken при первом старте один раз; siws сохраняет JWT и refresh', async () => {
     const store = memoryStore();

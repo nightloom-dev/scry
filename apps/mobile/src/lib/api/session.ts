@@ -18,9 +18,15 @@ export const fromWalletUi = (r: WalletUiSignIn): WalletSignInResult => ({
   signedMessage: new TextDecoder().decode(r.signedMessage),
 });
 
-export async function ensureInstall(api: Api, store: TokenStore, appVersion: string) {
-  if (await store.get(INSTALL_TOKEN_KEY)) return;
-  await api('authInstall', { body: { platform: 'android', appVersion } });
+let installing: Promise<void> | undefined;
+
+/** Single-flight: MainActivity и шторка (два AppProviders в одном рантайме) делают один authInstall; promise сбрасывается по завершении. */
+export function ensureInstall(api: Api, store: TokenStore, appVersion: string): Promise<void> {
+  installing ??= (async () => {
+    if (await store.get(INSTALL_TOKEN_KEY)) return;
+    await api('authInstall', { body: { platform: 'android', appVersion } });
+  })().finally(() => { installing = undefined; });
+  return installing;
 }
 
 /** challenge → signIn в кошельке → verify; JWT и refresh сохраняет клиент. */

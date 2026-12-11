@@ -16,7 +16,8 @@ import { ShellUiThemeStatusBar } from '@/features/shell/ui/shell-ui-theme-status
 const queryClient = new QueryClient()
 const clusterConfig = createClusterProps()
 
-export function AppProviders({ children }: { children: ReactNode }) {
+/** `overlay` — шторка: прозрачный фон, без статус-бара (тот же QueryClient/кошелёк/кластер, что у MainActivity). */
+export function AppProviders({ children, overlay = false }: { children: ReactNode; overlay?: boolean }) {
   // installToken при первом старте (§4.14); офлайн — повторится на следующем запуске.
   useEffect(() => void ensureInstall(api, secureTokenStore, packageJson.version).catch(() => {}), [])
   return (
@@ -24,7 +25,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
       <HeroUINativeProvider config={{ devInfo: { stylingPrinciples: false } }}>
         <QueryClientProvider client={queryClient}>
           <ClusterProvider store={clusterConfig.store}>
-            <AppWalletProviders>{children}</AppWalletProviders>
+            <AppWalletProviders overlay={overlay}>{children}</AppWalletProviders>
           </ClusterProvider>
         </QueryClientProvider>
       </HeroUINativeProvider>
@@ -32,7 +33,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
   )
 }
 
-function AppWalletProviders({ children }: PropsWithChildren) {
+function AppWalletProviders({ children, overlay }: PropsWithChildren<{ overlay: boolean }>) {
   const { client, cluster } = useAppCluster()
   // Стабильная фабрика: RPC wallet-ui идёт через клиент кластера (прокси сервера).
   // rpc kit сужен по URL кластера: отличие от BaseClient только requestAirdrop, wallet-ui вызывает лишь getLatestBlockhash.
@@ -40,9 +41,9 @@ function AppWalletProviders({ children }: PropsWithChildren) {
 
   return (
     <MobileWalletProvider cluster={cluster} createClient={createClient} identity={walletIdentity}>
-      <View className="flex-1 bg-white dark:bg-black">
+      <View className={overlay ? 'flex-1' : 'flex-1 bg-white dark:bg-black'}>
         {children}
-        <ShellUiThemeStatusBar />
+        {overlay ? null : <ShellUiThemeStatusBar />}
       </View>
     </MobileWalletProvider>
   )

@@ -7,10 +7,12 @@ object LaunchStore {
   @Volatile var payload: Map<String, Any?>? = null
   @Volatile var emit: ((Map<String, Any?>) -> Unit)? = null
 
-  fun set(intent: Intent) {
-    val p = parse(intent) ?: return
+  /** Возвращает свой payload входа: шторка гасит в onDestroy только его, а не более свежий. */
+  fun set(intent: Intent): Map<String, Any?>? {
+    val p = parse(intent) ?: return null
     payload = p
     emit?.invoke(p)
+    return p
   }
 
   private fun parse(i: Intent): Map<String, Any?>? = when (i.action) {
