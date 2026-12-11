@@ -2,38 +2,40 @@
 
 > Перезаписывается лидом после каждой принятой задачи. ≤60 строк. Это «где мы сейчас», не история.
 
-- Обновлено: 2026-12-11T20:58Z
-- Веха: M0 — фундамент (срок 12 Dec 08:00 UTC); M1 идёт параллельно
-- Последние принятые: scry-2ez.4 (native скелет, PR #10), scry-2ez.7 (mobile lib, PR #11); ADR-0004 (PR #14)
+- Обновлено: 2026-12-11T22:29Z
+- Веха: M0 — фундамент (срок 12 Dec 08:00 UTC; половина naezo закрыта, ждёт AC-0.2 maestro после #22); M1 идёт параллельно
+- Последние принятые: scry-0ow.5 Red Phone (#18), scry-2ez.6 S1 (#19), scry-0ow.17 инцидент+история (#20), scry-0ow.8 X-Ray (#17)
 
 ## Следующий шаг
 
-1. PR #13 (scry-0ow.2 каркас, approved) и #15 (scry-2ez.5 спайк S8, approved) — ждут CI android → мерж.
-2. После #13: `rebase --onto origin/main origin/mobile/scry-0ow.2` для mobile/scry-0ow.8 (X-Ray карточка,
-   approved) → PR. После #15: то же для native/scry-2ez.6 (S1) от origin/native/scry-2ez.5.
-3. Дальше по bd ready: scry-0ow.10 (шторка), .11 (кошелёк+SIWS+authInstall), .9, .4, .7, .14, .17.
-4. M0: AC-0.x на эмуляторе, MILESTONES (инструкция демо), арх-аудит, сообщение to:human.
+1. CI android → мерж: #22 scry-0ow.11 (кошелёк, approved), #23 scry-0ow.14 (песочница, approved),
+   #25 scry-0ow.7 (разрешения/ack, approved). Закрыть в bd после мержа.
+2. scry-0ow.10 (шторка) — повторное ревью; после мержа #22 — rebase (конфликт только app-providers.tsx:
+   оставить проп overlay + ensureInstall + createClient + walletIdentity) → PR.
+3. M0: maestro e2e/maestro/ac-0.2.yaml на эмуляторе (после #22) → MILESTONES; арх-аудит; to:human «M0 готова».
+4. Дальше bd ready: scry-0ow.3 (SEND image/VIEW), .4 (OCR), .9 (X-Ray тикер/кошелёк/RWA), .18 (лого), .19.
 
-## Активные задачи (воркеры)
+## Активные задачи
 
-- scry-0ow.5 — Red Phone + спайк S3, ветка native/scry-0ow.5 (от main).
-- scry-2ez.6 — спайк S1 (MWA из шторки), ветка native/scry-2ez.6 (от native/scry-2ez.5).
-- scry-0ow.8 — approved, ждёт мержа базы (#13).
+- scry-0ow.10 — ревью 2 (ветка mobile/scry-0ow.10).
+- PR #22, #23, #25 — CI.
+
+## Ждёт людей / соседа
+
+- ADR-0007 (proposed): ack по installToken — нужен accept artem (сообщение в очереди bd, ниже).
+- Firebase google-services.json (scry-0ow.6 FCM), VPS+домен (scry-wisp-oq3), SIWS-домен A-37.
+- Перемер S3 «звонок виден» и TTID шторки на Seeker.
 
 ## Окружение
 
-- ~/Android, ~/.gradle, ~/.android → симлинки в /data/devcache (на / было 0 байт; сейчас ~11 ГБ).
-- AVD `scry35` (API 35); Fake Wallet `~/Android/apks/fakewallet-v1-debug.apk`; Maestro `~/.maestro/maestro/bin`.
-- JAVA_HOME=/usr/lib/jvm/java-21-openjdk. Сборка шаблона: worktree `.longhaul/tmp/build`.
-- Время в журнал — только из `date -u` (дважды ошибался).
-- Таймер: 12 Dec ~03:59 локально — продолжить прогон после лимита (CronCreate, только эта сессия).
+- ~/Android, ~/.gradle, ~/.android → /data/devcache. AVD scry35, emulator-5554 поднят воркером (-no-window).
+- Полная release-сборка в worktree ~30 мин; две параллельно → load 50+. Ждать Gradle: `pgrep -f "[a]ppname=gradlew"`.
+- bd (Dolt longhaul-vps) с ~00:00 local мигает: tailscale через DERP fra, RTT ~600 мс. Очередь операций:
+  /tmp/claude-1000/s/845612124446/scratchpad/bd-pending.txt, повтор — bd-replay.sh (фон).
+- Время в журнал — только `date -u` (UTC = local − 2 ч).
 
-## Блокеры и риски
+## Риски
 
-- Минуты GitHub Actions: org ~1326/2000 за декабрь → android только на PR mobile (scry-wisp-4mh to:human).
-- Firebase (google-services.json), VPS + домен — люди (scry-wisp-oq3). Ключи CG/Helius/Jupiter в .env naezo.
-- S8: cold TTID шторки 520–620 мс > цели 300 мс — риск для scry-0ow.10.
-
-## Снимок (auto, перед компактом)
-- 2026-12-11T21:23Z; ветка main; изменённых файлов: 0; коммит: 7344c41 scry-2ez.5: spike S8 — translucent OverlayActivity (PROCESS_TEXT/SEND) in shared ReactHost (#15)
-- in_progress: scry-0ow.17 mobile: инцидент incident/[id] (хронология, график, транзакция, «спасено») + History (проверки, инциденты); scry-0ow.11 mobile: кошелёк — MWA connect (wallet-ui) + SIWS на сервер, installToken/JWT/refresh в secure-store, выбор кластера; scry-0ow.8 mobile: карточка X-Ray токена — вердикт, факты по группам с источником «i», персональный контекст, действия; экран xray/token/[mint]; scry-0ow.7 native: permissions.status/request + setSession (EncryptedSharedPreferences) + нативный POST /v1/incidents/{id}/ack; scry-0ow.5 native: Red Phone — канал scry_red_phone, IncomingAlarmActivity поверх блокировки, CallStyle + full-screen intent, TTS, alarm.test; scry-2ez.6 Спайк S1: MWA connect + signAndSendTransactions из OverlayActivity, возврат в шторку
+- CI-минуты (scry-wisp-4mh): android на каждый PR mobile ~20–35 мин.
+- S8/0ow.10: cold TTID шторки 753 мс (цель <300) → задача на нативный скелет (в очереди bd).
+- S3: «звонок виден» до 9.7 с на нагруженном эмуляторе (≤5 с не подтверждено).
