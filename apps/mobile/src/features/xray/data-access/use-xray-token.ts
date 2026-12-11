@@ -12,5 +12,5 @@ export function useXrayToken(mint: string, wallet?: string) {
   const data: XrayTokenResponse | undefined = deep.data ?? quick.data
   const { verdict, refined } = pickVerdict(quick.data?.verdict, deep.data?.verdict)
   // «refining» висит только пока deep реально грузится (упал — остаётся quick без «уточнено»).
-  return { data, verdict, refined, refining: deep.isPending, isLoading: !data && (quick.isPending || deep.isPending), failed: !data && !quick.isPending && !deep.isPending }
+  return { data, verdict, refined, refining: deep.isPending, isLoading: !data && (quick.isPending || deep.isPending) }
 }

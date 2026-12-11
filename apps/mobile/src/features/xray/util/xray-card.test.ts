@@ -50,7 +50,8 @@ describe('LEVEL_VIEW (§11.5)', () => {
 describe('форматирование', () => {
   it('цена: 4 значащие цифры', () => {
     expect(formatPrice(0.00042)).toBe('$0.00042');
-    expect(formatPrice(1.23456)).toBe('$1.235');
+    expect(formatPrice(1.23456)).toBe('$1.23');
+    expect(formatPrice(97123.45)).toBe('$97,123.45');
     expect(formatPrice(null)).toBe('-');
   });
   it('суммы: 2 знака, знак перед $', () => {

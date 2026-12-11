@@ -28,8 +28,9 @@ export const LEVEL_VIEW: Record<Level, { labelKey: string; icon: 'checkmark-circ
 };
 
 const fmt = (n: number, o: Intl.NumberFormatOptions) => n.toLocaleString('en-US', o);
-/** Цена токена: 4 значащие цифры (0.00042 -> $0.00042). */
-export const formatPrice = (n: number | null) => (n === null ? '-' : `$${fmt(n, { maximumSignificantDigits: 4 })}`);
+/** Цена токена: < 1 — 4 значащие цифры (0.00042 -> $0.00042), >= 1 — 2 знака после запятой. */
+export const formatPrice = (n: number | null) =>
+  n === null ? '-' : `$${fmt(n, n < 1 ? { maximumSignificantDigits: 4 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 /** Суммы: 2 знака, минус перед `$`. */
 export const formatUsd = (n: number | null) =>
   n === null ? '-' : `${n < 0 ? '\u2212' : ''}$${fmt(Math.abs(n), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

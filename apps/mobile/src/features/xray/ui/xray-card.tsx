@@ -45,10 +45,10 @@ function Personal({ p }: { p: NonNullable<XrayTokenResponse['personal']> }) {
 /** Карточка X-Ray токена §4.6: общая для маршрута xray/token/[mint] и шторки overlay. */
 export function XrayTokenCard({ mint }: { mint: string }) {
   const wallet = useMobileWallet().account?.address
-  const { data, verdict, refined, refining, isLoading, failed } = useXrayToken(mint, wallet)
+  const { data, verdict, refined, refining, isLoading } = useXrayToken(mint, wallet)
 
   if (isLoading) return <ActivityIndicator />
-  if (failed || !data || !verdict) return <Text className="text-foreground">{t('xray.error')}</Text>
+  if (!data || !verdict) return <Text className="text-foreground">{t('xray.error')}</Text>
 
   const lv = LEVEL_VIEW[verdict.level]
   const { token } = data
