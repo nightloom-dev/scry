@@ -1,0 +1,35 @@
+// Мок-ответы по фикстурам @scry/shared (A-17). Статические импорты: Metro не умеет динамический require.
+// Вариант по умолчанию — файл без суффикса, иначе первый вариант (.clean / .danger).
+import type { RouteName } from '@scry/shared';
+import authInstall from '@scry/shared/fixtures/authInstall.json';
+import devices from '@scry/shared/fixtures/devices.json';
+import discover from '@scry/shared/fixtures/discover.json';
+import drill from '@scry/shared/fixtures/drill.json';
+import drillSetup from '@scry/shared/fixtures/drillSetup.json';
+import drillStart from '@scry/shared/fixtures/drillStart.json';
+import guardCancelPrepare from '@scry/shared/fixtures/guardCancelPrepare.json';
+import guardPrepare from '@scry/shared/fixtures/guardPrepare.json';
+import guards from '@scry/shared/fixtures/guards.json';
+import incident from '@scry/shared/fixtures/incident.json';
+import incidentAck from '@scry/shared/fixtures/incidentAck.json';
+import incidents from '@scry/shared/fixtures/incidents.json';
+import radarToken from '@scry/shared/fixtures/radarToken.json';
+import resolve from '@scry/shared/fixtures/resolve.json';
+import resolveQuick from '@scry/shared/fixtures/resolveQuick.json';
+import siwsChallenge from '@scry/shared/fixtures/siwsChallenge.json';
+import siwsVerify from '@scry/shared/fixtures/siwsVerify.json';
+import tradeQuote from '@scry/shared/fixtures/tradeQuote.json';
+import txConfirm from '@scry/shared/fixtures/txConfirm.json';
+import xrayRwa from '@scry/shared/fixtures/xrayRwa.json';
+import xrayTicker from '@scry/shared/fixtures/xrayTicker.json';
+import xrayTokenClean from '@scry/shared/fixtures/xrayToken.clean.json';
+import xrayTokenDeepDanger from '@scry/shared/fixtures/xrayTokenDeep.danger.json';
+import xrayWallet from '@scry/shared/fixtures/xrayWallet.json';
+
+export const fixtures: Partial<Record<RouteName, unknown>> = {
+  authInstall, devices, discover, drill, drillSetup, drillStart, guardCancelPrepare, guardPrepare, guards,
+  incident, incidentAck, incidents, radarToken, resolve, resolveQuick, siwsChallenge, siwsVerify, tradeQuote,
+  txConfirm, xrayRwa, xrayTicker, xrayWallet,
+  xrayToken: xrayTokenClean,
+  xrayTokenDeep: xrayTokenDeepDanger,
+};

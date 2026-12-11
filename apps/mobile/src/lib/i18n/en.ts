@@ -1,0 +1,22 @@
+// Словарь EN (A-14: RU — в M3). Ключи приходят с сервера как I18n.key (§5.5.4).
+export const en = {
+  'alignment.bought_before_post': 'Bought {pct}% of supply {min} min before the post',
+  'check.deviation': 'Price moved {bps} bps since the quote',
+  'clones.note': 'Other tokens copy this name or logo',
+  'discover.lp_removed': 'Liquidity dropped {pct}%',
+  'drill.lp_removed': 'Liquidity pulled: -{pct}%',
+  'drill.start': 'Drill started',
+  'event.auto_exit': 'Auto-exit done in {sec}s',
+  'event.signal.S1': 'Liquidity removed: {pct}%',
+  'fact.clone': '{count} tokens named {symbol}',
+  'fact.listed_verified': 'Listed and verified on CoinGecko',
+  'fact.lp_removed': '${usd} liquidity ({pct}%) removed {ago} ago',
+  'fact.pool_young': 'Pool is only {age} old',
+  'fact.top_traders_exited': '{k} of {n} top traders have exited',
+  'headline.healthy': 'No danger signals',
+  'headline.insiders_exiting': 'Insiders exiting: {k} of {n} sold ${usd} {ago} ago',
+  'headline.lp_removed': 'Liquidity pulled: -{pct}%',
+  'tx.arm': 'Arm the guard',
+  'tx.buy': 'Buy',
+  'tx.cancel': 'Cancel the guard',
+} as const satisfies Record<string, string>;
