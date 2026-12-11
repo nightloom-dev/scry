@@ -84,7 +84,9 @@ jobs:
         working-directory: apps/mobile
         run: |
           pnpm exec expo prebuild -p android --no-install
-          cd android && ./gradlew assembleDebug testDebugUnitTest --no-daemon
+          # PR — только x86_64 (эмулятор), быстрее в ~4 раза; main — плюс arm64-v8a (Seeker).
+          abis=x86_64; [ "${{ github.event_name }}" = pull_request ] || abis=x86_64,arm64-v8a
+          cd android && ./gradlew assembleDebug testDebugUnitTest --no-daemon -PreactNativeArchitectures=$abis
       - uses: actions/upload-artifact@v4
         if: hashFiles('apps/mobile/android/app/build/outputs/apk/debug/*.apk') != ''
         with:
