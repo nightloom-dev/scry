@@ -11,6 +11,9 @@ scripts/hydrate lead              # лид: пакет контекста (в Cl
 scripts/hydrate worker <id>       # воркер: пакет одной задачи
 ```
 
+ТЗ большое (`docs/spec/SPEC.md`, 1160 строк): целиком не читать. Сначала `docs/spec/BRIEF.md`,
+дальше по `docs/spec/INDEX.md` — только нужные разделы.
+
 Роль и подробный протокол: `.longhaul/prompts/<lead|worker|reviewer|arch-auditor>.md`.
 
 ## Карта репо
@@ -18,6 +21,8 @@ scripts/hydrate worker <id>       # воркер: пакет одной зада
 | Файл | Роль | Кто меняет |
 | --- | --- | --- |
 | `docs/spec/SPEC.md` | ТЗ | только человек |
+| `docs/spec/BRIEF.md`, `INDEX.md` | выжимка ТЗ и карта разделов — читать первыми | лид |
+| `docs/spec/sources/` | PRD, правила хакатона, справка CoinGecko | только человек |
 | `docs/spec/ASSUMPTIONS.md` | допущения по дырам в ТЗ | лид |
 | `docs/spec/ACCEPTANCE.md`, `e2e/` | сценарии приёмки и e2e | лид; воркеру только чтение |
 | `docs/architecture/ARCHITECTURE.md` | модули, границы, потоки, стек | лид, arch-auditor |
