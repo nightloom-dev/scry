@@ -20,13 +20,19 @@
 - Как запустить демо (половина naezo; сервер AC-0.4 — artem):
   1. `pnpm install --frozen-lockfile && scripts/verify` → зелёный (AC-0.1, AC-0.3, AC-5).
   2. APK: Actions → verify → Run workflow (main) → артефакт `app-debug` → `adb install`; Fake Wallet
-     `adb install fakewallet-v1-debug.apk`; `maestro test e2e/maestro/ac-0.2.yaml` (AC-0.2, после scry-0ow.11).
+     `adb install fakewallet-v1-debug.apk`; `maestro test e2e/maestro/ac-0.2.yaml` (AC-0.2). Прогон
+     2026-12-11T23:19Z на emulator-5554 (AVD scry35, release-APK из main + scry-0ow.3, EXPO_PUBLIC_API_MOCK=1):
+     зелёный — Settings → connect → Fake Wallet «Sign in» (SIWS) → `wallet-account` виден.
+- Арх-аудит M0 (naezo, 2026-12-11T23:31Z): пройден с задачами — depcruise и INV-1…10 зелёные, deps.allow =
+  package.json, Gradle по ADR-0004/0005; документы обновлены (PR #33); задачи scry-0ow.23 (setSession из JS),
+  .24 (POST /v1/devices), .25 (SYSTEM_ALERT_WINDOW вырезан в release), .26 (смена сети — один эффект),
+  .27 (тест Kotlin-копий контракта). Сервер (artem) не аудирован: кода в main нет.
   3. Шторка (S8): Chrome/Настройки → выделить текст с адресом → ⋮ → «Scan with SCRY» → шторка поверх
      приложения; Назад → обратно. S1: connect/sign из шторки — `docs/spikes/S1.md`.
   4. Показать: `docs/architecture/ARCHITECTURE.md`, ADR-0001…0005, `packages/shared` (контракт),
      `docs/spec/ASSUMPTIONS.md`, спайки `docs/spikes/S1.md`, `S3.md`, `S8.md`.
 - Новые допущения: A-1, A-2, A-10…A-13, A-17, A-26, A-27 (M0); риски спайков: S8 cold TTID 520–620 мс > 300 мс, S3 «звонок виден» до 9.7 с на нагруженном эмуляторе (≤5 с не подтверждено).
-- Отчёт арх-аудита: —
+- Отчёт арх-аудита: пройден с задачами (naezo), см. пункт выше и PR #33; половина artem — после серверного кода.
 
 ## M1: Демо-ядро (Must) — status: planned
 

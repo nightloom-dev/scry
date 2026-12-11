@@ -52,6 +52,8 @@
 | A-45 | §4.9 порог Arm по умолчанию от волатильности (§6.4), но floorPct обязателен в контракте | До accept ADR-0008 клиент шлёт 30% (DEFAULT_ARM: floorPct 30, Ступень B выкл., чувствительность normal) | M1 | open |
 | A-46 | §4.5: маршрута Trade в приложении нет | Buy есть только в шторке (стек X-Ray → Trade); в карточке X-Ray приложения кнопки Buy нет | M1 | open |
 | A-47 | §4.7: батч по max_transactions_per_request из get_capabilities — wallet-ui не даёт capabilities без отдельной сессии | Один батч [buy, arm]; при отказе кошелька до подписи (MWA code -5, TOO_MANY_PAYLOADS) — по одной транзакции; частичный успех подтверждается (txConfirm префикса), UI «куплено, Guard не взведён» | M1 | open |
+| A-48 | §4.1 SEND_MULTIPLE image/*: LaunchPayload.imageUri одиночный | Берётся первая картинка, которую удалось скопировать; остальные игнорируются | M1 | open |
+| A-49 | §4.1 «VIEW для scry://» — какая Activity | scry://xray/{token,wallet,ticker}/… открывает шторку (OverlayActivity); incident, drill, receipt, sign, exit — MainActivity (отдельный intent-filter, схема dev-клиента exp+scry не затронута) | M1 | open |
 
 ## Нужен спайк
 
