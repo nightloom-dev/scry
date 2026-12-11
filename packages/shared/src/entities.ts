@@ -132,6 +132,8 @@ export function extractEntities(text: string): ExtractedEntity[] {
   }
 
   for (const m of rest.matchAll(TRUNC_RE)) {
+    // Проза вроде «wait...what» отсекается: нужна цифра или заглавная буква.
+    if (!/[0-9A-Z]/.test((m[1] as string) + (m[3] as string))) continue;
     const end = m.index + m[0].length;
     out.push({ kind: 'truncated', prefix: m[1] as string, suffix: m[3] as string, start: m.index, end });
     rest = blank(rest, m.index, end);

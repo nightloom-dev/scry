@@ -175,6 +175,33 @@
     ]
   },
   {
+    "name": "truncated: lowercase prose rejected",
+    "text": "wait...what and stop**here",
+    "expect": []
+  },
+  {
+    "name": "truncated: digits and ellipsis",
+    "text": "7xKX…9fQ2",
+    "expect": [
+      {
+        "kind": "truncated",
+        "prefix": "7xKX",
+        "suffix": "9fQ2"
+      }
+    ]
+  },
+  {
+    "name": "truncated: wrapped SOL start and end",
+    "text": "So11...1112",
+    "expect": [
+      {
+        "kind": "truncated",
+        "prefix": "So11",
+        "suffix": "1112"
+      }
+    ]
+  },
+  {
     "name": "ticker: uppercase",
     "text": "buy $BONK now",
     "expect": [
