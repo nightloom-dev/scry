@@ -18,10 +18,7 @@ function CandidateRow({ c }: { c: Candidate }) {
   return (
     <View className="gap-1 rounded-xl bg-neutral-100 p-3 dark:bg-neutral-900">
       <Text className="font-semibold text-foreground">{c.name ?? c.symbol} · {ellipsify(c.address, 4)}</Text>
-      <View className="flex-row flex-wrap items-center gap-2">
-        <Text className="font-semibold text-foreground">{t(`xray.status.${c.status}`)}</Text>
-        <ComputedBySCRY />
-      </View>
+      <Text className="font-semibold text-foreground">{t(`xray.status.${c.status}`)}</Text>
       <Text className="text-muted">
         {t('ticker.row', { price: formatPrice(c.priceUsd), reserve: formatUsd(c.reserveUsd), age: age ? t(age.key, { n: age.n }) : '-', holders: c.holders ?? '-' })}
       </Text>
@@ -57,6 +54,7 @@ export function XrayTickerCard({ symbol, onOpenToken, onOpenRwa }: {
       {data.rwaId && onOpenRwa ? (
         <Button onPress={() => onOpenRwa(data.symbol)} variant="secondary"><Button.Label>{t('ticker.open_rwa')}</Button.Label></Button>
       ) : null}
+      <ComputedBySCRY />
       {data.canonical ? <CandidateRow c={data.canonical} /> : null}
       {sortClones(data.clones).map((c) => <CandidateRow c={c} key={c.address} />)}
       {original ? <Button onPress={() => onOpenToken(original)}><Button.Label>{t('ticker.switch_original')}</Button.Label></Button> : null}

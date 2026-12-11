@@ -1,4 +1,4 @@
-import { extractEntities, toEntityInputs, type I18n, type ResolveResponse, type RouteBody } from '@scry/shared'
+import { extractEntities, toEntityInputs, type ExtractedEntity, type I18n, type ResolveResponse, type RouteBody } from '@scry/shared'
 
 import type { LaunchPayload } from '../../../../modules/scry-native'
 
@@ -7,7 +7,7 @@ type ResolveRequest = RouteBody<'resolve'>
 /** Поля LaunchPayload, нужные потоку (из util импортируем только типы native, без рантайм-кода). */
 export type PayloadLike = Pick<LaunchPayload, 'text' | 'entity' | 'screen'>
 
-/** Экран, на который ведёт кандидат; каждый вид — свой X-Ray; rwa приходит из экрана тикера (rwaId). */
+/** Экран, на который ведёт кандидат; каждый вид — свой X-Ray; rwa приходит из экрана тикера, query = символ (A-44). */
 export type Target =
   | { kind: 'token'; mint: string; symbol: string | null; name: string | null }
   | { kind: 'wallet'; address: string; token?: string; postTs?: string }
@@ -27,7 +27,7 @@ export function payloadText(p: PayloadLike): string {
 }
 
 /** payload → запрос resolve; null — сущностей нет, сеть не нужна. Текст на сервер не уходит (§4.4). */
-export function buildResolveRequest(p: PayloadLike, extraText = ''): ResolveRequest | null {
+export function buildResolve(p: PayloadLike, extraText = '', now?: Date): { req: ResolveRequest; postTs?: string } | null {
   const text = [payloadText(p), extraText].filter(Boolean).join('\n')
   const extracted = extractEntities(text)
   // Тап по чипу (entity) — единственная сущность; текст экрана даёт только контекст тикеров.
@@ -35,11 +35,16 @@ export function buildResolveRequest(p: PayloadLike, extraText = ''): ResolveRequ
   if (!entities.length) return null
   const contextTickers = [...new Set(extracted.flatMap((e) => (e.kind === 'ticker' ? [e.symbol] : [])))].slice(0, MAX_CONTEXT)
   const hasTruncated = entities.some((e) => e.kind === 'truncated')
-  return { entities, ...(hasTruncated && contextTickers.length ? { contextTickers } : {}) }
+  const postTs = postTimeIn(extracted, now)
+  return { req: { entities, ...(hasTruncated && contextTickers.length ? { contextTickers } : {}) }, ...(postTs ? { postTs } : {}) }
 }
+
+/** payload → запрос resolve; null — сущностей нет. */
+export const buildResolveRequest = (p: PayloadLike, extraText = ''): ResolveRequest | null => buildResolve(p, extraText)?.req ?? null
 
 const REL_MS = { m: 60_000, min: 60_000, h: 3_600_000, hr: 3_600_000, d: 86_400_000 } as const
 
+// ponytail: форматы времени дублируют TIME_RES в packages/shared/src/entities.ts; при новом формате там — добавить и сюда.
 /** Сырое время поста из текста («12:41», «2h», «вчера») → ISO; null — не разобрали. «HH:MM» — сегодня по локальному времени, а если оно в будущем, то вчера. */
 export function parsePostTime(raw: string, now: Date = new Date()): string | null {
   const hm = /^(\d{1,2}):(\d{2})$/.exec(raw)
@@ -55,11 +60,14 @@ export function parsePostTime(raw: string, now: Date = new Date()): string | nul
   return null
 }
 
-/** Первое время поста из текста (§5.6 п.5); подтверждение чипами — отдельная задача. */
-export function postTimeOf(text: string, now?: Date): string | undefined {
-  for (const e of extractEntities(text)) if (e.kind === 'post_time') return parsePostTime(e.value, now) ?? undefined
+/** Первое время поста среди извлечённых сущностей (§5.6 п.5); подтверждение чипами — scry-0ow.22. */
+export function postTimeIn(entities: ExtractedEntity[], now?: Date): string | undefined {
+  for (const e of entities) if (e.kind === 'post_time') return parsePostTime(e.value, now) ?? undefined
   return undefined
 }
+
+/** То же из сырого текста. */
+export const postTimeOf = (text: string, now?: Date) => postTimeIn(extractEntities(text), now)
 
 export const targetKey = (t: Target) =>
   t.kind === 'token' ? `t:${t.mint}` : t.kind === 'wallet' ? `w:${t.address}` : t.kind === 'rwa' ? `r:${t.query}` : `k:${t.symbol}`

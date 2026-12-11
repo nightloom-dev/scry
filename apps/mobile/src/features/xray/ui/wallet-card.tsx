@@ -40,6 +40,7 @@ function AlignmentBlock({ a }: { a: Alignment }) {
   return (
     <View className="gap-1">
       <Text className="font-semibold text-foreground">{t(a.headline)}</Text>
+      <Text className="text-xs text-muted">{t('wallet_xray.align.post_time', { at: new Date(a.postTs).toLocaleString() })}</Text>
       <Text className="text-muted">{t('wallet_xray.align.sells', { n: a.sellsAfterPost, pct: a.sellsAfterPostPct })}</Text>
       {a.sellingNow ? (
         <View accessibilityLabel={t('wallet_xray.align.selling_now')} className="flex-row items-center gap-2">

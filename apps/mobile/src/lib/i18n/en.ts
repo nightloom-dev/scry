@@ -109,6 +109,7 @@ export const en = {
   'ticker.switch_original': 'Switch to original',
   'wallet_xray.free.from': 'From {from}: {amount} at {at}',
   'wallet_xray.free.no': 'No free transfers found',
+  'wallet_xray.align.post_time': 'Post time: {at} (auto-detected)',
   'wallet_xray.align.sells': 'Sells after the post: {n} ({pct}%)',
   'wallet_xray.align.selling_now': 'Selling right now',
   'wallet_xray.free.window': 'Checked the last {days} days only',

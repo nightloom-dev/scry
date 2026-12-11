@@ -65,14 +65,13 @@ export function XrayTokenCard({ mint, onOpenToken }: { mint: string; onOpenToken
 
       <FactGroups facts={verdict.facts} />
 
-      {original && onOpenToken ? (
-        <Button onPress={() => onOpenToken(original)} variant="secondary"><Button.Label>{t('ticker.switch_original')}</Button.Label></Button>
-      ) : null}
-
       {data.personal ? <Personal p={data.personal} /> : null}
 
       {/* ponytail: заглушки, реальные действия — scry-0ow.12 */}
       <View className="gap-2">
+        {original && onOpenToken ? (
+          <Button onPress={() => onOpenToken(original)} variant="secondary"><Button.Label>{t('ticker.switch_original')}</Button.Label></Button>
+        ) : null}
         <Button isDisabled={!token.guardSupported}><Button.Label>{t('xray.action.buy_arm')}</Button.Label></Button>
       </View>
 
