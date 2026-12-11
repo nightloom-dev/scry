@@ -25,3 +25,15 @@ Postgres 16, Redis 7, программа `scry_guard`, ключи KEEPER/DRILL_A
 Раскладка §3.2: `src/api`, `src/cg`, `src/solana`, `src/xray`, `src/worker`. Ключи только в `.env`
 сервера; мобильному — прокси. Мобильная половина ждёт в первую очередь: `auth/install`, SIWS,
 `resolve`, `xray/token` (+deep), `trade/quote`, `guards/*`, `tx/confirm`, `devices`, `drill/*`.
+
+## Tests
+
+`pnpm exec vitest run --project @scry/server`. Unit tests need nothing. Integration tests (migrations, `/health`
+against real services) are skipped unless both variables are set; each run uses a throwaway database and drops it:
+
+```bash
+export SCRY_TEST_DATABASE_URL=postgres://scry:scry@127.0.0.1:55432/scry_test SCRY_TEST_REDIS_URL=redis://127.0.0.1:56379
+```
+
+Run locally: `pnpm --filter @scry/server api` (needs `DATABASE_URL`, `REDIS_URL`; `PORT` defaults to 8787).
+Migrations: edit `src/db/schema.ts`, then `pnpm --filter @scry/server db:generate`.
