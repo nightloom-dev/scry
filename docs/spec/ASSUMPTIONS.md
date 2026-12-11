@@ -48,6 +48,7 @@
 | A-41 | §4.12 шаг 3: плитка Quick Settings среди прав, но её нет в PermissionKind §4.2 (requestAddTileService = смена контракта) | Плитки в онбординге нет; при необходимости — decision + ADR | M1 | open |
 | A-42 | §4.12:375 баннер критичных прав «при активных Guard» — в mobile нет списка Guard | Баннер (notifications, затем fullScreenIntent) показывается на «Щитах» при denied без условия Guard; условие — с задачей Shields | M1 | open |
 | A-43 | §4.12 шаг 3 — пошаговый мастер прав; на шаге 1 пропуск «—» | Шаг 3 — список прав по порядку, Done = Skip; Skip на шаге 1 добавлен (критерий задачи); онбординг «пройден» при Done или уходе с шага 1 в sandbox/drill/X-Ray | M1 | open |
+| A-44 | §5.8: `GET /v1/xray/rwa/{query}` — query это тикер или id CoinGecko RWA? | Клиент шлёт тикер (`NVDA`), как в фикстуре; сервер сам маппит тикер в id RWA CoinGecko | M1 | open |
 
 ## Нужен спайк
 
