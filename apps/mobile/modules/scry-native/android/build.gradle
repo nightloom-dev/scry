@@ -1,0 +1,9 @@
+apply plugin: 'com.android.library'
+apply plugin: 'expo-module-gradle-plugin'
+
+group = 'dev.nightloom.scrynative'
+version = '0.0.0'
+
+android {
+  namespace "dev.nightloom.scrynative"
+}
