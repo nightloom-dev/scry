@@ -4,6 +4,7 @@ import { ActivityIndicator, BackHandler, PanResponder, Pressable, ScrollView, Te
 import { ellipsify } from '@/features/wallet/util/ellipsify'
 import { XrayRwaCard } from '@/features/xray/ui/rwa-card'
 import { XrayTickerCard } from '@/features/xray/ui/ticker-card'
+import { TradeCard } from '@/features/trade/ui/trade-card'
 import { XrayTokenCard } from '@/features/xray/ui/xray-card'
 import { XrayWalletCard } from '@/features/xray/ui/wallet-card'
 import { t } from '@/lib/i18n'
@@ -12,7 +13,7 @@ import { useLaunchPayload, useOverlayResolve } from '../data-access/use-overlay-
 import { targetKey, type Target } from '../util/overlay-flow'
 
 /** Стек шторки §4.5: Resolve → XRay (→ Trade, ArmGuard — scry-0ow.12). Resolve — корень, не кадр. */
-type Frame = { name: 'xray'; target: Target }
+type Frame = { name: 'xray'; target: Target } | { name: 'trade'; mint: string; guardSupported: boolean }
 
 const SWIPE_CLOSE_DY = 80
 
@@ -25,13 +26,17 @@ function targetLabel(x: Target) {
 
 const tokenTarget = (mint: string): Target => ({ kind: 'token', mint, symbol: null, name: null })
 
-function FrameView({ frame: { target }, push }: { frame: Frame; push: (x: Target) => void }) {
+function FrameView({ frame, push, back }: { frame: Frame; push: (f: Frame) => void; back: () => void }) {
+  if (frame.name === 'trade') return <TradeCard guardSupported={frame.guardSupported} mint={frame.mint} onDone={back} />
+  const { target } = frame
+  const open = (x: Target) => push({ name: 'xray', target: x })
   switch (target.kind) {
-    case 'token': return <XrayTokenCard mint={target.mint} onOpenToken={(mint) => push(tokenTarget(mint))} />
+    case 'token':
+      return <XrayTokenCard mint={target.mint} onOpenToken={(mint) => open(tokenTarget(mint))} onTrade={(guardSupported) => push({ name: 'trade', mint: target.mint, guardSupported })} />
     case 'wallet': return <XrayWalletCard address={target.address} postTs={target.postTs} token={target.token} />
-    case 'rwa': return <XrayRwaCard onOpenToken={(mint) => push(tokenTarget(mint))} query={target.query} />
+    case 'rwa': return <XrayRwaCard onOpenToken={(mint) => open(tokenTarget(mint))} query={target.query} />
     case 'ticker':
-      return <XrayTickerCard onOpenRwa={(query) => push({ kind: 'rwa', query })} onOpenToken={(mint) => push(tokenTarget(mint))} symbol={target.symbol} />
+      return <XrayTickerCard onOpenRwa={(query) => open({ kind: 'rwa', query })} onOpenToken={(mint) => open(tokenTarget(mint))} symbol={target.symbol} />
   }
 }
 
@@ -69,7 +74,7 @@ export function OverlayRoot() {
   const canPop = stack.length > (decision?.kind === 'open' ? 1 : 0)
 
   // Кадр поверх текущего (clone → original): без стека корневая цель открывалась бы заново.
-  const push = useCallback((target: Target) => setStack((s) => [...(s.length ? s : top ? [top] : []), { name: 'xray', target }]), [top])
+  const push = useCallback((f: Frame) => setStack((s) => [...(s.length ? s : top ? [top] : []), f]), [top])
 
   const back = useCallback(() => {
     if (canPop) setStack((s) => s.slice(0, -1))
@@ -95,7 +100,7 @@ export function OverlayRoot() {
 
   let body
   if (resolved.isError) body = <Text className="text-foreground">{t('overlay.error')}</Text>
-  else if (top) body = <FrameView frame={top} push={push} />
+  else if (top) body = <FrameView back={back} frame={top} push={push} />
   else if (decision?.kind === 'choose') body = <Choose onPick={(x) => setStack([{ name: 'xray', target: x }])} targets={decision.targets} />
   else if (decision?.kind === 'empty' || payload === null) {
     body = (
