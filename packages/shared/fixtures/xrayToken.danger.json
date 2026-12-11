@@ -1,0 +1,97 @@
+{
+  "token": {
+    "mint": "3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F",
+    "name": "GIGA",
+    "symbol": "GIGA",
+    "logoUrl": null,
+    "priceUsd": 0.00042,
+    "change24hPct": -61.5,
+    "marketCapUsd": null,
+    "coingeckoCoinId": null,
+    "topPool": {
+      "address": "5LnuAUg83ZoeP82vtWuYHZdDkyYavfnbdqV2KJTre9gC",
+      "dex": "damm_v2",
+      "reserveUsd": 43000,
+      "createdAt": "2026-12-11T19:30:00.000Z"
+    },
+    "guardSupported": true
+  },
+  "verdict": {
+    "id": "v_3ssjFWv3",
+    "mint": "3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F",
+    "level": "DANGER",
+    "score": 12,
+    "status": "CLONE",
+    "headline": {
+      "key": "headline.insiders_exiting",
+      "params": {
+        "usd": 18000,
+        "ago": "4m",
+        "k": 3,
+        "n": 5
+      }
+    },
+    "facts": [
+      {
+        "rule": "R07",
+        "severity": "critical",
+        "group": "liquidity",
+        "title": {
+          "key": "fact.lp_removed",
+          "params": {
+            "usd": 18000,
+            "pct": 42,
+            "ago": "4m"
+          }
+        },
+        "sources": [
+          {
+            "endpoint": "onchain/networks/solana/pools/{pool}/liquidity_events",
+            "fetchedAt": "2026-12-11T19:30:00.000Z"
+          }
+        ],
+        "actors": [
+          {
+            "address": "DgX9xEoN7RZGWevFVCy13JuzKsnmAx9B3VLfvoJxwqKn",
+            "role": "creator"
+          }
+        ]
+      },
+      {
+        "rule": "R11",
+        "severity": "critical",
+        "group": "context",
+        "title": {
+          "key": "fact.clone",
+          "params": {
+            "symbol": "GIGA",
+            "count": 37
+          }
+        },
+        "sources": [
+          {
+            "endpoint": "onchain/search/pools",
+            "fetchedAt": "2026-12-11T19:30:00.000Z"
+          }
+        ]
+      }
+    ],
+    "partial": true,
+    "computedBy": "SCRY",
+    "dataAsOf": "2026-12-11T19:30:00.000Z",
+    "rulesVersion": "r1"
+  },
+  "radar": {
+    "mint": "3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F",
+    "checks1h": 12,
+    "checks24h": 214,
+    "sgtCheckers24h": 214,
+    "votes": {
+      "danger": 31,
+      "clone": 5,
+      "safe": 2
+    },
+    "savingFlags": 1
+  },
+  "personal": null
+}

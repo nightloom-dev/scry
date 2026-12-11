@@ -1,0 +1,58 @@
+{
+  "address": "GV5TqxnZEY6L73DbejRPf8ZcGBq4rEEoh2Vqa9fqbmCc",
+  "realizedPnlUsd": 184000,
+  "unrealizedPnlUsd": -1200,
+  "profitableShare": 0.71,
+  "topWinners": [
+    {
+      "mint": "3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F",
+      "symbol": "GIGA",
+      "realizedPnlUsd": 52000
+    }
+  ],
+  "topLosers": [],
+  "unpriced": [
+    {
+      "mint": "6GLomKGTziuxykkLyECLNEzs2MKmJm8nEtnk1CN96zHp",
+      "symbol": "USDC",
+      "amount": 1000000
+    }
+  ],
+  "token": {
+    "mint": "3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F",
+    "freeReceived": true,
+    "freeTransfers": [
+      {
+        "from": "DgX9xEoN7RZGWevFVCy13JuzKsnmAx9B3VLfvoJxwqKn",
+        "amount": 2000000,
+        "txHash": "2yX4QmtfumodxpP2jYXSargPKTSa3gHJ8SZdXxhBKu2gEKQhaSXt4MAaukX6B1Bi",
+        "at": "2026-12-11T19:30:00.000Z"
+      }
+    ],
+    "windowDays": 30
+  },
+  "alignment": {
+    "postTs": "2026-12-11T19:30:00.000Z",
+    "firstBuyOffsetSec": -360,
+    "supplySharePct": 2.1,
+    "sellsAfterPost": 4,
+    "sellsAfterPostPct": 63,
+    "sellingNow": true,
+    "headline": {
+      "key": "alignment.bought_before_post",
+      "params": {
+        "pct": 2.1,
+        "min": 6
+      }
+    }
+  },
+  "facts": [],
+  "computedBy": "SCRY",
+  "dataAsOf": "2026-12-11T19:30:00.000Z",
+  "sources": [
+    {
+      "endpoint": "onchain/networks/solana/wallets/{w}/pnl",
+      "fetchedAt": "2026-12-11T19:30:00.000Z"
+    }
+  ]
+}

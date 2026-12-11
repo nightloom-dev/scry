@@ -1,0 +1,14 @@
+{
+  "type": "alarm",
+  "incidentId": "inc_1",
+  "level": "3",
+  "mint": "GMMthHrj6JBSHntQHCDy2NdAAVy3EY797bC7nU1zyZdT",
+  "symbol": "DRILL",
+  "reason": "LP −42% in 12 s",
+  "status": "auto_executed",
+  "statusText": "Auto-exit executed in 1.4 s · saved $16",
+  "tts": "DRILL: liquidity minus forty two percent. Auto exit executed.",
+  "signature": "EFMA5482qvnJzvNzqrUy6vTHV4QfYFygM14xjLzk3RaJVxhWo9yMPYE5chNrbAeDNqf3tv3xGwabZXGH9nLcU82",
+  "cluster": "devnet",
+  "drill": "1"
+}

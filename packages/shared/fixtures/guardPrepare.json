@@ -1,0 +1,15 @@
+{
+  "bundle": {
+    "cluster": "devnet",
+    "transactions": [
+      {
+        "purpose": "arm",
+        "tx": "AQAB",
+        "description": {
+          "key": "tx.arm",
+          "params": {}
+        }
+      }
+    ]
+  }
+}

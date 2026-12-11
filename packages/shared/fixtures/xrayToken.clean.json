@@ -1,0 +1,53 @@
+{
+  "token": {
+    "mint": "BPSNNGDxoCyzDn29YgroS3MV4dqku18a2gAkKciiWyNL",
+    "name": "Clean Cat",
+    "symbol": "CCAT",
+    "logoUrl": null,
+    "priceUsd": 0.0131,
+    "change24hPct": 12.4,
+    "marketCapUsd": null,
+    "coingeckoCoinId": "clean-cat",
+    "topPool": {
+      "address": "Cb5WLA8BdUNvXxML7cFzWvWnSFFC9pc6x3xyTZxmyRHH",
+      "dex": "damm_v2",
+      "reserveUsd": 43000,
+      "createdAt": "2026-12-11T19:30:00.000Z"
+    },
+    "guardSupported": true
+  },
+  "verdict": {
+    "id": "v_BPSNNGDx",
+    "mint": "BPSNNGDxoCyzDn29YgroS3MV4dqku18a2gAkKciiWyNL",
+    "level": "CLEAN",
+    "score": 92,
+    "status": "GRADUATED",
+    "headline": {
+      "key": "headline.healthy",
+      "params": {}
+    },
+    "facts": [
+      {
+        "rule": "R20",
+        "severity": "positive",
+        "group": "context",
+        "title": {
+          "key": "fact.listed_verified",
+          "params": {}
+        },
+        "sources": [
+          {
+            "endpoint": "onchain/networks/solana/tokens/{a}/info",
+            "fetchedAt": "2026-12-11T19:30:00.000Z"
+          }
+        ]
+      }
+    ],
+    "partial": false,
+    "computedBy": "SCRY",
+    "dataAsOf": "2026-12-11T19:30:00.000Z",
+    "rulesVersion": "r1"
+  },
+  "radar": null,
+  "personal": null
+}

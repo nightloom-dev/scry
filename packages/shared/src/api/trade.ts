@@ -1,0 +1,78 @@
+// Сделки, выход, Guard, подтверждение транзакций. SPEC §4.7-4.9 (321-343), §5.7 (595-602), §6.2 (661-688).
+import { z } from 'zod';
+import { Address, Atoms, Cluster, Dex, I18n, IsoTime, Level, Sensitivity, Signature, TxBundle, TxPurpose } from './common';
+
+/** Параметры взвода (§4.9): порог Ступени A в % ниже текущей цены, Ступень B, чувствительность. */
+export const ArmParams = z.object({
+  floorPct: z.number().min(15).max(60),
+  stageB: z.boolean(),
+  sensitivity: Sensitivity,
+});
+
+export const TradeQuoteRequest = z.object({
+  mint: Address,
+  cluster: Cluster,
+  wallet: Address,
+  amount: z.object({ value: z.number().positive(), unit: z.enum(['USD', 'SOL']) }),
+  slippageBps: z.number().int().min(1).max(5000).optional(),
+  /** null — только покупка; иначе `[buyTx, armTx]` одним батчем (§4.8 п.4). */
+  arm: ArmParams.nullable(),
+});
+export const PriceCheck = z.enum(['OK', 'WARN', 'BLOCK']);
+export const TradeQuoteResponse = z.object({
+  quoteId: z.string(),
+  mint: Address,
+  inLamports: Atoms,
+  outAmount: Atoms, // = protected_amount при взводе
+  outDecimals: z.number().int(),
+  expectedOutUi: z.number().nullable(), // по цене CoinGecko; null — нет референса
+  quotedOutUi: z.number(),
+  deviationBps: z.number().nullable(),
+  priceImpactPct: z.number(),
+  refPriceUsd: z.number().nullable(),
+  check: PriceCheck,
+  checkReasons: z.array(I18n),
+  lossUsd: z.number().nullable(),
+  verdictLevel: Level.nullable(),
+  guardSupported: z.boolean(),
+  bundle: TxBundle.nullable(), // null при BLOCK
+  expiresAt: IsoTime,
+});
+
+export const ExitTarget = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('position'), mint: Address }),
+  z.object({ kind: z.literal('incident'), incidentId: z.string() }),
+  z.object({ kind: z.literal('all') }),
+]);
+export const ExitPrepareRequest = z.object({ target: ExitTarget, pct: z.number().min(1).max(100), cluster: Cluster, wallet: Address });
+export const ExitPrepareResponse = z.object({ bundle: TxBundle, expectedOutUsd: z.number().nullable() });
+
+export const GuardStatus = z.enum(['ARMED', 'NEEDS_RESIGN', 'CALL_ONLY', 'EXECUTED', 'CANCELLED']);
+export const Guard = z.object({
+  id: z.string(), // PDA Guard (или id watch для CALL_ONLY)
+  mint: Address,
+  symbol: z.string().nullable(),
+  logoUrl: z.url().nullable(),
+  pool: Address.nullable(),
+  dex: Dex,
+  cluster: Cluster,
+  status: GuardStatus,
+  params: ArmParams,
+  protectedAmount: Atoms,
+  armedAt: IsoTime,
+  executedTx: Signature.nullable(),
+  savedUsd: z.number().nullable(),
+});
+export const GuardsQuery = z.object({ cluster: Cluster });
+export const GuardsResponse = z.object({ guards: z.array(Guard), heartbeatAt: IsoTime.nullable() });
+export const GuardPrepareRequest = z.object({ mint: Address, cluster: Cluster, wallet: Address, params: ArmParams, amount: Atoms.optional() });
+export const GuardUpdateRequest = z.object({ params: ArmParams, amount: Atoms.optional() });
+export const GuardPrepareResponse = z.object({ bundle: TxBundle });
+
+export const TxConfirmRequest = z.object({ signature: Signature, purpose: TxPurpose, refId: z.string().optional(), cluster: Cluster });
+export const TxConfirmResponse = z.object({ status: z.enum(['confirmed', 'failed', 'pending']), refId: z.string().nullable() });
+
+export type ArmParams = z.infer<typeof ArmParams>;
+export type TradeQuoteResponse = z.infer<typeof TradeQuoteResponse>;
+export type Guard = z.infer<typeof Guard>;
+export type GuardStatus = z.infer<typeof GuardStatus>;
