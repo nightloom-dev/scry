@@ -1,0 +1,24 @@
+{
+  "incidents": [
+    {
+      "id": "inc_1",
+      "mint": "GMMthHrj6JBSHntQHCDy2NdAAVy3EY797bC7nU1zyZdT",
+      "symbol": "DRILL",
+      "level": 3,
+      "signal": "S1",
+      "status": "auto_executed",
+      "drill": true,
+      "cluster": "devnet",
+      "headline": {
+        "key": "headline.lp_removed",
+        "params": {
+          "pct": 42
+        }
+      },
+      "executionTx": "EFMA5482qvnJzvNzqrUy6vTHV4QfYFygM14xjLzk3RaJVxhWo9yMPYE5chNrbAeDNqf3tv3xGwabZXGH9nLcU82",
+      "savedUsd": 16,
+      "call": "answered",
+      "createdAt": "2026-12-11T19:30:00.000Z"
+    }
+  ]
+}

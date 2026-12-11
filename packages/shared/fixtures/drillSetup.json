@@ -1,0 +1,15 @@
+{
+  "drillId": "d_1",
+  "mint": "GMMthHrj6JBSHntQHCDy2NdAAVy3EY797bC7nU1zyZdT",
+  "symbol": "DRILL",
+  "pool": "DGhpiwvuf95mZ1o77kBBEzVmR8ibvwXakWfJYJjaoHjV",
+  "pack": {
+    "id": "ice-2026-12-05",
+    "title": "Iceberg $ICE LP drain",
+    "incidentDate": "2026-12-05T14:02:00.000Z",
+    "sourceSymbol": "ICE",
+    "dex": "pumpswap"
+  },
+  "fundedLamports": "50000000",
+  "fundingTx": "3XhCqhgycJQcd9594DmbRmaMvgbgv8YUNF5mh8fsCzwNmv8YjGNcSxK4HsBtLNuFdFtyzc4FcRtxiqAcHZ7CctZm"
+}

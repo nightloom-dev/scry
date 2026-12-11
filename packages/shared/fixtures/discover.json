@@ -1,0 +1,21 @@
+{
+  "filter": "lp_dumps",
+  "items": [
+    {
+      "mint": "3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F",
+      "symbol": "GIGA",
+      "name": "GIGA",
+      "logoUrl": null,
+      "priceUsd": 0.00042,
+      "change24hPct": -61.5,
+      "level": "DANGER",
+      "note": {
+        "key": "discover.lp_removed",
+        "params": {
+          "pct": 42
+        }
+      }
+    }
+  ],
+  "updatedAt": "2026-12-11T19:30:00.000Z"
+}

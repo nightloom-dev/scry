@@ -1,0 +1,28 @@
+{
+  "id": "d_1",
+  "status": "running",
+  "startedAt": "2026-12-11T19:30:00.000Z",
+  "timeline": [
+    {
+      "t": 0,
+      "kind": "start",
+      "text": {
+        "key": "drill.start",
+        "params": {}
+      }
+    },
+    {
+      "t": 12,
+      "kind": "lp_removed",
+      "text": {
+        "key": "drill.lp_removed",
+        "params": {
+          "pct": 42
+        }
+      }
+    }
+  ],
+  "incidentId": null,
+  "executionTx": null,
+  "savedPer100Usd": null
+}

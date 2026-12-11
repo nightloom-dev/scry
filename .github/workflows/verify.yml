@@ -7,7 +7,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -21,17 +20,16 @@ jobs:
       programs: ${{ steps.f.outputs.programs }}
     steps:
       - uses: actions/checkout@v4
-      - uses: dorny/paths-filter@v3
-        id: f
         with:
-          filters: |
-            mobile:
-              - 'apps/mobile/**'
-              - 'packages/shared/**'
-              - 'pnpm-lock.yaml'
-              - '.github/workflows/verify.yml'
-            programs:
-              - 'programs/**'
+          fetch-depth: 0
+      # git diff вместо paths-filter: API списка файлов PR сразу после создания бывает неполным.
+      - id: f
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ]; then base="origin/${{ github.base_ref }}"; else base="${{ github.event.before }}"; fi
+          files=$(git diff --name-only "$base"...HEAD 2>/dev/null || git ls-files)
+          has() { echo "$files" | grep -qE "$1" && echo true || echo false; }
+          echo "mobile=$(has '^(apps/mobile/|packages/shared/|pnpm-lock.yaml|.github/workflows/)')" >> "$GITHUB_OUTPUT"
+          echo "programs=$(has '^programs/')" >> "$GITHUB_OUTPUT"
 
   verify:
     needs: changes
@@ -62,7 +60,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: gitleaks (AC-20)
-        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest detect --source /repo --redact --no-banner
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest detect --source /repo --redact --no-banner -v
 
   android:
     needs: changes
