@@ -1,0 +1,59 @@
+import type { AlarmPush, EntityInput } from '@scry/shared';
+
+export type LaunchSource =
+  | 'process_text'
+  | 'share_text'
+  | 'share_image'
+  | 'assist'
+  | 'clipboard'
+  | 'tile'
+  | 'bubble'
+  | 'deeplink';
+
+export type ScreenText = { text: string; bounds: [l: number, t: number, r: number, b: number] };
+
+/** Сущность, выбранная в нативной сессии ассистента (вход резолва из @scry/shared). */
+export type EntityRef = EntityInput;
+/** Закреплённый токен пузыря (§4.3.4), поля как у PinMessage без дискриминатора. */
+export type Pin = { mint: string; level: string | null; incidentLevel: number };
+/** Тестовая тревога онбординга — подмножество FCM-payload'а тревоги. */
+export type AlarmPayload = Partial<Omit<AlarmPush, 'type'>>;
+
+export type LaunchPayload = {
+  source: LaunchSource;
+  text?: string;
+  imageUri?: string;
+  screen?: { packageName?: string; texts: ScreenText[]; screenshotUri?: string; capturedAt: number };
+  entity?: EntityRef;
+};
+
+export const PERMISSION_KINDS = [
+  'notifications',
+  'overlay',
+  'fullScreenIntent',
+  'dnd',
+  'batteryOptimization',
+  'assistant',
+] as const;
+export type PermissionKind = (typeof PERMISSION_KINDS)[number];
+export type PermissionStatus = 'granted' | 'denied' | 'unavailable';
+
+export type Subscription = { remove(): void };
+
+export interface ScryNativeApi {
+  getLaunchPayload(): Promise<LaunchPayload | null>;
+  addLaunchListener(cb: (p: LaunchPayload) => void): Subscription;
+  finishOverlay(): void;
+  recognizeText(uri: string): Promise<{ text: string; bounds: number[] }[]>;
+  permissions: {
+    status(): Promise<Record<PermissionKind, PermissionStatus>>;
+    request(kind: PermissionKind): Promise<void>;
+  };
+  bubble: { show(pins: Pin[]): Promise<void>; update(pins: Pin[]): Promise<void>; hide(): Promise<void> };
+  alarm: { test(payload?: AlarmPayload): Promise<void> };
+  push: { getToken(): Promise<string>; addTokenListener(cb: (t: string) => void): Subscription };
+  setSession(s: { apiBase: string; installToken: string; jwt?: string; locale: string }): Promise<void>;
+}
+
+export const isPermissionKind = (v: unknown): v is PermissionKind =>
+  typeof v === 'string' && (PERMISSION_KINDS as readonly string[]).includes(v);

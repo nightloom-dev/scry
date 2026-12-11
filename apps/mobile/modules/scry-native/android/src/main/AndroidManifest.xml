@@ -1,0 +1,3 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Activity/Service/Receiver добавляют задачи спайков (ADR-0003: manifest merger). -->
+</manifest>
