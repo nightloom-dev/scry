@@ -1,0 +1,8 @@
+<resources>
+  <string name="scry_channel_red_phone">Red Phone</string>
+  <string name="scry_channel_missed">Missed SCRY calls</string>
+  <string name="scry_missed_title">Missed SCRY call</string>
+  <string name="scry_incoming">SCRY · incoming alarm</string>
+  <string name="scry_computed_by">Computed by SCRY</string>
+  <string name="scry_answer">Answer</string>
+</resources>

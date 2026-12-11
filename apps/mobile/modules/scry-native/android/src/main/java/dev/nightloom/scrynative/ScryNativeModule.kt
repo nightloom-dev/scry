@@ -32,7 +32,9 @@ class ScryNativeModule : Module() {
     AsyncFunction("bubbleShow") { _: List<Map<String, Any?>> -> }
     AsyncFunction("bubbleUpdate") { _: List<Map<String, Any?>> -> }
     AsyncFunction("bubbleHide") { }
-    AsyncFunction("alarmTest") { _: Map<String, Any?>? -> }
+    AsyncFunction("alarmTest") { payload: Map<String, Any?>? ->
+      AlarmController.ring(appContext.reactContext ?: error("no context"), AlarmPayload.fromMap(payload))
+    }
     AsyncFunction("pushGetToken") { "" }
     AsyncFunction("setSession") { _: Map<String, Any?> -> }
   }
