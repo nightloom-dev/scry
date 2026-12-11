@@ -7,7 +7,7 @@ import { View } from 'react-native'
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 
 const CLUSTER_SETTINGS_VALUE = 'cluster-settings'
-const SETTINGS_CLUSTER_HREF = '/settings/cluster' as Href
+const SETTINGS_CLUSTER_HREF = '/settings' as Href
 
 export function ClusterUiSelect({
   contentWidth = 'trigger',
