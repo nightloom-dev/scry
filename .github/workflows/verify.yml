@@ -37,7 +37,7 @@ jobs:
     # Интеграционные тесты @scry/server (scry-2ez.17): реальные Postgres и Redis.
     services:
       postgres:
-        image: postgres:16
+        image: public.ecr.aws/docker/library/postgres:16
         env:
           POSTGRES_USER: scry
           POSTGRES_PASSWORD: scry
@@ -45,7 +45,7 @@ jobs:
         ports: ['5432:5432']
         options: --health-cmd "pg_isready -U scry" --health-interval 5s --health-timeout 5s --health-retries 10
       redis:
-        image: redis:7
+        image: public.ecr.aws/docker/library/redis:7
         ports: ['6379:6379']
         options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
