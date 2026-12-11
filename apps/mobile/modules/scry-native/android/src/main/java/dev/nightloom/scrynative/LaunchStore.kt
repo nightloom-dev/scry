@@ -19,7 +19,7 @@ object LaunchStore {
   fun set(context: Context, intent: Intent): Map<String, Any?>? {
     // Права на content-URI живут только в onCreate/onNewIntent — копируем сразу, синхронно.
     // ponytail: копия ≤10 МБ в главном потоке; вынести в поток, если шторка заметно залипает.
-    val p = LaunchParser.parse(toData(intent)) { copyToCache(context, it) } ?: return null
+    val p = LaunchParser.parse(toData(intent)) { copyToCache(context, it, intent.type) } ?: return null
     payload = p
     emit?.invoke(p)
     return p
@@ -46,10 +46,14 @@ object LaunchStore {
   }
 
   /** content:// → file://cacheDir/scry-share-<uuid>.jpg; не-картинка и >10 МБ отбрасываются. Файл удаляет OCR (AC-3). */
-  private fun copyToCache(context: Context, uri: String): String? {
+  private fun copyToCache(context: Context, uri: String, declaredType: String?): String? {
     val u = Uri.parse(uri)
     val cr = context.contentResolver
-    if (cr.getType(u)?.startsWith("image/") != true) return null
+    // getType бывает null у части провайдеров — тогда верим типу из интента.
+    if ((cr.getType(u) ?: declaredType)?.startsWith("image/") != true) {
+      android.util.Log.w("ScryLaunch", "share skipped: not an image")
+      return null
+    }
     val dir = context.cacheDir
     val now = System.currentTimeMillis()
     dir.listFiles { f -> f.name.startsWith("scry-share-") && now - f.lastModified() > STALE_MS }?.forEach { it.delete() }
@@ -70,6 +74,7 @@ object LaunchStore {
         "file://${out.absolutePath}"
       }
     } catch (e: Exception) { // SecurityException (нет доступа), IOException
+      android.util.Log.w("ScryLaunch", "share copy failed: ${e.javaClass.simpleName}") // без URI и содержимого (§11.3)
       out.delete()
       null
     }

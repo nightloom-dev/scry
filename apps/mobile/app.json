@@ -32,6 +32,7 @@
         }
       ],
       "expo-router",
+      "./modules/scry-native/app.plugin.js",
       [
         "expo-splash-screen",
         {
