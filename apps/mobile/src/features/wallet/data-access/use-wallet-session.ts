@@ -18,23 +18,23 @@ export function useWalletSession() {
   const [busy, setBusy] = useState(false)
   const net = cluster.id === 'solana:mainnet' ? 'mainnet' : 'devnet'
 
+  const leave = useCallback(async () => {
+    await disconnect().catch(() => {})
+    await clearSession(secureTokenStore)
+  }, [disconnect])
+
   const connect = useCallback(async () => {
     setBusy(true)
     try {
       await siwsLogin(api, net, async (input) => fromWalletUi(await signIn(input as Parameters<typeof signIn>[0])))
     } catch (e) {
       // Не оставляем «Connected» без JWT.
-      await disconnect().catch(() => {})
+      await leave()
       if (!isWalletCanceled(e)) toast.show({ label: t('wallet.connect_failed'), description: formatError(e), variant: 'danger' })
     } finally {
       setBusy(false)
     }
-  }, [net, signIn, disconnect, toast])
-
-  const leave = useCallback(async () => {
-    await disconnect().catch(() => {})
-    await clearSession(secureTokenStore)
-  }, [disconnect])
+  }, [net, signIn, leave, toast])
 
   // ponytail: эффект смены сети живёт в хуке; второй потребитель (шторка) продублирует authorize —
   // тогда вынести эффект в один провайдер.

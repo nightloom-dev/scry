@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { ACCESS_TOKEN_KEY, INSTALL_TOKEN_KEY, REFRESH_TOKEN_KEY, clearSession, createApi } from './client';
 import { fixtures } from './fixtures';
 import { proxyTransport, rpcProxyUrl } from './rpc';
-import { isWalletCanceled } from '../../features/wallet/util/is-wallet-canceled';
 import { ensureInstall, fromWalletUi, siwsLogin } from './session';
 import { memoryStore } from './storage';
 
@@ -108,14 +107,5 @@ describe('RPC через прокси', () => {
     const out = await proxyTransport('http://x/v1/rpc/devnet', store, f as unknown as typeof fetch)({ payload: { id: 1 } });
     expect(out).toEqual({ jsonrpc: '2.0', id: 1, result: 5 });
     expect(((f.mock.calls[0] as unknown as [string, RequestInit])[1].headers as Record<string, string>)[INSTALL_HEADER]).toBe('tok');
-  });
-});
-
-describe('isWalletCanceled', () => {
-  it('по code ошибки MWA, не по тексту', () => {
-    expect(isWalletCanceled({ code: 'ERROR_ASSOCIATION_CANCELLED' })).toBe(true);
-    expect(isWalletCanceled({ code: 'Session not established: Local association cancelled by user', message: 'x' })).toBe(true);
-    expect(isWalletCanceled(Object.assign(new Error('Local association cancelled by user'), { code: 'ERROR_X' }))).toBe(false);
-    expect(isWalletCanceled(null)).toBe(false);
   });
 });

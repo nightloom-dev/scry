@@ -35,7 +35,8 @@ export function AppProviders({ children }: { children: ReactNode }) {
 function AppWalletProviders({ children }: PropsWithChildren) {
   const { client, cluster } = useAppCluster()
   // Стабильная фабрика: RPC wallet-ui идёт через клиент кластера (прокси сервера).
-  const createClient = useCallback(() => client as unknown as BaseClient, [client])
+  // rpc kit сужен по URL кластера: отличие от BaseClient только requestAirdrop, wallet-ui вызывает лишь getLatestBlockhash.
+  const createClient = useCallback(() => client as BaseClient, [client])
 
   return (
     <MobileWalletProvider cluster={cluster} createClient={createClient} identity={walletIdentity}>
