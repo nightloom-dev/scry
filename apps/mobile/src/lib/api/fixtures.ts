@@ -23,6 +23,7 @@ import txConfirm from '@scry/shared/fixtures/txConfirm.json';
 import xrayRwa from '@scry/shared/fixtures/xrayRwa.json';
 import xrayTicker from '@scry/shared/fixtures/xrayTicker.json';
 import xrayTokenClean from '@scry/shared/fixtures/xrayToken.clean.json';
+import xrayTokenDanger from '@scry/shared/fixtures/xrayToken.danger.json';
 import xrayTokenDeepDanger from '@scry/shared/fixtures/xrayTokenDeep.danger.json';
 import xrayWallet from '@scry/shared/fixtures/xrayWallet.json';
 
@@ -33,3 +34,19 @@ export const fixtures: Partial<Record<RouteName, unknown>> = {
   xrayToken: xrayTokenClean,
   xrayTokenDeep: xrayTokenDeepDanger,
 };
+
+// Варианты по mint (демо в мок-режиме: чистый токен -> зелёный). Глубокий без своего варианта берёт быстрый с тем же mint.
+const variants: Partial<Record<RouteName, unknown[]>> = {
+  xrayToken: [xrayTokenClean, xrayTokenDanger],
+  xrayTokenDeep: [xrayTokenDeepDanger],
+};
+const mintOf = (f: unknown) => (f as { token?: { mint?: string } }).token?.mint;
+
+export function pickFixture(name: RouteName, params?: Record<string, string>): unknown {
+  const mint = params?.mint;
+  if (mint) {
+    const hit = [...(variants[name] ?? []), ...(name === 'xrayTokenDeep' ? variants.xrayToken ?? [] : [])].find((f) => mintOf(f) === mint);
+    if (hit) return hit;
+  }
+  return fixtures[name];
+}
