@@ -1,4 +1,4 @@
-import type { AlarmPush, EntityInput } from '@scry/shared';
+import type { AlarmPush, EntityInput, Level } from '@scry/shared';
 
 export type LaunchSource =
   | 'process_text'
@@ -15,7 +15,7 @@ export type ScreenText = { text: string; bounds: [l: number, t: number, r: numbe
 /** Сущность, выбранная в нативной сессии ассистента (вход резолва из @scry/shared). */
 export type EntityRef = EntityInput;
 /** Закреплённый токен пузыря (§4.3.4), поля как у PinMessage без дискриминатора. */
-export type Pin = { mint: string; level: string | null; incidentLevel: number };
+export type Pin = { mint: string; level: Level | null; incidentLevel: number };
 /** Тестовая тревога онбординга — подмножество FCM-payload'а тревоги. */
 export type AlarmPayload = Partial<Omit<AlarmPush, 'type'>>;
 
@@ -55,5 +55,3 @@ export interface ScryNativeApi {
   setSession(s: { apiBase: string; installToken: string; jwt?: string; locale: string }): Promise<void>;
 }
 
-export const isPermissionKind = (v: unknown): v is PermissionKind =>
-  typeof v === 'string' && (PERMISSION_KINDS as readonly string[]).includes(v);

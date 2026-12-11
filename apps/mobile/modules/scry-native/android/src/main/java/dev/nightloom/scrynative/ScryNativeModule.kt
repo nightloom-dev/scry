@@ -8,6 +8,7 @@ class ScryNativeModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("ScryNative")
 
+    // Тело события Expo — всегда объект: onLaunch = LaunchPayload, onPushToken = { token: String }.
     Events("onLaunch", "onPushToken")
 
     AsyncFunction("getLaunchPayload") { null as Map<String, Any?>? }

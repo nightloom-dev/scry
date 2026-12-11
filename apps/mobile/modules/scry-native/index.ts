@@ -1,15 +1,15 @@
 import native from './src/native';
-import type { PermissionKind, PermissionStatus, ScryNativeApi } from './src/types';
+import type { ScryNativeApi } from './src/types';
 
 export * from './src/types';
 
 export const ScryNative: ScryNativeApi = {
   getLaunchPayload: () => native.getLaunchPayload(),
-  addLaunchListener: (cb) => native.addListener('onLaunch', cb as (e: never) => void),
+  addLaunchListener: (cb) => native.addListener('onLaunch', cb),
   finishOverlay: () => native.finishOverlay(),
   recognizeText: (uri) => native.recognizeText(uri),
   permissions: {
-    status: () => native.permissionsStatus() as Promise<Record<PermissionKind, PermissionStatus>>,
+    status: () => native.permissionsStatus(),
     request: (kind) => native.permissionsRequest(kind),
   },
   bubble: {
@@ -20,7 +20,7 @@ export const ScryNative: ScryNativeApi = {
   alarm: { test: (payload) => native.alarmTest(payload) },
   push: {
     getToken: () => native.pushGetToken(),
-    addTokenListener: (cb) => native.addListener('onPushToken', cb as (e: never) => void),
+    addTokenListener: (cb) => native.addListener('onPushToken', (e) => cb(e.token)),
   },
   setSession: (s) => native.setSession(s),
 };
