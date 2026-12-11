@@ -1,5 +1,15 @@
-import { ShellUiStub } from '@/features/shell/ui/shell-ui-stub'
+import { Stack, useLocalSearchParams } from 'expo-router'
+
+import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
+import { XrayWalletCard } from '@/features/xray/ui/wallet-card'
+import { t } from '@/lib/i18n'
 
 export default function Screen() {
-  return <ShellUiStub id="xray_wallet" />
+  const { address } = useLocalSearchParams<{ address: string }>()
+  return (
+    <ShellUiPage contentClassName="pt-4">
+      <Stack.Screen options={{ title: t('screen.xray_wallet.title') }} />
+      <XrayWalletCard address={address} />
+    </ShellUiPage>
+  )
 }

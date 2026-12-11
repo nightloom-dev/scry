@@ -1,36 +1,15 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
-import type { Fact, XrayTokenResponse } from '@scry/shared'
+import type { XrayTokenResponse } from '@scry/shared'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { Button } from 'heroui-native/button'
-import { useState } from 'react'
-import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native'
+import { ActivityIndicator, Image, Text, View } from 'react-native'
 
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
 import { formatPrice, formatUsd } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { LEVEL_VIEW } from '@/lib/level-view'
 import { useXrayToken } from '../data-access/use-xray-token'
-import { groupFacts } from '../util/xray-card'
-
-function FactRow({ fact }: { fact: Fact }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <View className="gap-1">
-      <View className="flex-row items-center justify-between gap-2">
-        <Text className="flex-1 text-foreground">{t(fact.title)}</Text>
-        <Pressable accessibilityLabel={t('xray.source.label')} accessibilityRole="button" hitSlop={8} onPress={() => setOpen(!open)}>
-          <Ionicons color="#737373" name="information-circle-outline" size={20} />
-        </Pressable>
-      </View>
-      {fact.detail ? <Text className="text-muted">{t(fact.detail)}</Text> : null}
-      {open ? fact.sources.map((s) => (
-        <Text className="text-xs text-muted" key={s.endpoint + s.fetchedAt}>
-          {t('xray.source.line', { endpoint: s.endpoint, at: s.fetchedAt })}
-        </Text>
-      )) : null}
-    </View>
-  )
-}
+import { FactGroups } from './fact-groups'
 
 function Personal({ p }: { p: NonNullable<XrayTokenResponse['personal']> }) {
   return (
@@ -78,12 +57,7 @@ export function XrayTokenCard({ mint }: { mint: string }) {
         </View>
       </View>
 
-      {groupFacts(verdict.facts).map((g) => (
-        <View className="gap-3" key={g.group}>
-          <Text className="text-base font-semibold text-foreground">{t(g.titleKey)}</Text>
-          {g.facts.map((f) => <FactRow fact={f} key={f.rule} />)}
-        </View>
-      ))}
+      <FactGroups facts={verdict.facts} />
 
       {data.personal ? <Personal p={data.personal} /> : null}
 

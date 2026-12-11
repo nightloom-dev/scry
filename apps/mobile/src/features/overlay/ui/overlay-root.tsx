@@ -2,7 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, BackHandler, PanResponder, Pressable, ScrollView, Text, View } from 'react-native'
 
 import { ellipsify } from '@/features/wallet/util/ellipsify'
+import { XrayRwaCard } from '@/features/xray/ui/rwa-card'
+import { XrayTickerCard } from '@/features/xray/ui/ticker-card'
 import { XrayTokenCard } from '@/features/xray/ui/xray-card'
+import { XrayWalletCard } from '@/features/xray/ui/wallet-card'
 import { t } from '@/lib/i18n'
 import { ScryNative } from '../../../../modules/scry-native'
 import { useLaunchPayload, useOverlayResolve } from '../data-access/use-overlay-resolve'
@@ -16,16 +19,20 @@ const SWIPE_CLOSE_DY = 80
 function targetLabel(x: Target) {
   if (x.kind === 'token') return x.symbol ?? x.name ?? x.mint.slice(0, 8)
   if (x.kind === 'wallet') return ellipsify(x.address, 4)
+  if (x.kind === 'rwa') return x.query
   return `$${x.symbol}`
 }
 
-function Stub() {
-  return <Text className="text-muted">{t('overlay.soon')}</Text>
-}
+const tokenTarget = (mint: string): Target => ({ kind: 'token', mint, symbol: null, name: null })
 
-function FrameView({ frame: { target } }: { frame: Frame }) {
-  // ponytail: wallet/ticker/rwa — scry-0ow.9
-  return target.kind === 'token' ? <XrayTokenCard mint={target.mint} /> : <Stub />
+function FrameView({ frame: { target }, push }: { frame: Frame; push: (x: Target) => void }) {
+  switch (target.kind) {
+    case 'token': return <XrayTokenCard mint={target.mint} />
+    case 'wallet': return <XrayWalletCard address={target.address} />
+    case 'rwa': return <XrayRwaCard onOpenToken={(mint) => push(tokenTarget(mint))} query={target.query} />
+    case 'ticker':
+      return <XrayTickerCard onOpenRwa={(query) => push({ kind: 'rwa', query })} onOpenToken={(mint) => push(tokenTarget(mint))} symbol={target.symbol} />
+  }
 }
 
 function Choose({ targets, onPick }: { targets: Target[]; onPick: (x: Target) => void }) {
@@ -58,7 +65,11 @@ export function OverlayRoot() {
 
   const decision = resolved.data
   const top = stack[stack.length - 1] ?? (decision?.kind === 'open' ? ({ name: 'xray', target: decision.target } as Frame) : undefined)
-  const canPop = stack.length > 0
+  // При единственной цели корень лежит в стеке, как только поверх него что-то открыли; из корня «назад» = закрыть.
+  const canPop = stack.length > (decision?.kind === 'open' ? 1 : 0)
+
+  // Кадр поверх текущего (clone → original): без стека корневая цель открывалась бы заново.
+  const push = useCallback((target: Target) => setStack((s) => [...(s.length ? s : top ? [top] : []), { name: 'xray', target }]), [top])
 
   const back = useCallback(() => {
     if (canPop) setStack((s) => s.slice(0, -1))
@@ -84,7 +95,7 @@ export function OverlayRoot() {
 
   let body
   if (resolved.isError) body = <Text className="text-foreground">{t('overlay.error')}</Text>
-  else if (top) body = <FrameView frame={top} />
+  else if (top) body = <FrameView frame={top} push={push} />
   else if (decision?.kind === 'choose') body = <Choose onPick={(x) => setStack([{ name: 'xray', target: x }])} targets={decision.targets} />
   else if (decision?.kind === 'empty' || payload === null) {
     body = (

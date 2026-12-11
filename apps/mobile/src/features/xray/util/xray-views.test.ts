@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest';
+import { formatAge, originalOf, premiumWarn, sortClones, sortRwaTokens } from './xray-views';
+
+const c = (reserveUsd: number | null) => ({ reserveUsd }) as Parameters<typeof sortClones>[0][number];
+
+describe('xray-views', () => {
+  it('клоны по ликвидности, null в конце, вход не мутирует', () => {
+    const src = [c(null), c(10), c(500)];
+    expect(sortClones(src).map((x) => x.reserveUsd)).toEqual([500, 10, null]);
+    expect(src[0]!.reserveUsd).toBeNull();
+  });
+  it('оригинал: канонический, при неоднозначности или без него — null', () => {
+    const canonical = { address: 'A' } as Parameters<typeof originalOf>[0]['canonical'];
+    expect(originalOf({ canonical, ambiguous: false })).toBe('A');
+    expect(originalOf({ canonical, ambiguous: true })).toBeNull();
+    expect(originalOf({ canonical: null, ambiguous: false })).toBeNull();
+  });
+  it('премия: предупреждение только при закрытой бирже и |>2%|', () => {
+    expect(premiumWarn(2.5, true)).toBe(true);
+    expect(premiumWarn(-3, true)).toBe(true);
+    expect(premiumWarn(2, true)).toBe(false);
+    expect(premiumWarn(5, false)).toBe(false);
+    expect(premiumWarn(null, true)).toBe(false);
+  });
+  it('токены RWA по ликвидности', () => {
+    const tk = [{ topPoolReserveUsd: null }, { topPoolReserveUsd: 5 }] as Parameters<typeof sortRwaTokens>[0];
+    expect(sortRwaTokens(tk).map((x) => x.topPoolReserveUsd)).toEqual([5, null]);
+  });
+  it('возраст', () => {
+    expect(formatAge(3)).toBe('3h');
+    expect(formatAge(2000)).toBe('83d');
+    expect(formatAge(null)).toBe('-');
+  });
+});

@@ -7,11 +7,12 @@ type ResolveRequest = RouteBody<'resolve'>
 /** Поля LaunchPayload, нужные потоку (из util импортируем только типы native, без рантайм-кода). */
 export type PayloadLike = Pick<LaunchPayload, 'text' | 'entity' | 'screen'>
 
-/** Экран, на который ведёт кандидат; token → XRay токена, остальное — заглушки до scry-0ow.9. */
+/** Экран, на который ведёт кандидат; каждый вид — свой X-Ray; rwa приходит из экрана тикера (rwaId). */
 export type Target =
   | { kind: 'token'; mint: string; symbol: string | null; name: string | null }
   | { kind: 'wallet'; address: string }
   | { kind: 'ticker'; symbol: string }
+  | { kind: 'rwa'; query: string }
 
 export type Decision =
   | { kind: 'open'; target: Target }
@@ -37,7 +38,8 @@ export function buildResolveRequest(p: PayloadLike, extraText = ''): ResolveRequ
   return { entities, ...(hasTruncated && contextTickers.length ? { contextTickers } : {}) }
 }
 
-export const targetKey = (t: Target) => (t.kind === 'token' ? `t:${t.mint}` : t.kind === 'wallet' ? `w:${t.address}` : `k:${t.symbol}`)
+export const targetKey = (t: Target) =>
+  t.kind === 'token' ? `t:${t.mint}` : t.kind === 'wallet' ? `w:${t.address}` : t.kind === 'rwa' ? `r:${t.query}` : `k:${t.symbol}`
 
 /** Ответ resolve → список целей без дублей. pool → base token, tx → вовлечённые минты (candidates = минты). */
 export function targetsOf(req: ResolveRequest, res: ResolveResponse): Target[] {
