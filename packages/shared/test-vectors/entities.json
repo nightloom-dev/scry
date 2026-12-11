@@ -477,6 +477,41 @@
     ]
   },
   {
+    "name": "ticker-from-link: slug longer than 15 is not a hint",
+    "text": "https://www.coingecko.com/en/coins/pudgypenguinsnftx pudgypenguinsnftx",
+    "expect": [
+      {
+        "kind": "link",
+        "url": "https://www.coingecko.com/en/coins/pudgypenguinsnftx"
+      }
+    ]
+  },
+  {
+    "name": "ticker-from-link: slug starting with a digit is not a hint",
+    "text": "https://www.coingecko.com/en/coins/1inch 1inch",
+    "expect": [
+      {
+        "kind": "link",
+        "url": "https://www.coingecko.com/en/coins/1inch"
+      }
+    ]
+  },
+  {
+    "name": "link: scheme with left word char ignored",
+    "text": "mysolana:abc",
+    "expect": []
+  },
+  {
+    "name": "link: uppercase scheme ignored",
+    "text": "Solana:Best",
+    "expect": []
+  },
+  {
+    "name": "link: host with extra domain suffix ignored",
+    "text": "https://dexscreener.com.evil.io/solana/x",
+    "expect": []
+  },
+  {
     "name": "link: bare domain without path is not a link",
     "text": "pump.fun is a launchpad",
     "expect": []

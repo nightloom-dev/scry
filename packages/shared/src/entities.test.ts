@@ -37,10 +37,22 @@ describe('ocrVariants', () => {
   });
 
   it('≤64 вариантов и ≤3 замены', () => {
-    const noisy = usdc.slice(0, 20) + 'OOOOOOOOOO' + usdc.slice(30);
+    const noisy = usdc.replaceAll('1', 'I');
     const v = ocrVariants(noisy);
+    expect(v.length).toBeGreaterThan(0);
     expect(v.length).toBeLessThanOrEqual(64);
     for (const x of v) expect([...x].filter((c, i) => c !== noisy[i]).length).toBeLessThanOrEqual(3);
+    expect(v).toContain(usdc);
+  });
+
+  it('≥4 путаемых символов → []', () => {
+    expect(ocrVariants(usdc.replace('EPjF', 'OPjF').replace('Dt', 'Dl').replaceAll('1', 'I'))).toEqual([]);
+  });
+
+  it('много путаемых символов отрабатывает быстро', () => {
+    const t = performance.now();
+    expect(ocrVariants('1' + 'I'.repeat(43))).toEqual([]);
+    expect(performance.now() - t).toBeLessThan(50);
   });
 });
 

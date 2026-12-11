@@ -44,39 +44,24 @@ const MAX_SUBST = 3;
 
 /**
  * Варианты строки 32–44 символов, не прошедшей base58→32 байта (§4.4): замены по таблице
- * путаниц, ≤3 замены, ≤64 валидных варианта. Порядок: меньше замен раньше, затем по позиции
- * и порядку символов в таблице. Валидная строка или не-кандидат → [].
+ * путаниц, ≤3 замены, ≤64 валидных варианта. Символы `0 O I l` вне base58, поэтому валиден
+ * лишь вариант, где заменены ВСЕ путаемые позиции (их ≤3, иначе []). Порядок: первая позиция —
+ * внешний цикл, символы в порядке таблицы. Валидная строка или не-кандидат → [].
  */
 export function ocrVariants(s: string): string[] {
   if (s.length < 32 || s.length > 44 || isBase58Pubkey(s)) return [];
   const pos = [...s].flatMap((c, i) => (CONFUSABLE[c] ? [i] : []));
-  const out: string[] = [];
-  let level: { from: number; cur: string[] }[] = [{ from: 0, cur: [...s] }];
-  for (let n = 0; n < MAX_SUBST && out.length < MAX_VARIANTS; n++) {
-    const next: typeof level = [];
-    for (const { from, cur } of level)
-      for (let k = from; k < pos.length; k++) {
-        const i = pos[k] as number;
-        for (const r of CONFUSABLE[s[i] as string] as string) {
-          const c = cur.slice();
-          c[i] = r;
-          next.push({ from: k + 1, cur: c });
-        }
-      }
-    for (const { cur } of next) {
-      const v = cur.join('');
-      if (out.length < MAX_VARIANTS && isBase58Pubkey(v)) out.push(v);
-    }
-    level = next;
-  }
-  return out;
+  if (!pos.length || pos.length > MAX_SUBST) return [];
+  let cur = [s];
+  for (const i of pos) cur = cur.flatMap((v) => [...(CONFUSABLE[s[i] as string] as string)].map((r) => v.slice(0, i) + r + v.slice(i + 1)));
+  return cur.filter(isBase58Pubkey).slice(0, MAX_VARIANTS);
 }
 
 const HOSTS =
   'geckoterminal\\.com|coingecko\\.com|dexscreener\\.com|birdeye\\.so|solscan\\.io|explorer\\.solana\\.com|pump\\.fun|meteora\\.ag|raydium\\.io|jup\\.ag|dial\\.to';
 // 1 — solana:/solana-action:; 2 — схема; 3 — хост; 4 — путь/запрос.
 const LINK_RE = new RegExp(
-  `(solana(?:-action)?:[^\\s]+)|(?<![\\w@.-])(https?://)?((?:[a-z0-9-]+\\.)*(?:${HOSTS}))(?![\\w-])([/?#][^\\s]*)?`,
+  `((?<![\\w.-])solana(?:-action)?:[^\\s]+)|(?<![\\w@.-])(https?://)?((?:[a-z0-9-]+\\.)*(?:${HOSTS}))(?![\\w-]|\\.\\w)([/?#][^\\s]*)?`,
   'gi',
 );
 const TRAIL = /[.,;:!?)\]}'"»…]+$/;
@@ -97,7 +82,7 @@ const blank = (s: string, a: number, b: number) => s.slice(0, a) + ' '.repeat(b 
 /** Тикер из ссылки (A-25): coingecko /coins/<slug>, query symbol=/ticker=. */
 function linkTickerHints(url: string): string[] {
   const hints: string[] = [];
-  const slug = /\/coins\/([A-Za-z0-9]+)(?=[/?#]|$)/.exec(url)?.[1];
+  const slug = /\/coins\/([A-Za-z][A-Za-z0-9]{1,14})(?=[/?#]|$)/.exec(url)?.[1];
   if (slug && /coingecko\.com/i.test(url)) hints.push(slug);
   for (const m of url.matchAll(/[?&](?:symbol|ticker)=([A-Za-z][A-Za-z0-9]{1,14})(?![A-Za-z0-9])/gi))
     hints.push(m[1] as string);
@@ -110,6 +95,7 @@ export function extractEntities(text: string): ExtractedEntity[] {
   const hints = new Set<string>();
 
   for (const m of text.matchAll(LINK_RE)) {
+    if (m[1] && !m[1].startsWith('solana')) continue; // схемы — только строчные
     const raw = m[0].replace(TRAIL, '');
     // Без схемы ссылка считается только с путём: голое «pump.fun» в тексте — не ссылка.
     if (!m[1] && !m[2] && raw.length <= (m[3] as string).length) continue;
@@ -124,7 +110,7 @@ export function extractEntities(text: string): ExtractedEntity[] {
     const end = start + m[0].length;
     if (isBase58Pubkey(m[0])) out.push({ kind: 'address', value: m[0], start, end });
     else if (/\d/.test(m[0])) {
-      // OCR-кандидат: ≥1 цифра отсекает длинные слова (ASSUMPTIONS A-25a).
+      // OCR-кандидат: ≥1 цифра отсекает длинные слова (ASSUMPTIONS A-28).
       const v = ocrVariants(m[0]);
       if (v.length) out.push({ kind: 'address', value: m[0], ocrVariants: v, start, end });
     } else continue;
