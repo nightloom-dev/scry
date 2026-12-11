@@ -2,7 +2,6 @@ package dev.nightloom.scrynative
 
 import android.content.Intent
 import android.os.Bundle
-import android.util.Log
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.defaults.DefaultReactActivityDelegate
@@ -15,7 +14,6 @@ class OverlayActivity : ReactActivity() {
     DefaultReactActivityDelegate(this, mainComponentName, true)
 
   override fun onCreate(savedInstanceState: Bundle?) {
-    Log.i("SCRY_S8", "native onCreate t=${System.currentTimeMillis()}")
     LaunchStore.set(intent)
     super.onCreate(null)
     setResult(RESULT_CANCELED) // текст в исходном поле не меняем (§4.3.2)
@@ -26,5 +24,11 @@ class OverlayActivity : ReactActivity() {
     super.onNewIntent(intent)
     setIntent(intent)
     LaunchStore.set(intent)
+  }
+
+  // Payload живёт, пока жива шторка (общий процесс: следующий вход не должен увидеть старый текст).
+  override fun onDestroy() {
+    if (isFinishing) LaunchStore.payload = null
+    super.onDestroy()
   }
 }

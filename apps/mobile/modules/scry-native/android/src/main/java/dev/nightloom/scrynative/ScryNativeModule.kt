@@ -16,7 +16,7 @@ class ScryNativeModule : Module() {
 
     AsyncFunction("getLaunchPayload") { LaunchStore.payload }
     // Закрывает шторку; фокус возвращается в исходное приложение (отдельная task, §4.1).
-    Function("finishOverlay") { appContext.currentActivity?.finish() }
+    Function("finishOverlay") { (appContext.currentActivity as? OverlayActivity)?.finish() }
     AsyncFunction("recognizeText") { _: String -> emptyList<Map<String, Any?>>() }
     AsyncFunction("permissionsStatus") {
       mapOf(
