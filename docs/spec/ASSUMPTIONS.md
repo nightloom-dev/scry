@@ -5,3 +5,47 @@
 
 | ID | Дыра в ТЗ | Допущение | Веха | Статус |
 | --- | --- | --- | --- | --- |
+| A-1 | ТЗ (§12.1) требует эмулятор API 35 + Fake Wallet, у агентов их нет | На машине naezo лид ставит Android SDK + эмулятор API 35 в `~/Android/Sdk` (JDK 21 системный). APK собирает CI (артефакт). Проверки только на Seeker (SGT, Seeker Connect, DND, OCR ≤ 800 мс) — люди | M0 | open |
+| A-2 | ТЗ — «полная реализация без привязки к дедлайну», срок 3.5 дня | Режем до сценария демо PRODUCT §6; отметки ✅/⚠️/❌ в `BRIEF.md` — источник scope | M0 | open |
+| A-3 | Сеть исполнения для демо (§3.4) | Сделки, Guard, тревога — devnet; рыночные данные — mainnet CoinGecko. Покупка на mainnet через Jupiter — M2 | M1 | open |
+| A-4 | §16.1 Combat: авто-выход на уровне 2? | Нет: авто-выход только на L3 во всех режимах; Combat отличается только громкостью L1/L2 | M1 | open |
+| A-5 | §16.2 комиссия keeper | `exec_fee_bps = 0` | M1 | open |
+| A-6 | §16.3 «Защищать будущие докупки» | Выключено и в UI не показывается: `approve` = `outAmount` котировки / текущий баланс | M1 | open |
+| A-7 | §16.4 внешняя цена акции для RWA | Не нужна: премия только к агрегированной цене CoinGecko и между эмитентами | M1 | open |
+| A-8 | §16.5 издатель dApp Store; ревью 3–4 рабочих дня | Решает человек. К дедлайну — только «готовность» (APK, ассеты, раскрытия в README), публикация после | M3 | open |
+| A-9 | §16.6 Rug-Bounty; SKR-стейкинг (`[ПРОВЕРИТЬ]` IDL) | Вне дедлайна | — | open |
+| A-10 | §16.7 распределение потоков | Решение человека (PHASE0): naezo — A+B + `packages/shared` + корень; artem — C+D | M0 | confirmed |
+| A-11 | §13.3: zod-схемы фиксируются «в начале Ф2» | Фиксируем в M0 (до реализации обеих половин); дальше только через ADR | M0 | open |
+| A-12 | IDL программы как контракт между потоками (§13.3) | Мобильное приложение программу напрямую не вызывает: транзакции собирает сервер (§4.7). IDL — внутренний контракт artem (server ↔ guard); в `packages/shared` только Program ID и коды статусов Guard | M0 | open |
+| A-13 | Unit-тесты RN UI в ТЗ не описаны; шаблонный e2e — Playwright | Vitest только для логики (`packages/shared`, `apps/mobile/src/lib`, сервер). UI проверяют Maestro-флоу `e2e/maestro/*.yaml` на эмуляторе + вручную. Playwright удаляется | M0 | open |
+| A-14 | §1.2/§11.5: EN + RU | Все строки через i18n-ключи с первого экрана; EN заполняется сразу, RU — в M3 | M3 | open |
+| A-15 | Sentry (§3.3) без DSN | Подключаем в M3, если человек даст DSN; иначе вне дедлайна | M3 | open |
+| A-16 | Определение Seeker `[ПРОВЕРИТЬ]` | M1: везде MWA через `@wallet-ui/react-native-kit` (работает и на Seeker). Кнопка Seeker Connect — M2 после проверки рецепта на устройстве | M2 | open |
+| A-17 | Мобильная половина зависит от сервера artem | До готовности сервера мобильное работает против мок-клиента на фикстурах из `packages/shared` (`EXPO_PUBLIC_API_MOCK=1`); фикстуры валидируются теми же zod-схемами | M0 | open |
+| A-18 | FCM требует Firebase-проект (`google-services.json`) от людей | Без него: Red Phone проверяется локальной тревогой (`alarm.test`); экран учебной тревоги опрашивает `GET /v1/drill/{id}` и сам поднимает локальный звонок, пока процесс жив | M1 | open |
+| A-19 | Домен для App Link квитанций `/r/{hash}` и caddy (§5.11) | До домена — только `scry://receipt/{hash}`; публичная страница квитанции на IP/временном домене | M2 | open |
+| A-20 | README: «How Solana is used» (H:54) vs «How Solana Mobile is used» (T:168) | Раздел называется «How Solana Mobile is used» и покрывает обе формулировки | M3 | open |
+| A-21 | Виджет (`react-native-android-widget` `[ПРОВЕРИТЬ]` Expo 58), плитка QS (`requestAddTileService` `[ПРОВЕРИТЬ]`) | Вне дедлайна (Эшелон 2) | — | open |
+| A-22 | Жест ассистента (S2) — главный «вау», но рискованный | M1 демо идёт через выделение текста и share; ассистент с чипами — M2 | M2 | open |
+| A-23 | Ступень B, PumpSwap CPI (S5) | M1 — Ступень A на DAMM v2; PumpSwap и Ступень B — если S5 зелёный | M1 | open |
+| A-24 | Регистрация Program ID у Blowfish и аналогов `[ПРОВЕРИТЬ]` | Вне дедлайна; экран «Что вы разрешаете» объясняет `approve` текстом | — | open |
+| A-25 | Порог «тикер без `$`» (§4.4) | Только при совпадении с тикером из ссылки в том же тексте; иначе не извлекаем | M1 | open |
+
+## Нужен спайк
+
+Спайки §13.1 и `[ПРОВЕРИТЬ]` из §15. Спайк = задача bd типа `task` с меткой `spike`, результат —
+таблица фактов в `docs/spikes/S<n>.md` и обновление этого файла.
+
+| Спайк | Вопрос | Машина | Нужно | Веха |
+| --- | --- | --- | --- | --- |
+| S1 | MWA и Seeker Connect из translucent `OverlayActivity`, возврат в шторку | naezo | эмулятор + Fake Wallet; Seed Vault — Seeker (люди) | M0 |
+| S2 | Роль ассистента API 34/35/36: AssistStructure и скриншот поверх Telegram/X/Chrome | naezo | эмулятор; Seeker и Pixel — люди | M2 |
+| S3 | Red Phone: `canUseFullScreenIntent()` вне Play, звонок поверх блокировки при DND, TTS | naezo | эмулятор; Seeker — люди | M1 |
+| S4 | CoinGecko: DEX ID, `search/pools` по символу/префиксу, задержка `liquidity_events`, кредиты WS, лимит `tokens/multi`, ключ `solana` в RWA `platforms`, `include_pnl_details`, supply LP канонических PumpSwap | artem | ключ CoinGecko Analyst (люди) | M0 |
+| S5 | CPI свопа из `scry_guard` в PumpSwap `sell` и DAMM v2 `swap` с PDA; Token-2022 минты pump.fun; закрытие wSOL | artem | — | M0 |
+| S6 | Кошельки: батч из 2 транзакций, показ `approve` на PDA (Fake Wallet, Seed Vault, Phantom, Solflare) | naezo | эмулятор + Fake Wallet; остальные — люди | M1 |
+| S7 | Devnet: пул DAMM v2 с незаблокированной LP, вывод LP, своп через `scry_guard` (`pnpm drill:smoke`) | artem | devnet SOL | M1 |
+| S8 | Второй RN root `ScryOverlay` в Expo 58 / RN 0.88, общий рантайм, холодный старт < 300 мс | naezo | эмулятор | M0 |
+
+Прочие `[ПРОВЕРИТЬ]`: версии шаблона — проверяются генерацией в M0; минимальные чаевые Helius Sender —
+только mainnet (M2, artem); инцидент ICE (адреса, детали) — S4/`drill-capture find` (artem).
