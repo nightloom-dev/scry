@@ -6,9 +6,10 @@ import { useState } from 'react'
 import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native'
 
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
+import { formatPrice, formatUsd } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { useXrayToken } from '../data-access/use-xray-token'
-import { formatPrice, formatUsd, groupFacts, LEVEL_VIEW } from '../util/xray-card'
+import { groupFacts, LEVEL_VIEW } from '../util/xray-card'
 
 function FactRow({ fact }: { fact: Fact }) {
   const [open, setOpen] = useState(false)
