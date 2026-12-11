@@ -48,6 +48,7 @@ function Post({ post }: { post: SandboxPost }) {
 export function SandboxChat() {
   return (
     <ShellUiPage contentClassName="gap-3 pt-4">
+      <Text className="text-center text-xs text-muted">{t('screen.sandbox.desc')}</Text>
       {sandboxPosts.map((p) => (
         <Post key={p.id} post={p} />
       ))}

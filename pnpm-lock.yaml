@@ -267,7 +267,7 @@ importers:
         specifier: ~58.0.4
         version: 58.0.4(expo@58.0.26)
       expo-sharing:
-        specifier: ~58.0.24
+        specifier: ~58.0.23
         version: 58.0.24(expo@58.0.26)(react-native@0.88.0(@babel/core@7.29.17(supports-color@7.2.0))(@react-native/metro-config@0.89.0(@babel/core@7.29.17(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.3)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)(supports-color@7.2.0)(typescript@6.0.3)
       expo-splash-screen:
         specifier: ~58.0.11
