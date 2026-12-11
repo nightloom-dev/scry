@@ -49,6 +49,9 @@
 | A-42 | §4.12:375 баннер критичных прав «при активных Guard» — в mobile нет списка Guard | Баннер (notifications, затем fullScreenIntent) показывается на «Щитах» при denied без условия Guard; условие — с задачей Shields | M1 | open |
 | A-43 | §4.12 шаг 3 — пошаговый мастер прав; на шаге 1 пропуск «—» | Шаг 3 — список прав по порядку, Done = Skip; Skip на шаге 1 добавлен (критерий задачи); онбординг «пройден» при Done или уходе с шага 1 в sandbox/drill/X-Ray | M1 | open |
 | A-44 | §5.8: `GET /v1/xray/rwa/{query}` — query это тикер или id CoinGecko RWA? | Клиент шлёт тикер (`NVDA`), как в фикстуре; сервер сам маппит тикер в id RWA CoinGecko | M1 | open |
+| A-45 | §4.9 порог Arm по умолчанию от волатильности (§6.4), но floorPct обязателен в контракте | До accept ADR-0008 клиент шлёт 30% (DEFAULT_ARM: floorPct 30, Ступень B выкл., чувствительность normal) | M1 | open |
+| A-46 | §4.5: маршрута Trade в приложении нет | Buy есть только в шторке (стек X-Ray → Trade); в карточке X-Ray приложения кнопки Buy нет | M1 | open |
+| A-47 | §4.7: батч по max_transactions_per_request из get_capabilities — wallet-ui не даёт capabilities без отдельной сессии | Один батч [buy, arm]; при отказе кошелька до подписи (MWA code -5, TOO_MANY_PAYLOADS) — по одной транзакции; частичный успех подтверждается (txConfirm префикса), UI «куплено, Guard не взведён» | M1 | open |
 
 ## Нужен спайк
 
