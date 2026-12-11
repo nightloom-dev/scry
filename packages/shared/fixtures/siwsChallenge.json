@@ -1,7 +1,7 @@
 {
-  "domain": "scry.app",
+  "domain": "scry.nightloom.dev",
   "statement": "Sign in to SCRY",
-  "uri": "https://scry.app",
+  "uri": "https://scry.nightloom.dev",
   "version": "1",
   "chainId": "solana:devnet",
   "nonce": "n0nce12345",
