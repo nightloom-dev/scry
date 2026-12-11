@@ -38,6 +38,9 @@ export const PERMISSION_KINDS = [
 export type PermissionKind = (typeof PERMISSION_KINDS)[number];
 export type PermissionStatus = 'granted' | 'denied' | 'unavailable';
 
+/** Данные для нативных HTTP-вызовов (ack из Red Phone без JS, §4.10 п.7). */
+export type SessionInput = { apiBase: string; installToken: string; jwt?: string; locale: string };
+
 export type Subscription = { remove(): void };
 
 export interface ScryNativeApi {
@@ -52,6 +55,6 @@ export interface ScryNativeApi {
   bubble: { show(pins: Pin[]): Promise<void>; update(pins: Pin[]): Promise<void>; hide(): Promise<void> };
   alarm: { test(payload?: AlarmPayload): Promise<void> };
   push: { getToken(): Promise<string>; addTokenListener(cb: (t: string) => void): Subscription };
-  setSession(s: { apiBase: string; installToken: string; jwt?: string; locale: string }): Promise<void>;
+  setSession(s: SessionInput): Promise<void>;
 }
 

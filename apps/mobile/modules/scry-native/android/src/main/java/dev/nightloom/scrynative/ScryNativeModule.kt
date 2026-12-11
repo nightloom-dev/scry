@@ -18,17 +18,10 @@ class ScryNativeModule : Module() {
     // Закрывает шторку; фокус возвращается в исходное приложение (отдельная task, §4.1).
     Function("finishOverlay") { (appContext.currentActivity as? OverlayActivity)?.finish() }
     AsyncFunction("recognizeText") { _: String -> emptyList<Map<String, Any?>>() }
-    AsyncFunction("permissionsStatus") {
-      mapOf(
-        "notifications" to "unavailable",
-        "overlay" to "unavailable",
-        "fullScreenIntent" to "unavailable",
-        "dnd" to "unavailable",
-        "batteryOptimization" to "unavailable",
-        "assistant" to "unavailable",
-      )
+    AsyncFunction("permissionsStatus") { Permissions.statusAll(appContext.reactContext!!) }
+    AsyncFunction("permissionsRequest") { kind: String ->
+      Permissions.request(appContext.currentActivity ?: throw IllegalStateException("no activity"), kind)
     }
-    AsyncFunction("permissionsRequest") { _: String -> }
     AsyncFunction("bubbleShow") { _: List<Map<String, Any?>> -> }
     AsyncFunction("bubbleUpdate") { _: List<Map<String, Any?>> -> }
     AsyncFunction("bubbleHide") { }
@@ -36,6 +29,11 @@ class ScryNativeModule : Module() {
       AlarmController.ring(appContext.reactContext ?: error("no context"), AlarmPayload.fromMap(payload))
     }
     AsyncFunction("pushGetToken") { "" }
-    AsyncFunction("setSession") { _: Map<String, Any?> -> }
+    AsyncFunction("setSession") { s: Map<String, Any?> ->
+      SessionStore.save(
+        appContext.reactContext!!,
+        Session(s["apiBase"] as String, s["installToken"] as String, s["jwt"] as String?, s["locale"] as String),
+      )
+    }
   }
 }
