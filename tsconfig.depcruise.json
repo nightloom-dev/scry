@@ -1,0 +1,9 @@
+{
+  "//": "Только для dependency-cruiser: алиасы пакетов, чтобы резолвить импорты всего монорепо одним конфигом.",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "jsx": "react-jsx",
+    "paths": { "@/assets/*": ["apps/mobile/assets/*"], "@/*": ["apps/mobile/src/*"] }
+  }
+}
