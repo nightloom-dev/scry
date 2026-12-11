@@ -1,20 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, BackHandler, PanResponder, Pressable, ScrollView, Text, View } from 'react-native'
 
+import { ellipsify } from '@/features/wallet/util/ellipsify'
 import { XrayTokenCard } from '@/features/xray/ui/xray-card'
 import { t } from '@/lib/i18n'
 import { ScryNative } from '../../../../modules/scry-native'
 import { useLaunchPayload, useOverlayResolve } from '../data-access/use-overlay-resolve'
 import { targetKey, type Target } from '../util/overlay-flow'
 
-/** Стек шторки §4.5: Resolve → XRay → Trade (ArmGuard — позже). Resolve — корень, не кадр. */
-type Frame = { name: 'xray'; target: Target } | { name: 'trade'; mint: string }
+/** Стек шторки §4.5: Resolve → XRay (→ Trade, ArmGuard — scry-0ow.12). Resolve — корень, не кадр. */
+type Frame = { name: 'xray'; target: Target }
 
 const SWIPE_CLOSE_DY = 80
 
 function targetLabel(x: Target) {
   if (x.kind === 'token') return x.symbol ?? x.name ?? x.mint.slice(0, 8)
-  if (x.kind === 'wallet') return `${x.address.slice(0, 4)}...${x.address.slice(-4)}`
+  if (x.kind === 'wallet') return ellipsify(x.address, 4)
   return `$${x.symbol}`
 }
 
@@ -22,9 +23,7 @@ function Stub() {
   return <Text className="text-muted">{t('overlay.soon')}</Text>
 }
 
-function FrameView({ frame }: { frame: Frame }) {
-  if (frame.name === 'trade') return <Stub /> // ponytail: Trade — scry-0ow.12
-  const { target } = frame
+function FrameView({ frame: { target } }: { frame: Frame }) {
   // ponytail: wallet/ticker/rwa — scry-0ow.9
   return target.kind === 'token' ? <XrayTokenCard mint={target.mint} /> : <Stub />
 }
@@ -59,7 +58,7 @@ export function OverlayRoot() {
 
   const decision = resolved.data
   const top = stack[stack.length - 1] ?? (decision?.kind === 'open' ? ({ name: 'xray', target: decision.target } as Frame) : undefined)
-  const canPop = stack.length > 0 && !(stack.length === 1 && decision?.kind === 'open')
+  const canPop = stack.length > 0
 
   const back = useCallback(() => {
     if (canPop) setStack((s) => s.slice(0, -1))
@@ -67,6 +66,8 @@ export function OverlayRoot() {
   }, [canPop, close])
   const backRef = useRef(back)
   backRef.current = back
+  // ponytail: слушатель на всё время жизни компонента; шторка в фоне (общий рантайм) теоретически может перехватить back
+  // MainActivity. Риск не воспроизведён; при проявлении — регистрировать по AppState/фокусу.
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => (backRef.current(), true))
     return () => sub.remove()
@@ -88,7 +89,7 @@ export function OverlayRoot() {
     body = (
       <View className="gap-2">
         <Text className="text-lg font-semibold text-foreground">{t('overlay.empty.title')}</Text>
-        <Text className="text-muted">{t('overlay.empty.hint')}</Text>
+        <Text className="text-muted">{decision?.kind === 'empty' && decision.hint ? t(decision.hint) : t('overlay.empty.hint')}</Text>
       </View>
     )
   } else body = <ActivityIndicator accessibilityLabel={t('overlay.loading')} />

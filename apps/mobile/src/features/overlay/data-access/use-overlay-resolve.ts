@@ -21,7 +21,8 @@ async function resolve(p: LaunchPayload): Promise<Decision> {
   const ocr = p.imageUri ? (await ScryNative.recognizeText(p.imageUri)).map((b) => b.text).join('\n') : ''
   const req = buildResolveRequest(p, ocr)
   if (!req) return { kind: 'empty' }
-  return decide(targetsOf(req, await api('resolve', { body: req })))
+  const res = await api('resolve', { body: req })
+  return decide(targetsOf(req, res), res)
 }
 
 export function useOverlayResolve(payload: LaunchPayload | null | undefined) {
@@ -30,5 +31,6 @@ export function useOverlayResolve(payload: LaunchPayload | null | undefined) {
     queryFn: () => resolve(payload as LaunchPayload),
     enabled: !!payload,
     staleTime: Infinity,
+    retry: 1,
   })
 }
