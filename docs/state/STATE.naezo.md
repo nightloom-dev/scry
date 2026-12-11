@@ -2,28 +2,34 @@
 
 > Перезаписывается лидом после каждой принятой задачи. ≤60 строк. Это «где мы сейчас», не история.
 
-- Обновлено: 2026-12-11T20:14Z
-- Веха: M0 — фундамент (срок 12 Dec 08:00 UTC); M1 нарезана (scry-0ow.*), идёт параллельно
-- Последняя принятая задача: scry-2ez.2 (шаблон, PR #3); до неё scry-0ow.1 (PR #8), scry-2ez.17 (PR #7)
+- Обновлено: 2026-12-11T20:58Z
+- Веха: M0 — фундамент (срок 12 Dec 08:00 UTC); M1 идёт параллельно
+- Последние принятые: scry-2ez.4 (native скелет, PR #10), scry-2ez.7 (mobile lib, PR #11); ADR-0004 (PR #14)
 
 ## Следующий шаг
 
-1. Ревью и мерж scry-2ez.4, scry-2ez.7; дальше scry-2ez.5/.6 (спайки S8/S1), M1 по bd ready.
-2. Локальная сборка APK шаблона в worktree `.longhaul/tmp/build` (scratchpad gradle-only.log) → эмулятор.
-3. Спайки S8/S1 на эмуляторе: AVD `scry35` (API 35), Fake Wallet `~/Android/apks/fakewallet-v1-debug.apk`.
-4. Maestro 2.13 в ~/.maestro/maestro/bin (JAVA_HOME=java-21).
+1. PR #13 (scry-0ow.2 каркас, approved) и #15 (scry-2ez.5 спайк S8, approved) — ждут CI android → мерж.
+2. После #13: `rebase --onto origin/main origin/mobile/scry-0ow.2` для mobile/scry-0ow.8 (X-Ray карточка,
+   approved) → PR. После #15: то же для native/scry-2ez.6 (S1) от origin/native/scry-2ez.5.
+3. Дальше по bd ready: scry-0ow.10 (шторка), .11 (кошелёк+SIWS+authInstall), .9, .4, .7, .14, .17.
+4. M0: AC-0.x на эмуляторе, MILESTONES (инструкция демо), арх-аудит, сообщение to:human.
 
 ## Активные задачи (воркеры)
 
-- scry-2ez.4 — native скелет, ветка native/scry-2ez.4, worker.
-- scry-2ez.7 — mobile lib, ветка mobile/scry-2ez.7, worker.
+- scry-0ow.5 — Red Phone + спайк S3, ветка native/scry-0ow.5 (от main).
+- scry-2ez.6 — спайк S1 (MWA из шторки), ветка native/scry-2ez.6 (от native/scry-2ez.5).
+- scry-0ow.8 — approved, ждёт мержа базы (#13).
 
 ## Окружение
 
-- ANDROID_HOME=~/Android/Sdk (platform-tools, platforms 35/36, build-tools 36.0.0, emulator, образ API 35).
-- JAVA_HOME=/usr/lib/jvm/java-21-openjdk (системная java 27 не подходит Gradle).
-- Таймер: 12 Dec ~03:59 локально (01:59 UTC) — продолжить прогон после лимита (CronCreate, сессия).
+- ~/Android, ~/.gradle, ~/.android → симлинки в /data/devcache (на / было 0 байт; сейчас ~11 ГБ).
+- AVD `scry35` (API 35); Fake Wallet `~/Android/apks/fakewallet-v1-debug.apk`; Maestro `~/.maestro/maestro/bin`.
+- JAVA_HOME=/usr/lib/jvm/java-21-openjdk. Сборка шаблона: worktree `.longhaul/tmp/build`.
+- Время в журнал — только из `date -u` (дважды ошибался).
+- Таймер: 12 Dec ~03:59 локально — продолжить прогон после лимита (CronCreate, только эта сессия).
 
-## Блокеры
+## Блокеры и риски
 
-- Firebase (google-services.json), VPS + домен — люди (scry-wisp-oq3). Ключи CG/Helius/Jupiter есть в .env naezo.
+- Минуты GitHub Actions: org ~1326/2000 за декабрь → android только на PR mobile (scry-wisp-4mh to:human).
+- Firebase (google-services.json), VPS + домен — люди (scry-wisp-oq3). Ключи CG/Helius/Jupiter в .env naezo.
+- S8: cold TTID шторки 520–620 мс > цели 300 мс — риск для scry-0ow.10.
