@@ -11,8 +11,12 @@ class ScryNativeModule : Module() {
     // Тело события Expo — всегда объект: onLaunch = LaunchPayload, onPushToken = { token: String }.
     Events("onLaunch", "onPushToken")
 
-    AsyncFunction("getLaunchPayload") { null as Map<String, Any?>? }
-    Function("finishOverlay") { }
+    OnCreate { LaunchStore.emit = { sendEvent("onLaunch", it) } }
+    OnDestroy { LaunchStore.emit = null }
+
+    AsyncFunction("getLaunchPayload") { LaunchStore.payload }
+    // Закрывает шторку; фокус возвращается в исходное приложение (отдельная task, §4.1).
+    Function("finishOverlay") { (appContext.currentActivity as? OverlayActivity)?.finish() }
     AsyncFunction("recognizeText") { _: String -> emptyList<Map<String, Any?>>() }
     AsyncFunction("permissionsStatus") {
       mapOf(

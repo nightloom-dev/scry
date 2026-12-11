@@ -7,3 +7,9 @@ version = '0.0.0'
 android {
   namespace "dev.nightloom.scrynative"
 }
+
+dependencies {
+  // OverlayActivity: ReactActivity (без ReactActivityDelegateWrapper: :expo зависит от модуля — цикл)
+  compileOnly "com.facebook.react:react-android"
+  implementation "androidx.appcompat:appcompat:1.7.0" // тема Theme.AppCompat для OverlayActivity
+}
