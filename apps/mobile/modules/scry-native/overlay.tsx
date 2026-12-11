@@ -1,25 +1,13 @@
 import { getAddMemoInstruction } from '@solana-program/memo'
-import {
-  appendTransactionMessageInstruction,
-  assertIsTransactionMessageWithSingleSendingSigner,
-  createTransactionMessage,
-  getBase58Decoder,
-  pipe,
-  setTransactionMessageFeePayerSigner,
-  setTransactionMessageLifetimeUsingBlockhash,
-  signAndSendTransactionMessageWithSigners,
-} from '@solana/kit'
-import { MobileWalletProvider, useMobileWallet } from '@wallet-ui/react-native-kit'
+import { createSolanaDevnet, MobileWalletProvider, useMobileWallet } from '@wallet-ui/react-native-kit'
 import { useEffect, useState } from 'react'
 import { AppRegistry, Button, Text, View } from 'react-native'
-
-import { createSolanaClient } from '../../src/features/cluster/data-access/create-solana-client'
 
 import { ScryNative, type LaunchPayload } from './index'
 
 // S8/S1: заглушка шторки; настоящая — scry-0ow.10. TEMP S1 (убрать в scry-0ow.10/0ow.11): кнопки
 // Connect/Sign и MobileWalletProvider — только для спайка MWA из OverlayActivity.
-const cluster = { id: 'solana:devnet', url: 'https://api.devnet.solana.com' } as never
+const cluster = createSolanaDevnet()
 const identity = { name: 'SCRY', uri: 'https://scry.nightloom.dev' }
 
 function SpikeS1() {
@@ -34,20 +22,7 @@ function SpikeS1() {
     }
   }
   const connect = run('connect', async () => (await wallet.connect()).address)
-  const sign = run('sign', async () => {
-    const { rpc } = createSolanaClient(cluster)
-    const { context, value } = await rpc.getLatestBlockhash({ commitment: 'confirmed' }).send()
-    if (!wallet.account) throw new Error('no account')
-    const signer = wallet.getTransactionSigner(wallet.account.address, context.slot)
-    const msg = pipe(
-      createTransactionMessage({ version: 0 }),
-      (m) => setTransactionMessageFeePayerSigner(signer, m),
-      (m) => setTransactionMessageLifetimeUsingBlockhash(value, m),
-      (m) => appendTransactionMessageInstruction(getAddMemoInstruction({ memo: 'scry s1' }), m),
-    )
-    assertIsTransactionMessageWithSingleSendingSigner(msg)
-    return getBase58Decoder().decode(await signAndSendTransactionMessageWithSigners(msg))
-  })
+  const sign = run('sign', () => wallet.sendTransactions([getAddMemoInstruction({ memo: 'scry s1' })]))
   return (
     <>
       <Text style={{ color: '#000' }}>{wallet.account ? `acc ${wallet.account.address.slice(0, 6)}` : 'no account'}</Text>
