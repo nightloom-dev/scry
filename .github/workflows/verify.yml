@@ -34,6 +34,23 @@ jobs:
   verify:
     needs: changes
     runs-on: ubuntu-latest
+    # Интеграционные тесты @scry/server (scry-2ez.17): реальные Postgres и Redis.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: scry
+          POSTGRES_PASSWORD: scry
+          POSTGRES_DB: scry_test
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U scry" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      SCRY_TEST_DATABASE_URL: postgres://scry:scry@localhost:5432/scry_test
+      SCRY_TEST_REDIS_URL: redis://localhost:6379
     steps:
       - uses: actions/checkout@v4
         with:
