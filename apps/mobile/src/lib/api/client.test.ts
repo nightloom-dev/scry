@@ -48,7 +48,17 @@ describe('сетевой клиент', () => {
 
   it('ответ не по схеме → ошибка валидации', async () => {
     const api = createApi({ baseUrl: 'http://x', store: memoryStore(), fetch: (async () => json(200, { nope: 1 })) as typeof fetch });
-    await expect(api('xrayTicker', { params: { symbol: 'SOL' } })).rejects.toThrow();
+    await expect(api('xrayTicker', { params: { symbol: 'SOL' } })).rejects.toMatchObject({ code: 'invalid_response' });
+  });
+
+  it('query без undefined, у маршрута с телом всегда JSON-тело', async () => {
+    const fetchMock = vi.fn(async () => json(200, {}));
+    const api = createApi({ baseUrl: 'http://x', store: memoryStore(), fetch: fetchMock as unknown as typeof fetch });
+    await api('guards', { query: { cluster: 'mainnet', wallet: undefined } as never }).catch(() => {});
+    await api('incidentAck', { params: { id: 'i1' } }).catch(() => {});
+    const [[u1], [, init2]] = fetchMock.mock.calls as unknown as [[string], [string, RequestInit]];
+    expect(u1).toBe('http://x/v1/guards?cluster=mainnet');
+    expect(init2.body).toBe('{}');
   });
 
   it('{error} → ApiClientError с code и status', async () => {

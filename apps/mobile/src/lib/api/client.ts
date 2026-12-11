@@ -8,7 +8,7 @@ import type { TokenStore } from './storage';
 export const INSTALL_TOKEN_KEY = 'installToken';
 export const ACCESS_TOKEN_KEY = 'accessToken';
 
-/** Ошибка API: `{error:{code,message}}` от сервера; не-JSON тело — code `http_error`; нет фикстуры — `mock_missing` (status 0). */
+/** Ошибка API: `{error:{code,message}}` от сервера; не-JSON тело — code `http_error`; ответ не по схеме — `invalid_response`, нет фикстуры — `mock_missing` (оба status 0). */
 export class ApiClientError extends Error {
   constructor(readonly code: string, message: string, readonly status: number) {
     super(message);
@@ -29,14 +29,18 @@ export type ApiConfig = {
 export function createApi({ baseUrl, store, mock = false, fetch: f = fetch }: ApiConfig) {
   return async function request<N extends RouteName>(name: N, opts: Opts<N> = {}): Promise<RouteResponse<N>> {
     const route: RouteDef = routes[name];
-    const parse = (data: unknown) => route.response.parse(data) as RouteResponse<N>;
+    const parse = (data: unknown) => {
+      const r = route.response.safeParse(data);
+      if (!r.success) throw new ApiClientError('invalid_response', `bad response for ${name}: ${r.error.message}`, 0);
+      return r.data as RouteResponse<N>;
+    };
 
     let result: RouteResponse<N>;
     if (mock) {
       if (!(name in fixtures)) throw new ApiClientError('mock_missing', `no fixture for ${name}`, 0);
       result = parse(fixtures[name]);
     } else {
-      const qs = new URLSearchParams(Object.entries(opts.query ?? {}).map(([k, v]) => [k, String(v)])).toString();
+      const qs = new URLSearchParams(Object.entries(opts.query ?? {}).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])).toString();
       const headers: Record<string, string> = {};
       if (route.body) headers['content-type'] = 'application/json';
       if (route.auth !== 'none') {
@@ -50,7 +54,7 @@ export function createApi({ baseUrl, store, mock = false, fetch: f = fetch }: Ap
       const res = await f(baseUrl + buildPath(route.path, opts.params) + (qs ? `?${qs}` : ''), {
         method: route.method,
         headers,
-        body: route.body ? JSON.stringify(opts.body) : undefined,
+        body: route.body ? JSON.stringify(opts.body ?? {}) : undefined,
       });
       const json: unknown = await res.json().catch(() => undefined);
       if (!res.ok) {
