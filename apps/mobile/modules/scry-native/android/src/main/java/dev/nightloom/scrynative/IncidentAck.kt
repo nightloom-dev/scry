@@ -24,12 +24,23 @@ object IncidentAck {
     return Req("${s.apiBase.trimEnd('/')}/v1/incidents/$id/ack", h, """{"action":"$action"}""")
   }
 
-  /** Блокирующий вызов: только с фонового потока. true = 2xx. */
-  fun post(c: Context, incidentId: String, action: String): Boolean {
+  /** Локальные тревоги alarm.test (id `test-…`) на сервер не уходят. */
+  fun isLocal(incidentId: String) = incidentId.startsWith("test-")
+
+  /** Fire-and-forget с отдельного потока (вызов из UI-потока безопасен). */
+  fun postAsync(c: Context, incidentId: String, action: String) {
+    if (isLocal(incidentId)) return
+    val app = c.applicationContext
+    Thread { post(app, incidentId, action) }.start()
+  }
+
+  /** Блокирующий вызов: только с фонового потока. true = 2xx; любая ошибка = false (тревогу не роняем). */
+  fun post(c: Context, incidentId: String, action: String): Boolean = runCatching {
+    if (isLocal(incidentId)) return false
     val s = SessionStore.load(c) ?: return false
     val r = build(s, incidentId, action)
     val conn = URL(r.url).openConnection() as HttpURLConnection
-    return try {
+    try {
       conn.requestMethod = "POST"
       conn.connectTimeout = 5000
       conn.readTimeout = 5000
@@ -40,5 +51,5 @@ object IncidentAck {
     } finally {
       conn.disconnect()
     }
-  }
+  }.getOrDefault(false)
 }

@@ -13,11 +13,12 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 
-/** §4.2 PermissionStatus. */
-object Perm {
+/** §4.2 PermissionStatus / PermissionKind. */
+object Permissions {
   const val GRANTED = "granted"
   const val DENIED = "denied"
   const val UNAVAILABLE = "unavailable"
+  val KINDS = listOf("notifications", "overlay", "fullScreenIntent", "dnd", "batteryOptimization", "assistant")
 
   /** null = на этой версии Android проверка невозможна. Чистая функция для JUnit. */
   fun status(granted: Boolean?): String = when (granted) {
@@ -26,11 +27,7 @@ object Perm {
     false -> DENIED
   }
 
-  val KINDS = listOf("notifications", "overlay", "fullScreenIntent", "dnd", "batteryOptimization", "assistant")
-}
-
-object Permissions {
-  fun statusAll(c: Context): Map<String, String> = Perm.KINDS.associateWith { Perm.status(isGranted(c, it)) }
+  fun statusAll(c: Context): Map<String, String> = KINDS.associateWith { status(isGranted(c, it)) }
 
   fun isGranted(c: Context, kind: String): Boolean? = when (kind) {
     "notifications" -> NotificationManagerCompat.from(c).areNotificationsEnabled()
@@ -42,7 +39,7 @@ object Permissions {
     "batteryOptimization" -> c.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(c.packageName)
     "assistant" ->
       if (Build.VERSION.SDK_INT >= 29) c.getSystemService(RoleManager::class.java).let {
-        it.isRoleAvailable(RoleManager.ROLE_ASSISTANT) && it.isRoleHeld(RoleManager.ROLE_ASSISTANT)
+        if (!it.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) null else it.isRoleHeld(RoleManager.ROLE_ASSISTANT)
       } else null
     else -> null
   }
@@ -52,7 +49,12 @@ object Permissions {
     val pkg = Uri.parse("package:${a.packageName}")
     val i: Intent = when (kind) {
       "notifications" -> {
-        if (Build.VERSION.SDK_INT >= 33 && a.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+        val asked = a.getSharedPreferences("scry_perm", Context.MODE_PRIVATE)
+        if (Build.VERSION.SDK_INT >= 33 && a.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+          // после отказов диалог больше не покажется — ведём в настройки приложения
+          !(asked.getBoolean("notifAsked", false) && !a.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS))
+        ) {
+          asked.edit().putBoolean("notifAsked", true).apply()
           a.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
           return
         }
@@ -63,10 +65,8 @@ object Permissions {
         if (Build.VERSION.SDK_INT >= 34) Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg) else return
       "dnd" -> Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
       "batteryOptimization" -> Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg)
-      "assistant" ->
-        if (Build.VERSION.SDK_INT >= 29 && a.getSystemService(RoleManager::class.java).isRoleAvailable(RoleManager.ROLE_ASSISTANT))
-          a.getSystemService(RoleManager::class.java).createRequestRoleIntent(RoleManager.ROLE_ASSISTANT)
-        else Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)
+      // Роль ASSISTANT не requestable через RoleManager — выбор ассистента только в системных настройках.
+      "assistant" -> Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)
       else -> return
     }
     a.startActivity(i)

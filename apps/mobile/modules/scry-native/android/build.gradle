@@ -12,7 +12,6 @@ dependencies {
   // OverlayActivity: ReactActivity (без ReactActivityDelegateWrapper: :expo зависит от модуля — цикл)
   compileOnly "com.facebook.react:react-android"
   implementation "androidx.appcompat:appcompat:1.7.0" // тема Theme.AppCompat для OverlayActivity
-  implementation "androidx.core:core-ktx:1.15.0"
-  implementation "androidx.security:security-crypto:1.1.0-alpha06" // setSession (ADR-0004)
+  implementation "androidx.security:security-crypto:1.1.0" // setSession (ADR-0004)
   testImplementation "junit:junit:4.13.2"
 }

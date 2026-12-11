@@ -7,6 +7,16 @@ import android.content.Intent
 /** «Отбой» из уведомления звонка. */
 class AlarmActionReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
-    intent.getStringExtra("incidentId")?.let { AlarmController.resolve(context, it) }
+    val id = intent.getStringExtra("incidentId") ?: return
+    AlarmController.resolve(context, id)
+    val pending = goAsync()
+    val app = context.applicationContext
+    Thread {
+      try {
+        IncidentAck.post(app, id, "decline")
+      } finally {
+        pending.finish()
+      }
+    }.start()
   }
 }

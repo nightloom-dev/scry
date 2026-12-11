@@ -21,9 +21,19 @@ object SessionStore {
     return Session(base, install, p.getString("jwt", null), p.getString("locale", null) ?: "en")
   }
 
-  private fun prefs(c: Context) = EncryptedSharedPreferences.create(
-    c, "scry_session", MasterKey.Builder(c).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+  private const val FILE = "scry_session"
+
+  private fun create(c: Context) = EncryptedSharedPreferences.create(
+    c, FILE, MasterKey.Builder(c).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
     EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
     EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
   )
+
+  // Файл мог прийти из бэкапа на другое устройство (ключ Keystore не переносится): пересоздаём.
+  private fun prefs(c: Context) = try {
+    create(c)
+  } catch (e: Exception) {
+    c.deleteSharedPreferences(FILE)
+    create(c)
+  }
 }

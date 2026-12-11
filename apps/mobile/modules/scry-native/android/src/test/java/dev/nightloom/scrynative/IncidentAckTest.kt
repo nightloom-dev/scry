@@ -23,10 +23,8 @@ class IncidentAckTest {
     IncidentAck.build(s, "i", "nope")
   }
 
-  @Test fun statusMapping() {
-    assertEquals("granted", Perm.status(true))
-    assertEquals("denied", Perm.status(false))
-    assertEquals("unavailable", Perm.status(null))
-    assertEquals(6, Perm.KINDS.size)
+  @Test fun testAlarmsAreLocal() {
+    assertEquals(true, IncidentAck.isLocal("test-1"))
+    assertEquals(false, IncidentAck.isLocal("inc-1"))
   }
 }

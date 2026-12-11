@@ -59,11 +59,20 @@ class IncomingAlarmActivity : Activity() {
       addView(button(getString(R.string.scry_answer)) { answer() })
       addView(button(getString(R.string.scry_exit_pct, 100)) { exit(100) })
       addView(button(getString(R.string.scry_exit_pct, 50)) { exit(50) })
-      addView(button(getString(R.string.scry_dismiss)) { done(); finish() })
+      addView(button(getString(R.string.scry_dismiss)) { dismiss() })
     }
   }
 
+  private fun dismiss() {
+    ack("dismiss")
+    done()
+    finish()
+  }
+
+  private fun ack(action: String) = IncidentAck.postAsync(this, p.incidentId, action)
+
   private fun answer() {
+    ack("answer")
     done()
     ttsText.text = p.tts // без движка TTS текст — единственный канал (§4.10.4)
     if (tts != null) return
@@ -83,6 +92,7 @@ class IncomingAlarmActivity : Activity() {
 
   /** Требует разблокировки, затем deep link в MainActivity (§4.10.5). */
   private fun exit(pct: Int) {
+    ack(if (pct == 100) "exit_100" else "exit_50")
     done()
     val open = {
       startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(exitDeepLink(p.incidentId, pct))).setPackage(packageName))
@@ -103,10 +113,7 @@ class IncomingAlarmActivity : Activity() {
 
   /** «Назад» = Dismiss: звонок снят, рингтон остановлен. */
   @Deprecated("Deprecated in Java")
-  override fun onBackPressed() {
-    done()
-    finish()
-  }
+  override fun onBackPressed() = dismiss()
 
   override fun onDestroy() {
     tts?.shutdown()
