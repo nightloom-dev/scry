@@ -21,6 +21,7 @@ react-native-view-shot ADR-0003
 expo-secure-store ADR-0003
 expo-localization ADR-0003
 expo-sharing ADR-0003
+expo-asset ADR-0006
 fastify ADR-0003
 drizzle-orm ADR-0003
 drizzle-kit ADR-0003
