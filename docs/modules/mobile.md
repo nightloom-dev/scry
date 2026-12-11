@@ -3,7 +3,7 @@
 - Владелец: naezo (см. OWNERS)
 - Пути: `apps/mobile/` (кроме `modules/scry-native/`)
 - Контракты: `@scry/shared` (DTO API v1), JS API `scry-native` (§4.2)
-- Связанные ADR: ADR-0003
+- Связанные ADR: ADR-0003, ADR-0006 (`expo-asset`); proposed — ADR-0007 (ack по installToken), ADR-0008 (порог Arm)
 
 ## Назначение
 
@@ -15,11 +15,18 @@ SPEC: §4.5–4.9, §4.11–4.14 (285–387), §8.1–8.2 (858–897), §9 UI (9
 
 Маршруты (§4.5): `onboarding/[step]`, `(tabs)/shields|discover|history|settings`, `sandbox`, `drill`,
 `xray/token/[mint]`, `xray/wallet/[address]`, `xray/ticker/[symbol]`, `xray/rwa/[id]`, `incident/[id]`,
-`receipt/[hash]`. Deep links `scry://…` (§4.3.5). Корневые компоненты: `ScryApp`, `ScryOverlay`.
+`receipt/[hash]`. Deep links `scry://…` (§4.3.5). Корни RN: `MainActivity` — expo-router (`src/app/_layout.tsx`),
+`OverlayActivity` — `ScryOverlay` (`src/overlay-entry.tsx`, `AppRegistry`). Оба под `AppProviders`
+(`features/core/data-access/app-providers.tsx`): один QueryClient, кластер и кошелёк на рантайм, `overlay` — прозрачный фон.
 
-Внутренняя раскладка (шаблон, ASSUMPTIONS A-27): `src/app/` — экраны expo-router; `src/overlay/` — шторка; `src/features/<xray|trade|guard|
-radar|drill|history|onboarding|sandbox>/`; `src/lib/` — api-клиент (`@scry/shared`, мок по
-`EXPO_PUBLIC_API_MOCK=1`), wallet, i18n (`t()`), attribution (`CoinGeckoAttribution`, `ComputedBySCRY`).
+Внутренняя раскладка (шаблон, ASSUMPTIONS A-27): `src/app/` — экраны expo-router; `src/features/<f>/{data-access,ui,util}`:
+`overlay` (шторка: свой лист на View + PanResponder, `@gorhom/bottom-sheet` не используется), `xray`, `incident`,
+`history`, `sandbox`, `wallet` (MWA + SIWS, `wallet-identity` общий для обеих Activity), `cluster` (devnet/mainnet, MMKV),
+`settings`, `shell`, `core`; `trade`, `guard`, `drill`, `onboarding`, `radar` — по задачам M1–M2. `src/lib/`: `api/`
+(`client.ts` — клиент по таблице `routes` из `@scry/shared`, auth и refresh по 401; `secure-store.ts` — единственный
+экземпляр `api`; `session.ts` — `ensureInstall`, SIWS; `rpc.ts` — RPC-прокси сервера; мок по `EXPO_PUBLIC_API_MOCK=1`),
+`i18n` (`t()`), `attribution` (`CoinGeckoAttribution`, `ComputedBySCRY`), `format`, `level-view`.
+`scry-native` импортируется относительным путём `modules/scry-native`; из `util/` — только типы.
 
 ## Зависит от
 
@@ -30,4 +37,6 @@ radar|drill|history|onboarding|sandbox>/`; `src/lib/` — api-клиент (`@sc
 - Любая поверхность с рыночными данными рендерит `CoinGeckoAttribution`; вердикт/скор — `ComputedBySCRY` (§4.13).
 - Все строки — через `t()`; EN сразу, RU в M3. Цвет вердикта дублируется текстом и иконкой (§11.5).
 - Только `signAndSendTransactions`, никогда `signTransactions` (§1.2, §4.7).
-- Логика — vitest в `src/lib`; экраны проверяют Maestro-флоу лида (`e2e/maestro/`).
+- Логика — vitest в `src/lib` и `features/*/util`; экраны проверяют Maestro-флоу лида (`e2e/maestro/`).
+- Нативные вызовы без JS (ack Red Phone) работают по сессии из `ScryNative.setSession` — её обновляет JS
+  при смене installToken/JWT/локали (scry-0ow.23); FCM-токен уходит в `POST /v1/devices` (scry-0ow.24).

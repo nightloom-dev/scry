@@ -15,10 +15,15 @@
 
 - `src/api/` (защищён: только лид через ADR) — схемы запросов/ответов §5.2, `Verdict`, `Fact`,
   `ApiError`, WS-сообщения `live`, FCM payload (`alarm`, `widget`), `GuardStatus`, `Cluster`.
-- `src/entities.ts` — `extractEntities(text, ctx?)`: полный/обрезанный адрес, тикер, ссылки, время
-  поста; коррекция OCR (`ocrVariants`). Тест-векторы `test-vectors/entities.json` (их же гоняет Kotlin).
-- `src/constants.ts` — `APP_NAME`, Program ID `scry_guard`, ID PumpSwap/DAMM v2, URL атрибуции.
+  `routes.ts` — таблица маршрутов (method, path, auth, схемы) для клиента и сервера, `buildPath`, `RPC_PATH`;
+  `auth.ts` — `INSTALL_HEADER`, `AUTH_HEADER`. Ждут accept artem: ADR-0007 (`incidentAck.auth`), ADR-0008 (`floorPct`).
+- `src/entities.ts` — `extractEntities(text)`: полный/обрезанный адрес, тикер, ссылки, время поста;
+  `toEntityInputs` (→ вход `resolve`), `ocrVariants` (коррекция OCR), `isBase58Pubkey`. Тест-векторы
+  `test-vectors/entities.json` (Kotlin-реализация — M2).
+- `src/constants.ts` — `APP_NAME`, ID PumpSwap/DAMM v2, минты WSOL/USDC/SKR, SGT, URL атрибуции;
+  `SCRY_GUARD_PROGRAM_ID` = `null` до деплоя `guard` (artem).
 - `fixtures/` — эталонные ответы API (валидируются схемами в тестах).
+- Экспорты пакета: `.`, `./fixtures/*`, `./test-vectors/*`.
 
 ## Зависит от
 
