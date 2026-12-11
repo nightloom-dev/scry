@@ -33,3 +33,7 @@
 - Минуты GitHub Actions: org ~1326/2000 за декабрь → android только на PR mobile (scry-wisp-4mh to:human).
 - Firebase (google-services.json), VPS + домен — люди (scry-wisp-oq3). Ключи CG/Helius/Jupiter в .env naezo.
 - S8: cold TTID шторки 520–620 мс > цели 300 мс — риск для scry-0ow.10.
+
+## Снимок (auto, перед компактом)
+- 2026-12-11T21:23Z; ветка main; изменённых файлов: 0; коммит: 7344c41 scry-2ez.5: spike S8 — translucent OverlayActivity (PROCESS_TEXT/SEND) in shared ReactHost (#15)
+- in_progress: scry-0ow.17 mobile: инцидент incident/[id] (хронология, график, транзакция, «спасено») + History (проверки, инциденты); scry-0ow.11 mobile: кошелёк — MWA connect (wallet-ui) + SIWS на сервер, installToken/JWT/refresh в secure-store, выбор кластера; scry-0ow.8 mobile: карточка X-Ray токена — вердикт, факты по группам с источником «i», персональный контекст, действия; экран xray/token/[mint]; scry-0ow.7 native: permissions.status/request + setSession (EncryptedSharedPreferences) + нативный POST /v1/incidents/{id}/ack; scry-0ow.5 native: Red Phone — канал scry_red_phone, IncomingAlarmActivity поверх блокировки, CallStyle + full-screen intent, TTS, alarm.test; scry-2ez.6 Спайк S1: MWA connect + signAndSendTransactions из OverlayActivity, возврат в шторку

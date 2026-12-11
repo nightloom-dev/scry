@@ -39,6 +39,8 @@
 | A-32 | Грамматика обрезанного адреса §4.4 ловит прозу (`wait...what`) | Принимаем, только если в prefix+suffix есть цифра или заглавная буква | M1 | open |
 | A-33 | §4.2 использует типы `EntityRef`, `Pin`, `AlarmPayload` без определения | `EntityRef` = `EntityInput` (@scry/shared); `Pin` = `{mint, level: Level \| null, incidentLevel}` по `PinMessage`; `AlarmPayload` = поля `AlarmPush` без `type`. События модуля — объекты (`onPushToken` → `{token}`), JS-обёртка разворачивает | M0 | open |
 | A-34 | §4.13 Brand Kit-логотип в атрибуции к M0 | В M0 — текст «Powered by CoinGecko API» со ссылкой; логотип — scry-0ow.18 (M1) | M1 | open |
+| A-35 | §7.3–7.4: уровни инцидента L1–L3 без соответствия визуальному Level | L3 → DANGER, L1–L2 → CAUTION (цвет+текст+иконка §11.5); номер уровня выводится текстом «Alert level {n}» | M1 | open |
+| A-36 | §4.5 History: «проверки, квитанции, голосовая почта» без GET-эндпоинтов в §5.2 | History в M1 — только инциденты (GET /v1/incidents); проверки — заглушка; пропущенный звонок — статус «Missed call» в строке инцидента | M1 | open |
 
 ## Нужен спайк
 
