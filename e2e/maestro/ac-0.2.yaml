@@ -1,0 +1,19 @@
+# AC-0.2: APK из CI ставится на эмулятор (API 35), connect в Fake Wallet работает.
+# Перед прогоном: adb install <app-debug.apk из CI> и fakewallet-v1-debug.apk.
+# Запуск: maestro test e2e/maestro/ac-0.2.yaml
+appId: dev.nightloom.scry
+name: AC-0.2 connect in Fake Wallet
+---
+- launchApp:
+    clearState: true
+- tapOn: "Settings"
+- tapOn:
+    id: "wallet-connect"
+# Fake Wallet: connect идёт с SIWS — экран «SIGN IN WITH SOLANA», кнопка «Sign in»;
+# без SIWS — «AUTHORIZE DAPP», кнопка «Authorize». Регистр зависит от темы.
+- tapOn:
+    text: "(?i)(authorize|sign in)"
+- extendedWaitUntil:
+    visible:
+      id: "wallet-account"
+    timeout: 15000

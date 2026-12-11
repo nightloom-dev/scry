@@ -1,4 +1,4 @@
 // index.js
 import './polyfill'
-import './modules/scry-native/overlay'
+import './src/overlay-entry'
 import 'expo-router/entry'

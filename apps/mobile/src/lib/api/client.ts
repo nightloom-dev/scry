@@ -1,12 +1,13 @@
 import {
   ApiError as ApiErrorBody, AUTH_HEADER, INSTALL_HEADER, buildPath, routes,
-  type RouteBody, type RouteDef, type RouteName, type RouteQuery, type RouteResponse,
+  type RouteBody, type Session, type RouteDef, type RouteName, type RouteQuery, type RouteResponse,
 } from '@scry/shared';
 import { fixtures, pickFixture } from './fixtures';
 import type { TokenStore } from './storage';
 
 export const INSTALL_TOKEN_KEY = 'installToken';
 export const ACCESS_TOKEN_KEY = 'accessToken';
+export const REFRESH_TOKEN_KEY = 'refreshToken';
 
 /** Ошибка API: `{error:{code,message}}` от сервера; не-JSON тело — code `http_error`; ответ не по схеме — `invalid_response`, нет фикстуры — `mock_missing` (оба status 0). */
 export class ApiClientError extends Error {
@@ -27,7 +28,7 @@ export type ApiConfig = {
 };
 
 export function createApi({ baseUrl, store, mock = false, fetch: f = fetch }: ApiConfig) {
-  return async function request<N extends RouteName>(name: N, opts: Opts<N> = {}): Promise<RouteResponse<N>> {
+  async function request<N extends RouteName>(name: N, opts: Opts<N> = {}): Promise<RouteResponse<N>> {
     const route: RouteDef = routes[name];
     const parse = (data: unknown) => {
       const r = route.response.safeParse(data);
@@ -66,13 +67,50 @@ export function createApi({ baseUrl, store, mock = false, fetch: f = fetch }: Ap
       result = parse(json);
     }
     if (name === 'authInstall') await store.set(INSTALL_TOKEN_KEY, (result as { installToken: string }).installToken);
+    if (name === 'siwsVerify' || name === 'authRefresh') await saveSession(store, result as Session);
     return result;
+  }
+
+  // Один refresh на все одновременные 401 (§4.14).
+  let refreshing: Promise<void> | undefined;
+  const refresh = () =>
+    (refreshing ??= (async () => {
+      const refreshToken = await store.get(REFRESH_TOKEN_KEY);
+      if (!refreshToken) throw new ApiClientError('unauthorized', 'no refresh token', 401);
+      await request('authRefresh', { body: { refreshToken } });
+    })().finally(() => (refreshing = undefined)));
+
+  /** 401 на маршруте с JWT → один authRefresh и повтор; не вышло — сессия сброшена. */
+  return async function withRefresh<N extends RouteName>(name: N, opts: Opts<N> = {}): Promise<RouteResponse<N>> {
+    try {
+      return await request(name, opts);
+    } catch (e) {
+      const auth = routes[name].auth;
+      if (mock || !(e instanceof ApiClientError) || e.status !== 401 || (auth !== 'jwt' && auth !== 'jwt_sgt')) throw e;
+      try {
+        await refresh();
+      } catch (re) {
+        // Сессию сбрасываем только если сервер отверг refresh (4xx), не на сеть/5xx.
+        if (re instanceof ApiClientError && re.status >= 400 && re.status < 500) await clearSession(store);
+        throw e;
+      }
+      return request(name, opts);
+    }
   };
 }
 
+const saveSession = async (store: TokenStore, s: Session) => {
+  await store.set(ACCESS_TOKEN_KEY, s.accessToken);
+  await store.set(REFRESH_TOKEN_KEY, s.refreshToken);
+};
+
+export const clearSession = async (store: TokenStore) => {
+  await store.remove(ACCESS_TOKEN_KEY);
+  await store.remove(REFRESH_TOKEN_KEY);
+};
+
+/** Единственный источник адреса API и режима мока (api и RPC-прокси). */
+export const apiEnv = { baseUrl: process.env.EXPO_PUBLIC_API_URL, mock: process.env.EXPO_PUBLIC_API_MOCK === '1' };
+
 export const defaultApi = (store: TokenStore) =>
-  createApi({
-    baseUrl: process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:3000',
-    store,
-    mock: process.env.EXPO_PUBLIC_API_MOCK === '1',
-  });
+  createApi({ baseUrl: apiEnv.baseUrl ?? 'http://10.0.2.2:3000', store, mock: apiEnv.mock });

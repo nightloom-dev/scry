@@ -3,7 +3,7 @@ package dev.nightloom.scrynative
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
-// Скелет §4.2: методы возвращают пустые значения, события объявлены, но не шлются.
+// §4.2: реализованы getLaunchPayload, finishOverlay, alarmTest, permissions, setSession; остальное — заглушки.
 class ScryNativeModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("ScryNative")
@@ -15,25 +15,25 @@ class ScryNativeModule : Module() {
     OnDestroy { LaunchStore.emit = null }
 
     AsyncFunction("getLaunchPayload") { LaunchStore.payload }
-    // Закрывает шторку; фокус возвращается в исходное приложение (отдельная task, §4.1).
+    // Закрывает шторку; фокус возвращается в исходное приложение (возврат в вызывающее приложение).
     Function("finishOverlay") { (appContext.currentActivity as? OverlayActivity)?.finish() }
     AsyncFunction("recognizeText") { _: String -> emptyList<Map<String, Any?>>() }
-    AsyncFunction("permissionsStatus") {
-      mapOf(
-        "notifications" to "unavailable",
-        "overlay" to "unavailable",
-        "fullScreenIntent" to "unavailable",
-        "dnd" to "unavailable",
-        "batteryOptimization" to "unavailable",
-        "assistant" to "unavailable",
-      )
+    AsyncFunction("permissionsStatus") { Permissions.statusAll(appContext.reactContext ?: error("no context")) }
+    AsyncFunction("permissionsRequest") { kind: String ->
+      Permissions.request(appContext.currentActivity ?: throw IllegalStateException("no activity"), kind)
     }
-    AsyncFunction("permissionsRequest") { _: String -> }
     AsyncFunction("bubbleShow") { _: List<Map<String, Any?>> -> }
     AsyncFunction("bubbleUpdate") { _: List<Map<String, Any?>> -> }
     AsyncFunction("bubbleHide") { }
-    AsyncFunction("alarmTest") { _: Map<String, Any?>? -> }
+    AsyncFunction("alarmTest") { payload: Map<String, Any?>? ->
+      AlarmController.ring(appContext.reactContext ?: error("no context"), AlarmPayload.fromMap(payload))
+    }
     AsyncFunction("pushGetToken") { "" }
-    AsyncFunction("setSession") { _: Map<String, Any?> -> }
+    AsyncFunction("setSession") { s: Map<String, Any?> ->
+      SessionStore.save(
+        appContext.reactContext ?: error("no context"),
+        Session(s["apiBase"] as String, s["installToken"] as String, s["jwt"] as String?, s["locale"] as String),
+      )
+    }
   }
 }

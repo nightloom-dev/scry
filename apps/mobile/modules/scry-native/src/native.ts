@@ -1,6 +1,6 @@
 import { requireNativeModule } from 'expo';
 
-import type { LaunchPayload, PermissionKind, PermissionStatus } from './types';
+import type { LaunchPayload, SessionInput, PermissionKind, PermissionStatus } from './types';
 
 // Плоский нативный модуль; index.ts собирает из него вложенный API §4.2.
 export type RawScryNative = {
@@ -14,7 +14,7 @@ export type RawScryNative = {
   bubbleHide(): Promise<void>;
   alarmTest(payload?: unknown): Promise<void>;
   pushGetToken(): Promise<string>;
-  setSession(s: unknown): Promise<void>;
+  setSession(s: SessionInput): Promise<void>;
   addListener(event: 'onLaunch', cb: (e: LaunchPayload) => void): { remove(): void };
   addListener(event: 'onPushToken', cb: (e: { token: string }) => void): { remove(): void };
 };
