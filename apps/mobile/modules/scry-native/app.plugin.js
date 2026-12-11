@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports, no-undef -- CJS config plugin Expo */
 // §4.3.5: scry://xray/* открывает шторку (OverlayActivity), остальные хосты — MainActivity (expo-router).
 // Expo вешает на MainActivity голый <data scheme="scry"/>: он совпал бы с xray и дал бы системный выбор из двух Activity.
 const { withAndroidManifest } = require('expo/config-plugins')
