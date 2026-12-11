@@ -20,7 +20,9 @@
 - Как запустить демо (половина naezo; сервер AC-0.4 — artem):
   1. `pnpm install --frozen-lockfile && scripts/verify` → зелёный (AC-0.1, AC-0.3, AC-5).
   2. APK: Actions → verify → Run workflow (main) → артефакт `app-debug` → `adb install`; Fake Wallet
-     `adb install fakewallet-v1-debug.apk`; `maestro test e2e/maestro/ac-0.2.yaml` (AC-0.2, после scry-0ow.11).
+     `adb install fakewallet-v1-debug.apk`; `maestro test e2e/maestro/ac-0.2.yaml` (AC-0.2). Прогон
+     2026-12-11T23:19Z на emulator-5554 (AVD scry35, release-APK из main + scry-0ow.3, EXPO_PUBLIC_API_MOCK=1):
+     зелёный — Settings → connect → Fake Wallet «Sign in» (SIWS) → `wallet-account` виден.
   3. Шторка (S8): Chrome/Настройки → выделить текст с адресом → ⋮ → «Scan with SCRY» → шторка поверх
      приложения; Назад → обратно. S1: connect/sign из шторки — `docs/spikes/S1.md`.
   4. Показать: `docs/architecture/ARCHITECTURE.md`, ADR-0001…0005, `packages/shared` (контракт),

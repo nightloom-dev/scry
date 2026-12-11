@@ -9,9 +9,10 @@ name: AC-0.2 connect in Fake Wallet
 - tapOn: "Settings"
 - tapOn:
     id: "wallet-connect"
-# Fake Wallet: экран «AUTHORIZE DAPP», кнопка Authorize (регистр зависит от темы).
+# Fake Wallet: connect идёт с SIWS (scry-0ow.11) — экран «SIGN IN WITH SOLANA», кнопка «Sign in»;
+# без SIWS — «AUTHORIZE DAPP», кнопка «Authorize». Регистр зависит от темы.
 - tapOn:
-    text: "(?i)authorize"
+    text: "(?i)(authorize|sign in)"
 - extendedWaitUntil:
     visible:
       id: "wallet-account"
