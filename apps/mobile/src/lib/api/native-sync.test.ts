@@ -53,6 +53,9 @@ describe('синхронизация сессии в натив', () => {
     const store = syncNativeSession(inner, setSession, env);
     const api = createApi({ baseUrl: 'http://x', store, mock: true });
     await ensureInstall(api, store, '1');
+    await vi.waitFor(() => expect(setSession).toHaveBeenCalledTimes(1));
+    await ensureInstall(api, store, '1');
+    await new Promise((r) => setTimeout(r, 0));
     expect(setSession).toHaveBeenCalledTimes(1);
     expect(setSession).toHaveBeenCalledWith({ apiBase: 'http://api', installToken: 'old', jwt: 'jwt0', locale: 'en' });
   });

@@ -9,6 +9,7 @@ export function syncNativeSession(
   env: { baseUrl?: string; mock?: boolean } = apiEnv,
 ): TokenStore {
   if (env.mock) return store;
+  let synced = false;
   const sync = async () => {
     const installToken = await store.get(INSTALL_TOKEN_KEY);
     if (!installToken) return;
@@ -22,6 +23,10 @@ export function syncNativeSession(
     get: (k) => store.get(k),
     set: async (k, v) => { await store.set(k, v); await sync(); },
     remove: async (k) => { await store.remove(k); await sync(); },
-    sync,
+    sync: async () => { // стартовый push — один раз за процесс
+      if (synced) return;
+      synced = true;
+      await sync();
+    },
   };
 }
