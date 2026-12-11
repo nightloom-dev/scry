@@ -23,7 +23,7 @@ let installing: Promise<void> | undefined;
 /** Single-flight: MainActivity и шторка (два AppProviders в одном рантайме) делают один authInstall; promise сбрасывается по завершении. */
 export function ensureInstall(api: Api, store: TokenStore, appVersion: string): Promise<void> {
   installing ??= (async () => {
-    if (await store.get(INSTALL_TOKEN_KEY)) return;
+    if (await store.get(INSTALL_TOKEN_KEY)) return store.sync?.(); // токен уже есть: натив мог остаться пустым
     await api('authInstall', { body: { platform: 'android', appVersion } });
   })().finally(() => { installing = undefined; });
   return installing;
