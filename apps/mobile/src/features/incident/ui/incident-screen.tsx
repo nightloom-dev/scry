@@ -3,27 +3,26 @@ import type { Incident, IncidentDetail } from '@scry/shared'
 import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native'
 import Svg, { Polyline } from 'react-native-svg'
 
-import { LEVEL_VIEW } from '@/features/xray/util/xray-card'
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
 import { formatPrice, formatUsd } from '@/lib/format'
 import { t } from '@/lib/i18n'
+import { LEVEL_VIEW } from '@/lib/level-view'
 import { useIncident } from '../data-access/use-incident'
-import { chartChangePct, chartPoints, explorerTxUrl, incidentLevel, sortEvents } from '../util/incident'
+import { chartView, explorerTxUrl, incidentLevel, sortEvents } from '../util/incident'
 
 const W = 300, H = 120
 
 /** Простой SVG-график цены (ponytail: victory-native, если понадобятся оси и жесты). */
 function PriceChart({ chart, color }: { chart: IncidentDetail['chart']; color: string }) {
-  const pts = chartPoints(chart)
+  const { points: pts, first, last, changePct: change } = chartView(chart)
   if (!pts.length) return <Text className="text-muted">{t('incident.chart_empty')}</Text>
-  const change = chartChangePct(chart)
   return (
     <View className="gap-1">
       <Svg accessibilityLabel={t('incident.chart')} height={H} viewBox={`0 0 ${W} ${H}`} width="100%">
         <Polyline fill="none" points={pts.map((p) => `${p.x * W},${p.y * (H - 4) + 2}`).join(' ')} stroke={color} strokeWidth={2} />
       </Svg>
       <Text className="text-xs text-muted">
-        {formatPrice(chart[0]![1])} {'->'} {formatPrice(chart[chart.length - 1]![1])}
+        {formatPrice(first)} {'->'} {formatPrice(last)}
         {change !== null ? ` (${change > 0 ? '+' : ''}${change}%)` : ''}
       </Text>
     </View>

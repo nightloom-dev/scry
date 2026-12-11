@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 import { IncidentSummary } from '@/features/incident/ui/incident-screen'
 import { useIncidents } from '@/features/incident/data-access/use-incident'
 import { t } from '@/lib/i18n'
-import { sortIncidents } from '../util'
+import { sortIncidents } from '../util/history'
 
 /** History §4.5: секция инцидентов (проверки/квитанции — когда появится маршрут списка проверок). */
 export function HistoryScreen() {

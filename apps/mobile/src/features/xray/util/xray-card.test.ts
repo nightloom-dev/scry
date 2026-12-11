@@ -1,7 +1,8 @@
 import { FactGroup, type Fact, type Verdict } from '@scry/shared';
 import { describe, expect, it } from 'vitest';
 import { en } from '../../../lib/i18n/en';
-import { GROUP_ORDER, groupFacts, LEVEL_VIEW, pickVerdict } from './xray-card';
+import { GROUP_ORDER, groupFacts, pickVerdict } from './xray-card';
+import { LEVEL_VIEW } from '../../../lib/level-view';
 
 const src = [{ endpoint: '/x', fetchedAt: '2026-12-11T00:00:00Z' }];
 const fact = (rule: string, group: Fact['group'], severity: Fact['severity']): Fact => ({
