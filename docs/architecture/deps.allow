@@ -9,6 +9,8 @@ dependency-cruiser ADR-0002
 vitest ADR-0002
 @playwright/test ADR-0002
 # ADR-0003: стек §3.3 (pnpm-монорепо). Прямые зависимости шаблона expo-kit-wallet вносятся в M0.
+# workspace-пакет контракта (workspace:*), зависят apps/* и tools/*
+@scry/shared ADR-0003
 zod ADR-0003
 @gorhom/bottom-sheet ADR-0003
 react-native-reanimated ADR-0003
