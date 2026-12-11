@@ -7,11 +7,11 @@ import { useWalletSession } from '@/features/wallet/data-access/use-wallet-sessi
 import { isWalletCanceled } from '@/features/wallet/util/is-wallet-canceled'
 import { formatError } from '@/features/wallet/util/format-error'
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
-import { formatUsd } from '@/lib/format'
+import { formatNum, formatUsd } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { LEVEL_VIEW } from '@/lib/level-view'
 import { useExecuteTrade, useTradeQuote } from '../data-access/use-trade'
-import { buttonMode, CHECK_VIEW, fmtNum, HOLD_MS, isSignDeclined, parseAmount, PRESETS } from '../util/trade'
+import { buttonMode, CHECK_VIEW, HOLD_MS, isAmbiguousAmount, isSignDeclined, parseAmount, PRESETS } from '../util/trade'
 
 const chip = (on: boolean) => `rounded-full px-4 py-2 ${on ? 'bg-neutral-900 dark:bg-white' : 'bg-neutral-100 dark:bg-neutral-800'}`
 const chipText = (on: boolean) => `font-semibold ${on ? 'text-white dark:text-black' : 'text-foreground'}`
@@ -25,10 +25,10 @@ function Summary({ q }: { q: TradeQuoteResponse }) {
         <Ionicons color={cv.color} name={cv.icon} size={28} />
         <Text className={`text-xl font-extrabold ${cv.textClass}`}>{t(cv.labelKey)}</Text>
       </View>
-      <Text className="text-foreground">{t('trade.out', { out: fmtNum(q.quotedOutUi) })}</Text>
+      <Text className="text-foreground">{t('trade.out', { out: formatNum(q.quotedOutUi) })}</Text>
       <Text className="text-muted">
-        {q.deviationBps === null ? t('trade.no_ref') : t('trade.deviation', { pct: (q.deviationBps / 100).toFixed(2), usd: formatUsd(q.lossUsd) })}
-        {' · '}{t('trade.impact', { pct: fmtNum(q.priceImpactPct) })}
+        {q.deviationBps === null ? t('trade.no_ref') : t(q.lossUsd === null ? 'trade.deviation_pct' : 'trade.deviation', { pct: (q.deviationBps / 100).toFixed(2), usd: formatUsd(q.lossUsd) })}
+        {' · '}{t('trade.impact', { pct: formatNum(q.priceImpactPct) })}
       </Text>
       {q.checkReasons.map((r) => <Text className={cv.textClass} key={r.key}>{t(r)}</Text>)}
       {q.check === 'BLOCK' && q.lossUsd !== null ? <Text className="font-semibold text-red-700 dark:text-red-400">{t('trade.loss', { usd: formatUsd(q.lossUsd) })}</Text> : null}
@@ -64,6 +64,7 @@ function ActionButton({ mode, off, label, busy, onConfirm }: { mode: ReturnType<
 }
 
 function resultKey(r: NonNullable<ReturnType<typeof useExecuteTrade>['data']>) {
+  if (r.unknown) return 'trade.pending'
   if (r.partial) return 'trade.partial'
   if (r.confirms.includes('failed')) return 'trade.failed'
   return r.confirms.includes('unknown') ? 'trade.pending' : 'trade.done'
@@ -149,10 +150,11 @@ export function TradeCard({ mint, guardSupported, onDone }: { mint: string; guar
       ) : null}
       {exec.isPending ? <Text className="text-muted">{t('trade.signing')}</Text> : null}
       {declined ? <Text className="text-muted">{t('trade.declined')}</Text> : null}
-      {failed ? <Text className="text-red-700 dark:text-red-400">{t('trade.failed', { msg: formatError(exec.error) })}</Text> : null}
+      {failed ? <Text className="text-red-700 dark:text-red-400">{t('trade.failed_msg', { msg: formatError(exec.error) })}</Text> : null}
+      {value === null && text !== '' ? <Text className="text-muted">{t(isAmbiguousAmount(text) ? 'trade.amount_ambiguous' : 'trade.amount_invalid')}</Text> : null}
       {exec.data ? (
         <Pressable accessibilityRole="button" onPress={onDone}>
-          <Text className="text-foreground">{t(resultKey(exec.data), { msg: exec.data.walletError ? formatError(exec.data.walletError) : '' })}</Text>
+          <Text className="text-foreground">{t(resultKey(exec.data))}</Text>
         </Pressable>
       ) : null}
       <CoinGeckoAttribution variant="footer" />

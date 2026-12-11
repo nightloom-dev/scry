@@ -8,3 +8,5 @@ export const formatUsd = (n: number | null) =>
   n === null ? '-' : `${n < 0 ? '\u2212' : ''}$${fmt(Math.abs(n), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 /** Проценты со знаком: 0.39 -> +0.39%, -1 -> -1%. */
 export const formatPct = (n: number) => `${n > 0 ? '+' : ''}${n}%`;
+/** Количества: до 4 знаков после запятой. */
+export const formatNum = (n: number) => fmt(n, { maximumFractionDigits: 4 });

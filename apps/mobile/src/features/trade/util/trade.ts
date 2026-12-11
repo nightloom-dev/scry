@@ -45,23 +45,18 @@ export const isTooManyPayloads = (e: unknown) => code(e) === -5;
 /** Пользователь отказал в подписи в кошельке (-3 NOT_SIGNED, -1 отказ авторизации): не ошибка, нейтральный текст. */
 export const isSignDeclined = (e: unknown) => code(e) === -3 || code(e) === -1;
 
-/** NOT_SUBMITTED (-4): `data.signatures` (base64, null — не отправлена) -> непрерывный префикс отправленных. */
-export function submittedPrefix(e: unknown): string[] {
-  if (code(e) !== -4) return [];
-  const sigs = (e as { data?: { signatures?: unknown } }).data?.signatures;
-  if (!Array.isArray(sigs)) return [];
-  const i = sigs.findIndex((x) => typeof x !== 'string');
-  return (i < 0 ? sigs : sigs.slice(0, i)) as string[];
-}
+/** NOT_SUBMITTED (-4): мост RN не отдаёт data, поэтому что ушло в сеть — неизвестно; повторять покупку нельзя. */
+export const isStatusUnknown = (e: unknown) => code(e) === -4;
+
+/** `1,000`: тысячи или дробь — не гадаем, просим ввести точкой. */
+export const isAmbiguousAmount = (s: string) => /^[1-9]\d{0,2},\d{3}$/.test(s);
 
 /** Сумма из поля ввода: положительное десятичное число или null (без hex/экспоненты/разделителей тысяч). */
 export function parseAmount(s: string): number | null {
-  if (!/^\d*[.,]?\d+$/.test(s) || /^\d+,\d{3}$/.test(s)) return null; // '1,000' — тысячи или дробь? не гадаем
+  if (!/^\d*[.,]?\d+$/.test(s) || isAmbiguousAmount(s)) return null; // '1,000' — тысячи или дробь? не гадаем
   const n = Number(s.replace(',', '.'));
   return n > 0 ? n : null;
 }
-
-export const fmtNum = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 4 });
 
 /** Для txConfirm: подписи — префикс bundle по индексу (меньше транзакций — частичный успех). */
 export function pairSignatures(bundle: TxBundle, sigs: string[]) {

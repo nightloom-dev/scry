@@ -2,7 +2,7 @@ import { TradeQuoteResponse } from '@scry/shared';
 import ok from '@scry/shared/fixtures/tradeQuote.json';
 import block from '@scry/shared/fixtures/tradeQuote.block.json';
 import { describe, expect, it } from 'vitest';
-import { buttonMode, isSignDeclined, isTooManyPayloads, pairSignatures, parseAmount, planBatches, submittedPrefix } from './trade';
+import { buttonMode, isSignDeclined, isTooManyPayloads, pairSignatures, parseAmount, planBatches, isStatusUnknown, isAmbiguousAmount } from './trade';
 
 const okQ = TradeQuoteResponse.parse(ok);
 const blockQ = TradeQuoteResponse.parse(block);
@@ -40,11 +40,9 @@ describe('ошибки MWA', () => {
     expect(isSignDeclined({ code: -1 })).toBe(true);
     expect(isSignDeclined({ code: -4 })).toBe(false);
   });
-  it('NOT_SUBMITTED: префикс отправленных до первого null', () => {
-    expect(submittedPrefix({ code: -4, data: { signatures: ['a', null] } })).toEqual(['a']);
-    expect(submittedPrefix({ code: -4, data: { signatures: [null, 'b'] } })).toEqual([]);
-    expect(submittedPrefix({ code: -4 })).toEqual([]);
-    expect(submittedPrefix({ code: -3, data: { signatures: ['a'] } })).toEqual([]);
+  it('NOT_SUBMITTED (-4) — статус неизвестен', () => {
+    expect(isStatusUnknown({ code: -4 })).toBe(true);
+    expect(isStatusUnknown({ code: -3 })).toBe(false);
   });
 });
 
@@ -53,6 +51,9 @@ describe('parseAmount', () => {
     expect(parseAmount('0,5')).toBe(0.5);
     expect(parseAmount('.5')).toBe(0.5);
     expect(parseAmount('2')).toBe(2);
+    expect(parseAmount('0,001')).toBe(0.001);
+    expect(isAmbiguousAmount('1,000')).toBe(true);
+    expect(isAmbiguousAmount('0,500')).toBe(false);
     for (const bad of ['0', '', 'abc', '0x10', '1e3', '1,000', '-1', ' 1', '1.', '1.2.3']) expect(parseAmount(bad), bad).toBeNull();
   });
 });

@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react'
 
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { api } from '@/lib/api/secure-store'
-import { DEFAULT_ARM, isTooManyPayloads, pairSignatures, planBatches, submittedPrefix } from '../util/trade'
+import { DEFAULT_ARM, isStatusUnknown, isTooManyPayloads, pairSignatures, planBatches } from '../util/trade'
 
 type Amount = { value: number; unit: 'USD' | 'SOL' }
 
@@ -25,7 +25,7 @@ export function useTradeQuote(mint: string, amount: Amount | null, arm: boolean)
     queryFn: () => api('tradeQuote', { body: { mint, cluster: net, wallet: wallet!, amount: debounced!, arm: arm ? DEFAULT_ARM : null } }),
     retry: false,
     // Перезапрос к моменту протухания котировки (§4.8: цена в подписи = цена проверки).
-    refetchInterval: (query) => (query.state.data ? Math.max(1000, Date.parse(query.state.data.expiresAt) - Date.now()) : false),
+    refetchInterval: (query) => (query.state.data ? Math.max(5000, Date.parse(query.state.data.expiresAt) - Date.now()) : false),
   })
   const settled = debounced?.value === amount?.value && debounced?.unit === amount?.unit
   return { quote, settled }
@@ -50,13 +50,7 @@ export function useExecuteTrade() {
       const sigs: string[] = []
       const send = async (batches: (typeof txs)[]) => {
         for (const b of batches) {
-          try {
-            for (const s of await signAndSendTransactions(b, 0n)) sigs.push(toB58(s))
-          } catch (e) {
-            // NOT_SUBMITTED: часть батча могла уйти — подписи в data.
-            for (const s of submittedPrefix(e)) sigs.push(toB58(enc.encode(s) as Uint8Array))
-            throw e
-          }
+          for (const s of await signAndSendTransactions(b, 0n)) sigs.push(toB58(s))
         }
       }
       // Батч §4.7: сначала всё одним вызовом; кошелёк с лимитом 1 отвечает TOO_MANY_PAYLOADS (-5) до подписи — тогда по одной.
@@ -70,6 +64,8 @@ export function useExecuteTrade() {
           await send(planBatches(txs, 1))
         }
       } catch (e) {
+        // -4: статус неизвестен — не ошибка и не повод включать кнопку обратно.
+        if (isStatusUnknown(e)) return { signatures: sigs, confirms: [] as Confirm[], partial: false, unknown: true, walletError: undefined }
         if (!sigs.length) throw e
         walletError = e
       }
@@ -78,7 +74,7 @@ export function useExecuteTrade() {
         pairSignatures(q.bundle, sigs).map((p) => api('txConfirm', { body: { ...p, cluster: q.bundle!.cluster } })),
       )
       const confirms: Confirm[] = results.map((r) => (r.status === 'rejected' ? 'unknown' : r.value.status === 'confirmed' ? 'confirmed' : r.value.status === 'failed' ? 'failed' : 'unknown'))
-      return { signatures: sigs, confirms, partial: sigs.length < txs.length, walletError }
+      return { signatures: sigs, confirms, partial: sigs.length < txs.length, unknown: false, walletError }
     },
   })
 }
