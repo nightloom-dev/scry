@@ -14,3 +14,8 @@ __pycache__/
 .beads-credential-key
 .beads/proxieddb/
 *.gate.lock*
+
+# секреты: ключи только в .env, в git — .env.example без значений
+.env
+.env.*
+!.env.example
