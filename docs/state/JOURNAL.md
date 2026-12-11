@@ -13,3 +13,6 @@ Append-only. Одна строка на событие:
 - 2026-12-11T19:24Z [naezo] scry-2ez.3 — контракт @scry/shared (PR #5): routes.ts, 27 фикстур, AC-0.3; узнали: gitleaks generic-api-key ловит высокоэнтропийные токены в фикстурах
 - 2026-12-11T19:27Z [naezo] — — нарезка M1 naezo: 17 задач scry-0ow.1…17; воркер на scry-0ow.1 (entities)
 - 2026-12-11T19:36Z [naezo] — — рестарт сессии лида (процесс убит, exit 137): воркер scry-0ow.1 не успел ничего закоммитить — worktree удалён, задача перезапускается; установка SDK возобновлена; таймер продолжения пересоздан; поправка: запись фазы 0 «19:40Z» фактически ~18:58Z
+- 2026-12-11T19:52Z [naezo] scry-2ez.17 — CI: services postgres:16 + redis:7 и SCRY_TEST_* в job verify (PR #7, заказ artem)
+- 2026-12-11T20:01Z [naezo] scry-0ow.1 — extractEntities/ocrVariants/toEntityInputs + 79 векторов (PR #8; 1 reject: пустой тест, перебор O(C(n,3)), slug-тикер); допущения A-28…A-32, AC-5 в e2e; узнали: gitleaks generic-api-key ловит `spl-token=<mint>` в векторах → `.gitleaks.toml` allowlist для packages/shared/{test-vectors,fixtures}
+- 2026-12-11T20:14Z [naezo] scry-2ez.2 — шаблон expo-kit-wallet в apps/mobile (PR #3, CI android ~35 мин холодная); воркеры на scry-2ez.4 (native) и scry-2ez.7 (mobile lib); узнали: `echo >> gradle.properties` без перевода строки ломает `expo.inlineModules.watchedDirectories` (generateInlineModules: JSON.parse)
