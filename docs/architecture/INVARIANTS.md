@@ -10,7 +10,8 @@
 - **INV-3** Каждая зависимость в манифестах есть в deps.allow со ссылкой на существующий ADR. check: verify:deps-allowlist
 - **INV-4** AGENTS.md ≤150 строк, STATE.*.md ≤60 строк. check: verify:size-limits
 - **INV-5** Число тестов не падает относительно main. check: verify:test-count
-- **INV-6** Модуль импортирует другой модуль только через src/contracts. check: depcruise:no-cross-module
-- **INV-7** Контракты не зависят от модулей. check: depcruise:contracts-are-leaves
+- **INV-6** apps/mobile и apps/server не импортируют друг друга, programs/ и tools/ — только через @scry/shared. check: depcruise:no-cross-app
+- **INV-7** @scry/shared не зависит от apps/, tools/, programs/. check: depcruise:shared-is-leaf
 - **INV-8** Нет циклических зависимостей. check: depcruise:no-circular
 - **INV-9** Прод-код не импортирует тесты. check: depcruise:no-test-imports-in-src
+- **INV-10** DTO-контракт packages/shared/src/api/ воркер не меняет (только лид через ADR). check: verify:protected-paths

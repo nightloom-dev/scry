@@ -7,7 +7,7 @@
 native  naezo  apps/mobile/modules/
 mobile  naezo  apps/mobile/
 shared  naezo  packages/shared/
-root    naezo  package.json pnpm-workspace.yaml .npmrc tsconfig.base.json eslint.config.js .dependency-cruiser.cjs vitest.config.ts .github/ .longhaul/verify.toml
+root    naezo  package.json pnpm-workspace.yaml tsconfig.base.json eslint.config.js .dependency-cruiser.cjs vitest.config.ts .github/ .longhaul/verify.toml
 
 server  artem  apps/server/
 guard   artem  programs/scry-guard/

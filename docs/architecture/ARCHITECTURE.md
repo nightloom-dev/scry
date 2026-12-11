@@ -48,7 +48,7 @@ Android / Seeker                                   SCRY backend (VPS, docker com
 | `guard` | `programs/scry-guard/` | Поток D. Anchor-программа Escape Hatch, LiteSVM-тесты, деплой | artem | `docs/modules/guard.md` |
 | `drill` | `tools/drill-capture/`, `drill-packs/` | Запись drill packs с CoinGecko, replay детектора | artem | `docs/modules/drill.md` |
 | `infra` | `infra/` | docker compose, Caddy, `.env.example`, деплой VPS | artem | `docs/modules/infra.md` |
-| корень | `package.json`, `pnpm-workspace.yaml`, `.npmrc`, `tsconfig.base.json`, `eslint.config.js`, `.dependency-cruiser.cjs`, `vitest.config.ts`, `.github/`, `.longhaul/verify.toml`, `e2e/` | Монорепо, verify, CI, приёмка | naezo (лид) | ADR-0003 |
+| корень | `package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `eslint.config.js`, `.dependency-cruiser.cjs`, `vitest.config.ts`, `.github/`, `.longhaul/verify.toml`, `e2e/` | Монорепо, verify, CI, приёмка | naezo (лид) | ADR-0003 |
 
 ## Контракт между половинами
 

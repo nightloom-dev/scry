@@ -1,27 +1,30 @@
-# Шаги стека для scripts/verify (профиль ts). Порядок = порядок выполнения.
+# Шаги стека для scripts/verify (pnpm-монорепо, ADR-0003). Порядок = порядок выполнения.
 # Пути, которые ветка воркера не меняет (в дополнение к базовым из scripts/lhlib.py).
-worker_protected = ["docs/spec/", "src/contracts/", ".dependency-cruiser.cjs", "eslint.config.js", "tsconfig.json", "playwright.config.ts", "vitest.config.ts"]
+worker_protected = ["docs/spec/", "packages/shared/src/api/", ".dependency-cruiser.cjs", "eslint.config.js", "tsconfig.base.json", "vitest.config.ts", "pnpm-workspace.yaml"]
 
 [[step]]
 name = "build"
-run = "npm run -s build"
+run = "pnpm -s -r --if-present typecheck"
 
 [[step]]
 name = "lint"
-run = "npm run -s lint"
+run = "pnpm -s exec eslint ."
 
 [[step]]
 name = "arch"
-run = "npm run -s arch"
+run = "pnpm -s run arch"
 
 [[step]]
 name = "test"
-run = "npm run -s test"
+run = "pnpm -s exec vitest run --passWithNoTests"
 
+# anchor test — только если в ветке менялся programs/ (тяжёлый шаг, нужен Solana/Anchor тулчейн).
 [[step]]
-name = "e2e"
-run = "npx playwright test"
-when = "e2e/*.spec.ts"
+name = "program"
+run = "b=$(git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD main); git diff --quiet $b -- programs/ && git diff --quiet -- programs/ && echo 'programs/ не менялся' || (cd programs/scry-guard && anchor test)"
+when = "programs/scry-guard/Anchor.toml"
+timeout = 1800
 
 [test_count]
-run = "npx vitest list --json --passWithNoTests 2>/dev/null | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))'"
+# Бинарь vitest из основного checkout: работает и в worktree базы/воркеров без своего node_modules.
+run = "\"$(git rev-parse --path-format=absolute --git-common-dir)/../node_modules/.bin/vitest\" list --json --passWithNoTests 2>/dev/null | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))'"
