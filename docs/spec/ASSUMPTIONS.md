@@ -42,6 +42,9 @@
 | A-35 | §7.3–7.4: уровни инцидента L1–L3 без соответствия визуальному Level | L3 → DANGER, L1–L2 → CAUTION (цвет+текст+иконка §11.5); номер уровня выводится текстом «Alert level {n}» | M1 | open |
 | A-36 | §4.5 History: «проверки, квитанции, голосовая почта» без GET-эндпоинтов в §5.2 | History в M1 — только инциденты (GET /v1/incidents); проверки — заглушка; пропущенный звонок — статус «Missed call» в строке инцидента | M1 | open |
 | A-37 | §5.2 SIWS: domain/uri не заданы (домен — люди, scry-wisp-oq3) | domain `scry.nightloom.dev`, uri `https://scry.nightloom.dev` = identity MWA приложения и шторки; сервер берёт из env (`SIWS_DOMAIN`, `SIWS_URI`) с этими значениями по умолчанию; человек меняет до релиза в одном месте на каждой стороне | M1 | open |
+| A-38 | §5.2: ack инцидента по JWT, но нативный ack (§4.10 п.7) идёт из убитого приложения, JWT 15 мин | ack принимает installToken, сервер проверяет, что инцидент адресован устройству (ADR-0007, proposed) | M1 | open |
+| A-39 | §4.3.1: роль ASSISTANT через createRequestRoleIntent | Роль не requestable (GooglePermissionController, API 29+): request(assistant) сразу открывает ACTION_VOICE_INPUT_SETTINGS, это фолбэк §4.3.1 | M1 | open |
+| A-40 | §4.1: REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Google Play пускает его только для отдельных категорий | В dApp Store и для демо оставляем; для Play заменить на ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS без этого права (FCM high-priority всё равно обходит Doze) | M1 | open |
 
 ## Нужен спайк
 
