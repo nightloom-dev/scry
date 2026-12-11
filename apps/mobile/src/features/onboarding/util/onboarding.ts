@@ -21,7 +21,7 @@ export function entityHref(input: string): string | null {
   if (!text) return null;
   const bare = /^[A-Za-z][A-Za-z0-9]{1,14}$/.test(text) ? '$' + text : text;
   for (const e of extractEntities(bare)) {
-    if (e.kind === 'address') return `/xray/token/${e.value}`;
+    if (e.kind === 'address') return `/xray/token/${e.ocrVariants?.[0] ?? e.value}`;
     if (e.kind === 'ticker') return `/xray/ticker/${e.symbol}`;
   }
   return null;
@@ -42,6 +42,6 @@ export type PermissionUiState = 'granted' | 'needs_action' | 'unavailable';
 export const permissionUiState = (s: PermissionStatus | undefined): PermissionUiState =>
   s === 'granted' ? 'granted' : s === 'denied' ? 'needs_action' : 'unavailable';
 
-/** Баннер «полноэкранные тревоги выключены»: только явный denied. */
-export const showFullScreenBanner = (st: Partial<Record<PermissionKind, PermissionStatus>> | null): boolean =>
-  st?.fullScreenIntent === 'denied';
+/** Баннер §4.12: первое невыданное критичное право (уведомления, полноэкранные тревоги) или null. */
+export const bannerKind = (st: Partial<Record<PermissionKind, PermissionStatus>> | null): PermissionKind | null =>
+  (['notifications', 'fullScreenIntent'] as const).find((k) => st?.[k] === 'denied') ?? null;

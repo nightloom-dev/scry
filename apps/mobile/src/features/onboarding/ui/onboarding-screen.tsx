@@ -1,5 +1,6 @@
 import { Stack, useRouter, type Href } from 'expo-router'
 import { Button } from 'heroui-native/button'
+import { useToast } from 'heroui-native/toast'
 import { useState } from 'react'
 import { Text, TextInput, View } from 'react-native'
 
@@ -16,7 +17,13 @@ export function OnboardingScreen({ step }: { step: Step }) {
   const router = useRouter()
   const [text, setText] = useState('')
   const [invalid, setInvalid] = useState(false)
-  const go = (href: string) => router.push(href as Href)
+  const { toast } = useToast()
+  const go = (href: string) => {
+    markOnboardingDone()
+    router.push(href as Href)
+  }
+  const testCall = () =>
+    ScryNative.alarm.test().catch(() => toast.show({ label: t('onboarding.test_call_failed'), variant: 'danger' }))
   const next = () => {
     const href = nextHref(step)
     if (step === '3') markOnboardingDone()
@@ -55,7 +62,7 @@ export function OnboardingScreen({ step }: { step: Step }) {
       {step === '3' ? (
         <View className="gap-4">
           <PermissionsList />
-          <Button testID="onboarding-test-call" variant="secondary" onPress={() => void ScryNative.alarm.test()}>
+          <Button testID="onboarding-test-call" variant="secondary" onPress={() => void testCall()}>
             {t('onboarding.test_call')}
           </Button>
         </View>

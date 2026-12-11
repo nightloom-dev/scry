@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { en } from '../../../lib/i18n/en';
-import { PERMISSION_ORDER, entityHref, initialHref, nextHref, parseStep, permissionUiState, showFullScreenBanner } from './onboarding';
+import { PERMISSION_ORDER, entityHref, initialHref, nextHref, parseStep, permissionUiState, bannerKind } from './onboarding';
 
 const MINT = 'So11111111111111111111111111111111111111112';
 
@@ -21,18 +21,20 @@ describe('онбординг §4.12', () => {
     expect(entityHref(' $BONK ')).toBe('/xray/ticker/BONK');
     expect(entityHref('bonk')).toBe('/xray/ticker/bonk');
     expect(entityHref('')).toBeNull();
+    expect(entityHref(MINT.replace('1', 'l'))).toBe(`/xray/token/${MINT}`);
     expect(entityHref('hello world')).toBeNull();
   });
   it('права: порядок по §4.12, маппинг статусов, баннер', () => {
-    expect(PERMISSION_ORDER.slice(0, 2)).toEqual(['notifications', 'fullScreenIntent']);
+    expect(PERMISSION_ORDER).toEqual(['notifications', 'fullScreenIntent', 'dnd', 'batteryOptimization', 'assistant', 'overlay']);
     expect(new Set(PERMISSION_ORDER).size).toBe(6);
     for (const k of PERMISSION_ORDER) expect(en).toHaveProperty([`permissions.${k}.title`]);
     expect(permissionUiState('granted')).toBe('granted');
     expect(permissionUiState('denied')).toBe('needs_action');
     expect(permissionUiState('unavailable')).toBe('unavailable');
     expect(permissionUiState(undefined)).toBe('unavailable');
-    expect(showFullScreenBanner({ fullScreenIntent: 'denied' })).toBe(true);
-    expect(showFullScreenBanner({ fullScreenIntent: 'granted' })).toBe(false);
-    expect(showFullScreenBanner(null)).toBe(false);
+    expect(bannerKind({ fullScreenIntent: 'denied' })).toBe('fullScreenIntent');
+    expect(bannerKind({ notifications: 'denied', fullScreenIntent: 'denied' })).toBe('notifications');
+    expect(bannerKind({ notifications: 'granted', fullScreenIntent: 'granted' })).toBeNull();
+    expect(bannerKind(null)).toBeNull();
   });
 });
