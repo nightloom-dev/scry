@@ -92,9 +92,9 @@ class IncomingAlarmActivity : Activity() {
 
   /** Требует разблокировки, затем deep link в MainActivity (§4.10.5). */
   private fun exit(pct: Int) {
-    ack(if (pct == 100) "exit_100" else "exit_50")
     done()
     val open = {
+      ack(if (pct == 100) "exit_100" else "exit_50") // после разблокировки
       startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(exitDeepLink(p.incidentId, pct))).setPackage(packageName))
       finish()
     }

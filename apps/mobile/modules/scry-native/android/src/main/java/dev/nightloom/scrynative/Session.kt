@@ -30,6 +30,7 @@ object SessionStore {
   )
 
   // Файл мог прийти из бэкапа на другое устройство (ключ Keystore не переносится): пересоздаём.
+  @Synchronized // answer + exit одновременно: catch не должен удалять живую сессию
   private fun prefs(c: Context) = try {
     create(c)
   } catch (e: Exception) {
