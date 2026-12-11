@@ -77,7 +77,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: gitleaks (AC-20)
-        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest detect --source /repo --redact --no-banner -v
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest detect --source /repo --redact --no-banner -v
 
   android:
     needs: changes
