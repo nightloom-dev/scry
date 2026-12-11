@@ -5,7 +5,8 @@ import vectors from '@scry/shared/test-vectors/entities.json';
 import { describe, expect, it } from 'vitest';
 
 type Vector = { name: string; text: string; expect: Record<string, unknown>[] };
-const strip = ({ start: _s, end: _e, ...rest }: Record<string, unknown>) => rest;
+const strip = (e: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries(e).filter(([k]) => k !== 'start' && k !== 'end'));
 
 describe('AC-5 entities test vectors', () => {
   it.each((vectors as Vector[]).map((v) => [v.name, v] as const))('%s', (_n, v) => {
