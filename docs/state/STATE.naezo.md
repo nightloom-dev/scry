@@ -2,7 +2,7 @@
 
 > Перезаписывается лидом после каждой принятой задачи. ≤60 строк. Это «где мы сейчас», не история.
 
-- Обновлено: 2026-12-11T20:45Z
+- Обновлено: 2026-12-11T19:36Z
 - Веха: M0 — фундамент (срок 12 Dec 08:00 UTC); M1 нарезана (scry-0ow.*), идёт параллельно
 - Последняя принятая задача: scry-2ez.3 (контракт @scry/shared, PR #5)
 
@@ -26,3 +26,7 @@
 
 - Firebase (google-services.json), VPS + домен — люди (scry-wisp-oq3). Ключи CG/Helius/Jupiter есть в .env naezo.
 - artem просит services Postgres/Redis в CI (ждём задачу от него).
+
+## Снимок (auto, перед компактом)
+- 2026-12-11T19:33Z; ветка lead/naezo-state-1; изменённых файлов: 0; коммит: b95375c ci: android ABI x86_64 on PRs
+- in_progress: scry-0ow.1 shared: extractEntities §4.4 + коррекция OCR + тест-векторы entities.json; scry-2ez.2 Шаблон expo-kit-wallet в apps/mobile + deps.allow шаблона
