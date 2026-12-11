@@ -45,6 +45,9 @@
 | A-38 | §5.2: ack инцидента по JWT, но нативный ack (§4.10 п.7) идёт из убитого приложения, JWT 15 мин | ack принимает installToken, сервер проверяет, что инцидент адресован устройству (ADR-0007, proposed) | M1 | open |
 | A-39 | §4.3.1: роль ASSISTANT через createRequestRoleIntent | Роль не requestable (GooglePermissionController, API 29+): request(assistant) сразу открывает ACTION_VOICE_INPUT_SETTINGS, это фолбэк §4.3.1 | M1 | open |
 | A-40 | §4.1: REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Google Play пускает его только для отдельных категорий | В dApp Store и для демо оставляем; для Play заменить на ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS без этого права (FCM high-priority всё равно обходит Doze) | M1 | open |
+| A-41 | §4.12 шаг 3: плитка Quick Settings среди прав, но её нет в PermissionKind §4.2 (requestAddTileService = смена контракта) | Плитки в онбординге нет; при необходимости — decision + ADR | M1 | open |
+| A-42 | §4.12:375 баннер критичных прав «при активных Guard» — в mobile нет списка Guard | Баннер (notifications, затем fullScreenIntent) показывается на «Щитах» при denied без условия Guard; условие — с задачей Shields | M1 | open |
+| A-43 | §4.12 шаг 3 — пошаговый мастер прав; на шаге 1 пропуск «—» | Шаг 3 — список прав по порядку, Done = Skip; Skip на шаге 1 добавлен (критерий задачи); онбординг «пройден» при Done или уходе с шага 1 в sandbox/drill/X-Ray | M1 | open |
 
 ## Нужен спайк
 
