@@ -1,5 +1,5 @@
-import { ShellUiStub } from '@/features/shell/ui/shell-ui-stub'
+import { SandboxChat } from '@/features/sandbox/ui/sandbox-chat'
 
 export default function Screen() {
-  return <ShellUiStub id="sandbox" />
+  return <SandboxChat />
 }

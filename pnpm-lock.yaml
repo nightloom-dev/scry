@@ -329,6 +329,9 @@ importers:
       uniwind:
         specifier: ^1.7.0
         version: 1.14.1(@expo/metro-config@58.0.26(expo@58.0.26)(supports-color@7.2.0)(typescript@6.0.3))(metro-cache@0.88.2(supports-color@7.2.0))(metro-transform-worker@0.88.2(supports-color@7.2.0))(metro@0.88.2(supports-color@7.2.0))(react-native@0.88.0(@babel/core@7.29.17(supports-color@7.2.0))(@react-native/metro-config@0.89.0(@babel/core@7.29.17(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.3)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)(tailwindcss@4.1.18)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@types/react':
         specifier: ~19.3.0

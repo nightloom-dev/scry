@@ -29,7 +29,7 @@ describe('маршруты §4.5', () => {
   it('все screen.*-ключи экранов есть в en', () => {
     const ids = new Set<string>()
     for (const f of files) for (const m of readFileSync(f, 'utf8').matchAll(/<ShellUiStub id="(\w+)"/g)) ids.add(m[1]!)
-    ;['shields', 'discover', 'history', 'settings', 'incident'].forEach((i) => ids.add(i))
+    ;['shields', 'discover', 'history', 'settings', 'incident', 'sandbox'].forEach((i) => ids.add(i))
     expect(ids.size).toBeGreaterThanOrEqual(12)
     for (const id of ids) {
       expect(en).toHaveProperty(`screen.${id}.title`)
