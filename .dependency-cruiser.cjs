@@ -19,9 +19,10 @@ module.exports = {
     },
     {
       name: 'no-circular',
+      comment: 'Циклы по типам (import type) не считаются: в рантайме их нет',
       severity: 'error',
       from: {},
-      to: { circular: true },
+      to: { circular: true, viaOnly: { dependencyTypesNot: ['type-only'] } },
     },
     {
       name: 'no-test-imports-in-src',
@@ -41,7 +42,7 @@ module.exports = {
     doNotFollow: { path: 'node_modules' },
     exclude: { path: '(node_modules|/android/|/ios/|/\\.expo/|/target/)' },
     tsPreCompilationDeps: true,
-    tsConfig: { fileName: 'tsconfig.base.json' },
+    tsConfig: { fileName: 'tsconfig.depcruise.json' },
     enhancedResolveOptions: { exportsFields: ['exports'], conditionNames: ['import', 'require', 'node', 'default', 'react-native'] },
   },
 };

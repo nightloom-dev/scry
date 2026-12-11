@@ -17,7 +17,7 @@ SPEC: §4.5–4.9, §4.11–4.14 (285–387), §8.1–8.2 (858–897), §9 UI (9
 `xray/token/[mint]`, `xray/wallet/[address]`, `xray/ticker/[symbol]`, `xray/rwa/[id]`, `incident/[id]`,
 `receipt/[hash]`. Deep links `scry://…` (§4.3.5). Корневые компоненты: `ScryApp`, `ScryOverlay`.
 
-Внутренняя раскладка (§3.2): `app/` — экраны; `src/overlay/` — шторка; `src/features/<xray|trade|guard|
+Внутренняя раскладка (шаблон, ASSUMPTIONS A-27): `src/app/` — экраны expo-router; `src/overlay/` — шторка; `src/features/<xray|trade|guard|
 radar|drill|history|onboarding|sandbox>/`; `src/lib/` — api-клиент (`@scry/shared`, мок по
 `EXPO_PUBLIC_API_MOCK=1`), wallet, i18n (`t()`), attribution (`CoinGeckoAttribution`, `ComputedBySCRY`).
 

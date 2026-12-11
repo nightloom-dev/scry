@@ -30,6 +30,8 @@
 | A-23 | Ступень B, PumpSwap CPI (S5) | M1 — Ступень A на DAMM v2; PumpSwap и Ступень B — если S5 зелёный | M1 | open |
 | A-24 | Регистрация Program ID у Blowfish и аналогов `[ПРОВЕРИТЬ]` | Вне дедлайна; экран «Что вы разрешаете» объясняет `approve` текстом | — | open |
 | A-25 | Порог «тикер без `$`» (§4.4) | Только при совпадении с тикером из ссылки в том же тексте; иначе не извлекаем | M1 | open |
+| A-26 | Package name Android (неизменяем после минта App NFT в dApp Store, §14.2) | `dev.nightloom.scry`, scheme `scry`; человек может поменять до минта | M0 | open |
+| A-27 | §3.2 называет `app/` и AsyncStorage; шаблон `expo-kit-wallet` (Expo 58) даёт `src/app/` (expo-router), MMKV, HeroUI Native + Uniwind, без Seeker Connect и bottom-sheet | Следуем шаблону: маршруты в `apps/mobile/src/app/`, кеш — MMKV, UI — HeroUI Native/Uniwind; bottom-sheet и Seeker Connect добавляются задачами по ADR-0003 | M0 | open |
 
 ## Нужен спайк
 
