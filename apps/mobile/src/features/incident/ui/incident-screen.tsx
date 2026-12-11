@@ -1,33 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
-import type { Incident, IncidentDetail } from '@scry/shared'
+import type { Incident } from '@scry/shared'
 import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native'
-import Svg, { Polyline } from 'react-native-svg'
 
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
-import { formatPrice, formatUsd } from '@/lib/format'
+import { formatUsd } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { LEVEL_VIEW } from '@/lib/level-view'
+import { PriceChart } from '@/lib/ui/price-chart'
 import { useIncident } from '../data-access/use-incident'
-import { chartView, explorerTxUrl, incidentLevel, sortEvents } from '../util/incident'
-
-const W = 300, H = 120
-
-/** Простой SVG-график цены (ponytail: victory-native, если понадобятся оси и жесты). */
-function PriceChart({ chart, color }: { chart: IncidentDetail['chart']; color: string }) {
-  const { points: pts, first, last, changePct: change } = chartView(chart)
-  if (!pts.length) return <Text className="text-muted">{t('incident.chart_empty')}</Text>
-  return (
-    <View className="gap-1">
-      <Svg accessibilityLabel={t('incident.chart')} height={H} viewBox={`0 0 ${W} ${H}`} width="100%">
-        <Polyline fill="none" points={pts.map((p) => `${p.x * W},${p.y * (H - 4) + 2}`).join(' ')} stroke={color} strokeWidth={2} />
-      </Svg>
-      <Text className="text-xs text-muted">
-        {formatPrice(first)} {'->'} {formatPrice(last)}
-        {change !== null ? ` (${change > 0 ? '+' : ''}${change}%)` : ''}
-      </Text>
-    </View>
-  )
-}
+import { explorerTxUrl, incidentLevel, sortEvents } from '../util/incident'
 
 /** Заголовок инцидента: уровень (цвет+текст+иконка), статус, звонок. Общий для экрана и строки History. */
 export function IncidentSummary({ incident }: { incident: Incident }) {

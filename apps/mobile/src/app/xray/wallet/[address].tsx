@@ -5,11 +5,11 @@ import { XrayWalletCard } from '@/features/xray/ui/wallet-card'
 import { t } from '@/lib/i18n'
 
 export default function Screen() {
-  const { address } = useLocalSearchParams<{ address: string }>()
+  const { address, token, postTs } = useLocalSearchParams<{ address: string; token?: string; postTs?: string }>()
   return (
     <ShellUiPage contentClassName="pt-4">
       <Stack.Screen options={{ title: t('screen.xray_wallet.title') }} />
-      <XrayWalletCard address={address} />
+      <XrayWalletCard address={address} postTs={postTs} token={token} />
     </ShellUiPage>
   )
 }

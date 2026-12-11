@@ -5,7 +5,7 @@ import { api, secureTokenStore } from '@/lib/api/secure-store'
 import { ensureInstall } from '@/lib/api/session'
 import packageJson from '../../../../package.json'
 import { ScryNative, type LaunchPayload } from '../../../../modules/scry-native'
-import { buildResolveRequest, decide, targetsOf, type Decision } from '../util/overlay-flow'
+import { buildResolveRequest, decide, payloadText, postTimeOf, targetsOf, type Decision } from '../util/overlay-flow'
 
 /** Первичный payload + новые запуски при живой шторке (singleTask → onLaunch). */
 export function useLaunchPayload() {
@@ -26,7 +26,7 @@ async function resolve(p: LaunchPayload): Promise<Decision> {
   // Холодный старт через шторку: install-токен должен быть до resolve; ошибку не глотаем → error-состояние.
   await ensureInstall(api, secureTokenStore, packageJson.version)
   const res = await api('resolve', { body: req })
-  return decide(targetsOf(req, res), res)
+  return decide(targetsOf(req, res, postTimeOf([payloadText(p), ocr].filter(Boolean).join('\n'))), res)
 }
 
 export function useOverlayResolve(payload: LaunchPayload | null | undefined) {

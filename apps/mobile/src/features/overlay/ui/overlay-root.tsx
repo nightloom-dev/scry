@@ -27,8 +27,8 @@ const tokenTarget = (mint: string): Target => ({ kind: 'token', mint, symbol: nu
 
 function FrameView({ frame: { target }, push }: { frame: Frame; push: (x: Target) => void }) {
   switch (target.kind) {
-    case 'token': return <XrayTokenCard mint={target.mint} />
-    case 'wallet': return <XrayWalletCard address={target.address} />
+    case 'token': return <XrayTokenCard mint={target.mint} onOpenToken={(mint) => push(tokenTarget(mint))} />
+    case 'wallet': return <XrayWalletCard address={target.address} postTs={target.postTs} token={target.token} />
     case 'rwa': return <XrayRwaCard onOpenToken={(mint) => push(tokenTarget(mint))} query={target.query} />
     case 'ticker':
       return <XrayTickerCard onOpenRwa={(query) => push({ kind: 'rwa', query })} onOpenToken={(mint) => push(tokenTarget(mint))} symbol={target.symbol} />

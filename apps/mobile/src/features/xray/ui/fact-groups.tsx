@@ -26,6 +26,13 @@ function FactRow({ fact }: { fact: Fact }) {
   )
 }
 
+/** Строки источников данных экрана (§4.13: у каждого числа виден источник). */
+export function SourceLines({ sources }: { sources: Fact['sources'] }) {
+  return sources.map((s) => (
+    <Text className="text-xs text-muted" key={s.endpoint + s.fetchedAt}>{t('xray.source.line', { endpoint: s.endpoint, at: s.fetchedAt })}</Text>
+  ))
+}
+
 /** Факты по группам с источником «i» — общие для карточек токена и кошелька. */
 export function FactGroups({ facts }: { facts: Fact[] }) {
   return groupFacts(facts).map((g) => (

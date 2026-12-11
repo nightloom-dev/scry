@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { formatAge, originalOf, premiumWarn, sortClones, sortRwaTokens } from './xray-views';
+import ticker from '@scry/shared/fixtures/xrayTicker.json';
+import danger from '@scry/shared/fixtures/xrayToken.danger.json';
+import { ageOf, originalFor, originalOf, premiumWarn, sortClones, sortRwaTokens } from './xray-views';
 
 const c = (reserveUsd: number | null) => ({ reserveUsd }) as Parameters<typeof sortClones>[0][number];
 
@@ -26,9 +28,16 @@ describe('xray-views', () => {
     const tk = [{ topPoolReserveUsd: null }, { topPoolReserveUsd: 5 }] as Parameters<typeof sortRwaTokens>[0];
     expect(sortRwaTokens(tk).map((x) => x.topPoolReserveUsd)).toEqual([5, null]);
   });
-  it('возраст', () => {
-    expect(formatAge(3)).toBe('3h');
-    expect(formatAge(2000)).toBe('83d');
-    expect(formatAge(null)).toBe('-');
+  it('возраст: единицы как ключи', () => {
+    expect(ageOf(3)).toEqual({ key: 'age.hours', n: 3 });
+    expect(ageOf(2000)).toEqual({ key: 'age.days', n: 83 });
+    expect(ageOf(null)).toBeNull();
+  });
+  it('клон из фикстуры -> оригинал из фикстуры тикера; сам оригинал -> null', () => {
+    expect(danger.verdict.status).toBe('CLONE');
+    const t = ticker as Parameters<typeof originalFor>[0];
+    expect(originalFor(t, danger.token.mint)).toBe(ticker.canonical.address);
+    expect(originalFor(t, ticker.canonical.address)).toBeNull();
+    expect(originalFor({ ...t, ambiguous: true }, danger.token.mint)).toBeNull();
   });
 });

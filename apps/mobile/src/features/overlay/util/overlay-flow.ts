@@ -10,7 +10,7 @@ export type PayloadLike = Pick<LaunchPayload, 'text' | 'entity' | 'screen'>
 /** Экран, на который ведёт кандидат; каждый вид — свой X-Ray; rwa приходит из экрана тикера (rwaId). */
 export type Target =
   | { kind: 'token'; mint: string; symbol: string | null; name: string | null }
-  | { kind: 'wallet'; address: string }
+  | { kind: 'wallet'; address: string; token?: string; postTs?: string }
   | { kind: 'ticker'; symbol: string }
   | { kind: 'rwa'; query: string }
 
@@ -38,11 +38,34 @@ export function buildResolveRequest(p: PayloadLike, extraText = ''): ResolveRequ
   return { entities, ...(hasTruncated && contextTickers.length ? { contextTickers } : {}) }
 }
 
+const REL_MS = { m: 60_000, min: 60_000, h: 3_600_000, hr: 3_600_000, d: 86_400_000 } as const
+
+/** Сырое время поста из текста («12:41», «2h», «вчера») → ISO; null — не разобрали. «HH:MM» — сегодня по локальному времени, а если оно в будущем, то вчера. */
+export function parsePostTime(raw: string, now: Date = new Date()): string | null {
+  const hm = /^(\d{1,2}):(\d{2})$/.exec(raw)
+  if (hm) {
+    const d = new Date(now)
+    d.setHours(Number(hm[1]), Number(hm[2]), 0, 0)
+    if (d > now) d.setDate(d.getDate() - 1)
+    return d.toISOString()
+  }
+  const rel = /^(\d+)\s?(m|min|h|hr|d)$/i.exec(raw)
+  if (rel) return new Date(now.getTime() - Number(rel[1]) * REL_MS[rel[2]!.toLowerCase() as keyof typeof REL_MS]).toISOString()
+  if (/^(вчера|yesterday)$/i.test(raw)) return new Date(now.getTime() - REL_MS.d).toISOString()
+  return null
+}
+
+/** Первое время поста из текста (§5.6 п.5); подтверждение чипами — отдельная задача. */
+export function postTimeOf(text: string, now?: Date): string | undefined {
+  for (const e of extractEntities(text)) if (e.kind === 'post_time') return parsePostTime(e.value, now) ?? undefined
+  return undefined
+}
+
 export const targetKey = (t: Target) =>
   t.kind === 'token' ? `t:${t.mint}` : t.kind === 'wallet' ? `w:${t.address}` : t.kind === 'rwa' ? `r:${t.query}` : `k:${t.symbol}`
 
 /** Ответ resolve → список целей без дублей. pool → base token, tx → вовлечённые минты (candidates = минты). */
-export function targetsOf(req: ResolveRequest, res: ResolveResponse): Target[] {
+export function targetsOf(req: ResolveRequest, res: ResolveResponse, postTs?: string): Target[] {
   const out = new Map<string, Target>()
   for (const r of res.results) {
     const input = req.entities[r.index]
@@ -58,7 +81,11 @@ export function targetsOf(req: ResolveRequest, res: ResolveResponse): Target[] {
     }
     for (const x of found) out.set(targetKey(x), x)
   }
-  return [...out.values()]
+  const all = [...out.values()]
+  // Кошелёк несёт токен, если в выделении ровно один токен-кандидат, и время поста (Post-Time Alignment).
+  const tokens = all.filter((x) => x.kind === 'token')
+  const token = tokens.length === 1 ? tokens[0]!.mint : undefined
+  return all.map((x) => (x.kind === 'wallet' ? { ...x, ...(token ? { token } : {}), ...(postTs ? { postTs } : {}) } : x))
 }
 
 /** Одна цель — сразу карточка, несколько — выбор, ни одной — подсказка (hint сервера у unknown). */
