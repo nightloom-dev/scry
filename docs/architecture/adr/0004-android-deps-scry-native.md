@@ -33,6 +33,9 @@ SPEC §3.3 уже называет для модуля ML Kit Text Recognition v
 - `androidx.security:security-crypto` — `EncryptedSharedPreferences` для `setSession` (§4.2, §4.10 п.7:
   нативный ack инцидента без JS).
 
+- `com.facebook.react:react-android` — только `compileOnly` (API ReactActivity/ReactHost; в рантайме
+  приходит из приложения, ADR-0003). Дописано по арх-аудиту M0, 2026-12-11.
+
 Любая другая Gradle-зависимость модуля — новый ADR.
 
 ## Последствия

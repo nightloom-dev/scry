@@ -23,6 +23,10 @@
      `adb install fakewallet-v1-debug.apk`; `maestro test e2e/maestro/ac-0.2.yaml` (AC-0.2). Прогон
      2026-12-11T23:19Z на emulator-5554 (AVD scry35, release-APK из main + scry-0ow.3, EXPO_PUBLIC_API_MOCK=1):
      зелёный — Settings → connect → Fake Wallet «Sign in» (SIWS) → `wallet-account` виден.
+- Арх-аудит M0 (naezo, 2026-12-11T23:40Z): пройден с задачами — depcruise и INV-1…10 зелёные, deps.allow =
+  package.json, Gradle по ADR-0004/0005; документы обновлены (PR #33); задачи scry-0ow.23 (setSession из JS),
+  .24 (POST /v1/devices), .25 (SYSTEM_ALERT_WINDOW вырезан в release), .26 (смена сети — один эффект),
+  .27 (тест Kotlin-копий контракта). Сервер (artem) не аудирован: кода в main нет.
   3. Шторка (S8): Chrome/Настройки → выделить текст с адресом → ⋮ → «Scan with SCRY» → шторка поверх
      приложения; Назад → обратно. S1: connect/sign из шторки — `docs/spikes/S1.md`.
   4. Показать: `docs/architecture/ARCHITECTURE.md`, ADR-0001…0005, `packages/shared` (контракт),
