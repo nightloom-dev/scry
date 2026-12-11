@@ -1,5 +1,10 @@
-import { ShellUiStub } from '@/features/shell/ui/shell-ui-stub'
+import { HistoryScreen } from '@/features/history/ui/history-screen'
+import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 
 export default function Screen() {
-  return <ShellUiStub id="history" />
+  return (
+    <ShellUiPage contentClassName="pt-4">
+      <HistoryScreen />
+    </ShellUiPage>
+  )
 }
