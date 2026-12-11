@@ -1,5 +1,5 @@
-import { createClient, createSolanaRpcFromTransport, type RpcTransport } from '@solana/kit'
-import { rpcConnection, solanaRpcConnection } from '@solana/kit-plugin-rpc'
+import { createClient, createSolanaRpcFromTransport, extendClient, type RpcTransport } from '@solana/kit'
+import { solanaRpcConnection } from '@solana/kit-plugin-rpc'
 import type { SolanaCluster } from '@wallet-ui/react-native-kit'
 
 import { proxyTransport, rpcProxyUrl } from '@/lib/api/rpc'
@@ -14,7 +14,7 @@ export function createClusterRpc(cluster: Pick<SolanaCluster, 'id'>) {
 export function createSolanaClient(cluster: SolanaCluster) {
   const client = createClient().use(solanaRpcConnection({ rpcSubscriptionsUrl: cluster.urlWs, rpcUrl: cluster.url }))
   const rpc = createClusterRpc(cluster)
-  return rpc ? client.use(rpcConnection(rpc)) : client
+  return rpc ? client.use((c) => extendClient(c, { rpc })) : client
 }
 
 export type SolanaClient = ReturnType<typeof createSolanaClient>

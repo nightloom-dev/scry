@@ -1,14 +1,17 @@
 import { INSTALL_HEADER } from '@scry/shared';
 import { describe, expect, it, vi } from 'vitest';
-import { ACCESS_TOKEN_KEY, INSTALL_TOKEN_KEY, REFRESH_TOKEN_KEY, createApi } from './client';
+import { ACCESS_TOKEN_KEY, INSTALL_TOKEN_KEY, REFRESH_TOKEN_KEY, clearSession, createApi } from './client';
 import { fixtures } from './fixtures';
 import { proxyTransport, rpcProxyUrl } from './rpc';
-import { ensureInstall, logout, siwsLogin, toBase64 } from './session';
+import { isWalletCanceled } from '../../features/wallet/util/is-wallet-canceled';
+import { ensureInstall, fromWalletUi, siwsLogin } from './session';
 import { memoryStore } from './storage';
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 const err = (code: string) => ({ error: { code, message: code } });
-const signIn = async () => ({ account: { address: 'A', addressBase64: 'QQ==' }, signature: new Uint8Array([1, 2]), signedMessage: new Uint8Array([3]) });
+const enc = (s: string) => new TextEncoder().encode(s);
+// Форма wallet-ui 4.4.2: байты = TextEncoder(base64-строка).
+const signIn = async () => fromWalletUi({ account: { address: 'A', addressBase64: 'QQ==' }, signature: enc('AQI='), signedMessage: enc('Aw==') });
 
 describe('SIWS и хранение сессии (mock)', () => {
   it('installToken при первом старте один раз; siws сохраняет JWT и refresh', async () => {
@@ -24,7 +27,7 @@ describe('SIWS и хранение сессии (mock)', () => {
     expect(await store.get(ACCESS_TOKEN_KEY)).toBe(s.accessToken);
     expect(await store.get(REFRESH_TOKEN_KEY)).toBe(s.refreshToken);
 
-    await logout(store);
+    await clearSession(store);
     expect(await store.get(ACCESS_TOKEN_KEY)).toBeNull();
     expect(await store.get(REFRESH_TOKEN_KEY)).toBeNull();
   });
@@ -35,7 +38,7 @@ describe('SIWS и хранение сессии (mock)', () => {
     await siwsLogin(api, 'devnet', signIn);
     const body = JSON.parse((f.mock.calls[1] as unknown as [string, RequestInit])[1].body as string);
     expect(body.input).toEqual(fixtures.siwsChallenge);
-    expect(body.output).toEqual({ account: { address: 'A', publicKey: 'QQ==' }, signature: toBase64(new Uint8Array([1, 2])), signedMessage: 'Aw==' });
+    expect(body.output).toEqual({ account: { address: 'A', publicKey: 'QQ==' }, signature: 'AQI=', signedMessage: 'Aw==' });
   });
 });
 
@@ -77,6 +80,12 @@ describe('refresh по 401', () => {
     expect(await store.get(REFRESH_TOKEN_KEY)).toBeNull();
   });
 
+  it('refresh упал на 5xx → сессия сохранена', async () => {
+    const { store, api } = await setup((url) => json(url.endsWith('/auth/refresh') ? 503 : 401, err('x')));
+    await expect(api('guards', { query: { cluster: 'devnet' } as never })).rejects.toMatchObject({ status: 401 });
+    expect(await store.get(REFRESH_TOKEN_KEY)).toBe('r1');
+  });
+
   it('повтор тоже 401 → второго refresh нет', async () => {
     const { f, api } = await setup((url) =>
       url.endsWith('/auth/refresh') ? json(200, { ...(fixtures.siwsVerify as object), accessToken: 'new' }) : json(401, err('unauthorized')));
@@ -87,9 +96,9 @@ describe('refresh по 401', () => {
 
 describe('RPC через прокси', () => {
   it('URL прокси только при заданном API и не в моке', () => {
-    expect(rpcProxyUrl('mainnet', 'https://api.scry.app/', false)).toBe('https://api.scry.app/v1/rpc/mainnet');
-    expect(rpcProxyUrl('devnet', undefined, false)).toBeUndefined();
-    expect(rpcProxyUrl('devnet', 'https://api.scry.app', true)).toBeUndefined();
+    expect(rpcProxyUrl('mainnet', { baseUrl: 'https://api.scry.app/', mock: false })).toBe('https://api.scry.app/v1/rpc/mainnet');
+    expect(rpcProxyUrl('devnet', { baseUrl: undefined, mock: false })).toBeUndefined();
+    expect(rpcProxyUrl('devnet', { baseUrl: 'https://api.scry.app', mock: true })).toBeUndefined();
   });
 
   it('транспорт шлёт installToken и возвращает JSON-RPC ответ', async () => {
@@ -99,5 +108,14 @@ describe('RPC через прокси', () => {
     const out = await proxyTransport('http://x/v1/rpc/devnet', store, f as unknown as typeof fetch)({ payload: { id: 1 } });
     expect(out).toEqual({ jsonrpc: '2.0', id: 1, result: 5 });
     expect(((f.mock.calls[0] as unknown as [string, RequestInit])[1].headers as Record<string, string>)[INSTALL_HEADER]).toBe('tok');
+  });
+});
+
+describe('isWalletCanceled', () => {
+  it('по code ошибки MWA, не по тексту', () => {
+    expect(isWalletCanceled({ code: 'ERROR_ASSOCIATION_CANCELLED' })).toBe(true);
+    expect(isWalletCanceled({ code: 'Session not established: Local association cancelled by user', message: 'x' })).toBe(true);
+    expect(isWalletCanceled(Object.assign(new Error('Local association cancelled by user'), { code: 'ERROR_X' }))).toBe(false);
+    expect(isWalletCanceled(null)).toBe(false);
   });
 });

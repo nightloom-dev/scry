@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { walletIdentity } from '@/features/wallet/data-access/wallet-identity'
-import { MobileWalletProvider } from '@wallet-ui/react-native-kit'
+import { MobileWalletProvider, type BaseClient } from '@wallet-ui/react-native-kit'
 import { HeroUINativeProvider } from 'heroui-native/provider'
 import { View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
-import { useEffect, type PropsWithChildren, type ReactNode } from 'react'
+import { useCallback, useEffect, type PropsWithChildren, type ReactNode } from 'react'
 
 import { ClusterProvider, useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { createClusterProps } from '@/features/cluster/data-access/create-cluster-props'
@@ -33,10 +33,12 @@ export function AppProviders({ children }: { children: ReactNode }) {
 }
 
 function AppWalletProviders({ children }: PropsWithChildren) {
-  const { cluster } = useAppCluster()
+  const { client, cluster } = useAppCluster()
+  // Стабильная фабрика: RPC wallet-ui идёт через клиент кластера (прокси сервера).
+  const createClient = useCallback(() => client as unknown as BaseClient, [client])
 
   return (
-    <MobileWalletProvider cluster={cluster} identity={walletIdentity}>
+    <MobileWalletProvider cluster={cluster} createClient={createClient} identity={walletIdentity}>
       <View className="flex-1 bg-white dark:bg-black">
         {children}
         <ShellUiThemeStatusBar />

@@ -89,8 +89,9 @@ export function createApi({ baseUrl, store, mock = false, fetch: f = fetch }: Ap
       if (mock || !(e instanceof ApiClientError) || e.status !== 401 || (auth !== 'jwt' && auth !== 'jwt_sgt')) throw e;
       try {
         await refresh();
-      } catch {
-        await clearSession(store);
+      } catch (re) {
+        // Сессию сбрасываем только если сервер отверг refresh (4xx), не на сеть/5xx.
+        if (re instanceof ApiClientError && re.status >= 400 && re.status < 500) await clearSession(store);
         throw e;
       }
       return request(name, opts);
@@ -108,9 +109,8 @@ export const clearSession = async (store: TokenStore) => {
   await store.remove(REFRESH_TOKEN_KEY);
 };
 
+/** Единственный источник адреса API и режима мока (api и RPC-прокси). */
+export const apiEnv = { baseUrl: process.env.EXPO_PUBLIC_API_URL, mock: process.env.EXPO_PUBLIC_API_MOCK === '1' };
+
 export const defaultApi = (store: TokenStore) =>
-  createApi({
-    baseUrl: process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:3000',
-    store,
-    mock: process.env.EXPO_PUBLIC_API_MOCK === '1',
-  });
+  createApi({ baseUrl: apiEnv.baseUrl ?? 'http://10.0.2.2:3000', store, mock: apiEnv.mock });

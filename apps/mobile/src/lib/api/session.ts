@@ -1,14 +1,22 @@
 // Сессия кошелька поверх api (§4.14): installToken при первом старте, SIWS-вход, выход.
 import type { Cluster, Session, SiwsInput } from '@scry/shared';
-import { ACCESS_TOKEN_KEY, INSTALL_TOKEN_KEY, clearSession, type createApi } from './client';
+import { INSTALL_TOKEN_KEY, type createApi } from './client';
 import type { TokenStore } from './storage';
 
 type Api = ReturnType<typeof createApi>;
 
-/** Результат wallet signIn: байты (как в wallet-ui) + base64 публичного ключа из аккаунта. */
-export type WalletSignInResult = { account: { address: string; addressBase64: string }; signature: Uint8Array; signedMessage: Uint8Array };
+/** Результат wallet signIn: signature и signedMessage — base64-строки, как их отдал кошелёк. */
+export type WalletSignInResult = { account: { address: string; addressBase64: string }; signature: string; signedMessage: string };
 
-export const toBase64 = (b: Uint8Array) => btoa(String.fromCharCode(...b));
+type WalletUiSignIn = { account: { address: string; addressBase64: string }; signature: Uint8Array; signedMessage: Uint8Array };
+
+// ponytail: wallet-ui 4.4.2 отдаёт signature/signed_message как TextEncoder(base64-строки), а не как сырые байты;
+// декодируем обратно в исходную base64. Убрать при обновлении wallet-ui, если формат исправят.
+export const fromWalletUi = (r: WalletUiSignIn): WalletSignInResult => ({
+  account: r.account,
+  signature: new TextDecoder().decode(r.signature),
+  signedMessage: new TextDecoder().decode(r.signedMessage),
+});
 
 export async function ensureInstall(api: Api, store: TokenStore, appVersion: string) {
   if (await store.get(INSTALL_TOKEN_KEY)) return;
@@ -24,12 +32,10 @@ export async function siwsLogin(api: Api, cluster: Cluster, signIn: (input: Siws
       input,
       output: {
         account: { address: r.account.address, publicKey: r.account.addressBase64 },
-        signature: toBase64(r.signature),
-        signedMessage: toBase64(r.signedMessage),
+        signature: r.signature,
+        signedMessage: r.signedMessage,
       },
     },
   });
 }
 
-export const hasSession = async (store: TokenStore) => !!(await store.get(ACCESS_TOKEN_KEY));
-export const logout = clearSession;
