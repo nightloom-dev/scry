@@ -72,5 +72,4 @@ tailwind-merge ADR-0003
 tailwind-variants ADR-0003
 tailwindcss ADR-0003
 uniwind ADR-0003
-@scry/shared ADR-0003
 @types/react ADR-0003
