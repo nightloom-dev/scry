@@ -1,0 +1,261 @@
+#!/usr/bin/env python3
+"""Longhaul context packs. The repo is the source of truth; the model context is a cache.
+
+  hydrate lead            context pack for the lead (fits BUDGET chars: SessionStart injects it)
+  hydrate worker <id>     context pack for one task (worker / external CLI)
+  hydrate --snapshot      append bd + git snapshot to STATE.<machine>.md (PreCompact)
+  hydrate env             shell exports: BEADS_ACTOR, Dolt user/host, LONGHAUL_MACHINE
+  hydrate profile [--json] machine profile (~/.config/longhaul/machine.toml)
+"""
+import json
+import re
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from lhlib import ROOT, bd_env, bd_json, git, load_profile, owners  # noqa: E402
+
+BUDGET = 9500  # chars; Claude Code caps SessionStart context at 10k
+DOCS = ROOT / "docs"
+NOW = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+
+
+def read(p):
+    p = Path(p)
+    return p.read_text() if p.is_file() else ""
+
+
+def state_file(machine):
+    return DOCS / "state" / f"STATE.{machine or 'local'}.md"
+
+
+def rules():
+    m = re.search(r"<!-- hydrate:rules:begin -->(.*?)<!-- hydrate:rules:end -->", read(ROOT / "AGENTS.md"), re.S)
+    return m.group(1).strip() if m else "(AGENTS.md без блока hydrate:rules)"
+
+
+def active_milestone():
+    text = read(DOCS / "state" / "MILESTONES.md")
+    for sec in re.split(r"(?m)^(?=## )", text):
+        if re.search(r"status:\s*(active|demo)", sec.splitlines()[0] if sec else ""):
+            return sec.strip()
+    return "(нет вехи со status: active)"
+
+
+def journal(n):
+    lines = [l for l in read(DOCS / "state" / "JOURNAL.md").splitlines() if re.match(r"- \d{4}-", l)]
+    return lines[-n:]
+
+
+def adr_titles():
+    out = []
+    for f in sorted((DOCS / "architecture" / "adr").glob("[0-9][0-9][0-9][0-9]-*.md")):
+        if f.name.startswith("0000-"):
+            continue
+        first = read(f).splitlines()[:4]
+        status = next((l.split(":", 1)[1].strip() for l in first if "Статус" in l or "Status" in l), "")
+        out.append(f"- {first[0].lstrip('# ') if first else f.name} [{status}] — {f.name}")
+    return out
+
+
+def fmt_issue(i):
+    labels = ",".join(l for l in i.get("labels") or [] if not l.startswith("machine:"))
+    who = f" @{i['assignee']}" if i.get("assignee") and i.get("status") == "in_progress" else ""
+    pr = (i.get("metadata") or {}).get("pr") if isinstance(i.get("metadata"), dict) else None
+    return f"- {i['id']} [{i.get('issue_type', '?')}] {i.get('title', '')}{who}" + \
+           (f" ({labels})" if labels else "") + (f" PR {pr}" if pr else "")
+
+
+def bd_section(p):
+    m = p["machine"]
+    lines, err = [], None
+    queries = [
+        ("Готово к работе (bd ready, machine:%s)" % m, ["ready", "--label", f"machine:{m}", "-n", "15"]),
+        ("В работе", ["list", "--status", "in_progress", "--label", f"machine:{m}"]),
+        ("Сообщения to:%s" % m, ["list", "-t", "message", "--label", f"to:{m}", "--status", "open"]),
+        ("Решения (decision) ждут ADR", ["list", "-t", "decision", "--label", f"machine:{m}", "--status", "open"]),
+        ("Открытые гейты", ["list", "-t", "gate", "--status", "open"]),
+    ]
+    for title, args in queries:
+        data, err = bd_json(p, *args)
+        if err:
+            return [f"bd недоступен: {err}",
+                    "→ прогон на паузе: проверь Tailscale/VPS (`bd ping`). Без bd новые задачи не брать."]
+        lines.append(f"**{title}:** " + ("—" if not data else ""))
+        lines += [fmt_issue(i) for i in (data or [])]
+    return lines
+
+
+def reconcile():
+    last = journal(1)
+    out = [git("log", "--oneline", "-8") or "(нет коммитов)"]
+    ts = re.match(r"- (\S+)", last[0]).group(1) if last else None
+    if ts:
+        newer = git("log", "--oneline", f"--since={ts}")
+        if newer:
+            out.append(f"⚠ Коммиты после последней записи журнала ({ts}) — разобрать до новой работы:\n{newer}")
+    dirty = git("status", "--porcelain")
+    if dirty:
+        out.append(f"⚠ Незакоммиченные изменения: {len(dirty.splitlines())} файлов")
+    return out
+
+
+def lead():
+    p = load_profile()
+    m = p["machine"] or "local"
+    # (title, lines, min_lines) — trimmed from the end of the list when over budget
+    sections = [
+        ("Пакет лида", [f"Проект {ROOT.name}, машина `{m}`, {NOW}. Ты — лид: протокол в "
+                        "`.longhaul/prompts/lead.md`. Контекст — кэш, правда — в файлах и bd."], 1),
+        ("Правила (AGENTS.md)", rules().splitlines(), 999),
+        (f"STATE ({state_file(m).relative_to(ROOT)})",
+         (read(state_file(m)) or "(нет файла — создай из docs/state/STATE.template.md)").splitlines(), 999),
+        ("Текущая веха (MILESTONES.md)", active_milestone().splitlines(), 6),
+        ("bd", bd_section(p), 8),
+        ("Сверка: git log vs журнал", "\n".join(reconcile()).splitlines(), 3),
+        ("Журнал (последние 10)", journal(10), 3),
+        ("ADR", adr_titles(), 5),
+        ("INVARIANTS.md", read(DOCS / "architecture" / "INVARIANTS.md").splitlines(), 3),
+    ]
+    if not p["_path"]:
+        sections[0][1].append("⚠ Нет ~/.config/longhaul/machine.toml — машина неизвестна, см. README Longhaul.")
+
+    def render():
+        return "\n\n".join(f"## {t}\n" + "\n".join(ls) for t, ls, _ in sections)
+
+    # Over budget: trim lowest-priority sections first (journal keeps newest lines, others keep head).
+    cut = "… (обрезано по бюджету, полный текст — в файле)"
+    for t, ls, mn in reversed(sections):
+        trimmed = False
+        while len(render()) + len(cut) > BUDGET and len(ls) > mn:
+            ls.pop(0 if t.startswith("Журнал") else -1)
+            trimmed = True
+        if trimmed:
+            ls.append(cut)
+    text = render()
+    print(text)
+    print(f"\n(пакет {len(text)} симв., бюджет {BUDGET})")
+    if len(text) > BUDGET:
+        print(f"hydrate: пакет {len(text)} > бюджета {BUDGET}", file=sys.stderr)
+        return 3
+    return 0
+
+
+def worker(task_id):
+    p = load_profile()
+    data, err = bd_json(p, "show", task_id)
+    if err or not data:
+        print(f"hydrate worker: не могу прочитать задачу {task_id}: {err}", file=sys.stderr)
+        return 2
+    t = data[0] if isinstance(data, list) else data
+    labels = t.get("labels") or []
+    module = next((l.split(":", 1)[1] for l in labels if l.startswith("module:")), None)
+    own = owners().get(module)
+    out = [f"# Пакет воркера: {t['id']} — {t.get('title', '')}",
+           f"Ветка: `{module or '<модуль>'}/{t['id']}`. Готово = `scripts/verify` exit 0 + approve ревьюера.",
+           "", read(ROOT / ".longhaul" / "prompts" / "worker.md").strip(), "", "## Карточка задачи"]
+    for key, title in [("description", "Описание"), ("acceptance_criteria", "Критерии готовности"),
+                       ("design", "Дизайн"), ("notes", "Заметки")]:
+        if t.get(key):
+            out += [f"### {title}", t[key].strip()]
+    out.append(f"Метки: {', '.join(labels) or '—'}; родитель: {t.get('parent') or '—'}")
+    deps = [d for d in t.get("dependencies") or [] if d.get("dependency_type") != "parent-child"]
+    if deps:
+        out.append("Зависимости: " + "; ".join(f"{d['id']} ({d.get('status')}) {d.get('title', '')}" for d in deps))
+
+    out.append("\n## Модуль")
+    if module:
+        out.append(f"`{module}`: владелец {own[0]}, пути: {' '.join(own[1])}" if own
+                   else f"`{module}` нет в OWNERS — остановись и создай задачу decision для лида.")
+        doc = read(DOCS / "modules" / f"{module}.md")
+        out.append(doc.strip() or f"(нет docs/modules/{module}.md)")
+    else:
+        out.append("У задачи нет метки module:<имя> — уточни у лида (decision).")
+
+    cdir = DOCS / "architecture" / "contracts"
+    contracts = [f for f in sorted(cdir.rglob("*")) if f.is_file() and f.name != "README.md"]
+    out.append("\n## Контракты")
+    for f in contracts:
+        rel = f.relative_to(ROOT)
+        if module and module in f.name:
+            out += [f"### {rel}", "```", read(f).strip(), "```"]
+        else:
+            out.append(f"- {rel}")
+    if not contracts:
+        out.append("(нет)")
+
+    blob = json.dumps(t, ensure_ascii=False) + read(DOCS / "modules" / f"{module}.md")
+    refs = sorted(set(re.findall(r"ADR-(\d{4})", blob)))
+    out.append("\n## ADR")
+    out += adr_titles()
+    for n in refs:
+        for f in (DOCS / "architecture" / "adr").glob(f"{n}-*.md"):
+            out += [f"### {f.name}", read(f).strip()]
+    out += ["\n## INVARIANTS.md", read(DOCS / "architecture" / "INVARIANTS.md").strip()]
+    print("\n".join(out))
+    return 0
+
+
+def snapshot():
+    p = load_profile()
+    f = state_file(p["machine"])
+    if not f.is_file():
+        return 0
+    data, err = bd_json(p, "list", "--status", "in_progress", "--label", f"machine:{p['machine']}")
+    wip = "; ".join(f"{i['id']} {i.get('title', '')}" for i in data or []) or (f"bd: {err}" if err else "—")
+    dirty = len(git("status", "--porcelain").splitlines())
+    snap = (f"## Снимок (auto, перед компактом)\n"
+            f"- {NOW}; ветка {git('rev-parse', '--abbrev-ref', 'HEAD')}; изменённых файлов: {dirty}; "
+            f"коммит: {git('log', '--oneline', '-1')}\n- in_progress: {wip}\n")
+    text = re.sub(r"\n## Снимок \(auto.*", "", f.read_text(), flags=re.S).rstrip() + "\n\n" + snap
+    f.write_text(text)
+    print(f"snapshot → {f.relative_to(ROOT)}")
+    return 0
+
+
+def env():
+    p = load_profile()
+    for k, v in sorted(bd_env(p).items()):
+        if k.startswith(("BEADS_", "BD_")):
+            print(f"export {k}={v}")
+    if p["machine"]:
+        print(f"export LONGHAUL_MACHINE={p['machine']}")
+    return 0
+
+
+def profile(as_json):
+    p = load_profile()
+    if as_json:
+        print(json.dumps(p, ensure_ascii=False))
+    else:
+        for k, v in p.items():
+            if isinstance(v, dict):
+                for kk, vv in v.items():
+                    print(f"{k}.{kk}={vv}")
+            else:
+                print(f"{k}={v}")
+    return 0
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__)
+        return 0
+    cmd = argv[0]
+    if cmd == "lead":
+        return lead()
+    if cmd == "worker" and len(argv) == 2:
+        return worker(argv[1])
+    if cmd == "--snapshot":
+        return snapshot()
+    if cmd == "env":
+        return env()
+    if cmd == "profile":
+        return profile("--json" in argv)
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

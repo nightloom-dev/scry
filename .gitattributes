@@ -1,0 +1,2 @@
+# Журнал append-only и общий для двух машин: при конфликте берём строки обеих сторон.
+docs/state/JOURNAL.md merge=union

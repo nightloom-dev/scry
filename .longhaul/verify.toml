@@ -1,0 +1,27 @@
+# Шаги стека для scripts/verify (профиль ts). Порядок = порядок выполнения.
+# Пути, которые ветка воркера не меняет (в дополнение к базовым из scripts/lhlib.py).
+worker_protected = ["src/contracts/", ".dependency-cruiser.cjs", "eslint.config.js", "tsconfig.json", "playwright.config.ts", "vitest.config.ts"]
+
+[[step]]
+name = "build"
+run = "npm run -s build"
+
+[[step]]
+name = "lint"
+run = "npm run -s lint"
+
+[[step]]
+name = "arch"
+run = "npm run -s arch"
+
+[[step]]
+name = "test"
+run = "npm run -s test"
+
+[[step]]
+name = "e2e"
+run = "npx playwright test"
+when = "e2e/*.spec.ts"
+
+[test_count]
+run = "npx vitest list --json --passWithNoTests 2>/dev/null | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))'"
