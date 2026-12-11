@@ -4,6 +4,7 @@ import { Text, View } from 'react-native'
 import { AppClusterSwitcher } from '@/features/core/ui/app-cluster-switcher'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 import { ShellUiThemeSwitcher } from '@/features/shell/ui/shell-ui-theme-switcher'
+import { SettingsWallet } from '@/features/settings/settings-wallet'
 import { t } from '@/lib/i18n'
 import packageJson from '../../../package.json'
 
@@ -15,6 +16,7 @@ export function SettingsFeatureEntry() {
       <View className="gap-6">
         <Text className="text-lg font-semibold text-neutral-900 dark:text-white">{t('network.label')}</Text>
         <AppClusterSwitcher />
+        <SettingsWallet />
         <Text className="text-muted">{t('screen.settings.desc')}</Text>
         <ShellUiThemeSwitcher />
       </View>
