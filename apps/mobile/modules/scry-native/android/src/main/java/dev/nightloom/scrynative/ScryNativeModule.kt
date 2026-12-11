@@ -3,7 +3,7 @@ package dev.nightloom.scrynative
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
-// Скелет §4.2: методы возвращают пустые значения, события объявлены, но не шлются.
+// §4.2: часть методов — заглушки (пустые значения); getLaunchPayload, finishOverlay, alarmTest реализованы.
 class ScryNativeModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("ScryNative")
@@ -32,7 +32,9 @@ class ScryNativeModule : Module() {
     AsyncFunction("bubbleShow") { _: List<Map<String, Any?>> -> }
     AsyncFunction("bubbleUpdate") { _: List<Map<String, Any?>> -> }
     AsyncFunction("bubbleHide") { }
-    AsyncFunction("alarmTest") { _: Map<String, Any?>? -> }
+    AsyncFunction("alarmTest") { payload: Map<String, Any?>? ->
+      AlarmController.ring(appContext.reactContext ?: error("no context"), AlarmPayload.fromMap(payload))
+    }
     AsyncFunction("pushGetToken") { "" }
     AsyncFunction("setSession") { _: Map<String, Any?> -> }
   }

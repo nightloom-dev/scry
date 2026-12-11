@@ -1,0 +1,11 @@
+<resources>
+  <string name="scry_channel_missed">Пропущенные звонки SCRY</string>
+  <string name="scry_missed_title">Пропущенный звонок SCRY</string>
+  <string name="scry_incoming">SCRY · входящая тревога</string>
+  <string name="scry_powered_by">Powered by CoinGecko API</string>
+  <string name="scry_computed_by">Computed by SCRY, not a CoinGecko field</string>
+  <string name="scry_data_source">Data: CoinGecko</string>
+  <string name="scry_answer">Ответить</string>
+  <string name="scry_dismiss">Отклонить</string>
+  <string name="scry_exit_pct">Выйти на %d%%</string>
+</resources>
