@@ -28,7 +28,7 @@ jobs:
           if [ "${{ github.event_name }}" = pull_request ]; then base="origin/${{ github.base_ref }}"; else base="${{ github.event.before }}"; fi
           files=$(git diff --name-only "$base"...HEAD 2>/dev/null || git ls-files)
           has() { echo "$files" | grep -qE "$1" && echo true || echo false; }
-          echo "mobile=$(has '^(apps/mobile/|packages/shared/|pnpm-lock.yaml|.github/workflows/)')" >> "$GITHUB_OUTPUT"
+          echo "mobile=$(has '^(apps/mobile/|packages/shared/|pnpm-lock.yaml)')" >> "$GITHUB_OUTPUT"
           echo "programs=$(has '^programs/')" >> "$GITHUB_OUTPUT"
 
   verify:
@@ -37,7 +37,7 @@ jobs:
     # Интеграционные тесты @scry/server: реальные Postgres и Redis.
     services:
       postgres:
-        image: postgres:16
+        image: public.ecr.aws/docker/library/postgres:16
         env:
           POSTGRES_USER: scry
           POSTGRES_PASSWORD: scry
@@ -45,7 +45,7 @@ jobs:
         ports: ['5432:5432']
         options: --health-cmd "pg_isready -U scry" --health-interval 5s --health-timeout 5s --health-retries 10
       redis:
-        image: redis:7
+        image: public.ecr.aws/docker/library/redis:7
         ports: ['6379:6379']
         options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
@@ -88,11 +88,12 @@ jobs:
         with:
           fetch-depth: 0
       - name: gitleaks (AC-20)
-        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest detect --source /repo --redact --no-banner -v
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest detect --source /repo --redact --no-banner -v
 
   android:
     needs: changes
-    if: needs.changes.outputs.mobile == 'true' || github.event_name != 'pull_request'
+    # Минуты CI ограничены (free plan): на PR — только при изменениях mobile (x86_64), полный APK — вручную.
+    if: (github.event_name == 'pull_request' && needs.changes.outputs.mobile == 'true') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -120,4 +121,4 @@ jobs:
         with:
           name: scry-debug-apk
           path: apps/mobile/android/app/build/outputs/apk/debug/*.apk
-          retention-days: 7
+          retention-days: 3

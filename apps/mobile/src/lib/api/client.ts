@@ -1,0 +1,78 @@
+import {
+  ApiError as ApiErrorBody, AUTH_HEADER, INSTALL_HEADER, buildPath, routes,
+  type RouteBody, type RouteDef, type RouteName, type RouteQuery, type RouteResponse,
+} from '@scry/shared';
+import { fixtures, pickFixture } from './fixtures';
+import type { TokenStore } from './storage';
+
+export const INSTALL_TOKEN_KEY = 'installToken';
+export const ACCESS_TOKEN_KEY = 'accessToken';
+
+/** Ошибка API: `{error:{code,message}}` от сервера; не-JSON тело — code `http_error`; ответ не по схеме — `invalid_response`, нет фикстуры — `mock_missing` (оба status 0). */
+export class ApiClientError extends Error {
+  constructor(readonly code: string, message: string, readonly status: number) {
+    super(message);
+    this.name = 'ApiClientError';
+  }
+}
+
+type Opts<N extends RouteName> = { params?: Record<string, string>; query?: RouteQuery<N>; body?: RouteBody<N> };
+
+export type ApiConfig = {
+  baseUrl: string;
+  store: TokenStore;
+  /** true → ответы из фикстур @scry/shared без сети (EXPO_PUBLIC_API_MOCK=1, A-17). */
+  mock?: boolean;
+  fetch?: typeof fetch;
+};
+
+export function createApi({ baseUrl, store, mock = false, fetch: f = fetch }: ApiConfig) {
+  return async function request<N extends RouteName>(name: N, opts: Opts<N> = {}): Promise<RouteResponse<N>> {
+    const route: RouteDef = routes[name];
+    const parse = (data: unknown) => {
+      const r = route.response.safeParse(data);
+      if (!r.success) throw new ApiClientError('invalid_response', `bad response for ${name}: ${r.error.message}`, 0);
+      return r.data as RouteResponse<N>;
+    };
+
+    let result: RouteResponse<N>;
+    if (mock) {
+      if (!(name in fixtures)) throw new ApiClientError('mock_missing', `no fixture for ${name}`, 0);
+      result = parse(pickFixture(name, opts.params));
+    } else {
+      const qs = new URLSearchParams(Object.entries(opts.query ?? {}).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])).toString();
+      const headers: Record<string, string> = {};
+      if (route.body) headers['content-type'] = 'application/json';
+      if (route.auth !== 'none') {
+        const install = await store.get(INSTALL_TOKEN_KEY);
+        if (install) headers[INSTALL_HEADER] = install;
+      }
+      if (route.auth === 'jwt' || route.auth === 'jwt_sgt') {
+        const jwt = await store.get(ACCESS_TOKEN_KEY);
+        if (jwt) headers[AUTH_HEADER] = `Bearer ${jwt}`;
+      }
+      const res = await f(baseUrl + buildPath(route.path, opts.params) + (qs ? `?${qs}` : ''), {
+        method: route.method,
+        headers,
+        body: route.body ? JSON.stringify(opts.body ?? {}) : undefined,
+      });
+      const json: unknown = await res.json().catch(() => undefined);
+      if (!res.ok) {
+        const e = ApiErrorBody.safeParse(json);
+        throw e.success
+          ? new ApiClientError(e.data.error.code, e.data.error.message, res.status)
+          : new ApiClientError('http_error', `HTTP ${res.status}`, res.status);
+      }
+      result = parse(json);
+    }
+    if (name === 'authInstall') await store.set(INSTALL_TOKEN_KEY, (result as { installToken: string }).installToken);
+    return result;
+  };
+}
+
+export const defaultApi = (store: TokenStore) =>
+  createApi({
+    baseUrl: process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:3000',
+    store,
+    mock: process.env.EXPO_PUBLIC_API_MOCK === '1',
+  });

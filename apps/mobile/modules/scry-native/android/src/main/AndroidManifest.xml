@@ -1,0 +1,26 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- §4.1: шторка поверх любого приложения. Общий ReactHost с MainActivity (ADR-0003: manifest merger). -->
+    <activity
+      android:name="dev.nightloom.scrynative.OverlayActivity"
+      android:exported="true"
+      android:label="@string/scry_overlay_label"
+      android:theme="@style/Theme.Scry.Overlay"
+      android:taskAffinity=""
+      android:launchMode="singleTask"
+      android:excludeFromRecents="true"
+      android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode|smallestScreenSize"
+      android:windowSoftInputMode="adjustResize">
+      <intent-filter>
+        <action android:name="android.intent.action.PROCESS_TEXT" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="text/plain" />
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.SEND" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="text/plain" />
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>
