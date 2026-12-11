@@ -2,7 +2,7 @@ import {
   ApiError as ApiErrorBody, AUTH_HEADER, INSTALL_HEADER, buildPath, routes,
   type RouteBody, type RouteDef, type RouteName, type RouteQuery, type RouteResponse,
 } from '@scry/shared';
-import { fixtures } from './fixtures';
+import { fixtures, pickFixture } from './fixtures';
 import type { TokenStore } from './storage';
 
 export const INSTALL_TOKEN_KEY = 'installToken';
@@ -38,7 +38,7 @@ export function createApi({ baseUrl, store, mock = false, fetch: f = fetch }: Ap
     let result: RouteResponse<N>;
     if (mock) {
       if (!(name in fixtures)) throw new ApiClientError('mock_missing', `no fixture for ${name}`, 0);
-      result = parse(fixtures[name]);
+      result = parse(pickFixture(name, opts.params));
     } else {
       const qs = new URLSearchParams(Object.entries(opts.query ?? {}).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])).toString();
       const headers: Record<string, string> = {};

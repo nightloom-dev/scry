@@ -99,3 +99,17 @@ describe('i18n t()', () => {
     for (const k of keys) expect(en, k).toHaveProperty([k]);
   });
 });
+
+describe('мок: вариант фикстуры по mint', () => {
+  it('xrayToken выбирает вариант по params.mint, иначе по умолчанию', async () => {
+    const api = mockApi();
+    const clean = await api('xrayToken', { params: { mint: 'BPSNNGDxoCyzDn29YgroS3MV4dqku18a2gAkKciiWyNL' } });
+    expect(clean.verdict.level).toBe('CLEAN');
+    const danger = await api('xrayToken', { params: { mint: '3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F' } });
+    expect(danger.verdict.level).toBe('DANGER');
+    const deepClean = await api('xrayTokenDeep', { params: { mint: 'BPSNNGDxoCyzDn29YgroS3MV4dqku18a2gAkKciiWyNL' } });
+    expect(deepClean.verdict.level).toBe('CLEAN');
+    const other = await api('xrayToken', { params: { mint: 'unknown' } });
+    expect(other.token.mint).toBe(clean.token.mint);
+  });
+});

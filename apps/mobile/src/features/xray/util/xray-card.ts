@@ -21,8 +21,15 @@ export function pickVerdict(quick?: Verdict, deep?: Verdict): { verdict: Verdict
 }
 
 /** §11.5: уровень = цвет + текст + иконка (Ionicons). */
-export const LEVEL_VIEW: Record<Level, { labelKey: string; icon: 'checkmark-circle' | 'alert-circle' | 'close-circle'; textClass: string; bgClass: string }> = {
-  CLEAN: { labelKey: 'xray.level.CLEAN', icon: 'checkmark-circle', textClass: 'text-green-700 dark:text-green-400', bgClass: 'bg-green-100 dark:bg-green-950' },
-  CAUTION: { labelKey: 'xray.level.CAUTION', icon: 'alert-circle', textClass: 'text-amber-700 dark:text-amber-400', bgClass: 'bg-amber-100 dark:bg-amber-950' },
-  DANGER: { labelKey: 'xray.level.DANGER', icon: 'close-circle', textClass: 'text-red-700 dark:text-red-400', bgClass: 'bg-red-100 dark:bg-red-950' },
+export const LEVEL_VIEW: Record<Level, { labelKey: string; icon: 'checkmark-circle' | 'alert-circle' | 'close-circle'; textClass: string; color: string; bgClass: string }> = {
+  CLEAN: { labelKey: 'xray.level.CLEAN', icon: 'checkmark-circle', textClass: 'text-green-700 dark:text-green-400', color: '#15803d', bgClass: 'bg-green-100 dark:bg-green-950' },
+  CAUTION: { labelKey: 'xray.level.CAUTION', icon: 'alert-circle', textClass: 'text-amber-700 dark:text-amber-400', color: '#b45309', bgClass: 'bg-amber-100 dark:bg-amber-950' },
+  DANGER: { labelKey: 'xray.level.DANGER', icon: 'close-circle', textClass: 'text-red-700 dark:text-red-400', color: '#b91c1c', bgClass: 'bg-red-100 dark:bg-red-950' },
 };
+
+const fmt = (n: number, o: Intl.NumberFormatOptions) => n.toLocaleString('en-US', o);
+/** Цена токена: 4 значащие цифры (0.00042 -> $0.00042). */
+export const formatPrice = (n: number | null) => (n === null ? '-' : `$${fmt(n, { maximumSignificantDigits: 4 })}`);
+/** Суммы: 2 знака, минус перед `$`. */
+export const formatUsd = (n: number | null) =>
+  n === null ? '-' : `${n < 0 ? '\u2212' : ''}$${fmt(Math.abs(n), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

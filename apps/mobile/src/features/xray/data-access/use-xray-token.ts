@@ -1,11 +1,8 @@
 import type { XrayTokenResponse } from '@scry/shared'
 import { useQuery } from '@tanstack/react-query'
 
-import { defaultApi } from '@/lib/api/client'
-import { secureTokenStore } from '@/lib/api/secure-store'
+import { api as request } from '@/lib/api/secure-store'
 import { pickVerdict } from '../util/xray-card'
-
-const request = defaultApi(secureTokenStore)
 
 /** §4.6 «Загрузка»: быстрый и глубокий запросы параллельно; глубокий заменяет вердикт. */
 export function useXrayToken(mint: string, wallet?: string) {
@@ -14,5 +11,6 @@ export function useXrayToken(mint: string, wallet?: string) {
   const deep = useQuery({ queryKey: ['xray-token-deep', mint, wallet], queryFn: () => request('xrayTokenDeep', opts) })
   const data: XrayTokenResponse | undefined = deep.data ?? quick.data
   const { verdict, refined } = pickVerdict(quick.data?.verdict, deep.data?.verdict)
-  return { data, verdict, refined, isLoading: !data && (quick.isPending || deep.isPending), error: data ? null : (quick.error ?? deep.error) }
+  // «refining» висит только пока deep реально грузится (упал — остаётся quick без «уточнено»).
+  return { data, verdict, refined, refining: deep.isPending, isLoading: !data && (quick.isPending || deep.isPending), failed: !data && !quick.isPending && !deep.isPending }
 }

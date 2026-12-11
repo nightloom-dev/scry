@@ -1,7 +1,7 @@
-import type { Fact, Verdict } from '@scry/shared';
+import { FactGroup, type Fact, type Verdict } from '@scry/shared';
 import { describe, expect, it } from 'vitest';
 import { en } from '../../../lib/i18n/en';
-import { groupFacts, LEVEL_VIEW, pickVerdict } from './xray-card';
+import { formatPrice, formatUsd, GROUP_ORDER, groupFacts, LEVEL_VIEW, pickVerdict } from './xray-card';
 
 const src = [{ endpoint: '/x', fetchedAt: '2026-12-11T00:00:00Z' }];
 const fact = (rule: string, group: Fact['group'], severity: Fact['severity']): Fact => ({
@@ -41,7 +41,20 @@ describe('LEVEL_VIEW (§11.5)', () => {
     expect(new Set(v.map((x) => x.textClass)).size).toBe(3);
     for (const x of v) expect(en).toHaveProperty([x.labelKey]);
   });
-  it('все group-ключи есть в словаре', () => {
-    for (const k of ['creator', 'liquidity', 'smart_money', 'crowd', 'flow', 'context', 'community']) expect(en).toHaveProperty([`xray.group.${k}`]);
+  it('GROUP_ORDER покрывает FactGroup, ключи словаря есть', () => {
+    expect(new Set(GROUP_ORDER)).toEqual(new Set(FactGroup.options));
+    for (const k of FactGroup.options) expect(en).toHaveProperty([`xray.group.${k}`]);
+  });
+});
+
+describe('форматирование', () => {
+  it('цена: 4 значащие цифры', () => {
+    expect(formatPrice(0.00042)).toBe('$0.00042');
+    expect(formatPrice(1.23456)).toBe('$1.235');
+    expect(formatPrice(null)).toBe('-');
+  });
+  it('суммы: 2 знака, знак перед $', () => {
+    expect(formatUsd(-12.5)).toBe('\u2212$12.50');
+    expect(formatUsd(1234)).toBe('$1,234.00');
   });
 });

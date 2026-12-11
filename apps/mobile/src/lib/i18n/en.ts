@@ -53,8 +53,6 @@ export const en = {
   'tx.buy': 'Buy',
   'tx.cancel': 'Cancel the guard',
   'xray.action.buy_arm': 'Buy + Arm Escape Hatch',
-  'xray.action.share': 'Share',
-  'xray.action.watch': 'Watch',
   'xray.error': 'Could not load the X-Ray',
   'xray.group.community': 'Community',
   'xray.group.context': 'Context',
