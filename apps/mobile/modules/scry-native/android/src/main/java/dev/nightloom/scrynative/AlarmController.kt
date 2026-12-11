@@ -49,7 +49,7 @@ object AlarmController {
     val n = NotificationCompat.Builder(ctx, CHANNEL)
       .setSmallIcon(android.R.drawable.sym_call_incoming)
       .setContentTitle(p.symbol)
-      .setContentText(p.reason)
+      .setContentText("${p.reason} · ${ctx.getString(R.string.scry_data_source)}")
       .setCategory(NotificationCompat.CATEGORY_CALL)
       .setPriority(NotificationCompat.PRIORITY_MAX)
       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -89,7 +89,7 @@ object AlarmController {
     val n = NotificationCompat.Builder(ctx, MISSED_CHANNEL)
       .setSmallIcon(android.R.drawable.sym_call_missed)
       .setContentTitle(ctx.getString(R.string.scry_missed_title))
-      .setContentText("${p.symbol}: ${p.reason}")
+      .setContentText("${p.symbol}: ${p.reason} · ${ctx.getString(R.string.scry_data_source)}")
       .setCategory(NotificationCompat.CATEGORY_MISSED_CALL)
       .setAutoCancel(true)
       .build()
@@ -97,6 +97,7 @@ object AlarmController {
   }
 
   private fun ensureChannels(ctx: Context, nm: NotificationManager) {
+    if (Build.VERSION.SDK_INT < 26) return
     val attrs = AudioAttributes.Builder()
       .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
       .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()

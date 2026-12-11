@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.media.AudioAttributes
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -27,8 +28,6 @@ class IncomingAlarmActivity : Activity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    setShowWhenLocked(true)
-    setTurnScreenOn(true)
     val ex = intent.extras
     p = AlarmPayload.fromMap(ex?.keySet()?.associateWith { ex.get(it) })
     setContentView(buildView())
@@ -54,12 +53,13 @@ class IncomingAlarmActivity : Activity() {
       addView(text(p.symbol, 40f, bold = true))
       addView(text(p.reason, 18f))
       addView(text(p.statusText, 16f, bold = true, color = if (p.autoExecuted) Color.GREEN else Color.YELLOW))
-      addView(text("CoinGecko  ·  " + getString(R.string.scry_computed_by), 12f, color = Color.LTGRAY))
+      addView(text(getString(R.string.scry_powered_by), 12f, color = Color.LTGRAY))
+      addView(text(getString(R.string.scry_computed_by), 12f, color = Color.LTGRAY))
       addView(ttsText)
       addView(button(getString(R.string.scry_answer)) { answer() })
-      addView(button("Exit 100%") { exit(100) })
-      addView(button("Exit 50%") { exit(50) })
-      addView(button("Dismiss") { done(); finish() })
+      addView(button(getString(R.string.scry_exit_pct, 100)) { exit(100) })
+      addView(button(getString(R.string.scry_exit_pct, 50)) { exit(50) })
+      addView(button(getString(R.string.scry_dismiss)) { done(); finish() })
     }
   }
 
@@ -84,12 +84,28 @@ class IncomingAlarmActivity : Activity() {
   /** Требует разблокировки, затем deep link в MainActivity (§4.10.5). */
   private fun exit(pct: Int) {
     done()
+    val open = {
+      startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(exitDeepLink(p.incidentId, pct))).setPackage(packageName))
+      finish()
+    }
+    if (Build.VERSION.SDK_INT < 26) return open()
     getSystemService(KeyguardManager::class.java).requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
-      override fun onDismissSucceeded() {
-        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(exitDeepLink(p.incidentId, pct))).setPackage(packageName))
-        finish()
-      }
+      override fun onDismissSucceeded() = open()
     })
+  }
+
+  /** Новая тревога при открытом экране: singleTask доставляет её сюда, показываем свежую. */
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    recreate()
+  }
+
+  /** «Назад» = Dismiss: звонок снят, рингтон остановлен. */
+  @Deprecated("Deprecated in Java")
+  override fun onBackPressed() {
+    done()
+    finish()
   }
 
   override fun onDestroy() {

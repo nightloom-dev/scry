@@ -3,7 +3,7 @@ package dev.nightloom.scrynative
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
-// Скелет §4.2: методы возвращают пустые значения, события объявлены, но не шлются.
+// §4.2: часть методов — заглушки (пустые значения); getLaunchPayload, finishOverlay, alarmTest реализованы.
 class ScryNativeModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("ScryNative")
