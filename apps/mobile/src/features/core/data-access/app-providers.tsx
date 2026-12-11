@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import type { AppIdentity } from '@wallet-ui/react-native-kit'
+import { walletIdentity } from '@/features/wallet/data-access/wallet-identity'
 import { MobileWalletProvider } from '@wallet-ui/react-native-kit'
 import { HeroUINativeProvider } from 'heroui-native/provider'
 import { View } from 'react-native'
@@ -13,7 +13,6 @@ import { ensureInstall } from '@/lib/api/session'
 import packageJson from '../../../../package.json'
 import { ShellUiThemeStatusBar } from '@/features/shell/ui/shell-ui-theme-status-bar'
 
-const identity: AppIdentity = { name: 'Mobile', uri: 'mobile://mobile' }
 const queryClient = new QueryClient()
 const clusterConfig = createClusterProps()
 
@@ -37,7 +36,7 @@ function AppWalletProviders({ children }: PropsWithChildren) {
   const { cluster } = useAppCluster()
 
   return (
-    <MobileWalletProvider cluster={cluster} identity={identity}>
+    <MobileWalletProvider cluster={cluster} identity={walletIdentity}>
       <View className="flex-1 bg-white dark:bg-black">
         {children}
         <ShellUiThemeStatusBar />
