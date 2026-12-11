@@ -1,0 +1,8 @@
+# gitleaks (AC-20): правила по умолчанию + allowlist для тестовых данных контракта.
+# В тест-векторах и фикстурах только публичные адреса Solana и фиктивные токены — не секреты.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "public Solana addresses in shared test data"
+paths = ['''packages/shared/(test-vectors|fixtures)/.*\.json''']
