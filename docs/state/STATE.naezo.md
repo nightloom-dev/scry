@@ -2,21 +2,21 @@
 
 > Перезаписывается лидом после каждой принятой задачи. ≤60 строк. Это «где мы сейчас», не история.
 
-- Обновлено: 2026-12-11T20:03Z
+- Обновлено: 2026-12-11T20:14Z
 - Веха: M0 — фундамент (срок 12 Dec 08:00 UTC); M1 нарезана (scry-0ow.*), идёт параллельно
-- Последняя принятая задача: scry-0ow.1 (entities, PR #8); до неё scry-2ez.17 (CI services, PR #7)
+- Последняя принятая задача: scry-2ez.2 (шаблон, PR #3); до неё scry-0ow.1 (PR #8), scry-2ez.17 (PR #7)
 
 ## Следующий шаг
 
-1. PR #3 (scry-2ez.2, шаблон expo-kit-wallet) — ждёт CI android → мерж. Параллельно локальная сборка
-   APK в worktree `.longhaul/tmp/build` (лог scratchpad local-build.log).
-2. После мержа #3: воркеры на scry-2ez.4 (scry-native скелет), scry-2ez.7 (mobile lib), scry-0ow.2 (app shell).
+1. Ревью и мерж scry-2ez.4, scry-2ez.7; дальше scry-2ez.5/.6 (спайки S8/S1), M1 по bd ready.
+2. Локальная сборка APK шаблона в worktree `.longhaul/tmp/build` (scratchpad gradle-only.log) → эмулятор.
 3. Спайки S8/S1 на эмуляторе: AVD `scry35` (API 35), Fake Wallet `~/Android/apks/fakewallet-v1-debug.apk`.
-4. Maestro — поставить (нет на машине).
+4. Maestro 2.13 в ~/.maestro/maestro/bin (JAVA_HOME=java-21).
 
 ## Активные задачи (воркеры)
 
-- нет (scry-2ez.2 — лид, PR #3).
+- scry-2ez.4 — native скелет, ветка native/scry-2ez.4, worker.
+- scry-2ez.7 — mobile lib, ветка mobile/scry-2ez.7, worker.
 
 ## Окружение
 
