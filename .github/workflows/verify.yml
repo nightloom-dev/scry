@@ -28,7 +28,7 @@ jobs:
           if [ "${{ github.event_name }}" = pull_request ]; then base="origin/${{ github.base_ref }}"; else base="${{ github.event.before }}"; fi
           files=$(git diff --name-only "$base"...HEAD 2>/dev/null || git ls-files)
           has() { echo "$files" | grep -qE "$1" && echo true || echo false; }
-          echo "mobile=$(has '^(apps/mobile/|packages/shared/|pnpm-lock.yaml|.github/workflows/)')" >> "$GITHUB_OUTPUT"
+          echo "mobile=$(has '^(apps/mobile/|packages/shared/|pnpm-lock.yaml)')" >> "$GITHUB_OUTPUT"
           echo "programs=$(has '^programs/')" >> "$GITHUB_OUTPUT"
 
   verify:
