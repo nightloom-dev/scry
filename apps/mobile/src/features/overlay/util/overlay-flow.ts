@@ -4,7 +4,7 @@ import type { LaunchPayload } from '../../../../modules/scry-native'
 
 type ResolveRequest = RouteBody<'resolve'>
 
-/** Поля LaunchPayload, нужные потоку (структурный тип: модуль native из util не импортируем). */
+/** Поля LaunchPayload, нужные потоку (из util импортируем только типы native, без рантайм-кода). */
 export type PayloadLike = Pick<LaunchPayload, 'text' | 'entity' | 'screen'>
 
 /** Экран, на который ведёт кандидат; token → XRay токена, остальное — заглушки до scry-0ow.9. */

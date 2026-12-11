@@ -47,7 +47,7 @@ export const en = {
   'overlay.back': 'Back',
   'overlay.choose': 'Which one do you mean?',
   'overlay.empty.title': 'Nothing to check here',
-  'overlay.empty.hint': 'Nothing selectable here. Take a screenshot and share it to SCRY.',
+  'overlay.empty.hint': 'Select a token address or ticker and choose Scan with SCRY.',
   'overlay.loading': 'Looking...',
   'overlay.error': 'Could not resolve the selection',
   'overlay.soon': 'This screen arrives in a later task.',

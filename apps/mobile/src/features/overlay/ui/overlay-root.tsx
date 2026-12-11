@@ -66,8 +66,9 @@ export function OverlayRoot() {
   }, [canPop, close])
   const backRef = useRef(back)
   backRef.current = back
-  // ponytail: слушатель на всё время жизни компонента; шторка в фоне (общий рантайм) теоретически может перехватить back
-  // MainActivity. Риск не воспроизведён; при проявлении — регистрировать по AppState/фокусу.
+  // ponytail: один JS-рантайм на обе Activity, хендлер «назад» общий. Риск: (1) шторка в фоне + MainActivity на экране →
+  // «назад» проглатывается этим хендлером; (2) MainActivity смонтирована после шторки → «назад» листает стек приложения.
+  // Исправление — нативная маршрутизация «назад» (отдельная задача native).
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => (backRef.current(), true))
     return () => sub.remove()
