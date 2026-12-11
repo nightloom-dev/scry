@@ -1,0 +1,103 @@
+import { INSTALL_HEADER } from '@scry/shared';
+import { describe, expect, it, vi } from 'vitest';
+import { ACCESS_TOKEN_KEY, INSTALL_TOKEN_KEY, REFRESH_TOKEN_KEY, createApi } from './client';
+import { fixtures } from './fixtures';
+import { proxyTransport, rpcProxyUrl } from './rpc';
+import { ensureInstall, logout, siwsLogin, toBase64 } from './session';
+import { memoryStore } from './storage';
+
+const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+const err = (code: string) => ({ error: { code, message: code } });
+const signIn = async () => ({ account: { address: 'A', addressBase64: 'QQ==' }, signature: new Uint8Array([1, 2]), signedMessage: new Uint8Array([3]) });
+
+describe('SIWS и хранение сессии (mock)', () => {
+  it('installToken при первом старте один раз; siws сохраняет JWT и refresh', async () => {
+    const store = memoryStore();
+    const api = createApi({ baseUrl: 'http://x', store, mock: true });
+    await ensureInstall(api, store, '1');
+    expect(await store.get(INSTALL_TOKEN_KEY)).toBe('install-token-fixture-only');
+    await store.set(INSTALL_TOKEN_KEY, 'kept-token-1234567');
+    await ensureInstall(api, store, '1');
+    expect(await store.get(INSTALL_TOKEN_KEY)).toBe('kept-token-1234567');
+
+    const s = await siwsLogin(api, 'devnet', signIn);
+    expect(await store.get(ACCESS_TOKEN_KEY)).toBe(s.accessToken);
+    expect(await store.get(REFRESH_TOKEN_KEY)).toBe(s.refreshToken);
+
+    await logout(store);
+    expect(await store.get(ACCESS_TOKEN_KEY)).toBeNull();
+    expect(await store.get(REFRESH_TOKEN_KEY)).toBeNull();
+  });
+
+  it('verify получает challenge и base64-вывод кошелька', async () => {
+    const f = vi.fn(async (url: string) => json(200, String(url).includes('challenge') ? fixtures.siwsChallenge : fixtures.siwsVerify));
+    const api = createApi({ baseUrl: 'http://x', store: memoryStore(), fetch: f as unknown as typeof fetch });
+    await siwsLogin(api, 'devnet', signIn);
+    const body = JSON.parse((f.mock.calls[1] as unknown as [string, RequestInit])[1].body as string);
+    expect(body.input).toEqual(fixtures.siwsChallenge);
+    expect(body.output).toEqual({ account: { address: 'A', publicKey: 'QQ==' }, signature: toBase64(new Uint8Array([1, 2])), signedMessage: 'Aw==' });
+  });
+});
+
+describe('refresh по 401', () => {
+  const setup = async (handler: (url: string, init: RequestInit) => Response) => {
+    const store = memoryStore();
+    await store.set(INSTALL_TOKEN_KEY, 'install-token-1234');
+    await store.set(ACCESS_TOKEN_KEY, 'old');
+    await store.set(REFRESH_TOKEN_KEY, 'r1');
+    const f = vi.fn(async (url: string, init: RequestInit) => handler(url, init));
+    return { store, f, api: createApi({ baseUrl: 'http://x', store, fetch: f as unknown as typeof fetch }) };
+  };
+  const bearer = (init: RequestInit) => (init.headers as Record<string, string>).authorization;
+
+  it('401 → authRefresh → повтор с новым JWT, токены сохранены', async () => {
+    const { store, f, api } = await setup((url, init) =>
+      url.endsWith('/auth/refresh') ? json(200, { ...(fixtures.siwsVerify as object), accessToken: 'new', refreshToken: 'r2' })
+        : bearer(init) === 'Bearer new' ? json(200, fixtures.guards) : json(401, err('unauthorized')));
+    await expect(api('guards', { query: { cluster: 'devnet' } as never })).resolves.toBeDefined();
+    expect(f).toHaveBeenCalledTimes(3);
+    expect(await store.get(ACCESS_TOKEN_KEY)).toBe('new');
+    expect(await store.get(REFRESH_TOKEN_KEY)).toBe('r2');
+    expect(JSON.parse((f.mock.calls[1] as unknown as [string, RequestInit])[1].body as string)).toEqual({ refreshToken: 'r1' });
+  });
+
+  it('параллельные 401 → один refresh', async () => {
+    const { f, api } = await setup((url, init) =>
+      url.endsWith('/auth/refresh') ? json(200, { ...(fixtures.siwsVerify as object), accessToken: 'new' })
+        : bearer(init) === 'Bearer new' ? json(200, fixtures.guards) : json(401, err('unauthorized')));
+    await Promise.all([api('guards', { query: { cluster: 'devnet' } as never }), api('guards', { query: { cluster: 'devnet' } as never })]);
+    expect(f.mock.calls.filter(([u]) => String(u).endsWith('/auth/refresh'))).toHaveLength(1);
+  });
+
+  it('refresh не удался → сессия сброшена, ошибка 401, без цикла', async () => {
+    const { store, f, api } = await setup((url) => json(401, err(url.endsWith('/auth/refresh') ? 'refresh_invalid' : 'unauthorized')));
+    await expect(api('guards', { query: { cluster: 'devnet' } as never })).rejects.toMatchObject({ status: 401 });
+    expect(f).toHaveBeenCalledTimes(2);
+    expect(await store.get(ACCESS_TOKEN_KEY)).toBeNull();
+    expect(await store.get(REFRESH_TOKEN_KEY)).toBeNull();
+  });
+
+  it('повтор тоже 401 → второго refresh нет', async () => {
+    const { f, api } = await setup((url) =>
+      url.endsWith('/auth/refresh') ? json(200, { ...(fixtures.siwsVerify as object), accessToken: 'new' }) : json(401, err('unauthorized')));
+    await expect(api('guards', { query: { cluster: 'devnet' } as never })).rejects.toMatchObject({ status: 401 });
+    expect(f).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('RPC через прокси', () => {
+  it('URL прокси только при заданном API и не в моке', () => {
+    expect(rpcProxyUrl('mainnet', 'https://api.scry.app/', false)).toBe('https://api.scry.app/v1/rpc/mainnet');
+    expect(rpcProxyUrl('devnet', undefined, false)).toBeUndefined();
+    expect(rpcProxyUrl('devnet', 'https://api.scry.app', true)).toBeUndefined();
+  });
+
+  it('транспорт шлёт installToken и возвращает JSON-RPC ответ', async () => {
+    const store = memoryStore();
+    await store.set(INSTALL_TOKEN_KEY, 'tok');
+    const f = vi.fn(async () => json(200, { jsonrpc: '2.0', id: 1, result: 5 }));
+    const out = await proxyTransport('http://x/v1/rpc/devnet', store, f as unknown as typeof fetch)({ payload: { id: 1 } });
+    expect(out).toEqual({ jsonrpc: '2.0', id: 1, result: 5 });
+    expect(((f.mock.calls[0] as unknown as [string, RequestInit])[1].headers as Record<string, string>)[INSTALL_HEADER]).toBe('tok');
+  });
+});
