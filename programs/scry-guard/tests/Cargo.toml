@@ -7,6 +7,7 @@ publish = false
 [dev-dependencies]
 anchor-lang = "1.2.2"
 anchor-spl = "1.2.2"
+s5-spike = { path = "../programs/s5-spike", features = ["no-entrypoint"] }
 scry-guard = { path = "../programs/scry-guard", features = ["no-entrypoint"] }
 litesvm = "0.18.4"
 solana-keypair = "3"

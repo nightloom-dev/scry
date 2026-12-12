@@ -2320,6 +2320,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
+name = "s5-spike"
+version = "0.1.0"
+dependencies = [
+ "anchor-lang",
+ "anchor-spl",
+]
+
+[[package]]
 name = "scopeguard"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4493,6 +4501,7 @@ dependencies = [
  "anchor-lang",
  "anchor-spl",
  "litesvm",
+ "s5-spike",
  "scry-guard",
  "solana-account",
  "solana-keypair",
