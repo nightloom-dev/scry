@@ -1,9 +1,66 @@
-// Thresholds, penalties and budgets of the X-Ray rules live here, not in rule code (SPEC 5.5.3).
+// Thresholds, penalties, windows and budgets of the X-Ray rules live here, not in rule code (SPEC 5.5.3).
+// Numbers marked "spec" come from the spec table; "assumed" ones are ours (see the task report) and calibrate on drill packs.
 export const RULES_VERSION = 'r0-fast';
+export const RULES_VERSION_DEEP = 'r1';
 export const LEVEL_DANGER_BELOW = 40;
 export const LEVEL_CAUTION_BELOW = 70;
 export const PENALTY = { R01: 25, critical: 65 } as const; // one critical rule alone lands below LEVEL_DANGER_BELOW
 export const FAST_PATH_BUDGET_MS = 2000; // SPEC 5.5.1: a source slower than this counts as failed
+export const DEEP_PATH_BUDGET_MS = 4000; // SPEC 5.5.2: "2-4 s"; the whole deep path, sources included
+export const WALLET_BUDGET_MS = 4000; // assumed: the spec gives no budget for the wallet route
+export const RWA_BUDGET_MS = 4000; // assumed
+export const TICKER_BUDGET_MS = 4000; // assumed
 /** Real CoinGecko DEX ids; override with env CG_DEX_IDS (SPEC 5.3 DEX row). Any other id maps to `other`. */
 export const DEFAULT_DEX_IDS = { pumpswap: 'pumpswap', damm_v2: 'meteora-damm-v2' } as const;
 export type DexIds = { pumpswap?: string; damm_v2?: string };
+
+/** Deep rules R04-R18 (SPEC 5.5.3). `pts` are penalty points taken from the score of 100. */
+export const RULE = {
+  R04: { topN: 10, highPct: 50, midPct: 30, highPts: 20, midPts: 10, poolLabelRe: /pool|liquidity|amm|vault|raydium|meteora|orca|pump/i /* assumed */ },
+  R05: { highPct: 10, midPct: 5, highPts: 15, midPts: 7 },
+  R06: { windowSec: 1800, sharePct: 20 }, // critical
+  R07: { windowSec: 3600, criticalPct: 20, warnPct: 10, warnPts: 15, eventsPerPage: 50 },
+  R08: { lockedBelowPct: 50, pts: 10 },
+  R09: { young1hSec: 3600, young24hSec: 86_400, pts1h: 10, pts24h: 5 },
+  R10: { low: 10_000, mid: 50_000, lowPts: 15, midPts: 5 },
+  R12: { traders: 5, minSold: 3, soldRatio: 0.8, pts: 20 },
+  R13: { priceUpPct: 30, pts: 15, lookbackSec: 86_400 },
+  R14: { sellersToBuyers: 2.5, pts: 10 },
+  R15: { gtBelow: 50, pts: 10 },
+  R16: { minTokens: 3, pts: 20 },
+  R18: { windowSec: 600, slots: 2, supplyPct: 20, pts: 15 }, // first 10 minutes of the pool (SPEC 5.5.2)
+  R11: { ambiguousGap: 10 },
+} as const;
+
+/** Canonical-token score (SPEC 5.4.2): weights are the spec's, the normalisation caps are assumed. */
+export const CLONE_SCORE = {
+  coinId: 40, gtVerified: 20, reserve: 15, age: 15, holders: 10,
+  reserveCapUsd: 10_000_000, ageCapHours: 24 * 90, holdersCap: 100_000,
+  searchPages: 5, // SPEC 5.4.2: pages 1-5 (ticker route)
+  searchPagesDeep: 2, // the clone rule of the deep verdict reads at most this many pages (credits)
+  searchPageSize: 20, // assumed: a page with fewer results is the last one, paging stops
+  multiMax: 30, // SPEC 5.3: tokens/multi takes up to 30
+  infoTopN: 3, // assumed: gt_verified and holders cost one /info call per candidate; only the top by reserve get it
+  clonesMax: 20, // assumed: size cap of the clones list in the ticker response
+} as const;
+
+export const WALLET = {
+  windowDays: 30, // SPEC 5.6 p.2: the 30-day limit
+  postLookbackSec: 86_400, // SPEC 5.6 p.4: window starts 24 h before the post
+  freeBoughtRatio: 1.05, // SPEC 5.6 p.2
+  sellingNowSec: 900, // SPEC 5.6 p.4: a sale in the last 15 minutes
+  topN: 5, // SPEC 5.6 p.1: top 5 by profit and by loss
+  futureSkewMs: 60_000, // assumed: a postTs further in the future than this is a client error
+} as const;
+
+/** NYSE calendar (SPEC 5.8 p.3): static table, local New York time. */
+export const NYSE = {
+  tz: 'America/New_York', openMin: 9 * 60 + 30, closeMin: 16 * 60, earlyCloseMin: 13 * 60,
+  holidays: [
+    '2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25', '2026-06-19', '2026-07-03', '2026-09-07', '2026-11-26', '2026-12-25',
+    '2027-01-01', '2027-01-18', '2027-02-15', '2027-03-26', '2027-05-31', '2027-06-18', '2027-07-05', '2027-09-06', '2027-11-25', '2027-12-24',
+  ],
+  earlyClose: ['2026-11-27', '2026-12-24', '2027-11-26'],
+} as const;
+export const MULTI_BATCH = 30; // SPEC 5.3: tokens/multi takes up to 30 addresses
+export const WALLET_FREE_TRANSFERS_MAX = 10; // assumed: size cap of the free-transfers list in the response

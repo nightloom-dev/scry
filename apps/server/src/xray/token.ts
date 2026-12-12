@@ -1,27 +1,24 @@
-// GET /v1/xray/token/:mint, M0 fast path (SPEC 5.5.1, 5.5.5): two CoinGecko calls in parallel, rules R01-R03, R20, R21.
-// The remaining rules R04-R19 and the deep path are scry-0ow.34 (M1).
-import { Address, routes, type Fact, type TokenStatus, type XrayTokenResponse } from '@scry/shared';
+// GET /v1/xray/token/:mint (SPEC 5.5.1) and the one verdict builder shared with the deep path (deep.ts).
+// Fast path: two CoinGecko calls in parallel, rules R01-R03, R20, R21. The deep path adds R04-R18 through the same builder.
+import { Address, routes, type TokenStatus, type XrayTokenResponse } from '@scry/shared';
 import type { FastifyInstance, preHandlerAsyncHookHandler } from 'fastify';
 import { fail, within } from '../api/errors.js';
 import { CgError, type CgClient, type CgResult, type Priority } from '../cg/client.js';
 import { CG_TTL } from '../cg/ttl.js';
-import { DEFAULT_DEX_IDS, FAST_PATH_BUDGET_MS, LEVEL_CAUTION_BELOW, LEVEL_DANGER_BELOW, PENALTY, RULES_VERSION, type DexIds } from './rules.config.js';
+import { cloneRule, type Cand } from './clones.js';
+import { addrOf, attrsOf, isObj, isoOrNull, logoOf, ms, num, poolOf, str, supplyOf } from './parse.js';
+import { chainRules, coreRules, type RwaState } from './rules.core.js';
+import { DEFAULT_DEX_IDS, FAST_PATH_BUDGET_MS, RULES_VERSION, RULES_VERSION_DEEP, type DexIds } from './rules.config.js';
+import { poolRules } from './rules.pool.js';
+import { smartRules } from './rules.smart.js';
+import type { RwaStore } from './rwa.store.js';
+import { Sink, type Slot } from './sink.js';
+import type { Deep, Price } from './types.js';
 
-const INFO = 'onchain/networks/solana/tokens/{a}/info';
-const MARKET = 'onchain/networks/solana/tokens/{a}?include=top_pools';
-
-type Attrs = Record<string, unknown>;
-type Doc = { data?: { attributes?: Attrs }; included?: Array<{ type?: string; attributes?: Attrs; relationships?: { dex?: { data?: { id?: string } } } }> };
+type Doc = unknown;
 export type Src = CgResult<Doc>;
 
-export const str = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
-export const num = (v: unknown): number | null => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
-/** Logo URLs: GeckoTerminal sends `missing.png` for tokens without one; keep only absolute http(s) URLs (Candidate/TokenSummary logoUrl is z.url()). */
-export function logoOf(v: unknown): string | null {
-  const s = str(v);
-  if (!s) return null;
-  try { return ['http:', 'https:'].includes(new URL(s).protocol) ? s : null; } catch { return null; }
-}
+export { logoOf, num, str } from './parse.js';
 
 /** The two fast-path CoinGecko requests of a mint (shared with resolve/quick so both hit the same cache keys). */
 export function fastRequests(mint: string) {
@@ -42,66 +39,95 @@ export function fetchFastSources(cg: CgClient, mint: string, ms: number, priorit
   ]);
 }
 
-/** Documented shape: nullable status string, 'no' = revoked. Active only for 'yes' or an address; anything else is unknown: no fact. */
-const active = (v: unknown) => v === 'yes' || (typeof v === 'string' && Address.safeParse(v).success);
-
-function dexOf(id: string | undefined, ids: DexIds) {
+export function dexOf(id: string | undefined, ids: DexIds) {
   const m = { ...DEFAULT_DEX_IDS, ...ids };
   return id === m.pumpswap ? 'pumpswap' as const : id === m.damm_v2 ? 'damm_v2' as const : 'other' as const;
 }
 
-export function buildXray(mint: string, info: Src, market: Src | undefined, dexIds: DexIds = {}): XrayTokenResponse {
-  const ia = info.data.data?.attributes ?? {};
-  const ma = market?.data.data?.attributes ?? {};
-  const pool = market?.data.included?.find((i) => i.type === 'pool');
-  const infoSrc = [{ endpoint: INFO, fetchedAt: info.fetchedAt }];
-  const facts: Fact[] = [];
-  const pen = new Map<Fact, number>(); // penalty per fact, kept off the wire object
-  const penalty = (f: Fact) => pen.get(f) ?? 0;
-  const add = (rule: string, severity: Fact['severity'], group: Fact['group'], key: string, points = 0, sources = infoSrc) => {
-    const f: Fact = { rule, severity, group, title: { key, params: {} }, sources };
-    facts.push(f);
-    pen.set(f, points);
-  };
-  if (active(ia.mint_authority)) add('R01', 'warn', 'creator', 'fact.mint_authority_active', PENALTY.R01);
-  if (active(ia.freeze_authority)) add('R02', 'critical', 'creator', 'fact.freeze_authority_active', PENALTY.critical);
-  if (ia.is_honeypot === true) add('R03', 'critical', 'flow', 'fact.honeypot', PENALTY.critical);
-  if (str(ia.coingecko_coin_id) && ia.gt_verified === true) add('R20', 'positive', 'context', 'fact.listed_verified');
+/** Optional inputs beyond the two fast sources. Without `deep` the verdict is the fast one, exactly as before. */
+export type Ext = { rwa?: RwaState; price?: Slot<Price>; deep?: Deep };
+
+/** A CoinGecko document that is shaped like one: `data.attributes` is an object and `included`, when present, an array. */
+export const docOk = (d: unknown): boolean => attrsOf(d) !== null && (!isObj(d) || d.included === undefined || Array.isArray(d.included));
+
+export function buildXray(mint: string, info: Src, market0: Src | undefined, dexIds: DexIds = {}, ext: Ext = {}): XrayTokenResponse {
+  const market = market0 && docOk(market0.data) ? market0 : undefined; // a malformed market document counts as "market did not answer"
+  const ia = attrsOf(info.data) ?? {};
+  const ma = attrsOf(market?.data) ?? {};
+  const pool = poolOf(market?.data);
+  const deep = ext.deep;
+  const s = new Sink();
+  const rwa = ext.rwa ?? null;
+  coreRules(s, { ia, ma, infoAt: info.fetchedAt, marketAt: market?.fetchedAt, rwa, mint22: deep?.mint22 }, !!deep);
   const lp = ia.launchpad_details ?? ma.launchpad_details;
   const completed = (lp as { completed?: unknown } | undefined)?.completed;
-  if (completed === false) {
-    add('R21', 'info', 'context', 'fact.launchpad', 0, ia.launchpad_details ? infoSrc : [{ endpoint: MARKET, fetchedAt: market!.fetchedAt }]);
+  const dex = dexOf(pool?.dexId, dexIds);
+  const pa = pool?.attrs ?? {};
+  const poolAddr = addrOf(pa.address);
+  let cloneStatus: 'CLONE' | 'ORIGINAL' | null = null;
+  if (deep) {
+    const dev = addrOf(ia.developer_address);
+    if (!dev) s.skip(); // no (valid) creator address: R06 and R16 cannot run
+    if (market && !poolAddr) s.skip(); // no top pool in the market document: every pool rule is unevaluated
+    const created = ms(pa.pool_created_at);
+    chainRules(s, rwa, deep.mint22);
+    poolRules(s, {
+      deep, dex, dev, devHoldPct: num(ia.developer_holding_percentage), fdvUsd: num(ma.fdv_usd), infoAt: info.fetchedAt, marketAt: market?.fetchedAt,
+      market: market && poolAddr ? { reserveUsd: num(pa.reserve_in_usd), createdAtMs: created, at: market.fetchedAt } : undefined,
+    });
+    smartRules(s, { deep, dev, totalSupply: supplyOf(ma), poolCreatedMs: created, infoAt: info.fetchedAt });
+    const symbol = str(ia.symbol) ?? str(ma.symbol);
+    if (symbol) {
+      const h = isObj(ia.holders) ? ia.holders : {};
+      const self: Cand = {
+        address: mint, symbol, name: str(ia.name) ?? str(ma.name), logoUrl: null, reserveUsd: num(pa.reserve_in_usd), priceUsd: num(ma.price_usd), createdAtMs: created,
+        holders: num(h.count), coinId: str(ia.coingecko_coin_id), gtVerified: typeof ia.gt_verified === 'boolean' ? ia.gt_verified : null,
+      };
+      const top10 = isObj(h.distribution_percentage) ? num(h.distribution_percentage.top_10) : null;
+      cloneStatus = cloneRule(s, deep.clones, self, deep.nowMs, { top10 });
+    } else s.take(deep.clones); // nothing to search by
   }
-  const status: TokenStatus = completed === true ? 'GRADUATED' : completed === false ? 'LAUNCHPAD' : 'UNKNOWN';
-  const score = Math.max(0, 100 - facts.reduce((s, f) => s + penalty(f), 0));
-  const critical = facts.filter((f) => f.severity === 'critical');
-  const warn = facts.filter((f) => f.severity === 'warn').sort((a, b) => penalty(b) - penalty(a));
-  const level = critical.length || score < LEVEL_DANGER_BELOW ? 'DANGER' : score < LEVEL_CAUTION_BELOW || warn.length ? 'CAUTION' : 'CLEAN';
-  const top = critical[0] ?? warn[0];
-  const dex = dexOf(pool?.relationships?.dex?.data?.id, dexIds);
-  const pa = pool?.attributes ?? {};
-  const poolAddr = str(pa.address);
-  const out = facts.sort((a, b) => Number(b.severity === 'critical') - Number(a.severity === 'critical') || penalty(b) - penalty(a));
+  const rwaHit = rwa && rwa !== 'unknown';
+  const status: TokenStatus = rwaHit ? 'RWA' : cloneStatus === 'CLONE' ? 'CLONE' : completed === false ? 'LAUNCHPAD'
+    : cloneStatus === 'ORIGINAL' ? 'ORIGINAL' : completed === true ? 'GRADUATED' : 'UNKNOWN';
+  const top = s.top;
+  const price = ext.price ?? deep?.price;
+  const priceGot = price && price !== 'failed' ? price.v : null;
+  const ats = [info.fetchedAt, market?.fetchedAt, ...(deep ? Object.values(deep).map((v) => (isObj(v) && typeof v.at === 'string' ? v.at : undefined)) : [])];
   return {
     token: {
       mint, name: str(ia.name) ?? str(ma.name) ?? '', symbol: str(ia.symbol) ?? str(ma.symbol) ?? '',
-      logoUrl: logoOf(ia.image_url) ?? logoOf(ma.image_url), priceUsd: num(ma.price_usd), change24hPct: null,
+      logoUrl: logoOf(ia.image_url) ?? logoOf(ma.image_url), priceUsd: num(ma.price_usd) ?? priceGot?.priceUsd ?? null, change24hPct: priceGot?.change24hPct ?? null,
       marketCapUsd: num(ma.market_cap_usd), coingeckoCoinId: str(ia.coingecko_coin_id),
-      topPool: poolAddr ? { address: poolAddr, dex, reserveUsd: num(pa.reserve_in_usd), createdAt: str(pa.pool_created_at) } : null,
+      topPool: poolAddr ? { address: poolAddr, dex, reserveUsd: num(pa.reserve_in_usd), createdAt: isoOrNull(pa.pool_created_at) } : null,
       guardSupported: poolAddr !== null && dex !== 'other',
     },
     verdict: {
-      id: `v_${mint.slice(0, 8)}`, mint, level, score, status,
-      headline: { key: top ? `headline.${top.title.key.slice('fact.'.length)}` : 'headline.healthy', params: {} },
-      facts: out, partial: !market, computedBy: 'SCRY',
-      dataAsOf: [info.fetchedAt, market?.fetchedAt].filter((x): x is string => !!x).sort()[0]!, rulesVersion: RULES_VERSION,
+      id: `v_${mint.slice(0, 8)}`, mint, level: s.level, score: s.score, status, headline: headlineOf(s, top),
+      facts: s.sorted(), partial: !market || s.partial, computedBy: 'SCRY',
+      dataAsOf: ats.filter((x): x is string => !!x).sort()[0]!, rulesVersion: deep ? RULES_VERSION_DEEP : RULES_VERSION,
     },
-    radar: null, // ponytail: radar from the DB is M1 (scry-0ow.34)
+    radar: null, // radar comes from the DB (scry-0ow.34 leaves it to another task)
     personal: null,
   };
 }
 
-export async function xrayRoutes(app: FastifyInstance, opts: { cg?: CgClient; auth: preHandlerAsyncHookHandler; dexIds?: DexIds; budgetMs?: number }) {
+function headlineOf(s: Sink, top: ReturnType<Sink['sorted']>[number] | undefined) {
+  if (!top) return { key: 'headline.healthy', params: {} };
+  const key = top.title.key.slice('fact.'.length);
+  // SPEC 5.5.4: a liquidity removal by the creator with top traders also exiting is the "insiders exiting" phrase
+  const exited = s.facts.find((f) => f.rule === 'R12');
+  if (top.rule === 'R07' && top.actors?.[0]?.role === 'creator' && exited) {
+    return { key: 'headline.insiders_exiting', params: { usd: top.title.params.usd as number, ago: top.title.params.ago as number, k: exited.title.params.k as number, n: exited.title.params.n as number } };
+  }
+  return { key: `headline.${key}`, params: top.title.params };
+}
+
+/** A fulfilled document that is not even an object with attributes counts as a failed source. */
+export const sane = (r: PromiseSettledResult<Src>): PromiseSettledResult<Src> =>
+  r.status === 'fulfilled' && !docOk(r.value.data) ? { status: 'rejected', reason: new CgError('http', 'unexpected document shape') } : r;
+
+export async function xrayRoutes(app: FastifyInstance, opts: { cg?: CgClient; auth: preHandlerAsyncHookHandler; dexIds?: DexIds; budgetMs?: number; rwa?: RwaStore }) {
   const r = routes.xrayToken;
   app.get<{ Params: { mint: string } }>(r.path, { preHandler: opts.auth }, async (req, reply) => {
     const mint = Address.safeParse(req.params.mint);
@@ -109,7 +135,13 @@ export async function xrayRoutes(app: FastifyInstance, opts: { cg?: CgClient; au
     if (!mint.success) return fail(reply, 400, 'invalid_mint', 'mint is not a valid address');
     if (!query.success) return fail(reply, 400, 'invalid_query', 'invalid query');
     if (!opts.cg) return fail(reply, 503, 'upstream_not_configured', 'market data source not configured');
-    const [info, market] = await fetchFastSources(opts.cg, mint.data, opts.budgetMs ?? FAST_PATH_BUDGET_MS);
+    const ms = opts.budgetMs ?? FAST_PATH_BUDGET_MS;
+    const late = () => new CgError('timeout', `fast path budget ${ms} ms`);
+    const [[info0, market0], rwa] = await Promise.all([
+      fetchFastSources(opts.cg, mint.data, ms),
+      Promise.allSettled([opts.rwa ? within(opts.rwa.byMint(mint.data), ms, late) : Promise.resolve(null)]).then(([x]) => x!),
+    ]);
+    const [info, market] = [sane(info0), sane(market0)];
     if (info.status === 'rejected') {
       const e = info.reason as unknown;
       const code = e instanceof CgError ? e.code : 'unknown';
@@ -119,7 +151,8 @@ export async function xrayRoutes(app: FastifyInstance, opts: { cg?: CgClient; au
       req.log.warn({ code }, 'xray fast path: token info unavailable');
       return fail(reply, code === 'budget' ? 503 : 502, 'upstream_unavailable', 'market data unavailable');
     }
-    const body = buildXray(mint.data, info.value, market.status === 'fulfilled' ? market.value : undefined, opts.dexIds);
+    const state: RwaState = rwa.status === 'fulfilled' ? (rwa.value ? { rwaId: rwa.value.rwaId, issuerId: rwa.value.issuerId, updatedAt: rwa.value.updatedAt } : null) : 'unknown';
+    const body = buildXray(mint.data, info.value, market.status === 'fulfilled' ? market.value : undefined, opts.dexIds, { rwa: state });
     return reply.send(r.response.parse(body));
   });
 }
