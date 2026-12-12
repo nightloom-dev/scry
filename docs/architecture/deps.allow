@@ -43,6 +43,10 @@ solana-signer ADR-0017
 solana-message ADR-0017
 solana-transaction ADR-0017
 solana-account ADR-0017
+# ADR-0018: авторизация сервера (JWT EdDSA, verifySignIn)
+jose ADR-0018
+@solana/wallet-standard-util ADR-0018
+@solana/wallet-standard-features ADR-0018
 # ADR-0003: прямые зависимости шаблона expo-kit-wallet (apps/mobile) и workspace-пакеты
 @expo/metro-runtime ADR-0003
 @expo/vector-icons ADR-0003
