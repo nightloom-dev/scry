@@ -39,7 +39,7 @@ export function createApi({ baseUrl, store, mock = false, fetch: f = fetch }: Ap
     let result: RouteResponse<N>;
     if (mock) {
       if (!(name in fixtures)) throw new ApiClientError('mock_missing', `no fixture for ${name}`, 0);
-      result = parse(pickFixture(name, opts.params));
+      result = parse(pickFixture(name, { ...(opts.query as Record<string, string> | undefined), ...opts.params }));
     } else {
       const qs = new URLSearchParams(Object.entries(opts.query ?? {}).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])).toString();
       const headers: Record<string, string> = {};

@@ -56,8 +56,17 @@ const incidentMissed = { ...incident, id: 'inc_2', call: 'missed' };
 let drillPolls = 0;
 const drillMock = () => [drillStart, { ...drillStart, status: 'triggered' }][drillPolls++] ?? drill;
 
+// Discover по фильтрам (§5.10): базовая фикстура с подменой filter; stocks пуст (состояние «пусто»), radar без вердикта.
+const discoverBase = discover as { filter: string; items: { level: string | null }[]; updatedAt: string };
+const discoverMock = (filter = discoverBase.filter) => ({
+  ...discoverBase,
+  filter,
+  items: filter === 'stocks' ? [] : filter === 'radar' ? discoverBase.items.map((i) => ({ ...i, level: null, note: null })) : discoverBase.items,
+});
+
 export function pickFixture(name: RouteName, params?: Record<string, string>): unknown {
   if (name === 'drillStart') drillPolls = 0;
+  if (name === 'discover') return discoverMock(params?.filter);
   if (name === 'drill') return drillMock();
   if (name === 'incident' && params?.id === 'inc_2') return incidentMissed;
   const mint = params?.mint;

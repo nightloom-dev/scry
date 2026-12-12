@@ -1,5 +1,10 @@
-import { ShellUiStub } from '@/features/shell/ui/shell-ui-stub'
+import { DiscoverScreen } from '@/features/discover/ui/discover-screen'
+import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 
 export default function Screen() {
-  return <ShellUiStub id="discover" />
+  return (
+    <ShellUiPage contentClassName="pt-4">
+      <DiscoverScreen />
+    </ShellUiPage>
+  )
 }
