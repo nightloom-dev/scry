@@ -54,6 +54,8 @@
 | A-47 | §4.7: батч по max_transactions_per_request из get_capabilities — wallet-ui не даёт capabilities без отдельной сессии | Один батч [buy, arm]; при отказе кошелька до подписи (MWA code -5, TOO_MANY_PAYLOADS) — по одной транзакции; частичный успех подтверждается (txConfirm префикса), UI «куплено, Guard не взведён» | M1 | open |
 | A-48 | §4.1 SEND_MULTIPLE image/*: LaunchPayload.imageUri одиночный | Берётся первая картинка, которую удалось скопировать; остальные игнорируются | M1 | open |
 | A-49 | §4.1 «VIEW для scry://» — какая Activity | scry://xray/{token,wallet,ticker}/… открывает шторку (OverlayActivity); incident, drill, receipt, sign, exit — MainActivity (отдельный intent-filter, схема dev-клиента exp+scry не затронута) | M1 | open |
+| A-50 | §4.2/§4.5: «назад» в шторке при общем JS-рантайме — BackHandler один на обе Activity | JS API scry-native расширен `addOverlayBackListener` (ADR-0009); шторка не использует BackHandler | M1 | open |
+| A-51 | §5.6 п.5: пользователь подтверждает время поста «ползунком» | Чипы кандидатов post_time + поле ручного ввода (HH:MM, «2h», YYYY-MM-DD HH:MM); без выбора alignment не строится | M1 | open |
 
 ## Нужен спайк
 
