@@ -28,13 +28,13 @@ sign,exit}` → `MainActivity` — config plugin `app.plugin.js`, A-49; он ж�
 Состояние после M1-задач в main: работают `getLaunchPayload`/`addLaunchListener`/`finishOverlay` (PROCESS_TEXT,
 SEND text), `permissions`, `setSession`, `alarm.test`, `recognizeText` (ML Kit, даунскейл 1600 px, удаление своей копии `scry-share-*`; ML Kit bundled отправляет Google анонимную статистику использования API — без изображений и текста); `push` (FCM; без google-services.json getToken отклоняется ошибкой); `bubble` — `BubbleService` (scry-9t0.10). Манифест: `OverlayActivity`, `IncomingAlarmActivity`, `AlarmActionReceiver`; в debug — `DebugAlarmReceiver`.
 Ассистент (scry-9t0.8): `ScrySession.onHandleAssist` → `AssistScreen` (чистый обход дерева; пароли и скрытое пропускаются) → `LaunchStore.pendingAssist` (только память) → `OverlayActivity` с action `ACTION_ASSIST`; payload `source=assist`, `screen.texts`, `entity` при ровно одной сущности; пустой экран/FLAG_SECURE → пустое состояние шторки.
-Чипы (scry-9t0.9): сущности ищутся по узлам, одинаковые схлопываются (первая позиция); одна → сразу X-Ray, несколько → нативный слой `ChipLayer` (`onCreateContentView`) с чипом у bounds каждой (до 20). Цвет чипа — из нативного `POST /v1/resolve/quick` (`AssistChips.fetchLevels`, заголовок `x-install-token`, таймаут 1 с; ошибка/таймаут → серые чипы; на сервер уходят только сущности). Структура пуста → ждём скриншот 1 с от структуры (потолок 2,5 с от onShow) и OCR `Ocr.recognizeBitmap` в памяти, без файла на диске. Тап по чипу → `OverlayActivity` с `entity` этого чипа.
+Чипы (scry-9t0.9): сущности ищутся по узлам, одинаковые схлопываются (первая остаётся); одна → сразу X-Ray, несколько → нативный слой `ChipLayer` (`onCreateContentView`): карточка снизу «SCRY assistant · N on this screen» с рядом чипов-сущностей (до 20; макет AssistChips, дизайн v2). Значок вердикта чипа (форма и цвет, `levelTone`) — из нативного `POST /v1/resolve/quick` (`AssistChips.fetchLevels`, заголовок `x-install-token`, таймаут 1 с; ошибка/таймаут → кольцо «нет вердикта»; на сервер уходят только сущности). Структура пуста → ждём скриншот 1 с от структуры (потолок 2,5 с от onShow) и OCR `Ocr.recognizeBitmap` в памяти, без файла на диске. Тап по чипу → `OverlayActivity` с `entity` этого чипа.
 
 ### Пузырь (`BubbleService`, §4.3.4)
 
 `bubble.show(pins)` (нужно право overlay, иначе промис отклоняется), `update(pins)` (пока пузырь скрыт — no-op),
 `hide()`, `addListener(cb)` — Expo-событие `onBubble` (ADR-0013): `{type:'unpin', mint}` | `{type:'hidden'}`. Ниже API 26 `show` отклоняется. 1–5 токенов (`BubbleLogic.normalize`),
-`Pin.symbol?` — подпись кружка (иначе 4 символа mint). Кольцо — цвет `level`, пульсация при `incidentLevel ≥ 1`.
+`Pin.symbol?` — подпись кружка (иначе 4 символа mint). Значок статуса в углу кружка — по `level` (круг/треугольник/квадрат/кольцо, цвет `@color/scry_*`), пульсация при `incidentLevel ≥ 1` (не при выключенных аниматорах).
 Тап → `OverlayActivity` по `scry://xray/token/{mint}` (`source: bubble`, extra `scry_origin`); долгий тап → меню: открепить, открыть щиты, скрыть.
 Foreground `specialUse`, subtype `floating_token_monitor`. ponytail: статусы из `update` + FCM; WS `/v1/live/pins`
 при видимом пузыре и `ClipboardProbeActivity` (тап при непустом буфере) — позже.
@@ -58,7 +58,7 @@ Foreground `specialUse`, subtype `floating_token_monitor`. ponytail: стату�
   голос — `Locale.getDefault()`; `Session.locale` хранится, но нативом пока не читается.
 - Kotlin дублирует контракт (без JS в рантайме). INV-11 (`contract.test.ts`), список копий = список кейсов:
   `IncidentAck.kt` (заголовки, действия ack ← `auth.ts`, `incidents.ts`; путь ← `routes.incidentAck`), `AlarmPayload.kt`
-  (поля, `fromMap`, `PUSH_KEYS` ← `AlarmPush`; `"alarm"`, `"auto_executed"`), `AssistChips.kt` (путь resolve/quick, лимит 20, `Level` ← `routes.ts`, `xray.ts`), `BubbleLogic.kt` (строки `Level`, ключи `Pin`),
+  (поля, `fromMap`, `PUSH_KEYS` ← `AlarmPush`; `"alarm"`, `"auto_executed"`), `AssistChips.kt` (путь resolve/quick, лимит 20, `Level` ← `routes.ts`, `xray.ts`), `ScryUi.kt` (`levelTone`: строки `Level`), `BubbleLogic.kt` (ключи `Pin`),
   `Permissions.kt` (`KINDS` ← `PERMISSION_KINDS`, статусы ← `PERMISSION_STATUSES`), `Events(...)`, `sendEvent`/`OnStartObserving` и payload событий (`onPushToken`, `onBubble` ← `BubbleEvent`, `BubbleService.kt`) ↔ `addListener` в
   `index.ts`/`native.ts`, ключи `setSession` (`ScryNativeModule.kt`, `Session.kt`) ← `SessionInput`, `LaunchParser.kt`
   (source ⊂ `LAUNCH_SOURCES`, ключи ⊂ `LaunchPayload`, entity ⊂ `EntityInput`), `"ScryOverlay"` ↔ `overlay-entry.tsx`.

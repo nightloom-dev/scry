@@ -65,10 +65,10 @@ describe('Kotlin ↔ контракт', () => {
     expect(push.sort()).toEqual(required.sort());
   });
 
-  it('BubbleLogic: строки ringColor = Level, ключи fromMap = ключи Pin', () => {
+  it('levelTone (ScryUi): строки = Level; BubbleLogic: ключи fromMap = ключи Pin', () => {
+    const tone = /fun levelTone[\s\S]*?\n}\n/.exec(kt('ScryUi'))?.[0] ?? '';
+    expect(strings(tone).sort()).toEqual([...Level.options].sort());
     const src = kt('BubbleLogic');
-    const body = /fun ringColor[\s\S]*?\n {2}}\n/.exec(src)?.[0] ?? '';
-    expect(strings(body).sort()).toEqual([...Level.options].sort());
     const from = /fun fromMap[\s\S]*?\n {2}}\n/.exec(src)?.[0] ?? '';
     const keys = [...new Set([...from.matchAll(/m\["(\w+)"\]/g)].map((x) => x[1]))];
     const pin: Pin = { mint: '', level: null, incidentLevel: 0, symbol: '' };

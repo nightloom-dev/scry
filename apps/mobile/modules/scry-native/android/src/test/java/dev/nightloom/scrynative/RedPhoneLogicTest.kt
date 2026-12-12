@@ -1,6 +1,7 @@
 package dev.nightloom.scrynative
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RedPhoneLogicTest {
@@ -27,6 +28,11 @@ class RedPhoneLogicTest {
   @Test fun labels() {
     assertEquals("\$TARN", tickerLabel("TARN"))
     assertEquals("\$TARN", tickerLabel("\$TARN"))
+    assertEquals("\$TARN · Liquidity was pulled · Data: CoinGecko", notificationText(AlarmPayload.fromMap(mapOf("incidentId" to "i", "symbol" to "TARN", "reason" to "Liquidity was pulled")), "Data: CoinGecko"))
+    val missed = AlarmPayload.fromMap(mapOf("symbol" to "TARN", "statusText" to "Auto-exit executed in 1.4 s · saved \$16"))
+    assertEquals("\$TARN · Auto-exit executed in 1.4 s, saved \$16 · Data: CoinGecko", missedText(missed, "Data: CoinGecko"))
+    assertEquals("scry://incident/a%20b%2Fc", incidentDeepLink("a b/c"))
+    assertTrue(isLocalTest("test-1") && !isLocalTest("inc-1"))
     assertEquals("T", avatarLetter("\$tarn"))
     assertEquals("?", avatarLetter(""))
     assertEquals("4mQd…t2Ze", shortMint("4mQdAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAt2Ze"))
