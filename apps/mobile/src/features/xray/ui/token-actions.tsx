@@ -24,12 +24,45 @@ type Props = {
   onArm?: () => void
   /** arm: открыть сделку сразу с Escape Hatch (Buy + Arm). */
   onTrade?: (arm: boolean) => void
+  /** Шторка (SheetClean): сначала Buy / Buy + Arm, ниже текстовый ряд Pin · Share · Receipt и «Full X-Ray» справа. */
+  compact?: boolean
+  onFull?: () => void
 }
 
 /** Действия (TokenCard): ряд Pin / Share card / Save receipt и Buy / Buy + Arm. Buy + Arm — только если пул поддерживает Escape Hatch. */
-export function TokenActions({ mint, token, verdict, receiptUrl, armed, original, onOpenToken, onArm, onTrade }: Props) {
+export function TokenActions({ mint, token, verdict, receiptUrl, armed, original, onOpenToken, onArm, onTrade, compact, onFull }: Props) {
   const [notice, setNotice] = useState<Notice | null>(null)
   const notify = (text: string, danger = false) => setNotice(text ? { text, danger } : null)
+  const buy = onTrade ? (
+    <View style={{ flexDirection: 'row', gap: space[2] }}>
+      <View style={{ flex: 1 }}>
+        <Button label={t('trade.buy')} onPress={() => onTrade(false)} testID="xray-buy" variant="secondary" />
+      </View>
+      {token.guardSupported ? (
+        <View style={{ flex: 1 }}>
+          <Button label={t('xray.action.buy_arm_short')} onPress={() => onTrade(true)} testID="xray-buy-arm" />
+        </View>
+      ) : null}
+    </View>
+  ) : null
+  const noticeText = notice ? <Text tone={notice.danger ? 'danger' : 'inkMuted'} variant="bodySm">{notice.text}</Text> : null
+  const originalBtn = original && onOpenToken ? <Button label={t('ticker.switch_original')} onPress={() => onOpenToken(original)} variant="secondary" /> : null
+  if (compact) {
+    return (
+      <View style={{ gap: space[2] }}>
+        {originalBtn}
+        {buy}
+        <View style={{ alignItems: 'center', columnGap: space[4], flexDirection: 'row', flexWrap: 'wrap' }}>
+          <PinButton compact level={verdict.level} mint={mint} onNotice={notify} symbol={token.symbol} />
+          <ShareCardButton compact receiptUrl={receiptUrl} symbol={token.symbol} verdict={verdict} />
+          <SaveReceiptButton compact onNotice={notify} verdictId={verdict.id} />
+          <View style={{ flex: 1 }} />
+          {onFull ? <Button label={t('sheet.full_xray')} onPress={onFull} testID="sheet-full-xray" variant="text" /> : null}
+        </View>
+        {noticeText}
+      </View>
+    )
+  }
   return (
     <View style={{ borderTopColor: color.line, borderTopWidth: 1, gap: space[2], paddingTop: space[2] }}>
       <View style={{ flexDirection: 'row' }}>
@@ -37,21 +70,10 @@ export function TokenActions({ mint, token, verdict, receiptUrl, armed, original
         <ShareCardButton receiptUrl={receiptUrl} symbol={token.symbol} verdict={verdict} />
         <SaveReceiptButton onNotice={notify} verdictId={verdict.id} />
       </View>
-      {notice ? <Text tone={notice.danger ? 'danger' : 'inkMuted'} variant="bodySm">{notice.text}</Text> : null}
-      {original && onOpenToken ? <Button label={t('ticker.switch_original')} onPress={() => onOpenToken(original)} variant="secondary" /> : null}
+      {noticeText}
+      {originalBtn}
       {onArm && token.guardSupported && !armed ? <Button label={t('guard.arm')} onPress={onArm} variant="secondary" /> : null}
-      {onTrade ? (
-        <View style={{ flexDirection: 'row', gap: space[2] }}>
-          <View style={{ flex: 1 }}>
-            <Button label={t('trade.buy')} onPress={() => onTrade(false)} testID="xray-buy" variant="secondary" />
-          </View>
-          {token.guardSupported ? (
-            <View style={{ flex: 1 }}>
-              <Button label={t('xray.action.buy_arm_short')} onPress={() => onTrade(true)} testID="xray-buy-arm" />
-            </View>
-          ) : null}
-        </View>
-      ) : null}
+      {buy}
     </View>
   )
 }

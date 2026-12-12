@@ -104,7 +104,7 @@ function Card({ receiptUrl, ref, symbol, verdict }: { receiptUrl?: string; ref: 
 }
 
 /** Кнопка «Share card»: оффскрин-карточка -> PNG -> системный share. receiptUrl — только если квитанция сохранена. */
-export function ShareCardButton({ symbol, receiptUrl, verdict }: { symbol: string; receiptUrl?: string; verdict: Verdict }) {
+export function ShareCardButton({ symbol, receiptUrl, verdict, compact }: { symbol: string; receiptUrl?: string; verdict: Verdict; compact?: boolean }) {
   const ref = useRef<ComponentRef<typeof View>>(null)
   const share = async () => {
     try {
@@ -121,7 +121,7 @@ export function ShareCardButton({ symbol, receiptUrl, verdict }: { symbol: strin
   return (
     <>
       <Card receiptUrl={receiptUrl} ref={ref} symbol={symbol} verdict={verdict} />
-      <ActionTile icon="share" label={t('xray.share.button')} onPress={() => void share()} testID="xray-share-card" />
+      <ActionTile compact={compact ? t('xray.action.share_short') : undefined} icon="share" label={t('xray.share.button')} onPress={() => void share()} testID="xray-share-card" />
     </>
   )
 }
