@@ -16,6 +16,7 @@ import { t } from '@/lib/i18n'
 import { useGuardActions, useGuards } from '../data-access/use-guards'
 import { canCancel, hasProtected, STATUS_VIEW } from '../util/guard'
 import { BundlePreview } from './bundle-preview'
+import { PositionsSection } from './positions-section'
 
 const btn = (dead: boolean) => `items-center rounded-xl p-3 ${dead ? 'bg-neutral-300 dark:bg-neutral-700' : 'bg-neutral-200 dark:bg-neutral-800'}`
 
@@ -103,6 +104,8 @@ export function ShieldsScreen() {
       {declined ? <Text className="text-muted">{t('trade.declined')}</Text> : null}
       {failed ? <Text className="text-red-700 dark:text-red-400">{t('trade.failed_msg', { msg: formatError(sign.error) })}</Text> : null}
       {sign.data ? <Text className="text-foreground">{t(outcomeKey(sign.data, 'guard'))}</Text> : null}
+
+      <PositionsSection />
 
       <View className="flex-row flex-wrap gap-2">
         <ComputedBySCRY />

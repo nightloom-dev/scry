@@ -68,7 +68,7 @@ export function useGuardActions(list: Guard[] = []) {
       const { bundle, snapshot: snap } = prepared
       sign.mutate(bundle, {
         onSuccess: () => { setSnapshot((s) => ({ ...s, ...Object.fromEntries(Object.entries(snap).map(([id, status]) => [id, { status, at: Date.now() }])) })); setPrepared(null) },
-        onSettled: () => void qc.invalidateQueries({ queryKey: ['guards'] }),
+        onSettled: () => { void qc.invalidateQueries({ queryKey: ['guards'] }); void qc.invalidateQueries({ queryKey: ['positions'] }) },
       })
     },
     /** Id Guard с уже отправленной подписью и неизменившимся статусом в списке. */
