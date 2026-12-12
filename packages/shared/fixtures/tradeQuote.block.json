@@ -21,6 +21,7 @@
   "lossUsd": 1.62,
   "verdictLevel": "CLEAN",
   "guardSupported": true,
+  "floorPct": 30,
   "bundle": null,
   "expiresAt": "2026-12-11T19:31:00.000Z"
 }

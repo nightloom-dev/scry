@@ -59,6 +59,8 @@ export const RadarSummary = z.object({
   sgtCheckers24h: z.number().int(),
   votes: z.object({ danger: z.number().int(), clone: z.number().int(), safe: z.number().int() }),
   savingFlags: z.number().int(),
+  /** Подтверждённые флаги для чаевых SKR (§9.4–9.5, ADR-0011); автор не раскрывается (§11.3). */
+  savingFlagIds: z.array(z.object({ id: z.string(), confirmedAt: IsoTime })).max(5).optional(),
 });
 /** Персональный контекст §4.6 п.3 — только если в запросе передан `wallet`. */
 export const PersonalContext = z.object({
