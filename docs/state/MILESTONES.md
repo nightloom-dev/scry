@@ -53,10 +53,13 @@
      «Scan with SCRY» (PROCESS_TEXT); режим судьи (devnet, учебная тревога); Connect → Fake Wallet → Sign in;
      X-Ray → `Buy + Arm` (бандл-мок) → кошелёк; Drill → звонок Red Phone поверх блокировки (alarm.test) →
      Explorer. Шторка «назад», голосовая почта (History).
-  4. Maestro: `maestro test e2e/maestro/ac-21.yaml` (и ac-0.2, 3, 9, 19, 25, 26).
-- Оговорки: e2e ещё не прогонялись (scry-0ow.32 blocked — нехватка ОЗУ, запуск по команде человека); реальный
+  4. Maestro в CI: `gh workflow run e2e.yml` (эмулятор раннера, артефакт `maestro`); локально —
+     `maestro test e2e/maestro/` (ac-0.2, 3, 9, 19, 21, 25, 26).
+- e2e M1 в CI (run 48973049021, release x86_64 мок): AC-0.2, AC-3 (scry-share-* удалён), AC-9, AC-19, AC-21 —
+  зелёные; по пути починены share картинки в release (0ow.46) и первый тап при клавиатуре (0ow.47).
+- Оговорки: реальный
   devnet-сценарий — после сервера artem (0ow.33…40); FCM — нужен google-services.json от людей (Firebase);
-  логотип CoinGecko — scry-0ow.18 (Brand Kit за Cloudflare); OCR-приёмка 0ow.4 — по ac-3.
+  логотип CoinGecko — scry-0ow.18 (Brand Kit за Cloudflare); OCR-приёмка 0ow.4 закрыта по AC-3 (≤800 мс — на Seeker).
 - Новые допущения M1: A-50…A-55.
 
 ## M2: Should и урезанное Must — status: active
@@ -84,8 +87,8 @@
   6. Чаевые SKR (AC-D4, ADR-0011): X-Ray токена с флагом → Crowd Radar → «Flag confirmed … ago» → Tip 10/50/100
      → Fake Wallet → итог; Настройки → баланс SKR + ссылка на стейк. Arm-порог «Auto» → «27% (auto)» (ADR-0008).
 - Оговорки: живой поток, Discover, mainnet-покупка
-  и квитанции на сервере — задачи artem 9t0.1…6; JUnit Kotlin-грамматики (AC-23) и android-сборка не гонялись —
-  GitHub Actions без минут (scry-wisp-4mh), Gradle локально — по разрешению людей; e2e не прогонялись (0ow.32).
+  и квитанции на сервере — задачи artem 9t0.1…6; android-сборка и JUnit (AC-23) — в CI (репо публичный);
+  e2e CI: AC-25 зелёный, AC-26 — «Could not share the card» в release (scry-9t0.39).
 - Новые допущения M2: A-56…A-63.
 
 ## M3: Сабмит — status: active
@@ -103,9 +106,8 @@
 - Как запустить демо (половина naezo): README «Quick start for judges» — APK из GitHub Release (после секретов
   подписи, scry-wisp-ivx) или локальная сборка (`pnpm android:build`, мок-режим `EXPO_PUBLIC_API_MOCK=1`);
   Fake Wallet → Connect → Sign in → X-Ray → Buy (подпись) → итог; RU при русской локали устройства.
-- Оговорки: релиз и CI — секреты подписи, GOOGLE_SERVICES_JSON_BASE64 и минуты Actions от людей
-  (scry-wisp-ivx, scry-wisp-4mh); скриншоты README (AC-30 it.fails) — нужен запуск на эмуляторе (Gradle —
-  по разрешению людей); «Run the server» — artem (ub6.3); видео, форма, пост — люди. Арх-аудит M3 (#109): к демо — да.
+- Оговорки: релиз — секреты подписи и GOOGLE_SERVICES_JSON_BASE64 от людей (scry-wisp-ivx); скриншоты README
+  (AC-30 it.fails) — снять на эмуляторе CI (workflow e2e); «Run the server» — artem (ub6.3); видео, форма, пост — люди. Арх-аудит M3 (#109): к демо — да.
 - Новые допущения M3: нет (A-63 уточнён в M2-хвостах).
 
 ## Вне дедлайна
