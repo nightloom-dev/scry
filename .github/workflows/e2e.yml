@@ -69,6 +69,9 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
+          # По умолчанию 2 ядра и 2,5 ГБ: с Fake Wallet, приложением и драйвером Maestro эмулятор уходил в offline.
+          cores: 4
+          ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: |
             adb install "$RUNNER_TEMP/fakewallet.apk"
