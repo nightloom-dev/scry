@@ -55,7 +55,7 @@ export function SandboxChat() {
     <View style={{ backgroundColor: color.bg000, flex: 1, paddingTop: insets.top }}>
       <Stack.Screen options={{ headerShown: false }} />
       <View style={{ alignItems: 'center', borderBottomColor: color.line, borderBottomWidth: 1, flexDirection: 'row', gap: space[1], height: 48, paddingLeft: space[1], paddingRight: space[4] }}>
-        <Pressable accessibilityLabel={t('ui.back')} accessibilityRole="button" onPress={() => router.back()} style={{ alignItems: 'center', height: 44, justifyContent: 'center', width: 44 }}>
+        <Pressable accessibilityLabel={t('ui.back')} accessibilityRole="button" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} style={{ alignItems: 'center', height: 44, justifyContent: 'center', width: 44 }}>
           <Icon name="back" />
         </Pressable>
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ backgroundColor: color.bg200, borderRadius: 16, height: 32, width: 32 }} />

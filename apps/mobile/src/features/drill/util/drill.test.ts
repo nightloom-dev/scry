@@ -51,6 +51,6 @@ describe('учебная тревога: переходы по статусам'
     expect(runSteps('running')).toEqual(['active', 'todo', 'todo', 'todo'])
     expect(runSteps('ready')).toEqual(runSteps('running'))
     expect(runSteps('triggered')).toEqual(['done', 'done', 'active', 'todo'])
-    expect(runSteps('failed')[3]).toBe('failed')
+    expect(runSteps('failed')).toEqual(['done', 'done', 'failed', 'todo'])
   })
 })

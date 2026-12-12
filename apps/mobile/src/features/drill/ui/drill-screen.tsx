@@ -1,7 +1,7 @@
 import type { DrillResponse, DrillSetupResponse } from '@scry/shared'
 import { useRouter, type Href } from 'expo-router'
 import type { ReactNode } from 'react'
-import { Linking, Pressable, View } from 'react-native'
+import { Linking, View } from 'react-native'
 
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { useNet } from '@/features/cluster/data-access/use-net'
@@ -14,6 +14,7 @@ import { formatError, formatUsd } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { DevnetBadge, GuardBadge, Glyph } from '@/lib/ui/badge'
 import { Button } from '@/lib/ui/button'
+import { FactList, FactRow } from '@/lib/ui/fact-row'
 import { Icon } from '@/lib/ui/icons'
 import { BlinkDot, ScanLine } from '@/lib/ui/motion'
 import { Screen } from '@/lib/ui/screen'
@@ -24,15 +25,16 @@ import { useDrillSetup, useDrillStart, useDrillStatus } from '../data-access/use
 import { DRILL_CLUSTER, isDone, isPollTimeout, runSteps, type StepState } from '../util/drill'
 
 /** Каркас экрана по макетам Drill: шапка с DEVNET, полоса «Drill: …» с Leave, прокручиваемое тело, закреплённый низ. */
-function Frame({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
+function Frame({ children, footer, date }: { children: ReactNode; footer?: ReactNode; date?: string }) {
   const router = useRouter()
   return (
     <Screen back={t('screen.drill.title')} footer={footer} right={<DevnetBadge />} testID="drill">
-      <View accessibilityRole="summary" style={{ alignItems: 'center', backgroundColor: color.infoDim, flexDirection: 'row', gap: space[3], marginHorizontal: -space[6], marginTop: space[3], minHeight: 44, paddingHorizontal: space[6] }} testID="drill-banner">
+      <View accessibilityRole="summary" style={{ alignItems: 'center', backgroundColor: color.infoDim, flexDirection: 'row', gap: space[3], marginHorizontal: -space[6], marginTop: space[3], minHeight: 44, paddingHorizontal: space[6] }}>
         <Glyph shape="diamond" tone="info" />
         <Text style={{ flex: 1 }} tone="info" variant="label">{t('drill.banner_short')}</Text>
-        <Button label={t('drill.leave')} onPress={() => router.back()} variant="text" />
+        <Button label={t('drill.leave')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} variant="text" />
       </View>
+      {date ? <Note testID="drill-banner">{t('drill.banner', { date })}</Note> : null}
       <View style={{ height: space[6] }} />
       {children}
     </Screen>
@@ -59,16 +61,7 @@ function Step({ n, title, desc, state, right, todoLabel }: { n: string; title: s
 }
 
 const Steps = ({ children }: { children: ReactNode }) => <View style={{ borderBottomColor: color.line, borderBottomWidth: 1, marginTop: space[6] }}>{children}</View>
-const Note = ({ children }: { children: string }) => <Text style={{ marginTop: space[4] }} tone="inkMuted" variant="bodySm">{children}</Text>
-
-function FactLine({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <View style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[4], height: 44, justifyContent: 'space-between' }}>
-      <Text tone="inkFaint" variant="label">{label}</Text>
-      {children}
-    </View>
-  )
-}
+const Note = ({ children, testID }: { children: string; testID?: string }) => <Text style={{ marginTop: space[4] }} testID={testID} tone="inkMuted" variant="bodySm">{children}</Text>
 
 function Result({ setup, data }: { setup: DrillSetupResponse; data: DrillResponse & { executionTx: string } }) {
   const saved = data.savedPer100Usd
@@ -94,15 +87,11 @@ function Result({ setup, data }: { setup: DrillSetupResponse; data: DrillRespons
         <ComputedBySCRY />
         <CoinGeckoAttribution />
       </View>
-      <View style={{ borderBottomColor: color.line, borderBottomWidth: 1, marginTop: space[6] }}>
-        <FactLine label={t('drill.fact.tx')}>
-          <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(explorerTxUrl(data.executionTx, DRILL_CLUSTER))} style={{ borderBottomColor: color.ink, borderBottomWidth: 1 }} testID="drill-explorer">
-            <Text variant="data">{t('incident.explorer')}</Text>
-          </Pressable>
-        </FactLine>
-        <FactLine label={t('drill.fact.pack')}>
-          <Text style={{ flexShrink: 1, textAlign: 'right' }} variant="data">{setup.pack.title}</Text>
-        </FactLine>
+      <View style={{ marginTop: space[6] }}>
+        <FactList>
+          <FactRow label={t('drill.fact.tx')} onPressValue={() => void Linking.openURL(explorerTxUrl(data.executionTx, DRILL_CLUSTER))} testID="drill-explorer" value={t('incident.explorer')} />
+          <FactRow label={t('drill.fact.pack')} value={setup.pack.title} />
+        </FactList>
       </View>
     </>
   )
@@ -110,10 +99,11 @@ function Result({ setup, data }: { setup: DrillSetupResponse; data: DrillRespons
 
 function Running({ setup, onAgain }: { setup: DrillSetupResponse; onAgain: () => void }) {
   const router = useRouter()
+  const date = setup.pack.incidentDate.slice(0, 10)
   const { data, error } = useDrillStatus(setup)
   if (isPollTimeout(error)) {
     return (
-      <Frame>
+      <Frame date={date}>
         <ErrorState body={t('drill.error', { msg: t('drill.timeout') })} onRetry={onAgain} retryLabel={t('drill.again')} title={t('drill.title.failed')} />
       </Frame>
     )
@@ -121,6 +111,7 @@ function Running({ setup, onAgain }: { setup: DrillSetupResponse; onAgain: () =>
   if (isDone(data)) {
     return (
       <Frame
+        date={date}
         footer={
           <View style={{ flexDirection: 'row', gap: space[2] }}>
             <View style={{ flex: 1 }}><Button label={t('drill.again')} onPress={onAgain} variant="secondary" /></View>
@@ -134,13 +125,17 @@ function Running({ setup, onAgain }: { setup: DrillSetupResponse; onAgain: () =>
   }
   const status = data?.status ?? 'running'
   const [s1, s2, s3, s4] = runSteps(status)
+  const line = (kind: string, fallbackKey: string) => {
+    const e = data?.timeline.find((x) => x.kind === kind)
+    return e ? t(e.text) : t(fallbackKey)
+  }
   return (
-    <Frame>
+    <Frame date={date} footer={status === 'failed' ? <Button label={t('drill.again')} onPress={onAgain} variant="secondary" /> : undefined}>
       <Title>{t(status === 'failed' ? 'drill.title.failed' : 'drill.title.running')}</Title>
       <Steps>
-        <Step desc={t('drill.status.running')} n="01" state={s1} title={t('drill.run.running')} />
-        <Step desc={t('drill.status.triggered')} n="02" state={s2} title={t('drill.run.triggered')} />
-        <Step desc={t('drill.status.executed')} n="03" state={s3} title={t('drill.run.executed')} />
+        <Step desc={line('start', 'drill.run.running_desc')} n="01" state={s1} title={t('drill.run.running')} />
+        <Step desc={line('lp_removed', 'drill.run.triggered_desc')} n="02" state={s2} title={t('drill.run.triggered')} />
+        <Step desc={t('drill.run.executed_desc')} n="03" state={s3} title={t('drill.run.executed')} />
         <Step desc={t('drill.run.phone_desc')} n="04" state={s4} title={t('drill.run.phone')} todoLabel={t('drill.state.waiting')} />
       </Steps>
       <Note>{t('drill.run.note')}</Note>
@@ -169,26 +164,28 @@ export function DrillScreen() {
     )
   }
 
-  const setupAction =
+  // Действие шага 01 — внизу на всю ширину (нативная кнопка Seeker 56 dp, длинный «Switch to Devnet»); Start — когда setup готов.
+  const action =
     net !== 'devnet' ? (
-      <Button label={t('drill.switch_devnet')} onPress={() => setCluster('solana:devnet')} small testID="drill-switch-devnet" variant="secondary" />
+      <Button label={t('drill.switch_devnet')} onPress={() => setCluster('solana:devnet')} testID="drill-switch-devnet" variant="secondary" />
     ) : !account ? (
-      <WalletConnectButton button={<Button disabled={busy} label={t('wallet.connect')} onPress={() => void connect()} small variant="secondary" />} />
+      <WalletConnectButton button={<Button disabled={busy} label={t('wallet.connect')} onPress={() => void connect()} testID="wallet-connect" />} />
     ) : !s ? (
-      <Button disabled={setup.isPending} label={t('drill.btn.setup')} onPress={() => setup.mutate(account.address)} small testID="drill-setup" variant="secondary" />
-    ) : undefined
+      <Button disabled={setup.isPending} label={t('drill.btn.setup')} onPress={() => setup.mutate(account.address)} testID="drill-setup" />
+    ) : (
+      <Button disabled={start.isPending} label={t('drill.step.start')} onPress={() => start.mutate(s.drillId)} testID="drill-start" />
+    )
 
   return (
-    <Frame footer={<Button disabled={!s || start.isPending} label={t('drill.step.start')} onPress={() => s && start.mutate(s.drillId)} testID="drill-start" />}>
+    <Frame date={s?.pack.incidentDate.slice(0, 10)} footer={action}>
       <Title>{t('drill.title.setup')}</Title>
       <Steps>
-        <Step desc={t(s ? 'drill.step.setup_done' : 'drill.step.setup_todo')} n="01" right={setupAction} state={s ? 'done' : 'active'} title={t('drill.step.setup')} />
-        <Step desc={t('drill.step.buy_desc', { symbol: s ? `$${s.symbol}` : '$DRILL' })} n="02" state={s ? 'active' : 'todo'} title={t('drill.step.buy')} todoLabel={t('drill.state.locked')} />
+        <Step desc={t(s ? 'drill.step.setup_done' : 'drill.step.setup_todo')} n="01" state={s ? 'done' : 'active'} title={t('drill.step.setup')} />
+        <Step desc={s ? t('drill.step.buy_desc', { symbol: `$${s.symbol}` }) : t('drill.step.buy_desc_pre')} n="02" state={s ? 'active' : 'todo'} title={t('drill.step.buy')} todoLabel={t('drill.state.locked')} />
         <Step desc={t('drill.step.start_desc')} n="03" state={s ? 'open' : 'todo'} title={t('drill.step.start')} todoLabel={t('drill.state.locked')} />
       </Steps>
       {s ? (
         <>
-          <Note>{t('drill.banner', { date: s.pack.incidentDate.slice(0, 10) })}</Note>
           <Note>{t('drill.pack', { title: s.pack.title })}</Note>
           <View style={{ marginTop: space[4] }}>
             <TradeCard guardSupported mint={s.mint} />
