@@ -8,6 +8,7 @@ import { useTheme } from '@/features/shell/data-access/use-theme'
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
 import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
 import { formatError } from '@/features/wallet/util/format-error'
+import { ConfirmRetry } from '@/features/wallet/ui/confirm-retry'
 import { SignErrorText } from '@/features/wallet/ui/sign-error-text'
 import { outcomeKey } from '@/features/wallet/util/sign-bundle'
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
@@ -107,6 +108,7 @@ export function ShieldsScreen() {
       {prep.isError ? <Text className="text-red-700 dark:text-red-400">{t('trade.failed_msg', { msg: formatError(prep.error) })}</Text> : null}
       {sign.isError ? <SignErrorText error={sign.error} /> : null}
       {sign.data ? <Text className="text-foreground">{t(outcomeKey(sign.data, 'guard'))}</Text> : null}
+      <ConfirmRetry prefix="guard" sign={sign} />
 
       <PositionsSection />
 

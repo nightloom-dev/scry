@@ -8,6 +8,7 @@ import { BundlePreview } from '@/features/guard/ui/bundle-preview'
 import { useSignBundle } from '@/features/wallet/data-access/use-sign-bundle'
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
 import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
+import { ConfirmRetry } from '@/features/wallet/ui/confirm-retry'
 import { SignErrorText } from '@/features/wallet/ui/sign-error-text'
 import { outcomeKey } from '@/features/wallet/util/sign-bundle'
 import { CoinGeckoAttribution } from '@/lib/attribution'
@@ -74,6 +75,7 @@ export function ExitScreen({ incident, pct }: { incident?: string | string[]; pc
       {sign.data ? (
         <View className="gap-2">
           <Text className="text-foreground">{t(outcomeKey(sign.data, 'guard'))}</Text>
+          <ConfirmRetry prefix="guard" sign={sign} />
           <Pressable accessibilityRole="button" onPress={() => router.replace({ pathname: '/incident/[id]', params: { id: parsed.incidentId } })}>
             <Text className="text-foreground">{t('exit.open_incident')}</Text>
           </Pressable>

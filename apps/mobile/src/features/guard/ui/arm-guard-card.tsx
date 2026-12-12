@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, Switch, Text, View } from 'react-native'
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
 import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
 import { formatError } from '@/features/wallet/util/format-error'
+import { ConfirmRetry } from '@/features/wallet/ui/confirm-retry'
 import { SignErrorText } from '@/features/wallet/ui/sign-error-text'
 import { outcomeKey } from '@/features/wallet/util/sign-bundle'
 import { t } from '@/lib/i18n'
@@ -100,6 +101,7 @@ export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => vo
       {sign.data ? (
         <View className="gap-2">
           <Text className="text-foreground">{t(outcomeKey(sign.data, 'guard'))}</Text>
+          <ConfirmRetry prefix="guard" sign={sign} />
           <Pressable accessibilityRole="button" onPress={onDone}>
             <Text className="font-semibold text-foreground">{t('overlay.back')}</Text>
           </Pressable>

@@ -283,6 +283,8 @@ export const en = {
   'trade.out': 'You get about {out}',
   'trade.partial': 'Bought, guard not armed.',
   'trade.arm_now_btn': 'Arm now',
+  'sign.unconfirmed': 'Transaction sent, but SCRY could not confirm it.',
+  'sign.retry_confirm': 'Retry confirmation',
   'trade.pending': 'Sent, waiting for confirmation. Tap to close.',
   'trade.quote_error': 'Could not get a quote',
   'trade.quoting': 'Getting a quote...',

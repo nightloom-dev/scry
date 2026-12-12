@@ -6,7 +6,7 @@ import { useRef } from 'react'
 
 import { api } from '@/lib/api/secure-store'
 import { isTooManyPayloads } from '../util/wallet-error'
-import { planBatches, settleSign } from '../util/sign-bundle'
+import { planBatches, retryConfirm, settleSign } from '../util/sign-bundle'
 
 /**
  * §4.7/4.8 п.4: показанный пользователю bundle -> один signAndSendTransactions -> txConfirm по каждой подписи (Trade и Escape Hatch).
@@ -16,6 +16,7 @@ import { planBatches, settleSign } from '../util/sign-bundle'
 export function useSignBundle() {
   const { signAndSendTransactions, path, maxTransactionsPerRequest } = useWallet()
   const sending = useRef(false)
+  const confirmFn = (cluster: TxBundle['cluster']) => (p: Parameters<Parameters<typeof settleSign>[4]>[0]) => api('txConfirm', { body: { ...p, cluster } })
   const m = useMutation({
     onSettled: () => { sending.current = false },
     mutationFn: async (bundle: TxBundle) => {
@@ -48,13 +49,26 @@ export function useSignBundle() {
       } catch (e) {
         error = e ?? new Error('wallet error')
       }
-      return settleSign(path, bundle, sigs, error, (p) => api('txConfirm', { body: { ...p, cluster: bundle.cluster } }))
+      return settleSign(path, bundle, sigs, error, confirmFn(bundle.cluster))
     },
   })
+  // Повтор подтверждения (A-60): ручной, только txConfirm по известным подписям; результат заменяет итог подписи.
+  const retry = useMutation({
+    mutationFn: async (): Promise<NonNullable<typeof m.data>> => retryConfirm(m.variables!, (retry.data ?? m.data)!, confirmFn(m.variables!.cluster)),
+    onSettled: () => { retrying.current = false },
+  })
+  const retrying = useRef(false)
   const mutate: typeof m.mutate = (bundle, options) => {
     if (sending.current) return
     sending.current = true
+    retry.reset()
     m.mutate(bundle, options)
   }
-  return { ...m, mutate }
+  const retryConfirmNow = () => {
+    if (retrying.current || !m.data) return
+    retrying.current = true
+    retry.mutate()
+  }
+  const reset = () => { retry.reset(); m.reset() }
+  return { ...m, data: retry.data ?? m.data, mutate, reset, retryConfirm: retryConfirmNow, retrying: retry.isPending }
 }
