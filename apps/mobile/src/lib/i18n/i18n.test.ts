@@ -39,6 +39,14 @@ describe('i18n', () => {
     expect(reasons.length).toBeGreaterThan(1);
     for (const r of reasons) expect([r.key, r.key in en, ph((en as Record<string, string>)[r.key] ?? '')]).toEqual([r.key, true, Object.keys(r.params).sort()]);
   });
+  it('подсказки resolve: ключи hint из фикстуры есть в en, плейсхолдеры = params', () => {
+    const { results } = routes.resolve.response.parse(fixture('resolve.hints.json'));
+    expect(results.length).toBeGreaterThan(1);
+    for (const { hint } of results) {
+      const k = hint?.key ?? '';
+      expect([k, k in en, ph((en as Record<string, string>)[k] ?? '')]).toEqual([k, true, Object.keys(hint?.params ?? {}).sort()]);
+    }
+  });
   it('ack-действия контракта и сигналы S2…S8: ключи в en', () => {
     for (const k of [...IncidentAckRequest.shape.action.options.map((a) => `event.ack.${a}`), ...[2, 3, 4, 5, 6, 7, 8].map((n) => `event.signal.S${n}`)])
       expect([k, k in en]).toEqual([k, true]);

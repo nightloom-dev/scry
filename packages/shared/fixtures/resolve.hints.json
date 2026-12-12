@@ -1,0 +1,126 @@
+{
+  "results": [
+    {
+      "index": 0,
+      "type": "token",
+      "confidence": "low",
+      "candidates": [],
+      "hint": {
+        "key": "resolve.choose",
+        "params": {
+          "count": 3
+        }
+      }
+    },
+    {
+      "index": 1,
+      "type": "unknown",
+      "confidence": "low",
+      "candidates": [],
+      "hint": {
+        "key": "resolve.not_found",
+        "params": {}
+      }
+    },
+    {
+      "index": 2,
+      "type": "unknown",
+      "confidence": "low",
+      "candidates": [],
+      "hint": {
+        "key": "resolve.unknown_account",
+        "params": {}
+      }
+    },
+    {
+      "index": 3,
+      "type": "tx",
+      "confidence": "low",
+      "candidates": [],
+      "hint": {
+        "key": "resolve.transaction",
+        "params": {}
+      }
+    },
+    {
+      "index": 4,
+      "type": "unknown",
+      "confidence": "low",
+      "candidates": [],
+      "hint": {
+        "key": "resolve.unsupported_link",
+        "params": {}
+      }
+    },
+    {
+      "index": 5,
+      "type": "unknown",
+      "confidence": "low",
+      "candidates": [],
+      "hint": {
+        "key": "resolve.truncated_none",
+        "params": {}
+      }
+    },
+    {
+      "index": 6,
+      "type": "ticker",
+      "confidence": "low",
+      "candidates": [],
+      "hint": {
+        "key": "resolve.ticker_not_found",
+        "params": {}
+      }
+    },
+    {
+      "index": 7,
+      "type": "ticker",
+      "confidence": "low",
+      "candidates": [],
+      "hint": {
+        "key": "resolve.market_data_unavailable",
+        "params": {}
+      }
+    },
+    {
+      "index": 8,
+      "type": "unknown",
+      "confidence": "low",
+      "candidates": [],
+      "hint": {
+        "key": "resolve.rpc_unavailable",
+        "params": {}
+      }
+    },
+    {
+      "index": 9,
+      "type": "unknown",
+      "confidence": "low",
+      "candidates": [],
+      "hint": {
+        "key": "resolve.limit_reached",
+        "params": {}
+      }
+    },
+    {
+      "index": 10,
+      "type": "unknown",
+      "confidence": "low",
+      "candidates": [],
+      "hint": {
+        "key": "resolve.index_unavailable",
+        "params": {}
+      }
+    },
+    {
+      "index": 11,
+      "type": "unknown",
+      "confidence": "low",
+      "candidates": [],
+      "hint": {
+        "key": "resolve.failed",
+        "params": {}
+      }
+    }
+  ]
+}

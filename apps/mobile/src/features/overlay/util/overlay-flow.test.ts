@@ -83,7 +83,7 @@ describe('targetsOf + decide', () => {
     expect(t).toEqual<Target[]>([{ kind: 'wallet', address: USDC }])
   })
   it('unknown с hint → empty с hint', () => {
-    const hint = { key: 'resolve.unknown', params: {} }
+    const hint = { key: 'resolve.not_found', params: {} }
     const r = res([{ index: 0, type: 'unknown', confidence: 'low', candidates: [], hint }])
     expect(decide(targetsOf(req, r), r)).toEqual({ kind: 'empty', hint })
   })
