@@ -1,0 +1,57 @@
+# AC-30: скриншоты README (docs/screenshots: xray, discover, red-phone) с мок-сборки.
+# takeScreenshot пишет PNG в рабочий каталог maestro; e2e.yml переносит их в артефакт (shots/).
+# Red Phone — тестовый звонок из онбординга (шаг 3); на эмуляторе может не открыться — шаги optional.
+appId: dev.nightloom.scry
+name: README screenshots (mock)
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: "onboarding-skip"
+- tapOn:
+    id: "onboarding-skip"
+- scrollUntilVisible:
+    element:
+      id: "onboarding-test-call"
+    direction: DOWN
+    optional: true
+- tapOn:
+    id: "onboarding-test-call"
+    optional: true
+- extendedWaitUntil:
+    visible: "Answer"
+    timeout: 15000
+    optional: true
+- takeScreenshot: red-phone
+- pressKey: back
+- launchApp:
+    stopApp: true
+- scrollUntilVisible:
+    element:
+      id: "onboarding-next"
+    direction: DOWN
+    optional: true
+- tapOn:
+    id: "onboarding-next"
+    optional: true
+- tapOn: "Discover"
+- extendedWaitUntil:
+    visible:
+      id: "discover-item"
+    timeout: 15000
+- takeScreenshot: discover
+# X-Ray: песочница → «Поделиться» → SCRY → шторка (как AC-3).
+- launchApp:
+    clearState: true
+- tapOn:
+    id: "onboarding-sandbox"
+- longPressOn: "Screenshot post, long-press to share"
+- scrollUntilVisible:
+    element:
+      text: "(?i)(scan with scry|scry)"
+    direction: DOWN
+- tapOn: "(?i)(scan with scry|scry)"
+- extendedWaitUntil:
+    visible: "Powered by CoinGecko API"
+    timeout: 20000
+- takeScreenshot: xray
