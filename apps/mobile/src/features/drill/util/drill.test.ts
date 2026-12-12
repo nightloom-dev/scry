@@ -3,7 +3,6 @@ import drill from '@scry/shared/fixtures/drill.json'
 import drillSetup from '@scry/shared/fixtures/drillSetup.json'
 import drillStart from '@scry/shared/fixtures/drillStart.json'
 import { describe, expect, it } from 'vitest'
-import { explorerTxUrl } from '../../incident/util/incident'
 import { alarmPayload, isDone, POLL_MS, pollInterval, savedLine } from './drill'
 
 const done = DrillResponse.parse(drill)
@@ -33,12 +32,15 @@ describe('учебная тревога: переходы по статусам'
 
   it('звонок: payload из setup + drill, drill=1, подпись и кластер', () => {
     if (!isDone(done)) throw new Error('fixture')
-    const p = alarmPayload(setup, done, 'devnet')
+    const p = alarmPayload(setup, done)
     expect(p).toMatchObject({ incidentId: 'inc_1', symbol: 'DRILL', mint: setup.mint, signature: done.executionTx, cluster: 'devnet', drill: '1', status: 'auto_executed', level: '3' })
     expect(p.statusText).toContain('$38')
   })
 
-  it('Explorer: devnet с ?cluster=devnet', () => {
-    expect(explorerTxUrl(done.executionTx!, 'devnet')).toBe(`https://explorer.solana.com/tx/${done.executionTx}?cluster=devnet`)
+  it('cluster в payload всегда devnet, incidentId по умолчанию drill-<id>', () => {
+    if (!isDone(done)) throw new Error('fixture')
+    expect(alarmPayload(setup, done).cluster).toBe('devnet')
+    expect(alarmPayload(setup, { ...done, incidentId: null }).incidentId).toBe('drill-d_1')
+    expect(pollInterval(running, true)).toBe(false)
   })
 })

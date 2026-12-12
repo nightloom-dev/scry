@@ -18,6 +18,8 @@ export const en = {
   'drill.lp_removed': 'Liquidity pulled: -{pct}%',
   'drill.pack': 'Incident pack: {title}',
   'drill.saved': 'In the real incident, exiting at our trigger would have saved {usd} per $100',
+  'drill.switch_devnet': 'Switch to Devnet',
+  'drill.timeout': 'no result, try again',
   'drill.start': 'Drill started',
   'drill.status.executed': 'Auto-exit executed',
   'drill.status.failed': 'Drill failed',
