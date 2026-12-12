@@ -40,6 +40,8 @@ export SCRY_TEST_DATABASE_URL=postgres://scry:scry@127.0.0.1:55432/scry_test SCR
 
 RPC-прокси `POST /v1/rpc/:cluster`: `HELIUS_API_KEY`, `HELIUS_MAINNET_URL`, `HELIUS_DEVNET_URL` (URL по умолчанию — хосты Helius); без ключа маршрут отвечает 503.
 
+Торговля и Guard (devnet, DAMM v2): `POST /v1/trade/quote`, `/v1/guards/*`, `GET /v1/guards`, `POST /v1/tx/confirm`. Сервер ничего не подписывает: все транзакции — неподписанные v0. `mainnet` в `trade/quote` отвечает 501 `mainnet_unsupported` (Jupiter — scry-9t0.6). Инструкции `scry_guard` собираются из `programs/scry-guard/idl/scry_guard.json` (после смены программы: `anchor build` и копия `target/idl/scry_guard.json` туда). Пул токена: таблица `drills` (`drill_mint` → `drill_pool`), иначе env `DEVNET_DAMM_POOLS` (JSON `{"<mint>":"<pool>"}`). Env `SCRY_GUARD_PROGRAM_ID` — необязательный, по умолчанию адрес из IDL. Состояние взвода в `watches`; параметры подготовленных arm/update лежат в `audit_log` (`guard.arm.prepare`, `guard.update.prepare`) до подтверждения подписи.
+
 ## Устройства, инциденты, пуши (scry-0ow.37)
 
 - `installs.wallet` — сверх SPEC §10: кошелёк, с которым установка прошла SIWS verify (последний вошедший владеет установкой). Устройство и ack привязываются к кошельку только через `installs` в момент использования; `devices.wallet` не заполняется.

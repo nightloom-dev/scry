@@ -17,6 +17,11 @@ const schema = z.object({
   CG_DEX_IDS: z.string().transform((v, ctx) => {
     try { return JSON.parse(v) as unknown; } catch { ctx.addIssue({ code: 'custom', message: 'not JSON' }); return z.NEVER; }
   }).pipe(z.object({ pumpswap: z.string().min(1).optional(), damm_v2: z.string().min(1).optional() }).strict()).optional(),
+  SCRY_GUARD_PROGRAM_ID: z.string().min(32).optional(), // default: the address in the committed IDL
+  // JSON object {"<mint>":"<DAMM v2 pool>"}: devnet training pools not (yet) recorded in `drills`
+  DEVNET_DAMM_POOLS: z.string().transform((v, ctx) => {
+    try { return JSON.parse(v) as unknown; } catch { ctx.addIssue({ code: 'custom', message: 'not JSON' }); return z.NEVER; }
+  }).pipe(z.record(z.string(), z.string())).optional(),
   HOST: z.string().default('0.0.0.0'),
   HELIUS_API_KEY: z.string().optional(),
   HELIUS_MAINNET_URL: z.string().default('https://mainnet.helius-rpc.com'),
