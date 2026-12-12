@@ -1,8 +1,8 @@
-import * as Sharing from 'expo-sharing'
 import { Alert, Image, Pressable, Share, Text, View } from 'react-native'
 
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 import { t } from '@/lib/i18n'
+import { ScryNative } from '../../../../modules/scry-native'
 import { assetCacheFileUri } from '../util/asset-file'
 import { type IMAGE_KEYS, sandboxPosts, type SandboxPost } from '../util/sandbox-config'
 
@@ -15,8 +15,9 @@ const IMAGES: Record<(typeof IMAGE_KEYS)[number], number> = {
 async function shareImage(key: keyof typeof IMAGES) {
   try {
     const localUri = await assetCacheFileUri(IMAGES[key])
-    await Sharing.shareAsync(localUri, { mimeType: 'image/png' })
-  } catch {
+    await ScryNative.shareImage(localUri)
+  } catch (e) {
+    console.warn(`sandbox share failed: ${e instanceof Error ? e.message : String(e)}`)
     Alert.alert(t('sandbox.share_failed'))
   }
 }

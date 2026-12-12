@@ -1,11 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import type { Verdict } from '@scry/shared'
-import * as Sharing from 'expo-sharing'
 import { Button } from 'heroui-native/button'
 import { type ComponentRef, type Ref, useRef } from 'react'
 import { Alert, Text, View } from 'react-native'
 import { captureRef } from 'react-native-view-shot'
 
+import { ScryNative } from '../../../../modules/scry-native'
 import { t } from '@/lib/i18n'
 import { LEVEL_VIEW } from '@/lib/level-view'
 import { topFacts } from '../util/xray-card'
@@ -46,10 +46,12 @@ export function ShareCardButton({ name, receiptUrl, verdict }: { name: string; r
   const share = async () => {
     try {
       const uri = await captureRef(ref, { ...PX, format: 'png', result: 'tmpfile' })
-      // expo-sharing не принимает текст; ссылка на квитанцию напечатана в самой карточке. dialogTitle — заголовок чузера, получателю не уходит.
+      // title — заголовок чузера (его ждёт e2e AC-26); text — ссылка на квитанцию, если сохранена (ADR-0020).
       // PNG не удаляем: получатель читает URI асинхронно, снимки чистит сам view-shot.
-      await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: t('xray.share.button') })
-    } catch {
+      await ScryNative.shareImage(uri, { title: t('xray.share.button'), text: receiptUrl ? t('xray.share.receipt', { url: receiptUrl }) : undefined })
+    } catch (e) {
+      // В release причину видно только в logcat (ReactNativeJS): captureRef и shareImage отвечают разными кодами (scry-9t0.39).
+      console.warn(`share card failed: ${e instanceof Error ? e.message : String(e)}`)
       Alert.alert(t('xray.share.failed'))
     }
   }

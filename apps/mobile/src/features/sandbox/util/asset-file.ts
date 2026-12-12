@@ -1,8 +1,7 @@
 import { Asset } from 'expo-asset'
 
 /**
- * file:// в кэше приложения для ассета из require(). Sharing.shareAsync принимает только file://
- * (expo-sharing SharingModule.getLocalFileFoUrl) внутри cache-path FileProvider (res/xml/sharing_provider_paths.xml).
+ * file:// в кэше приложения для ассета из require(). ScryNative.shareImage принимает только file:// внутри cacheDir (ShareImage.resolve).
  *
  * В release `Asset.fromModule` отдаёт ассет APK как «скачанный»: localUri = имя drawable без схемы
  * (expo-asset Asset.js, ветка `!uri.includes(':')`), а `downloadAsync()` на нём — no-op (`this.downloaded`).

@@ -1,0 +1,39 @@
+package dev.nightloom.scrynative
+
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
+import androidx.core.content.FileProvider
+import java.io.File
+import java.net.URI
+
+// Свой провайдер (ADR-0020): только cache-path и external-cache-path (res/xml/scry_share_paths.xml).
+class ScryShareFileProvider : FileProvider()
+
+// Шаринг PNG без ожидания результата: expo-sharing держит pendingPromise до onActivityResult своей Activity (ADR-0020, scry-9t0.39).
+object ShareImage {
+  /**
+   * file:// без authority/query/fragment, расширение .png, файл внутри одного из [roots] (cacheDir, externalCacheDir)
+   * по canonicalFile с разделителем в префиксе (без `..` и симлинков наружу). Любая ошибка разбора или канонизации даёт null.
+   */
+  fun resolve(roots: List<File?>, fileUri: String): File? = runCatching {
+    val u = URI(fileUri)
+    if (u.scheme != "file" || !u.rawAuthority.isNullOrEmpty() || u.rawQuery != null || u.rawFragment != null) return null
+    val f = File(u.path ?: return null).canonicalFile
+    if (!f.name.endsWith(".png") || !f.isFile) return null
+    f.takeIf { roots.any { r -> r != null && f.path.startsWith(r.canonicalPath + File.separator) } }
+  }.getOrNull()
+
+  fun share(ctx: Context, activity: android.app.Activity?, fileUri: String, title: String?, text: String?) {
+    val file = resolve(listOf(ctx.cacheDir, ctx.externalCacheDir), fileUri) ?: throw IllegalArgumentException("not a png inside app cache")
+    val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.ScryShareFileProvider", file)
+    val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
+      .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    // ClipData с тем же uri: по ней система выдаёт чузеру и получателю грант на чтение и показывает превью.
+    send.clipData = ClipData.newRawUri(null, uri)
+    if (!text.isNullOrEmpty()) send.putExtra(Intent.EXTRA_TEXT, text)
+    val chooser = Intent.createChooser(send, title)
+    if (activity != null) activity.startActivity(chooser)
+    else ctx.startActivity(chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+  }
+}
