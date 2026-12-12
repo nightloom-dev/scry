@@ -7,6 +7,9 @@ type Clone = XrayTickerResponse['clones'][number];
 export const sortClones = (clones: Clone[]): Clone[] =>
   [...clones].sort((a, b) => (b.reserveUsd ?? -1) - (a.reserveUsd ?? -1));
 
+/** Кандидаты тикера: канонический токен, затем клоны по ликвидности. */
+export const candidatesOf = (r: Pick<XrayTickerResponse, 'canonical' | 'clones'>): Clone[] => [...(r.canonical ? [r.canonical] : []), ...sortClones(r.clones)];
+
 /** Оригинал для «Switch to original»: канонический токен; при неоднозначности (§5.4.2 п.4) переключать нечего. */
 export const originalOf = (r: Pick<XrayTickerResponse, 'canonical' | 'ambiguous'>): string | null =>
   r.ambiguous ? null : (r.canonical?.address ?? null);
