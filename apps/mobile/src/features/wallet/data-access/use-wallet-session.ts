@@ -1,6 +1,6 @@
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { useToast } from 'heroui-native/toast'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
 
 import { useNet } from '@/features/cluster/data-access/use-net'
 import { isWalletCanceled } from '@/features/wallet/util/is-wallet-canceled'
@@ -34,15 +34,6 @@ export function useWalletSession() {
       setBusy(false)
     }
   }, [net, signIn, leave, toast])
-
-  // ponytail: эффект смены сети живёт в хуке; второй потребитель (шторка) продублирует authorize —
-  // тогда вынести эффект в один провайдер.
-  // §3.4: смена сети при подключённом кошельке → повторный authorize + SIWS на новом кластере.
-  const prevNet = useRef(net)
-  useEffect(() => {
-    if (prevNet.current !== net && account) void connect()
-    prevNet.current = net
-  }, [net, account, connect])
 
   return { account, busy, connect, disconnect: leave }
 }
