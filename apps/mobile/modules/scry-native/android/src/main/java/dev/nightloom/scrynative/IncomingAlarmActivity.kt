@@ -1,15 +1,17 @@
 package dev.nightloom.scrynative
 
+import android.animation.ObjectAnimator
+import android.animation.TimeInterpolator
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
-import android.view.View
-import android.widget.ImageView
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -17,64 +19,200 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
-import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
+import android.view.ViewOutlineProvider
+import android.view.animation.AccelerateDecelerateInterpolator
+import android.view.animation.LinearInterpolator
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.util.Locale
 
-/** Экран входящего звонка Red Phone (§4.10.3–5): поверх блокировки, без RN. */
+/**
+ * Экран входящего звонка Red Phone (§4.10.3–5): поверх блокировки, без RN.
+ * Вид — дизайн v2 (RedPhoneFull/Manual/Answered/Dark, ADR-0021); вариант выбирает [redPhoneTone].
+ */
 class IncomingAlarmActivity : Activity() {
   private lateinit var p: AlarmPayload
   private var tts: TextToSpeech? = null
   private val handler = Handler(Looper.getMainLooper())
-  private lateinit var ttsText: TextView
+  private val animators = mutableListOf<ValueAnimator>()
+  private val voiceAnims = mutableListOf<ValueAnimator>()
+  private var timerAnim: ValueAnimator? = null
+  private var animate = true
+  private var fg = Color.WHITE
+  private var bg = Color.BLACK
+
+  private fun <T : View> v(id: Int): T = findViewById(id)
+  private fun dp(x: Float) = x * resources.displayMetrics.density
+  private fun color(id: Int) = resources.getColor(id, theme)
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     val ex = intent.extras
     p = AlarmPayload.fromMap(ex?.keySet()?.associateWith { ex.get(it) })
-    setContentView(buildView())
+    animate = Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled() // reduced motion → конечное состояние
+    setContentView(R.layout.scry_red_phone)
+    bindView()
     handler.postDelayed({ AlarmController.miss(this, p); finish() }, AlarmController.TIMEOUT_MS)
     if (intent.getBooleanExtra(AlarmController.EXTRA_ANSWER, false)) answer()
   }
 
-  private fun buildView(): LinearLayout {
-    fun text(s: String, size: Float, bold: Boolean = false, color: Int = Color.WHITE) = TextView(this).apply {
-      text = s; textSize = size; setTextColor(color); gravity = Gravity.CENTER
-      if (bold) setTypeface(null, Typeface.BOLD)
-      setPadding(0, 12, 0, 12)
+  private fun font(file: String, fallback: Typeface): Typeface =
+    try { Typeface.createFromAsset(assets, "fonts/$file") } catch (e: Exception) { fallback } // шрифтов нет → системный
+
+  private fun box(fill: Int, stroke: Int? = null, radius: Float = 0f, oval: Boolean = false) = GradientDrawable().apply {
+    shape = if (oval) GradientDrawable.OVAL else GradientDrawable.RECTANGLE
+    setColor(fill)
+    if (radius > 0f) cornerRadius = dp(radius)
+    if (stroke != null) setStroke(dp(1f).toInt().coerceAtLeast(1), stroke)
+  }
+
+  private fun style(id: Int, face: Typeface, color: Int, tabular: Boolean = false) = v<TextView>(id).apply {
+    typeface = face; setTextColor(color); if (tabular) fontFeatureSettings = "tnum"
+  }
+
+  private fun bindView() {
+    val red = redPhoneTone(p) == RedPhoneTone.RED
+    bg = color(if (red) R.color.scry_danger else R.color.scry_bg_000)
+    fg = color(if (red) R.color.scry_ink_inverse else R.color.scry_ink)
+    val accent = if (red) fg else color(R.color.scry_danger) // метка, счётчик, мигающий квадрат, линия
+    val semi = font("Geist-SemiBold.ttf", Typeface.create(Typeface.DEFAULT, Typeface.BOLD))
+    val mono = font("GeistMono-Medium.ttf", Typeface.MONOSPACE)
+
+    window.statusBarColor = bg
+    window.navigationBarColor = bg
+    val root = v<View>(R.id.rp_root)
+    root.setBackgroundColor(bg)
+    val content = v<View>(R.id.rp_content)
+    val pad = content.paddingTop
+    root.setOnApplyWindowInsetsListener { _, ins ->
+      @Suppress("DEPRECATION")
+      content.setPadding(content.paddingLeft, maxOf(pad, ins.systemWindowInsetTop + dp(16f).toInt()), content.paddingRight,
+        dp(32f).toInt() + ins.systemWindowInsetBottom)
+      ins
     }
-    fun button(label: String, onClick: () -> Unit) = Button(this).apply {
-      text = label; setOnClickListener { onClick() }
+
+    style(R.id.rp_label, mono, accent).text = getString(R.string.scry_rp_incoming)
+    style(R.id.rp_timer, mono, accent, tabular = true).contentDescription = getString(R.string.scry_rp_timer_trigger)
+    style(R.id.rp_avatar_letter, mono, fg).text = avatarLetter(p.symbol)
+    style(R.id.rp_ticker, semi, fg).text = tickerLabel(p.symbol)
+    style(R.id.rp_mint, mono, fg, tabular = true).text = shortMint(p.mint)
+    style(R.id.rp_headline, semi, accent).text = p.reason
+    style(R.id.rp_status_label, mono, fg)
+    val (title, sub) = splitStatus(p.statusText)
+    style(R.id.rp_status_title, semi, fg).text = title
+    style(R.id.rp_status_sub, mono, fg, tabular = true).apply { text = sub ?: ""; visibility = if (sub == null) View.GONE else View.VISIBLE }
+    style(R.id.rp_says, mono, fg)
+    style(R.id.rp_tts, semi, fg)
+    style(R.id.rp_powered, mono, fg).background = box(Color.TRANSPARENT, fg, 4f)
+    style(R.id.rp_computed, mono, fg)
+    style(R.id.rp_dismiss, mono, fg).setOnClickListener { dismiss() }
+
+    v<View>(R.id.rp_card).background = box(Color.TRANSPARENT, fg, 8f)
+    val diamond = statusGlyph(p) == StatusGlyph.DIAMOND
+    v<ImageView>(R.id.rp_glyph).apply {
+      setImageResource(if (diamond) R.drawable.scry_rp_glyph_diamond else R.drawable.scry_rp_glyph_triangle)
+      setColorFilter(if (!red && diamond) color(R.color.scry_rp_dark_exec) else accent)
     }
-    ttsText = text("", 16f)
-    return LinearLayout(this).apply {
-      orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(48, 48, 48, 48)
-      setBackgroundColor(Color.parseColor("#7A0010"))
-      layoutParams = ViewGroup.LayoutParams(-1, -1)
-      addView(text(getString(R.string.scry_incoming), 14f))
-      val logoPx = (160 * resources.displayMetrics.density).toInt()
-      val logo = ImageView(this@IncomingAlarmActivity).apply {
-        layoutParams = LinearLayout.LayoutParams(logoPx, logoPx); visibility = View.GONE
+    v<View>(R.id.rp_blink).setBackgroundColor(accent)
+    v<View>(R.id.rp_ring).apply { setBackgroundColor(accent); alpha = 0.5f }
+
+    val avatar = v<View>(R.id.rp_avatar)
+    avatar.background = box(Color.TRANSPARENT, fg, oval = true)
+    avatar.outlineProvider = ViewOutlineProvider.BACKGROUND
+    avatar.clipToOutline = true
+    val logo = v<ImageView>(R.id.rp_logo)
+    val ref = java.lang.ref.WeakReference(logo)
+    LogoLoader.load(p.logoUrl, dp(48f).toInt()) { bmp ->
+      if (!isDestroyed) ref.get()?.let { it.setImageBitmap(bmp); it.visibility = View.VISIBLE }
+    }
+
+    fun button(id: Int, label: String?, filled: Boolean, onClick: () -> Unit) {
+      style(id, semi, if (filled) bg else fg).apply {
+        background = box(if (filled) fg else Color.TRANSPARENT, fg, 8f)
+        if (label != null) text = label
+        setOnClickListener { onClick() }
       }
-      addView(logo)
-      val ref = java.lang.ref.WeakReference(logo)
-      LogoLoader.load(p.logoUrl, logoPx) { bmp ->
-        if (!isDestroyed) ref.get()?.let { it.setImageBitmap(bmp); it.visibility = View.VISIBLE }
-      }
-      addView(text(p.symbol, 40f, bold = true))
-      addView(text(p.reason, 18f))
-      addView(text(p.statusText, 16f, bold = true, color = if (p.autoExecuted) Color.GREEN else Color.YELLOW))
-      addView(text(getString(R.string.scry_powered_by), 12f, color = Color.LTGRAY))
-      addView(text(getString(R.string.scry_computed_by), 12f, color = Color.LTGRAY))
-      addView(ttsText)
-      addView(button(getString(R.string.scry_answer)) { answer() })
-      addView(button(getString(R.string.scry_exit_pct, 100)) { exit(100) })
-      addView(button(getString(R.string.scry_exit_pct, 50)) { exit(50) })
-      addView(button(getString(R.string.scry_dismiss)) { dismiss() })
     }
+    button(R.id.rp_decline, null, false) { dismiss() }
+    button(R.id.rp_answer, null, true) { answer() }
+    button(R.id.rp_exit100, getString(R.string.scry_exit_pct, 100), true) { exit(100) }
+    button(R.id.rp_exit50, getString(R.string.scry_exit_pct, 50), false) { exit(50) }
+
+    startChrome()
+    startTimer(call = false)
+  }
+
+  /** k-blink (1 s, ступенька) и r-ring (линия сверху вниз, 1.6 s linear, бесконечно). Без анимаций — квадрат и линия на месте. */
+  private fun startChrome() {
+    if (!animate) return
+    animators.add(ObjectAnimator.ofFloat(v<View>(R.id.rp_blink), View.ALPHA, 1f, 0.25f).apply {
+      duration = BLINK_PERIOD_MS; interpolator = TimeInterpolator { blinkFraction(it) }
+      repeatCount = ValueAnimator.INFINITE
+      start()
+    })
+    val ring = v<View>(R.id.rp_ring)
+    val root = v<View>(R.id.rp_root)
+    animators.add(ValueAnimator.ofFloat(0f, 1f).apply {
+      duration = RING_PERIOD_MS; interpolator = LinearInterpolator(); repeatCount = ValueAnimator.INFINITE
+      addUpdateListener { ring.translationY = (it.animatedValue as Float) * (root.height - ring.height) }
+      start()
+    })
+  }
+
+  /** r-t: счётчик `T+MM:SS` от начала звонка; после ответа — `MM:SS` от нуля. Без анимаций — статичное начальное значение. */
+  private fun startTimer(call: Boolean) {
+    timerAnim?.cancel()
+    val t = v<TextView>(R.id.rp_timer)
+    t.text = formatRingTimer(0, call)
+    if (!animate) return
+    var last = 0
+    timerAnim = ValueAnimator.ofInt(0, MAX_TIMER_S).apply {
+      duration = MAX_TIMER_S * 1000L; interpolator = LinearInterpolator()
+      addUpdateListener { val s = it.animatedValue as Int; if (s != last) { last = s; t.text = formatRingTimer(s, call) } }
+      start()
+    }
+  }
+
+  /** r-v: полосы голоса scaleY 0.3↔1 (ease-in-out), длительности и задержки как в макете; только пока идёт TTS. */
+  private fun setVoice(on: Boolean) {
+    if (isDestroyed) return
+    val bars = v<LinearLayout>(R.id.rp_voice)
+    voiceAnims.forEach { it.cancel() }
+    voiceAnims.clear()
+    bars.visibility = if (on) View.VISIBLE else View.INVISIBLE
+    if (!on) return
+    if (bars.childCount == 0) {
+      for (i in 0 until VOICE_BAR_COUNT) {
+        val lp = LinearLayout.LayoutParams(dp(2f).toInt(), ViewGroup.LayoutParams.MATCH_PARENT)
+        if (i < VOICE_BAR_COUNT - 1) lp.marginEnd = dp(6f).toInt()
+        bars.addView(View(this).apply { setBackgroundColor(fg) }, lp)
+      }
+    }
+    if (!animate) return
+    for (i in 0 until bars.childCount) {
+      voiceAnims.add(ObjectAnimator.ofFloat(bars.getChildAt(i), View.SCALE_Y, 0.3f, 1f).apply {
+        duration = voiceBarDurationMs(i) / 2 // цикл макета 0.3 → 1 → 0.3 = туда-обратно
+        startDelay = voiceBarDelayMs(i)
+        interpolator = AccelerateDecelerateInterpolator()
+        repeatMode = ValueAnimator.REVERSE; repeatCount = ValueAnimator.INFINITE
+        start()
+      })
+    }
+  }
+
+  /** Состояние RedPhoneAnswered: «SCRY says» + текст TTS (без движка TTS текст — единственный канал, §4.10.4), выход 100/50/Dismiss. */
+  private fun showAnswered() {
+    v<TextView>(R.id.rp_label).text = getString(R.string.scry_rp_on_call)
+    v<TextView>(R.id.rp_timer).contentDescription = getString(R.string.scry_rp_timer_call)
+    v<TextView>(R.id.rp_tts).text = p.tts
+    v<View>(R.id.rp_incoming_group).visibility = View.GONE
+    v<View>(R.id.rp_incoming_buttons).visibility = View.GONE
+    v<View>(R.id.rp_answered_group).visibility = View.VISIBLE
+    v<View>(R.id.rp_answered_buttons).visibility = View.VISIBLE
+    startTimer(call = true)
   }
 
   private fun dismiss() {
@@ -88,7 +226,7 @@ class IncomingAlarmActivity : Activity() {
   private fun answer() {
     ack("answer")
     done()
-    ttsText.text = p.tts // без движка TTS текст — единственный канал (§4.10.4)
+    showAnswered()
     if (tts != null) return
     tts = TextToSpeech(this) { status ->
       val t = tts ?: return@TextToSpeech
@@ -97,9 +235,9 @@ class IncomingAlarmActivity : Activity() {
       t.setLanguage(Locale.getDefault())
       // Гарнитуру (SCO) освобождаем сразу после речи, не ждём onDestroy.
       t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-        override fun onStart(id: String?) {}
-        override fun onDone(id: String?) = releaseAudioRoute()
-        @Deprecated("Deprecated in Java") override fun onError(id: String?) = releaseAudioRoute()
+        override fun onStart(id: String?) { runOnUiThread { setVoice(true) } }
+        override fun onDone(id: String?) { releaseAudioRoute(); runOnUiThread { setVoice(false) } }
+        @Deprecated("Deprecated in Java") override fun onError(id: String?) { releaseAudioRoute(); runOnUiThread { setVoice(false) } }
       })
       t.speak(p.tts, TextToSpeech.QUEUE_FLUSH, null, p.incidentId)
     }
@@ -165,8 +303,15 @@ class IncomingAlarmActivity : Activity() {
 
   override fun onDestroy() {
     releaseAudioRoute()
+    timerAnim?.cancel()
+    animators.forEach { it.cancel() }
+    voiceAnims.forEach { it.cancel() }
     tts?.shutdown()
     handler.removeCallbacksAndMessages(null)
     super.onDestroy()
+  }
+
+  private companion object {
+    const val MAX_TIMER_S = 99 * 60 + 59
   }
 }
