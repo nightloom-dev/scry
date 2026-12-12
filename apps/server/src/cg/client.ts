@@ -3,7 +3,7 @@
 
 export const CG_BASE_URL = 'https://pro-api.coingecko.com/api/v3';
 export const CG_TIMEOUT_MS = 4000;
-export const CG_MAX_ATTEMPTS = 3; // total HTTP attempts per call (first try + 2 retries)
+export const CG_MAX_RETRIES = 3; // spec 5.3: up to 3 retries on 429/5xx, so 4 attempts in total
 export const DAY_MS = 86_400_000;
 
 /** P0 incident attribution, P1 user X-Ray, P2 live cards, P3 Discover and background jobs. */
@@ -13,6 +13,7 @@ export type GovernorLevel = 'ok' | 'p3_off' | 'p2_poll' | 'exhausted';
 export type CgFetch = (url: string, init: { headers: Record<string, string>; signal: AbortSignal }) => Promise<{
   status: number;
   headers: { get(name: string): string | null };
+  body?: { cancel(): Promise<unknown> } | null;
   json(): Promise<unknown>;
 }>;
 
@@ -35,6 +36,10 @@ export class CgError extends Error {
 
 /** Tracks credits per UTC day and tells which priorities may still spend. In memory: one per process. */
 // ponytail: per-process counter (api and worker count separately); move to a Redis INCRBY if the 15k budget drifts.
+// The spec gives no numbers for "ahead of the spending pace": shares of the daily budget (assumptions A-64, A-65).
+export const P3_OFF_AHEAD = 0.05;
+export const P2_POLL_AHEAD = 0.1;
+
 export class CreditGovernor {
   readonly byPriority: Record<Priority, number> = { 0: 0, 1: 0, 2: 0, 3: 0 };
   private day = -1;
@@ -43,7 +48,7 @@ export class CreditGovernor {
     private readonly budget: number,
     private readonly now: () => number = Date.now,
     // spend allowed ahead of the linear pace before degrading, as a share of the budget
-    private readonly slack = 0.05,
+    private readonly slack = P3_OFF_AHEAD,
   ) {}
 
   private roll(): number {
@@ -66,7 +71,7 @@ export class CreditGovernor {
     const spent = this.spent;
     if (spent >= this.budget) return 'exhausted';
     const ahead = spent - this.budget * frac;
-    if (ahead > 2 * this.slack * this.budget) return 'p2_poll';
+    if (ahead > P2_POLL_AHEAD * this.budget) return 'p2_poll';
     if (ahead > this.slack * this.budget) return 'p3_off';
     return 'ok';
   }
@@ -79,10 +84,8 @@ export class CreditGovernor {
 
   allows(p: Priority): boolean {
     const l = this.level();
-    if (p === 0) return true; // incident attribution is never throttled
-    if (l === 'exhausted') return false;
-    if (p === 3) return l === 'ok';
-    return true; // P1 and P2 (P2 degrades to polling, it still spends REST credits)
+    // No hard stop (lead decision): P0-P2 always allowed and counted; P2 degrades to polling via pollInsteadOfWs.
+    return p === 3 ? l === 'ok' : true;
   }
 
   charge(p: Priority, credits = 1): void {
@@ -96,7 +99,6 @@ export interface CgClientOptions {
   cache: CgCache;
   governor: CreditGovernor;
   fetch?: CgFetch;
-  now?: () => number;
   sleep?: (ms: number) => Promise<void>;
   random?: () => number;
   baseUrl?: string;
@@ -141,6 +143,7 @@ export class CgClient {
       .join('&');
     const rel = qs ? `${path}?${qs}` : path;
     const key = this.prefix + rel;
+    if (!this.o.governor.allows(opts.priority)) return this.denied<T>(key, opts);
     const running = this.inflight.get(key);
     if (running) return running as Promise<T>;
     const p = this.load<T>(key, rel, opts).finally(() => this.inflight.delete(key));
@@ -148,22 +151,42 @@ export class CgClient {
     return p;
   }
 
+  /** Governor refused: no flight slot is created; a cached answer is still free, otherwise `budget` error. */
+  private async denied<T>(key: string, opts: CgGetOptions): Promise<T> {
+    const hit = opts.ttlSec > 0 ? await this.cacheGet<T>(key) : undefined;
+    if (hit !== undefined) return hit;
+    throw new CgError('budget', `credit budget: P${opts.priority} call denied (${this.o.governor.level()})`);
+  }
+
+  // A broken cache (Redis down, corrupt entry) is a miss, never a failed request.
+  private async cacheGet<T>(key: string): Promise<T | undefined> {
+    try {
+      const hit = await this.o.cache.get(key);
+      return hit === null ? undefined : (JSON.parse(hit) as T);
+    } catch {
+      return undefined;
+    }
+  }
+
   private async load<T>(key: string, rel: string, opts: CgGetOptions): Promise<T> {
     if (opts.ttlSec > 0) {
-      const hit = await this.o.cache.get(key);
-      if (hit !== null) return JSON.parse(hit) as T;
-    }
-    if (!this.o.governor.allows(opts.priority)) {
-      throw new CgError('budget', `credit budget: P${opts.priority} call denied (${this.o.governor.level()})`);
+      const hit = await this.cacheGet<T>(key);
+      if (hit !== undefined) return hit;
     }
     const body = await this.fetchWithRetry(rel, opts.priority);
-    if (opts.ttlSec > 0) await this.o.cache.set(key, JSON.stringify(body), 'PX', opts.ttlSec * 1000);
+    if (opts.ttlSec > 0) {
+      try {
+        await this.o.cache.set(key, JSON.stringify(body), 'PX', opts.ttlSec * 1000);
+      } catch {
+        // paid for: still return it
+      }
+    }
     return body as T;
   }
 
   private async fetchWithRetry(rel: string, priority: Priority): Promise<unknown> {
     let last: CgError | undefined;
-    for (let attempt = 1; attempt <= CG_MAX_ATTEMPTS; attempt++) {
+    for (let attempt = 1; attempt <= CG_MAX_RETRIES + 1; attempt++) {
       if (attempt > 1) await this.sleep(this.backoff(attempt, last));
       this.o.governor.charge(priority); // every HTTP attempt is billed, conservatively
       const ctl = new AbortController();
@@ -175,6 +198,7 @@ export class CgClient {
           signal: ctl.signal,
         });
         if (res.status >= 200 && res.status < 300) return await res.json();
+        void res.body?.cancel().catch(() => {}); // release the socket before retrying
         const ra = Number(res.headers.get('retry-after'));
         failure = new CgError('http', `coingecko ${res.status} for ${rel.split('?')[0]}`, res.status);
         failure.retryAfterMs = ra > 0 ? ra * 1000 : undefined;

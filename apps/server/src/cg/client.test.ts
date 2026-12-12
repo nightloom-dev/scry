@@ -122,11 +122,11 @@ describe('retries and timeout', () => {
     expect(s.sleeps).toEqual([375, 750]); // 250*1.5, 500*1.5
     expect(s.governor.spent).toBe(3);
   });
-  it('gives up after 3 attempts and does not leak the key', async () => {
+  it('gives up after 3 retries (4 attempts) and does not leak the key', async () => {
     const s = setup([res(500)]);
     const e = (await s.client.get(INFO, {}, { ttlSec: 0, priority: 1 }).catch((x: CgError) => x)) as CgError;
     expect(e).toMatchObject({ code: 'http', status: 500 });
-    expect(s.calls).toHaveLength(3);
+    expect(s.calls).toHaveLength(4);
     expect(String(e.message) + String(e.stack)).not.toContain(KEY);
   });
   it('does not retry other 4xx', async () => {
@@ -171,7 +171,7 @@ describe('retries and timeout', () => {
       const fetch: CgFetch = (_u, init) => new Promise((_r, rej) => init.signal.addEventListener('abort', () => rej(new Error('x'))));
       const client = new CgClient({ apiKey: KEY, cache: memCache(() => 0), governor: new CreditGovernor(100), fetch, sleep: async () => {} });
       const p = client.get('/slow', {}, { ttlSec: 0, priority: 1 }).catch((e: CgError) => e);
-      await vi.advanceTimersByTimeAsync(CG_TIMEOUT_MS * 3);
+      await vi.advanceTimersByTimeAsync(CG_TIMEOUT_MS * 4);
       expect(await p).toMatchObject({ code: 'timeout' });
     });
   });
@@ -206,14 +206,37 @@ describe('credit governor P0-P3', () => {
     t.v += DAY_MS / 4; // pace catches up
     expect(g.level()).toBe('ok');
   });
-  it('exhausted budget denies P1-P3 but never P0', async () => {
+  it('exhausted budget: P3 refused, P0-P2 still allowed and counted, no hard stop', async () => {
     const s = setup([res(200, {})], 10);
     s.governor.charge(1, 10);
     expect(s.governor.level()).toBe('exhausted');
+    expect(s.governor.pollInsteadOfWs).toBe(true);
     await expect(s.client.get('/d', {}, { ttlSec: 0, priority: 3 })).rejects.toMatchObject({ code: 'budget' });
-    await expect(s.client.get('/d', {}, { ttlSec: 0, priority: 1 })).rejects.toMatchObject({ code: 'budget' });
     expect(s.calls).toHaveLength(0);
-    await expect(s.client.get('/d', {}, { ttlSec: 0, priority: 0 })).resolves.toEqual({});
+    for (const p of [0, 1, 2] as const) await expect(s.client.get(`/d${p}`, {}, { ttlSec: 0, priority: p })).resolves.toEqual({});
+    expect(s.governor.spent).toBe(13);
+  });
+  it('a refused P3 never takes a flight slot: a concurrent identical P0 call succeeds', async () => {
+    const s = setup([res(200, { ok: 1 })], 10);
+    s.governor.charge(1, 10);
+    const [a, b] = await Promise.allSettled([
+      s.client.get('/same', {}, { ttlSec: 0, priority: 3 }),
+      s.client.get('/same', {}, { ttlSec: 0, priority: 0 }),
+    ]);
+    expect(a).toMatchObject({ status: 'rejected' });
+    expect(b).toEqual({ status: 'fulfilled', value: { ok: 1 } });
+  });
+  it('a broken cache is a miss: throwing get and set, corrupt entry', async () => {
+    const fetch = async () => res(200, { v: 1 });
+    const mk = (cache: CgCache) => new CgClient({ apiKey: KEY, cache, governor: new CreditGovernor(100), fetch });
+    const bad = (m: 'get' | 'set'): CgCache => ({
+      get: async () => { if (m === 'get') throw new Error('redis down'); return null; },
+      set: async () => { if (m === 'set') throw new Error('redis down'); },
+    });
+    await expect(mk(bad('get')).get('/q', {}, { ttlSec: 5, priority: 1 })).resolves.toEqual({ v: 1 });
+    await expect(mk(bad('set')).get('/q', {}, { ttlSec: 5, priority: 1 })).resolves.toEqual({ v: 1 });
+    const corrupt: CgCache = { get: async () => '{not json', set: async () => {} };
+    await expect(mk(corrupt).get('/q', {}, { ttlSec: 5, priority: 1 })).resolves.toEqual({ v: 1 });
   });
   it('a denied P3 can still be served from the cache', async () => {
     const s = setup([res(200, { v: 1 })], 100);
