@@ -37,6 +37,12 @@ tsx ADR-0003
 anchor-lang ADR-0003
 anchor-spl ADR-0003
 litesvm ADR-0003
+# ADR-0017: dev-зависимости LiteSVM-тестов scry_guard (programs/scry-guard/tests)
+solana-keypair ADR-0017
+solana-signer ADR-0017
+solana-message ADR-0017
+solana-transaction ADR-0017
+solana-account ADR-0017
 # ADR-0003: прямые зависимости шаблона expo-kit-wallet (apps/mobile) и workspace-пакеты
 @expo/metro-runtime ADR-0003
 @expo/vector-icons ADR-0003
