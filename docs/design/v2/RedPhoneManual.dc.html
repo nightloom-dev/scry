@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Red Phone · manual exit needed</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#f2f5f7;text-decoration:none}a:hover{color:#f2f5f7}
+@keyframes k-blink{0%,49%{opacity:1}50%,100%{opacity:0.25}}
+@keyframes k-scan{0%{top:0}100%{top:100%}}
+.amt::placeholder{color:#f2f5f7;opacity:1}
+.ph::placeholder{color:#7d8892;opacity:1}
+input{outline:none}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #f2f5f7;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{animation:none !important}}
+@property --t{syntax:"<integer>";inherits:true;initial-value:6}
+@keyframes r-t{from{--t:6}to{--t:59}}
+@keyframes r-ring{0%{top:0}100%{top:100%}}
+.rp{animation:r-t 53s steps(53,end) infinite}
+.rp-t::after{counter-reset:t var(--t,6);content:"T+00:" counter(t,decimal-leading-zero)}
+.rp-c::after{counter-reset:t var(--t,6);content:"00:" counter(t,decimal-leading-zero)}
+@keyframes r-v{0%,100%{transform:scaleY(0.3)}50%{transform:scaleY(1)}}
+a{color:#07090b}a:hover{color:#07090b}
+</style>
+</helmet>
+<div class="rp" style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; padding: 56px 24px 32px; display: flex; flex-direction: column; background: #ff5a47; color: #07090b; font-family: Geist, system-ui, sans-serif; -webkit-font-smoothing: antialiased"><div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 0; height: 1px; background: #07090b; opacity: 0.5; animation: r-ring 1.6s linear infinite"></div><div style="display: flex; justify-content: space-between; align-items: center; height: 24px; font-family: 'Geist Mono', ui-monospace, monospace; font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #07090b"><span style="display: inline-flex; align-items: center; gap: 8px"><svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true" style="animation: k-blink 1s linear infinite"><rect width="10" height="10" fill="#07090b"></rect></svg>Red Phone · incoming</span><span class="rp-t" role="timer" aria-label="Time since the trigger" style="font-variant-numeric: tabular-nums"></span></div><div style="margin-top: 40px; display: flex; align-items: center; gap: 12px"><div aria-hidden="true" style="width: 48px; height: 48px; flex: none; box-sizing: border-box; border-radius: 50%; border: 1px solid #07090b; display: grid; place-items: center; font-family: 'Geist Mono', ui-monospace, monospace; font-size: 16px; font-weight: 500">V</div><div><div style="font-size: 20px; line-height: 26px; font-weight: 600; letter-spacing: -0.01em">$VESSEL</div><div style="font-family: 'Geist Mono', ui-monospace, monospace; font-size: 14px; line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums">2rLs…n8Wc</div></div></div><h1 style="margin: 24px 0 0; font-size: 44px; line-height: 44px; font-weight: 600; letter-spacing: -0.03em">Liquidity is being pulled.</h1><div style="margin-top: 24px; box-sizing: border-box; padding: 16px; border: 1px solid #07090b; border-radius: 8px"><div style="display: flex; align-items: center; gap: 8px; font-family: 'Geist Mono', ui-monospace, monospace; font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase"><svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true" style="flex: none"><path d="M5 0l5 10H0z" fill="#07090b"></path></svg>Status</div><div style="margin-top: 8px; font-size: 20px; line-height: 26px; font-weight: 600; letter-spacing: -0.01em">Manual exit needed</div><div style="margin-top: 4px; font-family: 'Geist Mono', ui-monospace, monospace; font-size: 14px; line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums">$61.70 at risk · guard is call-only</div></div><div style="margin-top: auto"><div style="display: flex; justify-content: space-between; align-items: center; font-family: 'Geist Mono', ui-monospace, monospace; font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #07090b"><span style="display: inline-flex; padding: 3px 7px; border-radius: 4px; border: 1px solid #07090b">Powered by CoinGecko API</span><span>Computed by SCRY</span></div></div><div style="margin-top: 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px"><a href="Notifications.dc.html" style="height: 56px; box-sizing: border-box; border-radius: 8px; border: 1px solid #07090b; background: transparent; color: #07090b; font-size: 16px; line-height: 24px; font-weight: 600; display: flex; align-items: center; justify-content: center">Decline</a><a href="RedPhoneAnswered.dc.html" style="height: 56px; box-sizing: border-box; border-radius: 8px; border: 1px solid #07090b; background: #07090b; color: #ff5a47; font-size: 16px; line-height: 24px; font-weight: 600; display: flex; align-items: center; justify-content: center">Answer</a></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
