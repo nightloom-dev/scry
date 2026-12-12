@@ -3,10 +3,13 @@ package dev.nightloom.scrynative
 import android.Manifest
 import android.app.Activity
 import android.app.NotificationManager
+import android.app.StatusBarManager
 import android.app.role.RoleManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
@@ -18,7 +21,7 @@ object Permissions {
   const val GRANTED = "granted"
   const val DENIED = "denied"
   const val UNAVAILABLE = "unavailable"
-  val KINDS = listOf("notifications", "overlay", "fullScreenIntent", "dnd", "batteryOptimization", "assistant")
+  val KINDS = listOf("notifications", "overlay", "fullScreenIntent", "dnd", "batteryOptimization", "assistant", "tile")
 
   /** null = на этой версии Android проверка невозможна. Чистая функция для JUnit. */
   fun status(granted: Boolean?): String = when (granted) {
@@ -41,7 +44,13 @@ object Permissions {
       if (Build.VERSION.SDK_INT >= 29) c.getSystemService(RoleManager::class.java).let {
         if (!it.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) null else it.isRoleHeld(RoleManager.ROLE_ASSISTANT)
       } else null
+    // Системного запроса «плитка добавлена» нет: помним onTileAdded/onTileRemoved и ответ requestAddTileService.
+    "tile" -> c.getSharedPreferences("scry_perm", Context.MODE_PRIVATE).getBoolean("tileAdded", false)
     else -> null
+  }
+
+  fun setTileAdded(c: Context, added: Boolean) {
+    c.getSharedPreferences("scry_perm", Context.MODE_PRIVATE).edit().putBoolean("tileAdded", added).apply()
   }
 
   /** Системный экран/диалог запроса. */
@@ -67,6 +76,20 @@ object Permissions {
       "batteryOptimization" -> Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg)
       // Роль ASSISTANT не requestable через RoleManager — выбор ассистента только в системных настройках.
       "assistant" -> Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)
+      // API 33+: системный диалог «добавить плитку»; ниже — только вручную из шторки быстрых настроек.
+      "tile" -> {
+        if (Build.VERSION.SDK_INT >= 33) {
+          a.getSystemService(StatusBarManager::class.java).requestAddTileService(
+            ComponentName(a, ScryTileService::class.java),
+            a.getString(R.string.scry_tile_label),
+            Icon.createWithResource(a, R.drawable.scry_ic_notification),
+            a.mainExecutor,
+          ) { r ->
+            if (r == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED || r == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED) setTileAdded(a, true)
+          }
+        }
+        return
+      }
       else -> return
     }
     a.startActivity(i)

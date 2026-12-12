@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { liveMockMessages } from '../../../lib/api/fixtures'
-import { LIVE_IDLE_MS, LIVE_MAX_TRADES, LIVE_EMPTY, buyerShare, isInsiderSelling, openLive, parseLive, reduceLive, type LiveTrade } from './live-stream'
+import { LIVE_IDLE_MS, LIVE_MAX_TRADES, LIVE_EMPTY, buyerShare, isInsiderSelling, openLive, parseLive, sharePct, tradeAgeSec, reduceLive, type LiveTrade } from './live-stream'
 
 const W = '11111111111111111111111111111111'
 const trade = (o: Partial<LiveTrade> = {}): LiveTrade => ({ type: 'trade', at: '2026-12-12T00:00:00Z', side: 'buy', usd: 10, wallet: W, insider: false, tx: 'sig', ...o })
@@ -71,5 +71,19 @@ describe('openLive', () => {
     live.touch() // после закрытия не оживает
     vi.advanceTimersByTime(LIVE_IDLE_MS)
     expect(disconnect).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('вид ленты', () => {
+  it('sharePct: в сумме 100, без данных 50/50', () => {
+    expect(sharePct(null)).toEqual({ buy: 50, sell: 50 })
+    expect(sharePct({ type: 'stats', buyers5m: 41, sellers5m: 59, buyUsd5m: 0, sellUsd5m: 0 })).toEqual({ buy: 41, sell: 59 })
+    expect(sharePct({ type: 'stats', buyers5m: 1, sellers5m: 2, buyUsd5m: 0, sellUsd5m: 0 })).toEqual({ buy: 33, sell: 67 })
+  })
+  it('tradeAgeSec: секунды, не отрицательные, мусор -> 0', () => {
+    const now = Date.parse('2026-12-12T10:00:10Z')
+    expect(tradeAgeSec('2026-12-12T10:00:05Z', now)).toBe(5)
+    expect(tradeAgeSec('2026-12-12T10:00:20Z', now)).toBe(0)
+    expect(tradeAgeSec('нет', now)).toBe(0)
   })
 })

@@ -1,5 +1,4 @@
 import type { Verdict } from '@scry/shared'
-import { Button } from 'heroui-native/button'
 import { type ComponentRef, type Ref, useRef } from 'react'
 import { Alert, PixelRatio, View } from 'react-native'
 import Svg, { Line } from 'react-native-svg'
@@ -8,6 +7,7 @@ import { captureRef } from 'react-native-view-shot'
 import { ScryNative } from '../../../../modules/scry-native'
 import { ellipsify } from '@/lib/format'
 import { t } from '@/lib/i18n'
+import { ActionTile } from '@/lib/ui/action-tile'
 import { Glyph } from '@/lib/ui/badge'
 import { tokenBadge, verdictBadge } from '@/lib/ui/badge-view'
 import { Text, type TextProps } from '@/lib/ui/text'
@@ -121,7 +121,7 @@ export function ShareCardButton({ symbol, receiptUrl, verdict }: { symbol: strin
   return (
     <>
       <Card receiptUrl={receiptUrl} ref={ref} symbol={symbol} verdict={verdict} />
-      <Button onPress={() => void share()} testID="xray-share-card" variant="secondary"><Button.Label>{t('xray.share.button')}</Button.Label></Button>
+      <ActionTile icon="share" label={t('xray.share.button')} onPress={() => void share()} testID="xray-share-card" />
     </>
   )
 }

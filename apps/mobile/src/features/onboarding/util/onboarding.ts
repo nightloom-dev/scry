@@ -88,4 +88,5 @@ export const PERMISSION_GROUP: Record<PermissionKind, 'red_phone' | 'assistant' 
   batteryOptimization: 'red_phone',
   assistant: 'assistant',
   overlay: 'bubble',
+  tile: 'bubble',
 };

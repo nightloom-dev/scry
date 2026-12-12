@@ -14,8 +14,8 @@ RN-точка входа `ScryOverlay`, нативный скелет `scry_over
 (PROCESS_TEXT, SEND text/image, SEND_MULTIPLE image, VIEW `scry://xray/*` → шторка; `scry://{incident,drill,receipt,
 sign,exit}` → `MainActivity` — config plugin `app.plugin.js`, A-49; он же подключает `google-services.json`), OCR ML Kit,
 `ScryMessagingService` (FCM) и Red Phone (`IncomingAlarmActivity`, канал `scry_red_phone`, TTS),
-права, пузырь (`BubbleService`), ассистент (`ScryVoiceInteractionService`); плитка и `ClipboardProbeActivity` — позже
-(MILESTONES, после M3). SPEC: §4.1 (178–196), §4.2 (198–231), §4.3 (233–266), §4.10 (345–360).
+права, пузырь (`BubbleService`), ассистент (`ScryVoiceInteractionService`); плитка `ScryTileService` и `ClipboardProbeActivity` (ADR-0023, scry-edi.19).
+SPEC: §4.1 (178–196), §4.2 (198–231), §4.3 (233–266), §4.10 (345–360).
 
 ## Публичный API
 
@@ -35,9 +35,19 @@ SEND text), `permissions`, `setSession`, `alarm.test`, `recognizeText` (ML Kit, 
 `bubble.show(pins)` (нужно право overlay, иначе промис отклоняется), `update(pins)` (пока пузырь скрыт — no-op),
 `hide()`, `addListener(cb)` — Expo-событие `onBubble` (ADR-0013): `{type:'unpin', mint}` | `{type:'hidden'}`. Ниже API 26 `show` отклоняется. 1–5 токенов (`BubbleLogic.normalize`),
 `Pin.symbol?` — подпись кружка (иначе 4 символа mint). Значок статуса в углу кружка — по `level` (круг/треугольник/квадрат/кольцо, цвет `@color/scry_*`), пульсация при `incidentLevel ≥ 1` (не при выключенных аниматорах).
-Тап → `OverlayActivity` по `scry://xray/token/{mint}` (`source: bubble`, extra `scry_origin`); долгий тап → меню: открепить, открыть щиты, скрыть.
+Тап → `ClipboardProbeActivity` (§4.3.4): в буфере есть сущность → шторка с текстом (`source: clipboard`), иначе `OverlayActivity` по `scry://xray/token/{mint}` (`source: bubble`, extra `scry_origin`); долгий тап → меню: открепить, открыть щиты, скрыть.
 Foreground `specialUse`, subtype `floating_token_monitor`. ponytail: статусы из `update` + FCM; WS `/v1/live/pins`
-при видимом пузыре и `ClipboardProbeActivity` (тап при непустом буфере) — позже.
+при видимом пузыре — позже.
+
+### Плитка и буфер (ADR-0023, §4.3.4)
+
+`ScryTileService` (`BIND_QUICK_SETTINGS_TILE`, иконка `scry_ic_notification`, подпись «X-Ray screen» / подзаголовок по макету Tile):
+нажатие → `ClipboardProbeActivity` (API 34+ `startActivityAndCollapse(PendingIntent)`, ниже — Intent; на заблокированном устройстве `unlockAndRun`),
+долгое → `activity-alias` `TilePreferencesAlias` (QS_TILE_PREFERENCES) на `MainActivity`. `ClipboardProbeActivity` — прозрачная,
+`noHistory`, `excludeFromRecents`; буфер читается только в `onWindowFocusChanged(true)`, не хранится и не логируется; выбор действия —
+чистая `ClipboardLogic.decide` (сущность → шторка `source: tile|clipboard` через PROCESS_TEXT; нет, но есть токен пузыря → X-Ray токена; иначе тост).
+Право `tile` (`PermissionKind`): `request` — `StatusBarManager.requestAddTileService` (API 33+, ниже — вручную); `status` — запоминаем
+`onTileAdded`/`onTileRemoved` и ответ запроса (системного геттера нет). Ограничение: плитка, добавленная до первого запуска, не видна как `granted`.
 
 ## Зависит от
 

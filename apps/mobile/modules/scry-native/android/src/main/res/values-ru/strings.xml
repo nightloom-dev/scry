@@ -49,4 +49,8 @@
     <item quantity="many">щитов активно</item>
     <item quantity="other">щита активно</item>
   </plurals>
+  <string name="scry_tile_label">X-Ray экрана</string>
+  <string name="scry_tile_subtitle">SCRY · нажмите, чтобы проверить</string>
+  <string name="scry_clip_empty">Буфер обмена пуст</string>
+  <string name="scry_clip_none">В буфере нет токена или адреса</string>
 </resources>

@@ -60,3 +60,15 @@ export function openLive(connect: () => () => void, idleMs = LIVE_IDLE_MS) {
   touch()
   return { touch, close }
 }
+
+/** Доли покупателей/продавцов в целых процентах (в сумме 100); нет данных -> 50/50. */
+export const sharePct = (s: Stats | null) => {
+  const buy = Math.round(buyerShare(s) * 100)
+  return { buy, sell: 100 - buy }
+}
+
+/** Возраст сделки в секундах (не меньше 0); битое время -> 0. */
+export const tradeAgeSec = (at: string, nowMs: number) => {
+  const ms = Date.parse(at)
+  return Number.isFinite(ms) ? Math.max(0, Math.floor((nowMs - ms) / 1000)) : 0
+}

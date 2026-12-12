@@ -30,6 +30,14 @@
   <string name="scry_bubble_unpin">Unpin %1$s</string>
   <string name="scry_bubble_open_shields">Open Shields</string>
   <string name="scry_bubble_hide">Hide bubbles</string>
+  <!-- Плитка Quick Settings и проверка буфера (ADR-0023, макет Tile) -->
+  <string name="scry_tile_label">X-Ray screen</string>
+  <string name="scry_tile_subtitle">SCRY · tap to scan</string>
+  <string name="scry_clip_empty">Clipboard is empty</string>
+  <string name="scry_clip_none">No token or address in the clipboard</string>
+  <style name="Theme.Scry.Probe" parent="@android:style/Theme.Translucent.NoTitleBar">
+    <item name="android:windowAnimationStyle">@null</item>
+  </style>
   <style name="Theme.Scry.Overlay" parent="Theme.AppCompat.DayNight.NoActionBar">
     <item name="android:windowIsTranslucent">true</item>
     <item name="android:windowBackground">@android:color/transparent</item>

@@ -1,16 +1,14 @@
 import type { Level } from '@scry/shared'
 import { useEffect } from 'react'
-import { Button } from 'heroui-native/button'
-import { useToast } from 'heroui-native/toast'
 
+import { ActionTile } from '@/lib/ui/action-tile'
 import { t } from '@/lib/i18n'
 import { getPins, isBubbleEnabled, setPins, usePins } from '../data-access/bubble-store'
 import { refreshPin, togglePin } from '../util/pins'
 
-/** §4.6 п.4 Pin: закрепляет токен в пузыре (≤5), повторное нажатие открепляет. */
-export function PinButton({ mint, symbol, level }: { mint: string; symbol: string; level: Level }) {
+/** §4.6 п.4 Pin: закрепляет токен в пузыре (≤5), повторное нажатие открепляет. Подсказки (полный пузырь, включить пузырь) — через onNotice. */
+export function PinButton({ mint, symbol, level, onNotice }: { mint: string; symbol: string; level: Level; onNotice?: (text: string, danger?: boolean) => void }) {
   const pins = usePins()
-  const { toast } = useToast()
   const pinned = pins.some((p) => p.mint === mint)
   useEffect(() => {
     const cur = getPins()
@@ -19,13 +17,9 @@ export function PinButton({ mint, symbol, level }: { mint: string; symbol: strin
   }, [pins, mint, level])
   const onPress = () => {
     const r = togglePin(pins, { mint, level, incidentLevel: 0, symbol })
-    if (r.action === 'full') return toast.show({ label: t('pin.full'), variant: 'danger' })
+    if (r.action === 'full') return onNotice?.(t('pin.full'), true)
     setPins(r.pins)
-    if (r.action === 'pinned' && !isBubbleEnabled()) toast.show({ label: t('pin.enable_hint') })
+    onNotice?.(r.action === 'pinned' && !isBubbleEnabled() ? t('pin.enable_hint') : '')
   }
-  return (
-    <Button onPress={onPress} testID="pin-button" variant="secondary">
-      <Button.Label>{t(pinned ? 'pin.unpin' : 'pin.pin')}</Button.Label>
-    </Button>
-  )
+  return <ActionTile icon="pin" label={t(pinned ? 'xray.action.unpin' : 'xray.action.pin')} onPress={onPress} testID="pin-button" />
 }
