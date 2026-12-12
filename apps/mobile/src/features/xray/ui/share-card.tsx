@@ -49,7 +49,9 @@ export function ShareCardButton({ name, receiptUrl, verdict }: { name: string; r
       // expo-sharing не принимает текст; ссылка на квитанцию напечатана в самой карточке. dialogTitle — заголовок чузера, получателю не уходит.
       // PNG не удаляем: получатель читает URI асинхронно, снимки чистит сам view-shot.
       await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: t('xray.share.button') })
-    } catch {
+    } catch (e) {
+      // В release причину видно только в logcat (ReactNativeJS): captureRef и shareAsync отвечают разными кодами (scry-9t0.39).
+      console.warn(`share card failed: ${e instanceof Error ? e.message : String(e)}`)
       Alert.alert(t('xray.share.failed'))
     }
   }
