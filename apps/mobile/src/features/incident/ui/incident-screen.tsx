@@ -1,82 +1,97 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
-import type { Incident } from '@scry/shared'
-import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native'
+import { ActivityIndicator, Linking, Pressable, View } from 'react-native'
 
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
-import { formatUsd } from '@/lib/format'
-import { t } from '@/lib/i18n'
-import { LEVEL_VIEW } from '@/lib/level-view'
-import { PriceChart } from '@/lib/ui/price-chart'
-import { useIncident } from '../data-access/use-incident'
 import { explorerTxUrl } from '@/lib/explorer'
-import { incidentLevel, sortEvents } from '../util/incident'
+import { ellipsify, formatUsd, formatUtcClock, formatUtcDate } from '@/lib/format'
+import { t } from '@/lib/i18n'
+import { IncidentStatusBadge } from '@/lib/ui/badge'
+import { Button } from '@/lib/ui/button'
+import { FactList, FactRow } from '@/lib/ui/fact-row'
+import { PriceChart } from '@/lib/ui/price-chart'
+import { Screen } from '@/lib/ui/screen'
+import { Text } from '@/lib/ui/text'
+import { color, font, space } from '@/lib/ui/tokens'
+import { useIncident } from '../data-access/use-incident'
+import { sortEvents, tPlus } from '../util/incident'
 
-/** Заголовок инцидента: уровень (цвет+текст+иконка), статус, звонок. */
-function IncidentSummary({ incident }: { incident: Incident }) {
-  const lv = LEVEL_VIEW[incidentLevel(incident.level)]
-  return (
-    <View className="gap-1">
-      <View accessibilityLabel={t('incident.level', { n: incident.level })} className="flex-row items-center gap-2">
-        <Ionicons color={lv.color} name={lv.icon} size={24} />
-        <Text className={`font-bold ${lv.textClass}`}>{t('incident.level', { n: incident.level })}</Text>
-        {incident.drill ? <Text className="text-xs font-semibold text-muted">{t('incident.drill')}</Text> : null}
-      </View>
-      <Text className="text-lg font-bold text-foreground">{incident.symbol ?? incident.mint.slice(0, 6)}: {t(incident.headline)}</Text>
-      <Text className="text-muted">
-        {t(`incident.status.${incident.status}`)}
-        {incident.call ? ` · ${t(`incident.call.${incident.call}`)}` : ''}
-      </Text>
-    </View>
-  )
-}
+const Label = ({ children }: { children: string }) => <Text tone="inkFaint" variant="label">{children}</Text>
 
 export function IncidentScreen({ id }: { id: string }) {
   const { data, isLoading } = useIncident(id)
-  if (isLoading) return <ActivityIndicator />
-  if (!data) return <Text className="text-foreground">{t('incident.error')}</Text>
+  const back = t('screen.incident.title')
+  if (isLoading) return <Screen back={back} testID="incident-screen"><ActivityIndicator color={color.ink} style={{ marginTop: space[6] }} /></Screen>
+  if (!data) return <Screen back={back} testID="incident-screen"><Text style={{ marginTop: space[6] }} tone="inkMuted" variant="bodySm">{t('incident.error')}</Text></Screen>
 
-  const lv = LEVEL_VIEW[incidentLevel(data.level)]
+  const events = sortEvents(data.events)
+  const open = (sig: string) => () => void Linking.openURL(explorerTxUrl(sig, data.cluster))
+  const who = [data.symbol ? `$${data.symbol}` : null, ellipsify(data.mint, 4), data.drill ? t('incident.drill') : null].filter(Boolean).join(' · ')
   return (
-    <View className="gap-6">
-      <View className={`gap-2 rounded-2xl p-4 ${lv.bgClass}`}>
-        <IncidentSummary incident={data} />
-        {data.savedUsd !== null ? (
-          <View className="gap-1">
-            <Text className="text-xl font-extrabold text-foreground">{t('incident.saved', { usd: formatUsd(data.savedUsd) })}</Text>
+    <Screen back={back} testID="incident-screen">
+      <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginTop: space[2] }}>
+        <Text style={{ flexShrink: 1 }} tone="inkMuted" variant="data">{who}</Text>
+        <IncidentStatusBadge status={data.status} />
+      </View>
+      <Text accessibilityRole="header" style={{ marginTop: space[3] }} variant="title">{t(data.headline)}</Text>
+      <Text style={{ marginTop: space[2] }} tone="inkMuted" variant="bodySm">
+        {t(`incident.status.${data.status}`)}
+        {data.call ? ` · ${t(`incident.call.${data.call}`)}` : ''}
+      </Text>
+
+      {data.savedUsd !== null ? (
+        <View style={{ marginTop: space[6] }}>
+          <Label>{t('incident.saved_label')}</Label>
+          <Text adjustsFontSizeToFit numberOfLines={1} style={{ marginTop: space[1] }} variant="score">{formatUsd(data.savedUsd)}</Text>
+          <View style={{ marginTop: space[2] }}>
             <ComputedBySCRY />
           </View>
-        ) : null}
-      </View>
-
-      <View className="gap-2">
-        <Text className="text-base font-semibold text-foreground">{t('incident.chart')}</Text>
-        <PriceChart chart={data.chart} color={lv.color} />
-        <CoinGeckoAttribution variant="badge" />
-      </View>
-
-      {data.executionTx ? (
-        <View className="gap-1">
-          <Text className="text-base font-semibold text-foreground">{t('incident.tx')}</Text>
-          <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(explorerTxUrl(data.executionTx!, data.cluster))}>
-            <Text className="text-blue-600 underline dark:text-blue-400">{t('incident.explorer')}</Text>
-          </Pressable>
         </View>
       ) : null}
 
-      <View className="gap-3">
-        <Text className="text-base font-semibold text-foreground">{t('incident.timeline')}</Text>
-        {sortEvents(data.events).map((e, i) => (
-          <View className="gap-0.5" key={`${e.at}-${i}`}>
-            <Text className="text-xs text-muted">{new Date(e.at).toLocaleTimeString()}</Text>
-            <Text className="text-foreground">{t(e.text)}</Text>
-            {e.tx ? (
-              <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(explorerTxUrl(e.tx!, data.cluster))}>
-                <Text className="text-xs text-blue-600 underline dark:text-blue-400">{t('incident.explorer')}</Text>
-              </Pressable>
-            ) : null}
-          </View>
+      <View style={{ marginTop: space[6] }}>
+        <PriceChart chart={data.chart} label={t('incident.chart')} />
+      </View>
+
+      <View style={{ alignItems: 'center', flexDirection: 'row', height: space[4], justifyContent: 'space-between', marginTop: space[6] }}>
+        <Label>{t('incident.timeline')}</Label>
+        {events[0] ? <Label>{`${formatUtcDate(events[0].at)} · UTC`}</Label> : null}
+      </View>
+      <View style={{ borderBottomColor: color.line, borderBottomWidth: 1, marginTop: space[2] }}>
+        {events.map((e, i) => (
+          <Pressable
+            accessibilityRole={e.tx ? 'link' : undefined}
+            disabled={!e.tx}
+            key={`${e.at}-${i}`}
+            onPress={e.tx ? open(e.tx) : undefined}
+            style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[3], minHeight: 52, paddingVertical: space[1] }}
+          >
+            <Text style={{ width: 92 }} tone="inkMuted" variant="data">{formatUtcClock(e.at, true)}</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: font.semibold }} variant="bodySm">{t(e.text)}</Text>
+              {e.tx ? <Text numberOfLines={1} style={{ fontFamily: font.monoRegular, fontSize: 12, lineHeight: space[4] }} tone="inkFaint">{`${t('incident.explorer')} · ${ellipsify(e.tx, 4)}`}</Text> : null}
+            </View>
+            <Text tone="inkMuted" variant="label">{tPlus(e.at, events[0]!.at)}</Text>
+          </Pressable>
         ))}
       </View>
-    </View>
+
+      {data.executionTx ? (
+        <>
+          <View style={{ height: space[4], justifyContent: 'center', marginTop: space[6] }}>
+            <Label>{t('incident.tx')}</Label>
+          </View>
+          <View style={{ marginTop: space[2] }}>
+            <FactList>
+              <FactRow label={t('incident.exit_tx')} onPressValue={open(data.executionTx)} value={ellipsify(data.executionTx, 4)} />
+            </FactList>
+          </View>
+          <View style={{ marginTop: space[6] }}>
+            <Button label={t('incident.explorer')} onPress={open(data.executionTx)} testID="incident-explorer" variant="secondary" />
+          </View>
+        </>
+      ) : null}
+      <View style={{ marginTop: space[4] }}>
+        <CoinGeckoAttribution variant="footer" />
+      </View>
+    </Screen>
   )
 }

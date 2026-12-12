@@ -19,7 +19,7 @@ const OPTIONS = FILTERS.map((f) => ({ value: f, label: t(`discover.filter.${f}`)
 
 function Row({ r, onPress }: { r: DiscoverRow; onPress: () => void }) {
   const price = formatPrice(r.priceUsd)
-  const pct = r.change24hPct === null ? null : formatPct(r.change24hPct).replace('-', '−')
+  const pct = r.change24hPct === null ? null : formatPct(r.change24hPct)
   const note = r.note ? t(r.note) : null
   return (
     <Pressable

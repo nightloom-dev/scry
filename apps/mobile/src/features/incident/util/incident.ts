@@ -8,3 +8,6 @@ export const incidentLevel = (n: number): Level => (n >= 3 ? 'DANGER' : 'CAUTION
 
 /** Хронология: старые сверху; стабильно для равных `at`. */
 export const sortEvents = (events: Event[]): Event[] => [...events].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+
+/** Смещение события от первого: `T+1.4 s` (макет Incident; не раньше нуля). */
+export const tPlus = (at: string, from: string) => `T+${(Math.max(0, Date.parse(at) - Date.parse(from)) / 1000).toFixed(1)} s`;

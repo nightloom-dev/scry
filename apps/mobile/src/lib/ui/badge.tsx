@@ -1,11 +1,11 @@
-import type { GuardStatus, Level, TokenStatus } from '@scry/shared';
+import type { GuardStatus, Incident, Level, TokenStatus } from '@scry/shared';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { t } from '../i18n';
 
-import { type BadgeView, CALL_BADGE, type CallStatus, CHECK_BADGE, GUARD_BADGE, type PriceCheck, type Shape, tokenBadge, verdictBadge } from './badge-view';
+import { type BadgeView, CALL_BADGE, type CallStatus, CHECK_BADGE, GUARD_BADGE, INCIDENT_BADGE, type PriceCheck, type Shape, tokenBadge, verdictBadge } from './badge-view';
 import { Text } from './text';
 import { color, radius, space } from './tokens';
 
@@ -54,6 +54,7 @@ export function OutlineBadge({ borderTone = 'line', children, testID }: { border
 /** Вердикт §11.5: CLEAN/CAUTION/DANGER; null -> «Unrated». */
 export const VerdictBadge = ({ level }: { level: Level | null | undefined }) => <FilledBadge view={verdictBadge(level)} />;
 export const GuardBadge = ({ status }: { status: GuardStatus }) => <FilledBadge view={GUARD_BADGE[status]} />;
+export const IncidentStatusBadge = ({ status }: { status: Incident['status'] }) => <FilledBadge view={INCIDENT_BADGE[status]} />;
 export const PriceCheckBadge = ({ check }: { check: PriceCheck }) => <FilledBadge view={CHECK_BADGE[check]} />;
 export const CallBadge = ({ status }: { status: CallStatus }) => <FilledBadge view={CALL_BADGE[status]} />;
 

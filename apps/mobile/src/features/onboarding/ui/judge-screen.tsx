@@ -3,7 +3,6 @@ import type { ReactNode } from 'react'
 import { Pressable, useWindowDimensions, View } from 'react-native'
 
 import { usePermissions } from '@/features/onboarding/data-access/use-permissions'
-import { OnboardingFrame } from '@/features/onboarding/ui/onboarding-frame'
 import { bannerKind } from '@/features/onboarding/util/onboarding'
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
 import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
@@ -11,7 +10,7 @@ import { ellipsify } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { Button } from '@/lib/ui/button'
 import { Icon } from '@/lib/ui/icons'
-import { BackHeader } from '@/lib/ui/page-header'
+import { Screen } from '@/lib/ui/screen'
 import { Text } from '@/lib/ui/text'
 import { color, radius, space } from '@/lib/ui/tokens'
 
@@ -91,18 +90,12 @@ export function JudgeScreen() {
   )
 
   return (
-    <OnboardingFrame
-      header={
-        <View style={{ marginHorizontal: -space[3], marginTop: -10 }}>
-          <BackHeader label={t('judge.label')} onBack={() => router.back()} testID="judge-header" />
-        </View>
-      }
-    >
+    <Screen back={t('judge.label')} testID="judge" topGap={space[8]}>
       <Stack.Screen options={{ headerShown: false }} />
       <Text accessibilityRole="header" style={{ marginTop: space[2] }} variant="title">{t('judge.title')}</Text>
       {compact ? null : <Text style={{ marginTop: space[3] }} tone="inkMuted" variant="bodySm">{t('judge.desc')}</Text>}
       {compact ? checklist : cards}
       {compact ? cards : checklist}
-    </OnboardingFrame>
+    </Screen>
   )
 }

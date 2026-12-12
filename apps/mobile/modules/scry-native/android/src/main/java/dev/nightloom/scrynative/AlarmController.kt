@@ -8,11 +8,13 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
+import androidx.core.content.ContextCompat
 import java.util.concurrent.ConcurrentHashMap
 
 /** Общий путь тревоги: `alarm.test` и (scry-0ow.6) FirebaseMessagingService вызывают [ring]. */
@@ -45,11 +47,14 @@ object AlarmController {
     val decline = PendingIntent.getBroadcast(
       ctx, id, Intent(ctx, AlarmActionReceiver::class.java).setAction(ACTION_DISMISS).putExtra("incidentId", p.incidentId), FLAGS,
     )
-    val person = Person.Builder().setName(p.symbol).setImportant(true).build()
+    // Макет Notifications (RemoteViews системные, Geist недоступен): заголовок «SCRY Red Phone», текст «$TARN · причина».
+    val title = ctx.getString(R.string.scry_notif_red_phone)
+    val person = Person.Builder().setName(title).setImportant(true).build()
     val n = NotificationCompat.Builder(ctx, CHANNEL)
-      .setSmallIcon(android.R.drawable.sym_call_incoming)
-      .setContentTitle(p.symbol)
-      .setContentText("${p.reason} · ${ctx.getString(R.string.scry_data_source)}")
+      .setSmallIcon(R.drawable.scry_ic_notification)
+      .setColor(ContextCompat.getColor(ctx, R.color.scry_danger))
+      .setContentTitle(title)
+      .setContentText(notificationText(p, ctx.getString(R.string.scry_data_source)))
       .setCategory(NotificationCompat.CATEGORY_CALL)
       .setPriority(NotificationCompat.PRIORITY_MAX)
       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -87,11 +92,23 @@ object AlarmController {
     val nm = ctx.getSystemService(NotificationManager::class.java)
     nm.cancel(notificationId(p.incidentId))
     val n = NotificationCompat.Builder(ctx, MISSED_CHANNEL)
-      .setSmallIcon(android.R.drawable.sym_call_missed)
+      .setSmallIcon(R.drawable.scry_ic_notification)
+      .setColor(ContextCompat.getColor(ctx, R.color.scry_danger))
       .setContentTitle(ctx.getString(R.string.scry_missed_title))
-      .setContentText("${p.symbol}: ${p.reason} · ${ctx.getString(R.string.scry_data_source)}")
+      .setContentText(missedText(p, ctx.getString(R.string.scry_data_source)))
       .setCategory(NotificationCompat.CATEGORY_MISSED_CALL)
       .setAutoCancel(true)
+      .apply {
+        if (!isLocalTest(p.incidentId)) { // тап и «Open incident» — экран инцидента (§4.10.5, как exit-ссылка)
+          val open = PendingIntent.getActivity(
+            ctx, notificationId(p.incidentId) + MISSED_OFFSET,
+            Intent(Intent.ACTION_VIEW, Uri.parse(incidentDeepLink(p.incidentId))).setPackage(ctx.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            FLAGS,
+          )
+          setContentIntent(open)
+          addAction(0, ctx.getString(R.string.scry_open_incident), open)
+        }
+      }
       .build()
     nm.notify(notificationId(p.incidentId) + MISSED_OFFSET, n)
   }
