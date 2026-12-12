@@ -11,5 +11,5 @@ export function SaveReceiptButton({ verdictId, onNotice, compact }: { verdictId:
       onSuccess: () => onNotice?.(t('receipt.saved')),
       onError: (e) => onNotice?.(t(e.message === NEEDS_WALLET ? NEEDS_WALLET : 'receipt.error'), true),
     })
-  return <ActionTile compact={compact ? t('xray.action.receipt_short') : undefined} disabled={save.isPending} icon="receipt" label={t('receipt.save')} onPress={press} testID="xray-save-receipt" />
+  return <ActionTile shortLabel={compact ? t('xray.action.receipt_short') : undefined} disabled={save.isPending} icon="receipt" label={t('receipt.save')} onPress={press} testID="xray-save-receipt" />
 }

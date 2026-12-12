@@ -20,10 +20,17 @@ export function CoinGeckoAttribution({ variant = 'inline' }: { variant?: 'inline
       </Pressable>
     );
   }
-  const key = variant === 'footer' ? 'attribution.footer' : 'attribution.inline';
+  // footer: два узла в строке — «Powered by CoinGecko API» отдельным текстом (e2e ищет его целиком, как «Computed by SCRY» у ScoreBlock).
   return (
     <Pressable accessibilityRole="link" hitSlop={space[3]} onPress={open}>
-      <Text tone="inkFaint" variant="label">{t(key)}</Text>
+      {variant === 'footer' ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space[1] }}>
+          <Text tone="inkFaint" variant="label">{t('attribution.inline')}</Text>
+          <Text tone="inkFaint" variant="label">{t('attribution.footer')}</Text>
+        </View>
+      ) : (
+        <Text tone="inkFaint" variant="label">{t('attribution.inline')}</Text>
+      )}
     </Pressable>
   );
 }

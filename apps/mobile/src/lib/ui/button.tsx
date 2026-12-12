@@ -48,7 +48,7 @@ export function Button({ label, accessibilityLabel, onPress, variant = 'primary'
         paddingHorizontal: small ? space[4] : space[3],
       }}
     >
-      <Text adjustsFontSizeToFit minimumFontScale={0.8} numberOfLines={1} style={{ fontFamily: font.semibold }} tone={disabled ? 'inkFaint' : primary ? 'inkInverse' : 'ink'} variant={small ? 'bodySm' : 'body'}>
+      <Text numberOfLines={1} style={{ fontFamily: font.semibold }} tone={disabled ? 'inkFaint' : primary ? 'inkInverse' : 'ink'} variant={small ? 'bodySm' : 'body'}>
         {label}
       </Text>
     </Pressable>

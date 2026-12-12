@@ -17,16 +17,12 @@ export function holdView(personal: XrayTokenResponse['personal'], priceUsd: numb
   return { amount: personal.holdingAmount, usd: priceUsd === null ? null : personal.holdingAmount * priceUsd };
 }
 
-export type WalletRow = { key: 'win' | 'free' | 'sells' | 'now'; tone: 'ink' | 'caution' | 'danger'; n?: number; pct?: number };
+export type WalletRow = { key: 'win' | 'free'; tone: 'ink' | 'caution'; pct?: number };
 
-/** Строки компактной карточки кошелька только из полей контракта: доля прибыльных, «бесплатно», продажи после поста, «продаёт сейчас». */
-export function walletRows(w: Pick<XrayWalletResponse, 'profitableShare' | 'token' | 'alignment'>): WalletRow[] {
+/** Строки компактной карточки кошелька только из полей контракта: доля прибыльных и «получил бесплатно». */
+export function walletRows(w: Pick<XrayWalletResponse, 'profitableShare' | 'token'>): WalletRow[] {
   const rows: WalletRow[] = [];
   if (w.profitableShare !== null) rows.push({ key: 'win', tone: 'ink', pct: Math.round(w.profitableShare * 100) });
   if (w.token) rows.push({ key: 'free', tone: w.token.freeReceived ? 'caution' : 'ink' });
-  if (w.alignment) {
-    rows.push({ key: 'sells', tone: w.alignment.sellsAfterPostPct >= 50 ? 'danger' : 'ink', n: w.alignment.sellsAfterPost, pct: w.alignment.sellsAfterPostPct });
-    if (w.alignment.sellingNow) rows.push({ key: 'now', tone: 'danger' });
-  }
   return rows;
 }

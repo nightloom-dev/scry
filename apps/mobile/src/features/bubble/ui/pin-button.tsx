@@ -22,5 +22,5 @@ export function PinButton({ mint, symbol, level, onNotice, compact }: { mint: st
     onNotice?.(r.action === 'pinned' && !isBubbleEnabled() ? t('pin.enable_hint') : '')
   }
   const label = t(pinned ? 'xray.action.unpin' : 'xray.action.pin')
-  return <ActionTile compact={compact ? label : undefined} icon="pin" label={label} onPress={onPress} testID="pin-button" />
+  return <ActionTile shortLabel={compact ? label : undefined} icon="pin" label={label} onPress={onPress} testID="pin-button" />
 }

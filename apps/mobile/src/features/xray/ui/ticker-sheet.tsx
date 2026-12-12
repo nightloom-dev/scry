@@ -8,7 +8,7 @@ import { t } from '@/lib/i18n'
 import { TokenStatusBadge } from '@/lib/ui/badge'
 import { Button } from '@/lib/ui/button'
 import { Text } from '@/lib/ui/text'
-import { color, space } from '@/lib/ui/tokens'
+import { color, font, space } from '@/lib/ui/tokens'
 import { useXrayTicker } from '../data-access/use-xray-extra'
 import { ageOf, sortClones } from '../util/xray-views'
 import { SheetFooter } from './sheet-footer'
@@ -21,17 +21,20 @@ function Row({ c, onOpen }: { c: Candidate; onOpen: (mint: string) => void }) {
   const age = ageOf(c.ageHours)
   return (
     <Pressable accessibilityRole="button" onPress={() => onOpen(c.address)} style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[3], minHeight: 72, paddingVertical: space[3] }}>
-      <TokenAvatar logoUrl={c.logoUrl} symbol={c.symbol ?? '?'} />
+      <TokenAvatar logoUrl={c.logoUrl} size={40} symbol={c.symbol ?? '?'} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={{ alignItems: 'center', flexDirection: 'row', gap: space[2] }}>
-          <Text numberOfLines={1} style={{ flexShrink: 1 }} variant="heading">{`$${c.symbol ?? c.name ?? '?'}`}</Text>
+          <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.semibold }}>{`$${c.symbol ?? c.name ?? '?'}`}</Text>
           <TokenStatusBadge status={c.status} />
         </View>
         <Text numberOfLines={1} tone="inkMuted" variant="data">{ellipsify(c.address, 4)}</Text>
       </View>
-      <Text numberOfLines={2} style={{ flexShrink: 0, maxWidth: 112, textAlign: 'right' }} tone="inkFaint" variant="label">
-        {t('sheet.ticker.liq', { usd: formatUsd(c.reserveUsd, 0), age: age ? t(age.key, { n: age.n }) : '-' })}
-      </Text>
+      <View style={{ alignItems: 'flex-end', flexShrink: 0, maxWidth: 112 }}>
+        <Text variant="data">{c.score}</Text>
+        <Text numberOfLines={2} style={{ textAlign: 'right' }} tone="inkFaint" variant="label">
+          {t('sheet.ticker.liq', { usd: formatUsd(c.reserveUsd, 0), age: age ? t(age.key, { n: age.n }) : '-' })}
+        </Text>
+      </View>
     </Pressable>
   )
 }
@@ -46,7 +49,7 @@ export function TickerSheet({ symbol, onOpenToken, onOpenRwa, onFull, onReady }:
   return (
     <View style={{ gap: space[4] }}>
       <View style={{ gap: space[2] }}>
-        <Text tone="inkFaint" variant="label">{t('sheet.ticker.eyebrow', { symbol: data.symbol })}</Text>
+        <Text tone="inkMuted" variant="label">{t('sheet.ticker.eyebrow', { symbol: data.symbol })}</Text>
         <Text variant="heading">{t('sheet.ticker.title', { count: data.count })}</Text>
         <Text tone="inkMuted" variant="bodySm">{t(data.note)}</Text>
         <ComputedBySCRY />

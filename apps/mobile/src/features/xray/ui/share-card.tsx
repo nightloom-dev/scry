@@ -121,7 +121,7 @@ export function ShareCardButton({ symbol, receiptUrl, verdict, compact }: { symb
   return (
     <>
       <Card receiptUrl={receiptUrl} ref={ref} symbol={symbol} verdict={verdict} />
-      <ActionTile compact={compact ? t('xray.action.share_short') : undefined} icon="share" label={t('xray.share.button')} onPress={() => void share()} testID="xray-share-card" />
+      <ActionTile shortLabel={compact ? t('xray.action.share_short') : undefined} icon="share" label={t('xray.share.button')} onPress={() => void share()} testID="xray-share-card" />
     </>
   )
 }

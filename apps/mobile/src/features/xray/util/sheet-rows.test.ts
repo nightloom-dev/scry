@@ -23,18 +23,13 @@ describe('holdView', () => {
 });
 
 describe('walletRows', () => {
+  const token = (freeReceived: boolean) => ({ mint: 'm', freeReceived, freeTransfers: [], windowDays: 7 });
   it('строки по полям контракта', () => {
-    const rows = walletRows({
-      profitableShare: 0.614,
-      token: { mint: 'm', freeReceived: true, freeTransfers: [], windowDays: 7 },
-      alignment: { postTs: '2026-01-01T00:00:00Z', firstBuyOffsetSec: null, supplySharePct: 1, sellsAfterPost: 4, sellsAfterPostPct: 80, sellingNow: true, headline: { key: 'h', params: {} } },
-    });
-    expect(rows).toEqual([
+    expect(walletRows({ profitableShare: 0.614, token: token(true) })).toEqual([
       { key: 'win', tone: 'ink', pct: 61 },
       { key: 'free', tone: 'caution' },
-      { key: 'sells', tone: 'danger', n: 4, pct: 80 },
-      { key: 'now', tone: 'danger' },
     ]);
   });
-  it('пустой кошелёк — без строк', () => expect(walletRows({ profitableShare: null, token: null, alignment: null })).toEqual([]));
+  it('без бесплатных переводов — обычный тон', () => expect(walletRows({ profitableShare: null, token: token(false) })).toEqual([{ key: 'free', tone: 'ink' }]));
+  it('пустой кошелёк — без строк', () => expect(walletRows({ profitableShare: null, token: null })).toEqual([]));
 });
