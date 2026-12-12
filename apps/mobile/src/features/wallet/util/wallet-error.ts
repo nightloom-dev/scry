@@ -43,7 +43,5 @@ export function classifyWalletError(e: unknown, path: WalletPath = 'mwa'): Walle
 }
 
 export const isWalletCanceled = (e: unknown) => classifyWalletError(e) === 'cancelled';
-export const isSignDeclined = (e: unknown) => classifyWalletError(e) === 'declined';
-export const isStatusUnknown = (e: unknown) => classifyWalletError(e) === 'status-unknown';
 export const isTooManyPayloads = (e: unknown) => classifyWalletError(e) === 'too-many';
 export const isStatusUnknownFor = (path: WalletPath, e: unknown) => classifyWalletError(e, path) === 'status-unknown';

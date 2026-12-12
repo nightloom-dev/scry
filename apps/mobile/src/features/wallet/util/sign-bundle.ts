@@ -131,4 +131,4 @@ export function outcomeKey(r: Outcome, prefix: string) {
 export const isPendingOutcome = (r: Outcome) => r.unknown || r.confirms.some((c) => c === 'unknown' || c === 'unconfirmed');
 
 /** Можно ли сбросить итог при смене ввода: пока статус неясен — нет (иначе Buy разблокируется = двойная покупка, A-60). */
-export const canResetOutcome = (r?: Outcome) => !r || (!r.unknown && r.confirms.every((c) => c === 'confirmed' || c === 'failed'));
+export const canResetOutcome = (r?: Outcome) => !r || !isPendingOutcome(r);
