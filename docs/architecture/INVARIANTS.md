@@ -16,3 +16,4 @@
 - **INV-9** Прод-код не импортирует тесты. check: depcruise:no-test-imports-in-src
 - **INV-10** DTO-контракт packages/shared/src/api/ воркер не меняет (только лид через ADR). check: verify:protected-paths
 - **INV-11** Каждая Kotlin-копия контракта (имена и payload событий, ключи, статусы, пути, источники, имя компонента) имеет кейс в contract.test.ts, совпадает с @scry/shared и types.ts; .kt с признаками копии без кейса валит мета-кейс (ADR-0010, ADR-0013, ADR-0014). check: test:apps/mobile/modules/scry-native/contract.test.ts
+- **INV-12** Граф импортов между фичами apps/mobile/src/features/* ацикличен (направления: guard→xray, xray→receipt, incident→guard; ADR-0014). check: test:apps/mobile/src/lib/feature-graph.test.ts
