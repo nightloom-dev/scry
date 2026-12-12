@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import type { TradeQuoteResponse } from '@scry/shared'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { ActivityIndicator, Pressable, Switch, Text, TextInput, View } from 'react-native'
 
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
@@ -12,7 +12,7 @@ import { t } from '@/lib/i18n'
 import { LEVEL_VIEW } from '@/lib/level-view'
 import { chip, chipText } from '@/lib/ui/chip'
 import { useSignBundle } from '@/features/wallet/data-access/use-sign-bundle'
-import { isSignDeclined } from '@/features/wallet/util/sign-bundle'
+import { isSignDeclined, outcomeKey } from '@/features/wallet/util/sign-bundle'
 import { useTradeQuote } from '../data-access/use-trade'
 import { buttonMode, CHECK_VIEW, HOLD_MS, isAmbiguousAmount, parseAmount, PRESETS } from '../util/trade'
 
@@ -64,15 +64,8 @@ function ActionButton({ mode, off, label, busy, onConfirm }: { mode: ReturnType<
   )
 }
 
-function resultKey(r: NonNullable<ReturnType<typeof useSignBundle>['data']>) {
-  if (r.unknown) return 'trade.pending'
-  if (r.partial) return 'trade.partial'
-  if (r.confirms.includes('failed')) return 'trade.failed'
-  return r.confirms.includes('unknown') ? 'trade.pending' : 'trade.done'
-}
-
 /** Кадр Trade §4.8: сумма -> котировка + проверка цены -> Buy (+ Arm одной подписью). */
-export function TradeCard({ mint, guardSupported, onDone }: { mint: string; guardSupported: boolean; onDone?: () => void }) {
+export function TradeCard({ mint, guardSupported, onArm, onDone }: { mint: string; guardSupported: boolean; onArm?: () => void; onDone?: () => void }) {
   const { account, busy: connecting, connect } = useWalletSession()
   const [unit, setUnit] = useState<'SOL' | 'USD'>('SOL')
   const [text, setText] = useState('')
@@ -80,7 +73,6 @@ export function TradeCard({ mint, guardSupported, onDone }: { mint: string; guar
   const value = parseAmount(text)
   const { quote, settled } = useTradeQuote(mint, value === null ? null : { value, unit }, arm && guardSupported)
   const exec = useSignBundle()
-  const sending = useRef(false)
   const q = quote.data
   // Котировка годна только свежая, по текущей сумме и после завершённого запроса (§4.8: цена подписи = цена проверки).
   const fresh = quote.isSuccess && !quote.isFetching && settled
@@ -88,10 +80,7 @@ export function TradeCard({ mint, guardSupported, onDone }: { mint: string; guar
   const failed = exec.isError && !isWalletCanceled(exec.error) && !declined
   const input = (f: () => void) => () => { f(); if (!exec.isPending) exec.reset() }
   const confirm = () => {
-    const bundle = q?.bundle
-    if (!bundle || sending.current) return
-    sending.current = true
-    exec.mutate(() => bundle, { onSettled: () => { sending.current = false } })
+    if (q?.bundle) exec.mutate(q.bundle)
   }
   const txs = q?.bundle?.transactions ?? []
 
@@ -155,9 +144,16 @@ export function TradeCard({ mint, guardSupported, onDone }: { mint: string; guar
       {failed ? <Text className="text-red-700 dark:text-red-400">{t('trade.failed_msg', { msg: formatError(exec.error) })}</Text> : null}
       {value === null && text !== '' ? <Text className="text-muted">{t(isAmbiguousAmount(text) ? 'trade.amount_ambiguous' : 'trade.amount_invalid')}</Text> : null}
       {exec.data ? (
-        <Pressable accessibilityRole="button" onPress={onDone}>
-          <Text className="text-foreground">{t(resultKey(exec.data))}</Text>
-        </Pressable>
+        <View className="gap-2">
+          <Pressable accessibilityRole="button" onPress={onDone}>
+            <Text className="text-foreground">{t(outcomeKey(exec.data, 'trade'))}</Text>
+          </Pressable>
+          {exec.data.partial && onArm ? (
+            <Pressable accessibilityRole="button" className="items-center rounded-2xl bg-neutral-900 p-4 dark:bg-white" onPress={onArm}>
+              <Text className="font-bold text-white dark:text-black">{t('trade.arm_now_btn')}</Text>
+            </Pressable>
+          ) : null}
+        </View>
       ) : null}
       <CoinGeckoAttribution variant="footer" />
     </View>

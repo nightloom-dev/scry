@@ -5,12 +5,13 @@ import { ActivityIndicator, Pressable, Switch, Text, View } from 'react-native'
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
 import { formatError } from '@/features/wallet/util/format-error'
 import { isWalletCanceled } from '@/features/wallet/util/is-wallet-canceled'
-import { isSignDeclined } from '@/features/wallet/util/sign-bundle'
+import { isSignDeclined, outcomeKey } from '@/features/wallet/util/sign-bundle'
 import { t } from '@/lib/i18n'
 import { chip, chipText } from '@/lib/ui/chip'
 import { DEFAULT_ARM } from '../../trade/util/trade'
 import { useGuardActions } from '../data-access/use-guards'
-import { FLOOR_MAX, FLOOR_MIN, outcomeKey, SENSITIVITIES, stepFloor } from '../util/guard'
+import { BundlePreview } from './bundle-preview'
+import { FLOOR_MAX, FLOOR_MIN, SENSITIVITIES, stepFloor } from '../util/guard'
 
 /** Блок «Что вы разрешаете» (§4.9, модель доверия). */
 export function GuardPermits() {
@@ -26,11 +27,11 @@ export function GuardPermits() {
 export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => void }) {
   const { account, busy: connecting, connect } = useWalletSession()
   const [params, setParams] = useState<ArmParams>(DEFAULT_ARM)
-  const { sign, arm } = useGuardActions()
+  const { sign, prep, prepared, arm, confirm, dismiss } = useGuardActions()
+  const off = prep.isPending || !!sign.data
   const declined = sign.isError && isSignDeclined(sign.error)
   const failed = sign.isError && !isWalletCanceled(sign.error) && !declined
-  const set = (p: Partial<ArmParams>) => { setParams((v) => ({ ...v, ...p })); if (!sign.isPending) sign.reset() }
-  const submit = () => { if (!sign.isPending) arm(mint, params) }
+  const set = (p: Partial<ArmParams>) => { setParams((v) => ({ ...v, ...p })); if (prepared) dismiss() }
 
   return (
     <View className="gap-4">
@@ -73,25 +74,31 @@ export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => vo
         <Pressable accessibilityRole="button" className="items-center rounded-2xl bg-neutral-900 p-4 dark:bg-white" disabled={connecting} onPress={() => void connect()}>
           <Text className="font-bold text-white dark:text-black">{t('wallet.connect')}</Text>
         </Pressable>
+      ) : prepared ? (
+        <BundlePreview busy={sign.isPending} onBack={dismiss} onConfirm={confirm} p={prepared} />
       ) : (
         <Pressable
           accessibilityLabel={t('guard.arm')}
           accessibilityRole="button"
-          accessibilityState={{ disabled: sign.isPending || !!sign.data }}
-          className={`items-center rounded-2xl p-4 ${sign.isPending || sign.data ? 'bg-neutral-300 dark:bg-neutral-700' : 'bg-green-700'}`}
-          disabled={sign.isPending || !!sign.data}
-          onPress={submit}
+          accessibilityState={{ disabled: off }}
+          className={`items-center rounded-2xl p-4 ${off ? 'bg-neutral-300 dark:bg-neutral-700' : 'bg-green-700'}`}
+          disabled={off}
+          onPress={() => arm(mint, params)}
         >
-          {sign.isPending ? <ActivityIndicator color="#fff" /> : <Text className="text-base font-bold text-white">{t('guard.arm')}</Text>}
+          {prep.isPending ? <ActivityIndicator color="#fff" /> : <Text className="text-base font-bold text-white">{t('guard.arm')}</Text>}
         </Pressable>
       )}
       {sign.isPending ? <Text className="text-muted">{t('trade.signing')}</Text> : null}
+      {prep.isError ? <Text className="text-red-700 dark:text-red-400">{t('trade.failed_msg', { msg: formatError(prep.error) })}</Text> : null}
       {declined ? <Text className="text-muted">{t('trade.declined')}</Text> : null}
       {failed ? <Text className="text-red-700 dark:text-red-400">{t('trade.failed_msg', { msg: formatError(sign.error) })}</Text> : null}
       {sign.data ? (
-        <Pressable accessibilityRole="button" onPress={onDone}>
-          <Text className="text-foreground">{t(outcomeKey(sign.data))}</Text>
-        </Pressable>
+        <View className="gap-2">
+          <Text className="text-foreground">{t(outcomeKey(sign.data, 'guard'))}</Text>
+          <Pressable accessibilityRole="button" onPress={onDone}>
+            <Text className="font-semibold text-foreground">{t('overlay.back')}</Text>
+          </Pressable>
+        </View>
       ) : null}
     </View>
   )

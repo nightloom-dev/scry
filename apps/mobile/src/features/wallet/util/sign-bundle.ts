@@ -26,3 +26,13 @@ export function pairSignatures(bundle: TxBundle, sigs: string[]) {
   if (sigs.length > bundle.transactions.length) throw new Error('too many signatures');
   return sigs.map((signature, i) => ({ purpose: bundle.transactions[i].purpose, refId: bundle.transactions[i].refId, signature }));
 }
+
+type Outcome = { unknown: boolean; partial: boolean; confirms: ('confirmed' | 'failed' | 'unknown')[] };
+
+/** Итог подписи -> ключ строки `<prefix>.partial|pending|failed|done` (Trade: `trade`, Escape Hatch: `guard`). */
+export function outcomeKey(r: Outcome, prefix: string) {
+  if (r.unknown) return `${prefix}.pending`;
+  if (r.partial) return `${prefix}.partial`;
+  if (r.confirms.includes('failed')) return `${prefix}.failed`;
+  return `${prefix}.${r.confirms.includes('unknown') ? 'pending' : 'done'}`;
+}

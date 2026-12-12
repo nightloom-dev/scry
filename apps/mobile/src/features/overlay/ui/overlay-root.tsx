@@ -29,7 +29,7 @@ const tokenTarget = (mint: string): Target => ({ kind: 'token', mint, symbol: nu
 
 function FrameView({ frame, push, back }: { frame: Frame; push: (f: Frame) => void; back: () => void }) {
   if (frame.name === 'armguard') return <ArmGuardCard mint={frame.mint} onDone={back} />
-  if (frame.name === 'trade') return <TradeCard guardSupported={frame.guardSupported} mint={frame.mint} onDone={back} />
+  if (frame.name === 'trade') return <TradeCard guardSupported={frame.guardSupported} mint={frame.mint} onArm={() => push({ name: 'armguard', mint: frame.mint })} onDone={back} />
   const { target } = frame
   const open = (x: Target) => push({ name: 'xray', target: x })
   switch (target.kind) {

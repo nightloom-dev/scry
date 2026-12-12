@@ -1,11 +1,12 @@
-import type { ArmParams, TxBundle } from '@scry/shared'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import type { ArmParams, Guard, TxBundle } from '@scry/shared'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { useRef, useState } from 'react'
 
 import { useNet } from '@/features/cluster/data-access/use-net'
 import { useSignBundle } from '@/features/wallet/data-access/use-sign-bundle'
 import { api } from '@/lib/api/secure-store'
-import { armBody, exitAllBody } from '../util/guard'
+import { armBody, exitAllBody, lockedIds } from '../util/guard'
 
 /** §4.9 «Щиты»: список Guard кошелька в выбранной сети. */
 export function useGuards() {
@@ -19,22 +20,57 @@ export function useGuards() {
   })
 }
 
-/** Взвод / отмена / выход из всех: prepare -> одна подпись -> txConfirm (общий `useSignBundle`); после — обновить список. */
-export function useGuardActions() {
+type Snapshot = Record<string, Guard['status']>
+export type Prepared = { bundle: TxBundle; expectedOutUsd?: number | null; kind: 'arm' | 'cancel' | 'update' | 'exit'; snapshot: Snapshot }
+type Prep = Omit<Prepared, 'snapshot'> & { snapshot?: Snapshot }
+
+/**
+ * §4.7: prepare -> пользователь видит список транзакций -> подтверждение -> подпись ИМЕННО показанного bundle -> txConfirm.
+ * После подписи (в т.ч. «статус неизвестен») действия по затронутым Guard заблокированы, пока список не покажет смену статуса.
+ */
+export function useGuardActions(list: Guard[] = []) {
   const net = useNet()
   const wallet = useMobileWallet().account?.address
   const qc = useQueryClient()
   const sign = useSignBundle()
-  const run = (prepare: () => Promise<{ bundle: TxBundle }>) =>
-    sign.mutate(async () => (await prepare()).bundle, { onSettled: () => void qc.invalidateQueries({ queryKey: ['guards'] }) })
+  const [prepared, setPrepared] = useState<Prepared | null>(null)
+  const [snapshot, setSnapshot] = useState<Snapshot>({})
+  const preparing = useRef(false)
+  const prep = useMutation({
+    onSettled: () => { preparing.current = false },
+    mutationFn: async (f: () => Promise<Prep>) => setPrepared({ snapshot: {}, ...(await f()) }),
+  })
+  const start = (f: () => Promise<Prep>) => {
+    if (preparing.current || prepared || sign.isPending) return
+    preparing.current = true
+    sign.reset()
+    prep.mutate(f)
+  }
   const need = () => {
     if (!wallet) throw new Error('wallet not connected')
     return wallet
   }
+  const one = (g: Guard): Snapshot => ({ [g.id]: g.status })
   return {
-    sign,
-    arm: (mint: string, params: ArmParams) => run(() => api('guardPrepare', { body: armBody(mint, net, need(), params) })),
-    cancel: (id: string) => run(() => api('guardCancelPrepare', { params: { id }, body: {} })),
-    exitAll: () => run(() => api('exitPrepare', { body: exitAllBody(net, need()) })),
+    sign, prepared, prep,
+    arm: (mint: string, params: ArmParams) => start(async () => ({ kind: 'arm', ...(await api('guardPrepare', { body: armBody(mint, net, need(), params) })) })),
+    cancel: (g: Guard) => start(async () => ({ kind: 'cancel', snapshot: one(g), ...(await api('guardCancelPrepare', { params: { id: g.id }, body: {} })) })),
+    resign: (g: Guard) => start(async () => ({ kind: 'update', snapshot: one(g), ...(await api('guardUpdatePrepare', { params: { id: g.id }, body: { params: g.params } })) })),
+    exitAll: () => start(async () => ({
+      kind: 'exit',
+      snapshot: Object.fromEntries(list.filter((g) => g.status === 'ARMED' || g.status === 'NEEDS_RESIGN').map((g) => [g.id, g.status])),
+      ...(await api('exitPrepare', { body: exitAllBody(net, need()) })),
+    })),
+    dismiss: () => { if (!sign.isPending) { setPrepared(null); sign.reset() } },
+    confirm: () => {
+      if (!prepared) return
+      const { bundle, snapshot: snap } = prepared
+      sign.mutate(bundle, {
+        onSuccess: () => { setSnapshot((s) => ({ ...s, ...snap })); setPrepared(null) },
+        onSettled: () => void qc.invalidateQueries({ queryKey: ['guards'] }),
+      })
+    },
+    /** Id Guard с уже отправленной подписью и неизменившимся статусом в списке. */
+    locked: lockedIds(snapshot, list),
   }
 }

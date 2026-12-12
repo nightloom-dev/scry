@@ -15,13 +15,15 @@ export const stepFloor = (v: number, dir: 1 | -1) => clampFloor(v + dir * FLOOR_
 
 export const SENSITIVITIES = ['quiet', 'normal', 'combat'] as const;
 
-/** §11.5: статус = цвет + текст + иконка. §4.9: зелёный Armed, жёлтый Needs re-sign, серый Call-only, синий Executed, Cancelled — нейтральный. */
-export const STATUS_VIEW: Record<GuardStatus, { labelKey: string; icon: 'shield-checkmark' | 'refresh-circle' | 'notifications' | 'flash' | 'close-circle'; textClass: string; color: string; bgClass: string }> = {
-  ARMED: { labelKey: 'guard.status.ARMED', icon: 'shield-checkmark', textClass: 'text-green-700 dark:text-green-400', color: '#15803d', bgClass: 'bg-green-100 dark:bg-green-950' },
-  NEEDS_RESIGN: { labelKey: 'guard.status.NEEDS_RESIGN', icon: 'refresh-circle', textClass: 'text-amber-700 dark:text-amber-400', color: '#b45309', bgClass: 'bg-amber-100 dark:bg-amber-950' },
-  CALL_ONLY: { labelKey: 'guard.status.CALL_ONLY', icon: 'notifications', textClass: 'text-neutral-700 dark:text-neutral-300', color: '#525252', bgClass: 'bg-neutral-200 dark:bg-neutral-800' },
-  EXECUTED: { labelKey: 'guard.status.EXECUTED', icon: 'flash', textClass: 'text-blue-700 dark:text-blue-400', color: '#1d4ed8', bgClass: 'bg-blue-100 dark:bg-blue-950' },
-  CANCELLED: { labelKey: 'guard.status.CANCELLED', icon: 'close-circle', textClass: 'text-neutral-600 dark:text-neutral-400', color: '#737373', bgClass: 'bg-neutral-100 dark:bg-neutral-900' },
+type Tone = { light: string; dark: string };
+/** §11.5: статус = цвет + текст + иконка. §4.9: зелёный Armed, жёлтый Needs re-sign, серый Call-only, синий Executed, Cancelled — нейтральный.
+ *  `color` — цвет иконки по теме, `bg` — фон плашки (для проверки контраста >=3:1 в тесте); `bgClass` — те же цвета классами. */
+export const STATUS_VIEW: Record<GuardStatus, { labelKey: string; icon: 'shield-checkmark' | 'refresh-circle' | 'notifications' | 'flash' | 'close-circle'; textClass: string; color: Tone; bg: Tone; bgClass: string }> = {
+  ARMED: { labelKey: 'guard.status.ARMED', icon: 'shield-checkmark', textClass: 'text-green-700 dark:text-green-400', color: { light: '#15803d', dark: '#4ade80' }, bg: { light: '#dcfce7', dark: '#052e16' }, bgClass: 'bg-green-100 dark:bg-green-950' },
+  NEEDS_RESIGN: { labelKey: 'guard.status.NEEDS_RESIGN', icon: 'refresh-circle', textClass: 'text-amber-700 dark:text-amber-400', color: { light: '#b45309', dark: '#fbbf24' }, bg: { light: '#fef3c7', dark: '#451a03' }, bgClass: 'bg-amber-100 dark:bg-amber-950' },
+  CALL_ONLY: { labelKey: 'guard.status.CALL_ONLY', icon: 'notifications', textClass: 'text-neutral-700 dark:text-neutral-300', color: { light: '#525252', dark: '#d4d4d4' }, bg: { light: '#e5e5e5', dark: '#262626' }, bgClass: 'bg-neutral-200 dark:bg-neutral-800' },
+  EXECUTED: { labelKey: 'guard.status.EXECUTED', icon: 'flash', textClass: 'text-blue-700 dark:text-blue-400', color: { light: '#1d4ed8', dark: '#60a5fa' }, bg: { light: '#dbeafe', dark: '#172554' }, bgClass: 'bg-blue-100 dark:bg-blue-950' },
+  CANCELLED: { labelKey: 'guard.status.CANCELLED', icon: 'close-circle', textClass: 'text-neutral-600 dark:text-neutral-400', color: { light: '#525252', dark: '#a3a3a3' }, bg: { light: '#f5f5f5', dark: '#171717' }, bgClass: 'bg-neutral-100 dark:bg-neutral-900' },
 };
 
 /** Живой on-chain Guard: его можно отменить (CALL_ONLY — только watch, отзывать нечего). */
@@ -37,12 +39,6 @@ export const armBody = (mint: string, cluster: Net, wallet: string, params: ArmP
 /** §4.9: «Выйти из всех защищённых» = exit/prepare kind=all, 100%. */
 export const exitAllBody = (cluster: Net, wallet: string) => ({ target: { kind: 'all' as const }, pct: 100, cluster, wallet });
 
-type Outcome = { unknown: boolean; partial: boolean; confirms: ('confirmed' | 'failed' | 'unknown')[] };
-
-/** Итог подписи -> ключ строки. */
-export function outcomeKey(r: Outcome) {
-  if (r.unknown) return 'trade.pending';
-  if (r.partial) return 'guard.partial';
-  if (r.confirms.includes('failed')) return 'trade.failed';
-  return r.confirms.includes('unknown') ? 'trade.pending' : 'trade.done';
-}
+/** Guard, по которым подпись уже ушла, а список ещё показывает прежний статус: действия по ним заблокированы до смены статуса. */
+export const lockedIds = (snapshot: Record<string, GuardStatus>, list: Pick<Guard, 'id' | 'status'>[]) =>
+  new Set(Object.entries(snapshot).filter(([id, st]) => list.some((g) => g.id === id && g.status === st)).map(([id]) => id));

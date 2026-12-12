@@ -1,7 +1,7 @@
 import { TradeQuoteResponse } from '@scry/shared';
 import ok from '@scry/shared/fixtures/tradeQuote.json';
 import { describe, expect, it } from 'vitest';
-import { isSignDeclined, isStatusUnknown, isTooManyPayloads, pairSignatures, planBatches } from './sign-bundle';
+import { isSignDeclined, outcomeKey, isStatusUnknown, isTooManyPayloads, pairSignatures, planBatches } from './sign-bundle';
 
 const okQ = TradeQuoteResponse.parse(ok);
 
@@ -33,5 +33,15 @@ describe('pairSignatures', () => {
     expect(pairSignatures(okQ.bundle!, ['s1', 's2']).map((p) => p.purpose)).toEqual(['buy', 'arm']);
     expect(pairSignatures(okQ.bundle!, ['s1']).map((p) => p.purpose)).toEqual(['buy']);
     expect(() => pairSignatures(okQ.bundle!, ['a', 'b', 'c'])).toThrow();
+  });
+});
+
+describe('outcomeKey', () => {
+  it('приоритет: неизвестно, частично, провал, ожидание, готово', () => {
+    expect(outcomeKey({ unknown: true, partial: false, confirms: [] }, 'guard')).toBe('guard.pending');
+    expect(outcomeKey({ unknown: false, partial: true, confirms: ['confirmed'] }, 'trade')).toBe('trade.partial');
+    expect(outcomeKey({ unknown: false, partial: false, confirms: ['failed'] }, 'guard')).toBe('guard.failed');
+    expect(outcomeKey({ unknown: false, partial: false, confirms: ['confirmed', 'unknown'] }, 'guard')).toBe('guard.pending');
+    expect(outcomeKey({ unknown: false, partial: false, confirms: ['confirmed'] }, 'trade')).toBe('trade.done');
   });
 });

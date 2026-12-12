@@ -2,6 +2,7 @@ import type { TxBundle } from '@scry/shared'
 import { getBase58Decoder, getBase64Encoder, getTransactionDecoder } from '@solana/kit'
 import { useMutation } from '@tanstack/react-query'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { useRef } from 'react'
 
 import { api } from '@/lib/api/secure-store'
 import { isStatusUnknown, isTooManyPayloads, pairSignatures, planBatches } from '../util/sign-bundle'
@@ -9,15 +10,16 @@ import { isStatusUnknown, isTooManyPayloads, pairSignatures, planBatches } from 
 type Confirm = 'confirmed' | 'failed' | 'unknown'
 
 /**
- * §4.7/4.8 п.4: bundle -> один signAndSendTransactions -> txConfirm по каждой подписи (Trade и Escape Hatch).
+ * §4.7/4.8 п.4: показанный пользователю bundle -> один signAndSendTransactions -> txConfirm по каждой подписи (Trade и Escape Hatch).
  * Ошибка кошелька без единой подписи — бросаем (отмену UI отфильтрует); с префиксом подписей — `partial`.
- * `getBundle` — свежий bundle (котировка уже есть или prepare-запрос), вызывается в начале мутации.
+ * Параллельный `mutate` игнорируется (двойной тап не даёт двух подписей) — защита одна на все фичи.
  */
 export function useSignBundle() {
   const { signAndSendTransactions } = useMobileWallet()
-  return useMutation({
-    mutationFn: async (getBundle: () => Promise<TxBundle> | TxBundle) => {
-      const bundle = await getBundle()
+  const sending = useRef(false)
+  const m = useMutation({
+    onSettled: () => { sending.current = false },
+    mutationFn: async (bundle: TxBundle) => {
       const enc = getBase64Encoder()
       const b58 = getBase58Decoder()
       const dec = getTransactionDecoder()
@@ -53,4 +55,10 @@ export function useSignBundle() {
       return { signatures: sigs, confirms, partial: sigs.length < txs.length, unknown: false, walletError }
     },
   })
+  const mutate: typeof m.mutate = (bundle, options) => {
+    if (sending.current) return
+    sending.current = true
+    m.mutate(bundle, options)
+  }
+  return { ...m, mutate }
 }

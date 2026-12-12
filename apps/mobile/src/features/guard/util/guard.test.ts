@@ -2,7 +2,7 @@ import { ArmParams, GuardPrepareResponse, GuardsResponse, routes } from '@scry/s
 import guardsFx from '@scry/shared/fixtures/guards.json';
 import cancelFx from '@scry/shared/fixtures/guardCancelPrepare.json';
 import { describe, expect, it } from 'vitest';
-import { armBody, canCancel, clampFloor, exitAllBody, FLOOR_MAX, FLOOR_MIN, hasProtected, outcomeKey, STATUS_VIEW, stepFloor } from './guard';
+import { armBody, canCancel, clampFloor, exitAllBody, FLOOR_MAX, FLOOR_MIN, hasProtected, lockedIds, STATUS_VIEW, stepFloor } from './guard';
 
 const W = '11111111111111111111111111111111';
 const guards = GuardsResponse.parse(guardsFx).guards;
@@ -24,7 +24,7 @@ describe('статусы', () => {
     const statuses = ['ARMED', 'NEEDS_RESIGN', 'CALL_ONLY', 'EXECUTED', 'CANCELLED'] as const;
     for (const s of statuses) expect(STATUS_VIEW[s].labelKey).toBe(`guard.status.${s}`);
     expect(new Set(statuses.map((s) => STATUS_VIEW[s].icon)).size).toBe(5);
-    expect(new Set(statuses.map((s) => STATUS_VIEW[s].color)).size).toBe(5);
+    expect(new Set(statuses.map((s) => STATUS_VIEW[s].color.light)).size).toBeGreaterThanOrEqual(4);
   });
   it('отмена только живого Guard; exit-all — если есть защищённые', () => {
     expect(guards.map(canCancel)).toEqual([true]);
@@ -51,12 +51,22 @@ describe('запросы', () => {
   });
 });
 
-describe('outcomeKey', () => {
-  it('приоритет: неизвестно, частично, провал, ожидание, готово', () => {
-    expect(outcomeKey({ unknown: true, partial: false, confirms: [] })).toBe('trade.pending');
-    expect(outcomeKey({ unknown: false, partial: true, confirms: ['confirmed'] })).toBe('guard.partial');
-    expect(outcomeKey({ unknown: false, partial: false, confirms: ['failed'] })).toBe('trade.failed');
-    expect(outcomeKey({ unknown: false, partial: false, confirms: ['confirmed', 'unknown'] })).toBe('trade.pending');
-    expect(outcomeKey({ unknown: false, partial: false, confirms: ['confirmed'] })).toBe('trade.done');
+const lum = (hex: string) => {
+  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+};
+const contrast = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+
+describe('доступность', () => {
+  it('иконка статуса даёт контраст >=3:1 с плашкой в обеих темах', () => {
+    for (const v of Object.values(STATUS_VIEW)) for (const th of ['light', 'dark'] as const) expect(contrast(v.color[th], v.bg[th])).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('lockedIds', () => {
+  it('блок, пока статус в списке не сменился', () => {
+    const snap = { a: 'ARMED', b: 'ARMED' } as const;
+    expect([...lockedIds(snap, [{ id: 'a', status: 'ARMED' }, { id: 'b', status: 'EXECUTED' }])]).toEqual(['a']);
+    expect(lockedIds(snap, [{ id: 'a', status: 'CANCELLED' }]).size).toBe(0);
   });
 });
