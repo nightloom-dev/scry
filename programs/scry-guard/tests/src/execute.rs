@@ -47,10 +47,6 @@ fn damm_usdc() -> (Env, Scn) {
     (e, s)
 }
 
-fn err_code(r: litesvm::types::TransactionResult) -> String {
-    format!("{:?}", r.expect_err("must fail").err)
-}
-
 fn ok(r: litesvm::types::TransactionResult) -> litesvm::types::TransactionMetadata {
     r.unwrap_or_else(|f| panic!("failed: {:?}\n{}", f.err, f.meta.logs.join("\n")))
 }
@@ -336,14 +332,18 @@ fn i4_stage_a_never_sells_below_the_floor() {
     let r = e.execute(&s, Stage::A, 1);
     let f = r.expect_err("price is below the floor");
     assert!(f.meta.logs.iter().any(|l| l.contains(&format!("Program {DAMM} invoke"))), "DAMM reached with the floor as min_out");
+    // our own BadPool/QuoteMintNotAllowed are 6004/6002 too: the failing program id tells them apart
     assert_eq!(format!("{:?}", f.err), "InstructionError(0, Custom(6002))", "DAMM ExceededSlippage");
+    assert!(f.meta.logs.iter().any(|l| l.contains(&format!("Program {DAMM} failed"))), "the DEX failed, not scry_guard");
     unchanged(&e, &s);
     // PumpSwap: same
     let (mut e, s) = pump();
     let owner = e.owner.insecure_clone();
     let high = scry_guard::ArmParams { floor_q64: (1u128 << 64) / 100, stage_b_enabled: true, b_trigger_bps: 3000, protected_amount: SELL };
     e.update_as(&owner, &s, high).unwrap();
-    assert_eq!(err_code(e.execute(&s, Stage::A, 1)), "InstructionError(0, Custom(6004))", "PumpSwap slippage");
+    let f = e.execute(&s, Stage::A, 1).expect_err("price is below the floor");
+    assert_eq!(format!("{:?}", f.err), "InstructionError(0, Custom(6004))", "PumpSwap slippage");
+    assert!(f.meta.logs.iter().any(|l| l.contains(&format!("Program {PUMP} failed"))), "the DEX failed, not scry_guard");
     unchanged(&e, &s);
 }
 
@@ -469,7 +469,9 @@ fn i10_a_compromised_keeper_can_neither_underprice_nor_redirect() {
     let owner = e.owner.insecure_clone();
     let high = scry_guard::ArmParams { floor_q64: (1u128 << 64) / 1_000, stage_b_enabled: true, b_trigger_bps: 3000, protected_amount: SELL };
     e.update_as(&owner, &s, high).unwrap();
-    assert_eq!(err_code(e.execute(&s, Stage::A, 1)), "InstructionError(0, Custom(6002))");
+    let f = e.execute(&s, Stage::A, 1).expect_err("floor not met");
+    assert_eq!(format!("{:?}", f.err), "InstructionError(0, Custom(6002))");
+    assert!(f.meta.logs.iter().any(|l| l.contains(&format!("Program {DAMM} failed"))), "the DEX failed, not scry_guard");
     // (a2) the keeper inflates the vault and tries to raise the reference: refused
     let keeper = e.keeper.insecure_clone();
     let real = e.amount(&s.quote_vault);
@@ -488,4 +490,29 @@ fn i10_a_compromised_keeper_can_neither_underprice_nor_redirect() {
     assert_eq!(e.amount(&s.ta), SELL - SELL / 2);
     assert!(e.lamports(&owner_k) > own_lam, "the money still reached the owner");
     assert_eq!(e.lamports(&thief), 1_000_000_000);
+}
+
+#[test]
+fn a_frozen_account_cancelled_and_thawed_later_cannot_be_executed() {
+    let (mut e, s) = damm();
+    e.freeze(&s.ta, true);
+    e.cancel(&s).unwrap();
+    let guard_k = e.guard_pda(&s.mint);
+    assert_eq!(e.delegate(&s.ta).0, Some(guard_k), "the delegation stays on the frozen account");
+    e.freeze(&s.ta, false);
+    // the Guard account is closed: `execute` has no state to run on, the delegate cannot be used
+    rejected(e.execute(&s, Stage::A, 0), "AccountNotInitialized");
+    assert_eq!(e.amount(&s.ta), SELL);
+}
+
+#[test]
+fn a_freeze_only_pauses_execute_the_guard_works_again_after_the_thaw() {
+    let (mut e, s) = damm();
+    let keeper = e.keeper.insecure_clone();
+    e.freeze(&s.ta, true);
+    rejected(e.close_stale_as(&keeper, &s), "NotStale");
+    assert!(e.svm.get_account(&e.guard_pda(&s.mint)).is_some());
+    e.freeze(&s.ta, false);
+    ok(e.execute(&s, Stage::A, 0));
+    assert_eq!(e.amount(&s.ta), 0);
 }
