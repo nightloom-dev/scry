@@ -23,6 +23,16 @@ export const isDone = (d: DrillResponse | undefined): d is DrillResponse & { exe
 /** Итог «saved per $100» — null, пока сервер не посчитал. */
 export const savedLine = (d: DrillResponse) => (d.savedPer100Usd === null ? null : t('drill.saved', { usd: formatUsd(d.savedPer100Usd) }))
 
+export type StepState = 'done' | 'active' | 'open' | 'todo' | 'failed'
+
+/** Четыре шага «Drill running» (Running, Triggered, Executed, Red Phone) по статусу сервера; макет RugDrill. */
+export function runSteps(status: DrillResponse['status']): [StepState, StepState, StepState, StepState] {
+  if (status === 'ready' || status === 'running') return ['active', 'todo', 'todo', 'todo']
+  if (status === 'failed') return ['done', 'done', 'todo', 'failed']
+  // triggered, executed: обнаружено, выход отправлен; звонок и итог — когда isDone
+  return ['done', 'done', 'active', 'todo']
+}
+
 /** Локальный звонок вместо FCM (A-18): полезная нагрузка как у AlarmPush. */
 export function alarmPayload(setup: DrillSetupResponse, d: DrillResponse & { executionTx: string }): AlarmPayload {
   const saved = savedLine(d)
