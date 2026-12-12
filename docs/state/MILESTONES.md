@@ -34,9 +34,10 @@
 - Новые допущения: A-1, A-2, A-10…A-13, A-17, A-26, A-27 (M0); риски спайков: S8 cold TTID 520–620 мс > 300 мс, S3 «звонок виден» до 9.7 с на нагруженном эмуляторе (≤5 с не подтверждено).
 - Отчёт арх-аудита: пройден с задачами (naezo), см. пункт выше и PR #33; половина artem — после серверного кода.
 
-## M1: Демо-ядро (Must) — status: planned
+## M1: Демо-ядро (Must) — status: active
 
 - Эпик: scry-0ow
+- Гейты: scry-6oa (апрув naezo), scry-880 (апрув artem), scry-86s (общая демо)
 - Срок: **14 Dec 06:00 UTC**
 - Цель: сценарий PRODUCT §6 (эпизоды AC-D1…AC-D3) целиком на devnet: выделение/share → шторка X-Ray
   (клоны, Shiller X-Ray, RWA) → `Buy + Arm` одной подписью → учебная тревога → звонок поверх блокировки
@@ -45,9 +46,12 @@
 - Критерии демо: сценарий §8.2 от установки APK до Explorer ≤ 3 мин на эмуляторе API 35 + Fake Wallet.
 - Как запустить демо: —
 
-## M2: Should и урезанное Must — status: planned
+## M2: Should и урезанное Must — status: active
 
 - Эпик: scry-9t0
+- Гейты: scry-9g5 (апрув naezo), scry-5xj (апрув artem), scry-1he (общая демо)
+- Задачи: naezo scry-9t0.7…19 (+ decision scry-vuw Seeker Connect), artem scry-9t0.1…6; mainnet-покупка
+  на клиенте без изменений (useTrade cluster-агностичен), Post-Time Alignment сделан в M1
 - Срок: **14 Dec 22:00 UTC**
 - Цель: жест ассистента с чипами (S2) и Kotlin-грамматика, пузырь, SGT Crowd Radar, квитанции, чаевые
   SKR, карточка для шаринга, голосовая почта, Discover, живой поток, Post-Time Alignment, mainnet-покупка
