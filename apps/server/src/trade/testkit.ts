@@ -17,7 +17,7 @@ export const SQRT = BigInt(Math.round(Math.sqrt(15.2) * 2 ** 32)) << 32n;
 export const LIQ = 273416594894048749404521500212297n; // order of magnitude of a real pool
 
 /** A DAMM v2 pool account: `quote` is token A and `mint` token B unless `baseIsA` swaps the sides. */
-export function poolDataOf(o: { mint: Address; quote?: Address; vaultA: Address; vaultB: Address; baseIsA?: boolean; liquidity?: bigint }): Uint8Array {
+export function poolDataOf(o: { mint: Address; quote?: Address; vaultA: Address; vaultB: Address; baseIsA?: boolean; liquidity?: bigint; sqrtMax?: bigint }): Uint8Array {
   const d = new Uint8Array(1112);
   d.set([241, 154, 109, 4, 17, 177, 109, 188]);
   const put = (at: number, v: bigint, n: number) => { for (let i = 0; i < n; i++) d[at + i] = Number((v >> BigInt(8 * i)) & 0xffn); };
@@ -25,7 +25,7 @@ export function poolDataOf(o: { mint: Address; quote?: Address; vaultA: Address;
   const enc = (at: number, a: Address) => d.set(getAddressEncoder().encode(a), at);
   const [a, b] = o.baseIsA ? [o.mint, o.quote ?? WSOL] : [o.quote ?? WSOL, o.mint];
   enc(168, a); enc(200, b); enc(232, o.vaultA); enc(264, o.vaultB);
-  put(360, o.liquidity ?? LIQ, 16); put(424, 1n << 40n, 16); put(440, 1n << 100n, 16); put(456, SQRT, 16);
+  put(360, o.liquidity ?? LIQ, 16); put(424, 1n << 40n, 16); put(440, o.sqrtMax ?? 1n << 100n, 16); put(456, SQRT, 16);
   return d;
 }
 export const tokenAcc = (amount: bigint) => { const d = new Uint8Array(165); new DataView(d.buffer).setBigUint64(64, amount, true); return d; };
@@ -51,3 +51,5 @@ export const cgWith = (prices: Record<string, string>) => {
   const fetch: CgFetch = async () => ({ status: 200, headers: { get: () => null }, json: async () => ({ data: { attributes: { token_prices: prices } } }) });
   return new CgClient({ apiKey: 'k', cache: { get: async () => null, set: async () => {} }, governor: new CreditGovernor(1000), fetch, sleep: async () => {} });
 };
+/** A CoinGecko client whose HTTP call never answers. */
+export const hangingCg = () => new CgClient({ apiKey: 'k', cache: { get: async () => null, set: async () => {} }, governor: new CreditGovernor(1000), fetch: () => new Promise(() => {}), sleep: async () => {} });

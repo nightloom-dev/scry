@@ -45,17 +45,23 @@ export const priceAInBQ64 = (p: PoolState): bigint => (p.sqrtPrice * p.sqrtPrice
  * amount_a = L*dSqrt / (s0*s1). Returns the output atoms for `amountIn` of side A (aToB) or B.
  */
 export function estimateOut(p: PoolState, amountIn: bigint, aToB: boolean): bigint {
+  const next = nextSqrtPrice(p, amountIn, aToB);
+  if (next === null) return 0n;
+  return aToB ? (p.liquidity * (p.sqrtPrice - next)) >> 128n : (p.liquidity * (next - p.sqrtPrice)) / (p.sqrtPrice * next);
+}
+
+/** The sqrt price after the swap, or null when the pool cannot take it: drained (no division by zero) or past its price range. */
+function nextSqrtPrice(p: PoolState, amountIn: bigint, aToB: boolean): bigint | null {
   const dx = amountIn - (amountIn * p.feeNumerator) / 1_000_000_000n;
   const L = p.liquidity;
   const s = p.sqrtPrice;
-  if (L === 0n || s === 0n) return 0n; // drained pool (a rug removes the liquidity): nothing to estimate, and no division by zero below
-  if (aToB) {
-    const next = (L * s) / (L + dx * s);
-    return next < p.sqrtMinPrice ? 0n : (L * (s - next)) >> 128n;
-  }
-  const next = s + (dx << 128n) / L;
-  return next > p.sqrtMaxPrice ? 0n : (L * (next - s)) / (s * next);
+  if (L === 0n || s === 0n) return null; // a rug removes the liquidity
+  const next = aToB ? (L * s) / (L + dx * s) : s + (dx << 128n) / L;
+  return (aToB ? next < p.sqrtMinPrice : next > p.sqrtMaxPrice) ? null : next;
 }
+
+/** The pool cannot take this amount at any price (drained, or the swap would leave its price range): not dust. */
+export const cannotTake = (p: PoolState, amountIn: bigint, aToB: boolean): boolean => nextSqrtPrice(p, amountIn, aToB) === null;
 
 export const eventAuthority = async () =>
   (await getProgramDerivedAddress({ programAddress: DAMM_V2_PROGRAM, seeds: [new TextEncoder().encode('__event_authority')] }))[0];
