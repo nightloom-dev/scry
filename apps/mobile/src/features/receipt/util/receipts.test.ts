@@ -1,6 +1,8 @@
 import { routes } from '@scry/shared'
 import { describe, expect, it, vi } from 'vitest'
 
+import { ApiClientError } from '../../../lib/api/client'
+import { retryConfirm, settleSign } from '../../wallet/util/sign-bundle'
 import { pickFixture } from '../../../lib/api/fixtures'
 import { type KV, NEEDS_WALLET, prepareAnchor, readReceipts, saveReceipt, signatureToStore, WRONG_CLUSTER, withMemoSignature } from './receipts'
 
@@ -60,5 +62,29 @@ describe('saveReceipt', () => {
     withMemoSignature(store, fx.hash, 'SIG')
     await saveReceipt({ account: 'W', request: async () => fx, kv: store }, 'v_1')
     expect(readReceipts(store)[0].memoSignature).toBe('SIG')
+  })
+})
+
+describe('memoSignature после unconfirmed', () => {
+  const reject = async () => { throw new ApiClientError('unauthorized', 'm', 401) }
+  const setup = async () => {
+    const store = kv()
+    const r = await saveReceipt({ account: 'W', request: async () => fx, kv: store }, 'v_1')
+    const first = await settleSign('mwa', fx.memo, ['MEMO_SIG'], undefined, reject)
+    return { store, r, first }
+  }
+  it('сам unconfirmed ничего не сохраняет', async () => {
+    const { store, first } = await setup()
+    expect(first.confirms).toEqual(['unconfirmed'])
+    expect(signatureToStore(first)).toBeUndefined()
+    expect(readReceipts(store)[0].memoSignature).toBeUndefined()
+  })
+  it('повтор txConfirm -> confirmed -> memoSignature в списке', async () => {
+    const { store, r, first } = await setup()
+    const res = await retryConfirm(fx.memo, first, async () => ({ status: 'confirmed' as const }))
+    const sig = signatureToStore(res)
+    expect(sig).toBe('MEMO_SIG')
+    withMemoSignature(store, r.hash, sig!)
+    expect(readReceipts(store)[0].memoSignature).toBe('MEMO_SIG')
   })
 })

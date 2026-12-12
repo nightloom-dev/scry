@@ -285,6 +285,8 @@ export const en = {
   'trade.arm_now_btn': 'Arm now',
   'sign.unconfirmed': 'Transaction sent, but SCRY could not confirm it.',
   'sign.retry_confirm': 'Retry confirmation',
+  'sign.session_expired': 'Session expired. Sign in again, then retry confirmation.',
+  'sign.sign_in': 'Sign in',
   'trade.pending': 'Sent, waiting for confirmation. Tap to close.',
   'trade.quote_error': 'Could not get a quote',
   'trade.quoting': 'Getting a quote...',

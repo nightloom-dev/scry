@@ -1,7 +1,7 @@
 // Общая логика подписи bundle сервера (Trade, Escape Hatch): батчи, пары подпись/транзакция, итог подписи.
 import type { TxBundle, TxConfirmResponse } from '@scry/shared';
 import type { WalletPath } from './wallet-path';
-import { isClientError } from '../../../lib/api/client';
+import { isClientError, isSessionExpired } from '../../../lib/api/client';
 import { isStatusUnknownFor } from './wallet-error';
 
 /** Разбить на батчи не больше `max` (§4.7: max_transactions_per_request). */
@@ -27,7 +27,7 @@ export function confirmFailure(e: unknown): Confirm {
   return isClientError(e) ? 'unconfirmed' : 'unknown';
 }
 
-type ConfirmFn = (p: ReturnType<typeof pairSignatures>[number]) => Promise<Pick<ReturnType<typeof TxConfirmResponse.parse>, 'status'>>;
+export type ConfirmFn = (p: ReturnType<typeof pairSignatures>[number]) => Promise<Pick<ReturnType<typeof TxConfirmResponse.parse>, 'status'>>;
 
 async function confirmOne(confirm: ConfirmFn, p: Parameters<ConfirmFn>[0]): Promise<Confirm> {
   try {
@@ -50,6 +50,23 @@ export async function retryConfirm<R extends Outcome & { signatures: string[] }>
   const confirms = await Promise.all(prev.confirms.map((c, i) => (c === 'confirmed' || c === 'failed' ? c : confirmOne(confirm, pairs[i]))));
   return { ...prev, confirms };
 }
+
+/** Повтор + уведомление в одном месте: вызывается из mutationFn, а не из колбэка mutate — тот теряется при размонтировании (memoSignature пропала бы). */
+export async function retryAndNotify<R extends Outcome & { signatures: string[] }>(bundle: TxBundle, prev: R, confirm: ConfirmFn, onRetried?: (res: R) => void): Promise<R> {
+  const res = await retryConfirm(bundle, prev, confirm);
+  onRetried?.(res);
+  return res;
+}
+
+/** Обёртка confirm: session_expired (refresh отвергнут) -> onExpired, ошибка пробрасывается дальше (итог 'unconfirmed'). */
+export const watchSession = (confirm: ConfirmFn, onExpired: () => void): ConfirmFn => async (p) => {
+  try {
+    return await confirm(p);
+  } catch (e) {
+    if (isSessionExpired(e)) onExpired();
+    throw e;
+  }
+};
 
 /** Нужна кнопка «Retry confirmation»: известного провала нет, часть подписей не принята сервером. */
 export const needsRetry = (r: Outcome) => !r.confirms.includes('failed') && r.confirms.includes('unconfirmed');

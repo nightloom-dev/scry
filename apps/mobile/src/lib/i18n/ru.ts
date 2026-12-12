@@ -289,6 +289,8 @@ export const ru: Record<keyof typeof en, string> = {
   'trade.arm_now_btn': 'Включить защиту',
   'sign.unconfirmed': 'Транзакция отправлена, но SCRY не смог её подтвердить.',
   'sign.retry_confirm': 'Повторить подтверждение',
+  'sign.session_expired': 'Сессия истекла. Войдите заново и повторите подтверждение.',
+  'sign.sign_in': 'Войти',
   'trade.pending': 'Отправлено, ждём подтверждения. Нажмите, чтобы закрыть.',
   'trade.quote_error': 'Не удалось получить котировку',
   'trade.quoting': 'Получаем котировку...',

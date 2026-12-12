@@ -1,8 +1,8 @@
 import { TradeQuoteResponse } from '@scry/shared';
 import ok from '@scry/shared/fixtures/tradeQuote.json';
-import { describe, expect, it } from 'vitest';
-import { ApiClientError } from '../../../lib/api/client';
-import { canResetOutcome, isPendingOutcome, type Confirm, confirmKnown, retryConfirm, needsRetry, settleSign, outcomeKey, pairSignatures, planBatches } from './sign-bundle';
+import { describe, expect, it, vi } from 'vitest';
+import { ApiClientError, SESSION_EXPIRED } from '../../../lib/api/client';
+import { canResetOutcome, isPendingOutcome, type Confirm, confirmKnown, retryConfirm, needsRetry, settleSign, outcomeKey, pairSignatures, planBatches, retryAndNotify, watchSession } from './sign-bundle';
 import { isSignDeclined, isStatusUnknown, isStatusUnknownFor, isTooManyPayloads } from './wallet-error';
 
 const okQ = TradeQuoteResponse.parse(ok);
@@ -178,4 +178,34 @@ describe('canResetOutcome / isPendingOutcome (A-60: итог с неясным �
     expect(isPendingOutcome(r)).toBe(!can);
   });
   it('нет итога — можно', () => expect(canResetOutcome(undefined)).toBe(true));
+});
+
+describe('retryAndNotify / watchSession', () => {
+  const rej = async () => { throw new ApiClientError('unauthorized', 'm', 401); };
+  it('onRetried — ровно раз с новым итогом; confirm только для нефинальных', async () => {
+    const prev = { signatures: ['s1', 's2'], unknown: false, partial: false, confirms: ['confirmed', 'unconfirmed'] as Confirm[] };
+    const c = spy();
+    const seen: unknown[] = [];
+    const res = await retryAndNotify(b, prev, c.fn, (r) => seen.push(r));
+    expect(seen).toEqual([res]);
+    expect(res.confirms).toEqual(['confirmed', 'confirmed']);
+    expect(c.seen).toEqual(['s2:arm']);
+  });
+  it('повтор не шлёт транзакцию: confirm — единственный вызов, без onRetried тоже работает', async () => {
+    const prev = await settleSign('mwa', b, ['s1'], undefined, rej);
+    const c = spy();
+    await expect(retryAndNotify(b, prev, c.fn)).resolves.toMatchObject({ confirms: ['confirmed'] });
+    expect(c.seen).toEqual(['s1:buy']);
+  });
+  it('session_expired -> onExpired и итог unconfirmed', async () => {
+    const onExpired = vi.fn();
+    const r = await settleSign('mwa', b, ['s1'], undefined, watchSession(async () => { throw new ApiClientError(SESSION_EXPIRED, 'm', 401); }, onExpired));
+    expect(onExpired).toHaveBeenCalledTimes(1);
+    expect(r.confirms).toEqual(['unconfirmed']);
+  });
+  it.each([[401, 'unauthorized'], [503, 'http_error']])('%i без session_expired -> onExpired не вызван', async (status, code) => {
+    const onExpired = vi.fn();
+    await settleSign('mwa', b, ['s1'], undefined, watchSession(async () => { throw new ApiClientError(code, 'm', status); }, onExpired));
+    expect(onExpired).not.toHaveBeenCalled();
+  });
 });

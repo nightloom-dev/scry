@@ -28,14 +28,15 @@ export function useAnchorReceipt() {
   const sign = useSignBundle()
   const prep = useMutation({
     mutationFn: (r: StoredReceipt) => prepareAnchor({ account, net, request: (id) => api('receipt', { body: { verdictId: id } }), kv: appStorage }, r),
-    onSuccess: (fresh) =>
-      sign.mutate(fresh.memo, {
-        onSuccess: (res) => {
-          const sig = signatureToStore(res)
-          if (sig) withMemoSignature(appStorage, fresh.hash, sig)
-          void qc.invalidateQueries({ queryKey: KEY })
-        },
-      }),
+    onSuccess: (fresh) => {
+      // Тот же обработчик для первого результата и для ручного повтора txConfirm (A-60): memo не шлётся второй раз.
+      const store = (res: Parameters<typeof signatureToStore>[0]) => {
+        const sig = signatureToStore(res)
+        if (sig) withMemoSignature(appStorage, fresh.hash, sig)
+        void qc.invalidateQueries({ queryKey: KEY })
+      }
+      sign.mutate(fresh.memo, { onSuccess: store, onRetried: store })
+    },
   })
   return { anchor: prep.mutate, prep, sign }
 }
