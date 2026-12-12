@@ -1,4 +1,5 @@
 // Чистая логика Escape Hatch UI §4.9: порог, статусы, сборка запросов.
+import type { QueryClient } from '@tanstack/react-query';
 import type { ArmParams, Guard, GuardStatus } from '@scry/shared';
 import { DEFAULT_ARM } from '../../trade/util/trade';
 
@@ -46,3 +47,9 @@ export const LOCK_TTL_MS = 90_000;
 // ponytail: срок проверяется при рендере (список перезапрашивается раз в 30 с), отдельного таймера нет.
 export const lockedIds = (snapshot: Record<string, { status: GuardStatus; at: number }>, list: Pick<Guard, 'id' | 'status'>[], now: number) =>
   new Set(Object.entries(snapshot).filter(([id, s]) => now - s.at < LOCK_TTL_MS && list.some((g) => g.id === id && g.status === s.status)).map(([id]) => id));
+
+/** После подписи и после успешного повтора txConfirm: список Guard и позиции устарели. */
+export const refreshGuards = (qc: QueryClient) => {
+  void qc.invalidateQueries({ queryKey: ['guards'] });
+  void qc.invalidateQueries({ queryKey: ['positions'] });
+};

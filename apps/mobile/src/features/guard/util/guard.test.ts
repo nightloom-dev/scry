@@ -1,8 +1,9 @@
 import { ArmParams, GuardPrepareResponse, GuardsResponse, routes } from '@scry/shared';
 import guardsFx from '@scry/shared/fixtures/guards.json';
 import cancelFx from '@scry/shared/fixtures/guardCancelPrepare.json';
+import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
-import { armBody, canCancel, clampFloor, exitAllBody, FLOOR_MAX, FLOOR_MIN, hasProtected, LOCK_TTL_MS, lockedIds, STATUS_VIEW, stepFloor } from './guard';
+import { armBody, canCancel, clampFloor, exitAllBody, FLOOR_MAX, FLOOR_MIN, hasProtected, LOCK_TTL_MS, lockedIds, refreshGuards, STATUS_VIEW, stepFloor } from './guard';
 
 const W = '11111111111111111111111111111111';
 const guards = GuardsResponse.parse(guardsFx).guards;
@@ -73,5 +74,18 @@ describe('lockedIds', () => {
   it('по истечении TTL блок снимается', () => {
     expect(lockedIds(snap, [{ id: 'a', status: 'ARMED' }], at + LOCK_TTL_MS - 1).size).toBe(1);
     expect(lockedIds(snap, [{ id: 'a', status: 'ARMED' }], at + LOCK_TTL_MS).size).toBe(0);
+  });
+});
+
+describe('refreshGuards', () => {
+  it('инвалидирует guards и positions, чужие ключи не трогает', () => {
+    const qc = new QueryClient();
+    qc.setQueryData(['guards', 'devnet', 'W'], []);
+    qc.setQueryData(['positions', 'devnet', 'W'], []);
+    qc.setQueryData(['receipts'], []);
+    refreshGuards(qc);
+    expect(qc.getQueryState(['guards', 'devnet', 'W'])?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(['positions', 'devnet', 'W'])?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(['receipts'])?.isInvalidated).toBe(false);
   });
 });

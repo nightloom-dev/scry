@@ -7,7 +7,7 @@ import { useNet } from '@/features/cluster/data-access/use-net'
 import { useSignBundle } from '@/features/wallet/data-access/use-sign-bundle'
 import { canResetOutcome } from '@/features/wallet/util/sign-bundle'
 import { api } from '@/lib/api/secure-store'
-import { armBody, exitAllBody, lockedIds } from '../util/guard'
+import { armBody, exitAllBody, lockedIds, refreshGuards } from '../util/guard'
 
 /** §4.9 «Щиты»: список Guard кошелька в выбранной сети. */
 export function useGuards(enabled = true) {
@@ -52,7 +52,7 @@ export function useGuardActions(list: Guard[] = []) {
     if (!wallet) throw new Error('wallet not connected')
     return wallet
   }
-  const refresh = () => { void qc.invalidateQueries({ queryKey: ['guards'] }); void qc.invalidateQueries({ queryKey: ['positions'] }) }
+  const refresh = () => refreshGuards(qc)
   const one = (g: Guard): Snapshot => ({ [g.id]: g.status })
   return {
     sign, prepared, prep,

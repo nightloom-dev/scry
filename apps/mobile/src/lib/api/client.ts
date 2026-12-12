@@ -11,7 +11,7 @@ export const REFRESH_TOKEN_KEY = 'refreshToken';
 /** Минты SGT из Session.user (JSON-массив): по ним клиент решает, показывать ли голосование Crowd Radar (§9.2). */
 export const SGT_MINTS_KEY = 'sgtMints';
 
-/** Ошибка API: `{error:{code,message}}` от сервера; не-JSON тело — code `http_error`; ответ не по схеме — `invalid_response`, нет фикстуры — `mock_missing` (оба status 0). */
+/** Ошибка API: `{error:{code,message}}` от сервера; не-JSON тело — code `http_error`; ответ не по схеме — `invalid_response`, нет фикстуры — `mock_missing` (оба status 0); сессия сброшена — `session_expired` (401). */
 export class ApiClientError extends Error {
   constructor(readonly code: string, message: string, readonly status: number) {
     super(message);
