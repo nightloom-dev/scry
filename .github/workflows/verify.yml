@@ -68,6 +68,9 @@ jobs:
           echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
           echo "$HOME/.avm/bin" >> "$GITHUB_PATH"
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          # Установщик ставит anchor-cli 1.1.2; программа на anchor-lang 1.2.2 (SPEC).
+          "$HOME/.avm/bin/avm" install 1.2.2 || "$HOME/.cargo/bin/avm" install 1.2.2
+          "$HOME/.avm/bin/avm" use 1.2.2 || "$HOME/.cargo/bin/avm" use 1.2.2
       - name: typecheck
         run: pnpm -r --if-present typecheck
       - name: lint

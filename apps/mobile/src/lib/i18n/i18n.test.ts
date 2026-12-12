@@ -1,9 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
+import { IncidentAckRequest } from '@scry/shared';
+import incident from '@scry/shared/fixtures/incident.json';
+import incidentCalls from '@scry/shared/fixtures/incident.calls.json';
+import quick from '@scry/shared/fixtures/xrayToken.quick.json';
+import quoteBlock from '@scry/shared/fixtures/tradeQuote.block.json';
+import quoteReasons from '@scry/shared/fixtures/tradeQuote.reasons.json';
+import resolveHints from '@scry/shared/fixtures/resolve.hints.json';
 import { en } from './en';
 import { pickLang, shortAgo, t } from './index';
 import { ru } from './ru';
 
 const ph = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+/** Ключ с сервера есть в en, а его плейсхолдеры = params. */
+const expectText = (k: string, params: object = {}) =>
+  expect([k, k in en, ph((en as Record<string, string>)[k] ?? '')]).toEqual([k, true, Object.keys(params).sort()]);
 
 describe('i18n', () => {
   it('множества ключей ru и en совпадают', () => {
@@ -11,6 +21,26 @@ describe('i18n', () => {
   });
   it('плейсхолдеры {x} совпадают по каждому ключу', () => {
     for (const k of Object.keys(en) as (keyof typeof en)[]) expect([k, ph(ru[k])]).toEqual([k, ph(en[k])]);
+  });
+  it('быстрый X-Ray: факты и headline сервера (headline.<суффикс главного факта>) есть в словаре', () => {
+    const keys = quick.verdict.facts.flatMap((f) => (f.severity === 'critical' || f.severity === 'warn' ? [f.title.key, f.title.key.replace(/^fact\./, 'headline.')] : [f.title.key]));
+    expect(keys).toContain(quick.verdict.headline.key);
+    for (const k of keys) expect([k, (en as Record<string, string>)[k]]).toEqual([k, expect.any(String)]);
+  });
+  it('лента инцидента: ключи событий есть в en, плейсхолдеры = params', () => {
+    for (const e of [...incident.events, ...incidentCalls.events]) {
+      expectText(e.text.key, e.text.params);
+    }
+  });
+  it('проверка цены: ключи checkReasons из фикстур квоты есть в en', () => {
+    for (const r of [...quoteBlock.checkReasons, ...quoteReasons.checkReasons]) expectText(r.key, r.params);
+  });
+  it('подсказки resolve: ключи hint из фикстуры (собрана кодом сервера) есть в en', () => {
+    for (const { hint } of resolveHints.results) expectText(hint.key, hint.params);
+  });
+  it('ack-действия контракта и сигналы S2…S8: ключи в en', () => {
+    for (const k of [...IncidentAckRequest.shape.action.options.map((a) => `event.ack.${a}`), ...[2, 3, 4, 5, 6, 7, 8].map((n) => `event.signal.S${n}`)])
+      expect([k, k in en]).toEqual([k, true]);
   });
   it('ago: секунды → короткий формат; строка как есть', () => {
     expect([shortAgo(30), shortAgo(240), shortAgo(7200), shortAgo(3 * 86400)]).toEqual(['30s', '4m', '2h', '3d']);

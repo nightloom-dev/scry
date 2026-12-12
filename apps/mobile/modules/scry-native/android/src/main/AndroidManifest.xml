@@ -11,6 +11,14 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
   <application>
+    <!-- Share картинки песочницы (ShareImage): только cache-path приложения, без экспорта. -->
+    <provider
+      android:name="dev.nightloom.scrynative.ScryShareFileProvider"
+      android:authorities="${applicationId}.ScryShareFileProvider"
+      android:exported="false"
+      android:grantUriPermissions="true">
+      <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/scry_share_paths" />
+    </provider>
     <!-- §4.1: шторка поверх любого приложения. Общий ReactHost с MainActivity (ADR-0003: manifest merger). -->
     <activity
       android:name="dev.nightloom.scrynative.OverlayActivity"

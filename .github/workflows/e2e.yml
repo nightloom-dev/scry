@@ -69,6 +69,9 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
+          # По умолчанию 2 ядра и 2,5 ГБ: с Fake Wallet, приложением и драйвером Maestro эмулятор уходил в offline.
+          cores: 4
+          ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: |
             adb install "$RUNNER_TEMP/fakewallet.apk"
@@ -76,6 +79,7 @@ jobs:
             maestro test e2e/maestro --format junit --output "$RUNNER_TEMP/out/report.xml" --debug-output "$RUNNER_TEMP/out/debug" || touch "$RUNNER_TEMP/out/FAILED"
             maestro test e2e/maestro/ac-3.yaml --debug-output "$RUNNER_TEMP/out/ac-3-cache" || touch "$RUNNER_TEMP/out/FAILED"
             adb root && adb wait-for-device && adb shell ls /data/data/dev.nightloom.scry/cache > "$RUNNER_TEMP/out/ac-3-cache.txt" && ! grep scry-share "$RUNNER_TEMP/out/ac-3-cache.txt" || touch "$RUNNER_TEMP/out/FAILED"
+            adb logcat -d > "$RUNNER_TEMP/out/logcat.txt" || true
             test ! -e "$RUNNER_TEMP/out/FAILED"
       - uses: actions/upload-artifact@v4
         if: always()

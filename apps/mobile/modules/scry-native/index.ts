@@ -9,6 +9,7 @@ export const ScryNative: ScryNativeApi = {
   finishOverlay: () => native.finishOverlay(),
   addOverlayBackListener: (cb) => native.addListener('onOverlayBack', () => cb()),
   recognizeText: (uri) => native.recognizeText(uri),
+  shareImage: (fileUri, opts) => native.shareImage(fileUri, opts),
   permissions: {
     status: () => native.permissionsStatus(),
     request: (kind) => native.permissionsRequest(kind),

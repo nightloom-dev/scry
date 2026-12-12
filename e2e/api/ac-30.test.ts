@@ -22,7 +22,7 @@ describe('AC-30 README', () => {
     expect(dead).toEqual([]);
   });
 
-  it.fails('2–4 скриншота лежат в docs/screenshots (fixme до M3)', () => {
+  it('2–4 скриншота лежат в docs/screenshots', () => {
     expect(shots.length).toBeGreaterThanOrEqual(2);
     expect(shots.length).toBeLessThanOrEqual(4);
     expect(shots.filter((s) => !existsSync(join(root, s)))).toEqual([]);

@@ -12,6 +12,11 @@ name: AC-3 share image OCR X-Ray
     id: "onboarding-sandbox"
 - longPressOn: "Screenshot post, long-press to share"
 # Системный лист «Поделиться»: цель SCRY (интент-фильтр SEND image/*).
+# Цель может быть ниже первого ряда приложений листа — прокрутить до неё.
+- scrollUntilVisible:
+    element:
+      text: "(?i)(scan with scry|scry)"
+    direction: DOWN
 - tapOn: "(?i)(scan with scry|scry)"
 - extendedWaitUntil:
     visible: "Powered by CoinGecko API"
