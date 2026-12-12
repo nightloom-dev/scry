@@ -1,12 +1,13 @@
 import { extractEntities, type EntityInput } from '@scry/shared'
 
+import type { LaunchSource } from '../../../../modules/scry-native'
 import { ellipsify } from '../../../lib/format'
 import { type Decision, payloadText, type PayloadLike } from './overlay-flow'
 
 /** Какое состояние шторки рисуем (макеты SheetLoading/Ocr/Found/Tx/Empty/NotFound/Offline). */
 export type SheetKind = 'ocr' | 'loading' | 'result' | 'choose' | 'tx' | 'empty' | 'notfound' | 'offline' | 'error'
 
-type PendingPayload = (PayloadLike & { imageUri?: string | null; source?: string }) | null | undefined
+type PendingPayload = (PayloadLike & { imageUri?: string | null; source?: LaunchSource }) | null | undefined
 
 /** Сетевой сбой fetch в RN — TypeError «Network request failed»; ответ сервера (ApiClientError) сюда не попадает. */
 export const isOffline = (e: unknown) => e instanceof TypeError && /network request/i.test(e.message)

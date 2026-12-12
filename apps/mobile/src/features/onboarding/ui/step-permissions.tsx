@@ -3,7 +3,7 @@ import { Platform, Pressable, View } from 'react-native'
 
 import { usePermissions } from '@/features/onboarding/data-access/use-permissions'
 import { OnboardingFrame, StepHeader } from '@/features/onboarding/ui/onboarding-frame'
-import { PERMISSION_GROUP, PERMISSION_ORDER, permissionRows, tileState, type PermRowState } from '@/features/onboarding/util/onboarding'
+import { PERMISSION_GROUP, PERMISSION_ORDER, permissionRows, tileState, type PermRowState, type TileState } from '@/features/onboarding/util/onboarding'
 import { t } from '@/lib/i18n'
 import { Button } from '@/lib/ui/button'
 import { Icon } from '@/lib/ui/icons'
@@ -15,7 +15,7 @@ import { ScryNative, type PermissionKind } from '../../../../modules/scry-native
 /** Плитка быстрых настроек — в списке последней строкой (макет: «из 7»); запрос — системный диалог на API 33+, ниже — вручную. */
 const TOTAL = PERMISSION_ORDER.length + 1
 
-function StateMark({ state }: { state: PermRowState | 'manual' | 'allow' }) {
+function StateMark({ state }: { state: PermRowState | TileState }) {
   const label = state === 'granted' ? t('permissions.granted') : state === 'allow' ? t('onboarding.perm.allow') : t(`onboarding.perm.state.${state}`)
   const strong = state === 'granted' || state === 'now' || state === 'allow'
   return (
@@ -27,7 +27,7 @@ function StateMark({ state }: { state: PermRowState | 'manual' | 'allow' }) {
   )
 }
 
-function Row({ kind, label, state }: { kind: string; label: string; state: PermRowState | 'manual' | 'allow' }) {
+function Row({ kind, label, state }: { kind: string; label: string; state: PermRowState | TileState }) {
   return (
     <View style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', height: 40, justifyContent: 'space-between' }} testID={`permission-${kind}`}>
       <Text tone={state === 'granted' || state === 'now' ? 'ink' : 'inkMuted'} variant="bodySm">{label}</Text>
@@ -42,7 +42,7 @@ export function StepPermissions({ onFinish }: { onFinish: () => void }) {
   const [skipped, setSkipped] = useState<ReadonlySet<PermissionKind>>(new Set())
   const [callFailed, setCallFailed] = useState(false)
   const { rows, current } = permissionRows(status, skipped)
-  const tile = status ? tileState(status.tile, Number(Platform.Version)) : 'manual'
+  const tile = tileState(status?.tile, Number(Platform.Version))
 
   const testCall = () => {
     setCallFailed(false)
