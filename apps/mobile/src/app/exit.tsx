@@ -10,7 +10,7 @@ export default function Screen() {
   return (
     <ShellUiPage contentClassName="pt-4">
       <Stack.Screen options={{ title: t('screen.exit.title') }} />
-      <ExitScreen incident={incident} pct={pct} />
+      <ExitScreen key={`${incident}|${pct}`} incident={incident} pct={pct} />
     </ShellUiPage>
   )
 }

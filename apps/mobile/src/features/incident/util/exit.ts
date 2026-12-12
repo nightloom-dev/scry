@@ -4,14 +4,15 @@ import type { Cluster } from '@scry/shared';
 export const EXIT_PCTS = [50, 100] as const;
 export type ExitPct = (typeof EXIT_PCTS)[number];
 type Param = string | string[] | undefined;
+const ID_RE = /^[\w-]{1,128}$/;
 const one = (p: Param) => (Array.isArray(p) ? p[0] : p);
 
 /** Допустимы только incident (непустой) и pct = 50 | 100; иное — null, запросов нет. */
 export function parseExitParams(incident: Param, pct: Param): { incidentId: string; pct: ExitPct } | null {
-  const id = one(incident)?.trim();
+  const id = one(incident);
   const p = one(pct)?.trim();
   const n = p && /^\d+$/.test(p) ? Number(p) : NaN;
-  if (!id || !EXIT_PCTS.includes(n as ExitPct)) return null;
+  if (!id || !ID_RE.test(id) || !EXIT_PCTS.includes(n as ExitPct)) return null;
   return { incidentId: id, pct: n as ExitPct };
 }
 

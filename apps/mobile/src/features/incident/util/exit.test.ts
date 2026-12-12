@@ -13,6 +13,8 @@ describe('parseExitParams', () => {
     for (const pct of [undefined, '', '0', '25', '101', '50.5', '5e1', '-50', 'abc']) expect(parseExitParams('x', pct)).toBeNull();
     expect(parseExitParams(undefined, '50')).toBeNull();
     expect(parseExitParams('  ', '50')).toBeNull();
+    for (const id of ['a'.repeat(129), 'a b', ' a', 'a/b', '../x', 'a?b']) expect(parseExitParams(id, '50')).toBeNull();
+    for (const id of ['inc_1', 'test-1700000000000', '3f2b8c1e-0a4d-4e7b-9c11-5d6e7f809a1b']) expect(parseExitParams(id, '50')?.incidentId).toBe(id);
   });
 });
 

@@ -11,6 +11,7 @@ import { useWalletSession } from '@/features/wallet/data-access/use-wallet-sessi
 import { formatError } from '@/features/wallet/util/format-error'
 import { isWalletCanceled } from '@/features/wallet/util/is-wallet-canceled'
 import { isSignDeclined, outcomeKey } from '@/features/wallet/util/sign-bundle'
+import { CoinGeckoAttribution } from '@/lib/attribution'
 import { api } from '@/lib/api/secure-store'
 import { t } from '@/lib/i18n'
 import { exitIncidentBody, parseExitParams } from '../util/exit'
@@ -36,7 +37,7 @@ export function ExitScreen({ incident, pct }: { incident?: string | string[]; pc
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   })
-  const done = !!sign.data && !sign.data.partial
+  const done = !!sign.data && outcomeKey(sign.data, 'guard') === 'guard.done'
   const incidentId = parsed?.incidentId
   useEffect(() => {
     if (done && incidentId) router.replace({ pathname: '/incident/[id]', params: { id: incidentId } })
@@ -45,7 +46,7 @@ export function ExitScreen({ incident, pct }: { incident?: string | string[]; pc
   if (!parsed) return <Text className="text-foreground">{t('exit.invalid')}</Text>
   if (!wallet) {
     return (
-      <Pressable accessibilityRole="button" className="items-center rounded-2xl bg-neutral-900 p-4 dark:bg-white" disabled={connecting} onPress={() => void connect()}>
+      <Pressable accessibilityRole="button" accessibilityState={{ disabled: connecting }} className="items-center rounded-2xl bg-neutral-900 p-4 dark:bg-white" disabled={connecting} onPress={() => void connect()}>
         <Text className="font-bold text-white dark:text-black">{t('wallet.connect')}</Text>
       </Pressable>
     )
@@ -59,13 +60,13 @@ export function ExitScreen({ incident, pct }: { incident?: string | string[]; pc
       {prep.isError ? (
         <View className="gap-2">
           <Text className="text-foreground">{t('exit.error')}</Text>
-          <Pressable accessibilityRole="button" className="items-center rounded-2xl bg-neutral-900 p-4 dark:bg-white" onPress={() => void prep.refetch()}>
+          <Pressable accessibilityRole="button" accessibilityState={{ disabled: prep.isFetching }} className="items-center rounded-2xl bg-neutral-900 p-4 dark:bg-white" disabled={prep.isFetching} onPress={() => void prep.refetch()}>
             <Text className="font-bold text-white dark:text-black">{t('exit.retry')}</Text>
           </Pressable>
         </View>
       ) : null}
       {prep.data && !sign.data ? (
-        <BundlePreview busy={sign.isPending} onBack={() => router.back()} onConfirm={() => sign.mutate(prep.data.bundle)} p={{ kind: 'exit', snapshot: {}, ...prep.data }} />
+        <BundlePreview busy={sign.isPending} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} onConfirm={() => sign.mutate(prep.data.bundle)} p={{ kind: 'exit', snapshot: {}, ...prep.data }} />
       ) : null}
       {sign.isPending ? <Text className="text-muted">{t('trade.signing')}</Text> : null}
       {declined ? <Text className="text-muted">{t('trade.declined')}</Text> : null}
@@ -78,6 +79,7 @@ export function ExitScreen({ incident, pct }: { incident?: string | string[]; pc
           </Pressable>
         </View>
       ) : null}
+      <CoinGeckoAttribution variant="footer" />
     </View>
   )
 }
