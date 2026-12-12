@@ -237,6 +237,7 @@ export const en = {
   'tx.update': 'Update the guard',
   'wallet.connect': 'Connect wallet',
   'wallet.connect_failed': 'Could not connect wallet',
+  'wallet.unknown_error': 'Unknown error occurred',
   'wallet.connected': 'Connected: {address}',
   'wallet.disconnect': 'Disconnect',
   'xray.action.buy_arm': 'Buy + Arm Escape Hatch',
