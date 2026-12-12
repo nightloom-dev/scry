@@ -2,25 +2,24 @@
 
 > Перезаписывается лидом после каждой принятой задачи. ≤60 строк. Это «где мы сейчас», не история.
 
-- Обновлено: 2026-12-12T01:21Z
+- Обновлено: 2026-12-12T02:00Z
 - Веха: M0 — половина naezo готова к демо (to:human scry-wisp-5x4; AC-0.2 зелёный, арх-аудит пройден с
   задачами). Ждём гейты людей. M1 — демо-ядро, идёт.
 - Последние принятые (M1): 0ow.12 Guarded Trade (#36), 0ow.25 (#37), ADR-0009 (#38), 0ow.22 чипы времени
-  поста (#39), A-52..A-54 (#40), 0ow.19 Red Phone логотип/TTS (#41), 0ow.13 Escape Hatch UI (#42)
+  поста (#39), A-52..A-54 (#40), 0ow.19 Red Phone (#41), 0ow.13 Escape Hatch UI (#42), 0ow.27 тест
+  Kotlin-копий (#43), ADR-0010/INV-11 (#46), 0ow.26 смена сети (#44)
 
 ## Следующий шаг
 
-1. CI → мерж: #43 scry-0ow.27 тест Kotlin-копий контракта (approved), #44 scry-0ow.26 эффект смены сети
-   (approved, переведён на useNet).
+1. e2e M1 (лид, ветка lead/naezo-e2e-m1, не запушена): AC-21, AC-9 (X-Ray), AC-0.2 через онбординг —
+   прогнать на эмуляторе с EXPO_PUBLIC_API_MOCK=1, когда освободится очередь Gradle, затем PR.
 2. Воркеры (3 слота заняты): 0ow.4 OCR (approve с условиями: rebase --onto, лимит пикселей, таймаут
    Tasks.await, приёмка через шаринг из песочницы), 0ow.6 FCM (код без google-services.json), 0ow.21
    «назад» шторки (reject 1: ReactActivity.onBackPressed уводит «назад» в JS → override onBackPressed).
 3. Дальше: 0ow.15 режим судьи (0ow.13 в main — разблокирован), 0ow.20 скелет шторки + копия content:// в
    фоне (после 0ow.21 — тот же OverlayActivity), 0ow.24 POST /v1/devices (после 0ow.6), 0ow.28 Shields
    позиции, 0ow.29 общий busy кошелька, 0ow.30 OCR вне retry resolve (после 0ow.4).
-4. Лид: после #43 — INV через ADR (check: test:apps/mobile/modules/scry-native/contract.test.ts);
-   фикстуры exitPrepare/guardUpdatePrepare в packages/shared/fixtures (сейчас мок собирается в
-   lib/api/fixtures.ts); artem — текст tx.exit с символом токена.
+4. 0ow.31 фикстуры exitPrepare/guardUpdatePrepare; artem — tx.exit с символом (scry-wisp-658).
 
 ## Ждёт людей / соседа
 
