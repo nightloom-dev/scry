@@ -25,12 +25,13 @@ class AssistScreenTest {
 
   @Test fun skipsPasswordFields() {
     assertEquals(
-      listOf("login"),
+      listOf("login", "https://x.y"),
       texts(
         leaf("login"),
         leaf("hunter2", 0x1 or 0x80), // text password
         leaf("hunter3", 0x1 or 0xe0), // web password
-        leaf("hunter4", 0x1 or 0x10), // visible password
+        leaf("hunter4", 0x1 or 0x90), // visible password
+        leaf("https://x.y", 0x1 or 0x10), // URI — не пароль, сохраняется
         leaf("1234", 0x2 or 0x10), // numeric password
       ),
     )
@@ -75,5 +76,13 @@ class AssistScreenTest {
   @Test fun passwordTextNeverReachesEntities() {
     val p = AssistScreen.payload(listOf(leaf(mint, 0x1 or 0x80)), null, 0L)
     assertNull(p["entity"])
+  }
+
+  @Test fun ocrCandidateUsesFirstVariantAsValue() {
+    val cand = mint.replaceFirst("1", "l") // 'l' нет в base58 -> OCR-кандидат
+    val p = AssistScreen.payload(listOf(leaf("CA $cand")), null, 0L)
+    val e = p["entity"] as Map<*, *>
+    assertEquals("address", e["kind"])
+    assertTrue(EntityGrammar.isBase58Pubkey(e["value"] as String))
   }
 }

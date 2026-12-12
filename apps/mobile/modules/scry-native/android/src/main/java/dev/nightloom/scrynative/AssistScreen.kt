@@ -25,7 +25,7 @@ object AssistScreen {
   // android.text.InputType: класс 0xf, вариация 0xff0.
   private const val CLASS_TEXT = 0x1
   private const val CLASS_NUMBER = 0x2
-  private val TEXT_PASSWORDS = setOf(0x80, 0xe0, 0x10) // PASSWORD, WEB_PASSWORD, VISIBLE_PASSWORD
+  private val TEXT_PASSWORDS = setOf(0x80, 0x90, 0xe0) // PASSWORD, VISIBLE_PASSWORD, WEB_PASSWORD (0x10 — URI)
   private const val NUMBER_PASSWORD = 0x10
 
   fun isPassword(inputType: Int): Boolean {
@@ -70,7 +70,11 @@ object AssistScreen {
   }
 
   private fun entityRef(e: ExtractedEntity): Map<String, Any?> = when (e) {
-    is ExtractedEntity.Address -> buildMap<String, Any?> { put("kind", "address"); put("value", e.value); e.ocrVariants?.let { put("ocrVariants", it) } }
+    is ExtractedEntity.Address -> {
+      // как toEntityInputs (TS): OCR-кандидат — value = первый вариант, остальные в ocrVariants
+      val vs = e.ocrVariants ?: listOf(e.value)
+      buildMap<String, Any?> { put("kind", "address"); put("value", vs[0]); if (vs.size > 1) put("ocrVariants", vs.drop(1)) }
+    }
     is ExtractedEntity.Truncated -> mapOf("kind" to "truncated", "prefix" to e.prefix, "suffix" to e.suffix)
     is ExtractedEntity.Ticker -> mapOf("kind" to "ticker", "symbol" to e.symbol)
     is ExtractedEntity.Link -> mapOf("kind" to "link", "url" to e.url)
