@@ -48,6 +48,16 @@ describe('GET /v1/xray/token/:mint/deep: baseline and contract', () => {
     expect(r.v.level).toBe('DANGER');
   });
 
+  it('ADR-0016: every ago/age text param of a verdict, headline and clone fact included, is an integer even from fractional timestamps', async () => {
+    const frac = new Date(NOW - 10_800_500).toISOString(); // not a whole second
+    const r = await run([[re('liquidity_events'), liqDoc([{ kind: 'remove', usd: 100_000, secAgo: 240.4 }])], [re('top_traders'), tradersDoc([[100, 90], [100, 90], [100, 90], [100, 10], [100, 10]])],
+      [re(`/tokens/${MINT}/trades`), tradesDoc([{ kind: 'sell', usd: 300_000, secAgo: 90.6 }])], [re('search/pools'), searchDoc([{ a: MINT }, { a: OTHER, coin: 'giga', reserve: 2_500_000, ageSec: 86_400 * 80 }])],
+      [re('/pools/[^/?]+\\?'), poolDoc({ pool_created_at: frac })], [new RegExp(`/tokens/${MINT}\\?`), marketDoc({}, { pool_created_at: frac })]]);
+    expect(r.v.status).toBe('CLONE');
+    const timed = [...r.v.facts.map((f) => f.title.params), r.v.headline.params].flatMap((p) => Object.entries(p).filter(([k]) => k === 'ago' || k === 'age'));
+    expect(timed.map(([k]) => k)).toEqual(expect.arrayContaining(['ago', 'age']));
+    for (const [k, v] of timed) expect(Number.isInteger(v), `${k}=${String(v)}`).toBe(true);
+  });
   it('ADR-0016: relative time params (ago, age) are integer seconds, never formatted strings', async () => {
     const r = await run([[re('liquidity_events'), liqDoc([{ kind: 'remove', usd: 100_000, secAgo: 240 }])], [re('top_traders'), tradersDoc([[100, 90], [100, 90], [100, 90], [100, 10], [100, 10]])],
       [re(`/tokens/${MINT}/trades`), tradesDoc([{ kind: 'sell', usd: 300_000, secAgo: 90 }])], [re('search/pools'), searchDoc([{ a: MINT }, { a: OTHER, coin: 'giga', reserve: 2_500_000 }])],

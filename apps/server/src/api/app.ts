@@ -45,7 +45,7 @@ export function buildApp(deps: Deps, opts: { logger?: boolean | { level: string;
   });
   // like the other jwt routes: without auth deps nothing is served (denyAll)
   if (deps.trade) void app.register(tradeRoutes, { ...deps.trade, auth: auth ? auth.guard[routes.tradeQuote.auth] : denyAll });
-  void app.register(resolveRoutes, { cg: deps.cg, ...deps.resolve, dexIds: deps.xray?.dexIds, budgetMs: deps.xray?.budgetMs, auth: auth ? auth.guard[routes.resolve.auth] : denyAll, quickAuth: auth ? auth.guard[routes.resolveQuick.auth] : denyAll });
+  void app.register(resolveRoutes, { cg: deps.cg, ...deps.resolve, dexIds: deps.xray?.dexIds, rwa: deps.xray?.rwa, budgetMs: deps.xray?.budgetMs, auth: auth ? auth.guard[routes.resolve.auth] : denyAll, quickAuth: auth ? auth.guard[routes.resolveQuick.auth] : denyAll });
   const counts = new Map<string, number>();
 
   app.addHook('onResponse', async (req, reply) => {
