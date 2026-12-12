@@ -4,7 +4,7 @@
 - Пути: `apps/mobile/` (кроме `modules/scry-native/`)
 - Контракты: `@scry/shared` (DTO API v1), JS API `scry-native` (§4.2)
 - Связанные ADR: ADR-0003, ADR-0006 (`expo-asset`), ADR-0009 («назад» шторки — `addOverlayBackListener`, без `BackHandler`),
-  ADR-0012 (Seeker Connect, scry-9t0.19), ADR-0013 (`onBubble`, scry-9t0.11); proposed — ADR-0007 (ack по installToken),
+  ADR-0012 (Seeker Connect, scry-9t0.19), ADR-0013 (`onBubble`, scry-9t0.11), ADR-0014 (границы: кошелёк, ошибки, граф фич); proposed — ADR-0007 (ack по installToken),
   ADR-0008 (порог Arm), ADR-0011 (`savingFlagIds`, scry-9t0.17)
 
 ## Назначение
@@ -32,8 +32,9 @@ SPEC: §4.5–4.9, §4.11–4.14 (285–387), §8.1–8.2 (858–897), §9 UI (9
 `native-sync.ts` — `setSession` в натив; `storage.ts` — `TokenStore`; `rpc.ts` — RPC-прокси сервера; `fixtures.ts` — мок по `EXPO_PUBLIC_API_MOCK=1`),
 `storage` (единственный MMKV `mobile`, `appStorage`), `i18n` (`t()`, `en.ts` + `ru.ts`, язык по локали), `attribution` (`CoinGeckoAttribution`, `ComputedBySCRY`), `format` (+ `ellipsify`), `level-view`, `chart`,
 `ui/` (`LevelBadge`, `chip`, `PriceChart`). Межфичевые импорты разрешены (шторка собирает карточки xray/trade/guard);
-общие форматтеры и хранилища — в `lib/` (scry-0ow.45). Циклов между фичами быть не должно: `cluster` не знает `wallet` (`mainnet-rpc`, `util/net-of` — в `cluster`), `SettingsWallet` живёт в `wallet/ui`;
-остаются guard↔xray и xray→receipt→incident→guard (`explorerTxUrl` реэкспортируется из `lib/explorer`) — scry-9t0.25.
+общие форматтеры и хранилища — в `lib/` (scry-0ow.45). Циклов между фичами нет (INV-12, `lib/feature-graph.test.ts`): `cluster` не знает `wallet` (`mainnet-rpc`, `util/net-of` — в `cluster`), `SettingsWallet` живёт в `wallet/ui`;
+направление guard→xray (`xrayTokenQuery`), `xray` про `guard` не знает: «уже под защитой» считает шторка (`overlay-root`) и передаёт `XrayTokenCard` пропом `armed`;
+`explorerTxUrl`/`explorerAddressUrl` — в `lib/explorer` (без SDK), фичи берут оттуда.
 SDK кошелька: `@wallet-ui/react-native-kit` — только `wallet`, `cluster`, `core`;
 Seeker Connect — только `wallet`; остальные фичи берут `use-wallet`/`use-sign-bundle`/`use-wallet-session` (ADR-0012).
 `scry-native` импортируется относительным путём `modules/scry-native`; из `util/` — только типы.

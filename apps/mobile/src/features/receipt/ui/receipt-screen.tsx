@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons'
 import { Button } from 'heroui-native/button'
 import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native'
 
-import { explorerTxUrl } from '@/features/incident/util/incident'
+import { explorerTxUrl } from '@/lib/explorer'
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
 import { t } from '@/lib/i18n'
 import { LEVEL_VIEW } from '@/lib/level-view'
