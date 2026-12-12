@@ -69,14 +69,14 @@ object LaunchStore {
   @Synchronized
   fun release(activity: Activity) {
     if (pendingFor?.get() === activity) gen++
-    if (ownsPayload(owner?.get(), activity)) {
+    if (ownsPayload(owner?.get()?.takeUnless { it.isDestroyed }, activity)) {
       payload?.let(::deleteCopy) // OCR уже удалил файл, если успел; иначе чистим сами
       payload = null
       owner = null
     }
   }
 
-  /** Мёртвая ссылка (владелец пересоздан/собран GC, копия не удалась) = владельца нет: payload устарел, release его чистит. */
+  /** Владелец уничтожен (isDestroyed) или собран GC (пересоздание по конфигу, копия не удалась) = владельца нет: payload устарел, release его чистит. */
   internal fun ownsPayload(owner: Any?, who: Any): Boolean = owner == null || owner === who
 
   private fun deleteCopy(p: Map<String, Any?>) {
