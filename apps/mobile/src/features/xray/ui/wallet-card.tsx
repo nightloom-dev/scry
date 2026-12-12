@@ -121,16 +121,17 @@ export function XrayWalletCard({ address, token, postTimes, onReady }: { address
 
 /** keepPreviousData: при смене времени данные остаются на экране, поле ввода не перемонтируется. */
 function WalletBody({ address, token, postTs, times, onPick, onReady }: { address: string; token?: string; postTs?: string; times: string[]; onPick?: (ts: string) => void; onReady?: () => void }) {
-  const { data, isLoading } = useXrayWallet(address, token, postTs)
+  const { data, isLoading, isPlaceholderData } = useXrayWallet(address, token, postTs)
   useEffect(() => { if (!isLoading) onReady?.() }, [isLoading, onReady])
   if (isLoading) return <ActivityIndicator />
-  if (!data) return <Text>{t('xray.error')}</Text>
+  const picker = onPick ? <PostTimePicker onPick={onPick} times={times} value={postTs} /> : null
+  if (!data) return <View style={{ gap: space[6] }}>{picker}<Text>{t('xray.error')}</Text></View>
 
   return (
     <View style={{ gap: space[6] }}>
       <WalletHeader address={data.address} pnl={data.realizedPnlUsd} />
-      {onPick ? <PostTimePicker onPick={onPick} times={times} value={postTs} /> : null}
-      {data.alignment ? <AlignmentBlock a={data.alignment} /> : null}
+      {picker}
+      {isPlaceholderData ? <ActivityIndicator color={color.inkMuted} /> : data.alignment ? <AlignmentBlock a={data.alignment} /> : null}
       {data.token ? <FreeReceived token={data.token} /> : null}
       {/* PnL — поля CoinGecko, без «Computed by SCRY»; доля прибыльных считается SCRY. */}
       {data.profitableShare !== null || data.unrealizedPnlUsd !== null ? (

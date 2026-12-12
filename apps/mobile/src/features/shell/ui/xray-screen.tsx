@@ -10,7 +10,7 @@ import { NetworkBadge } from './network-badge'
 /** Страница полного X-Ray (токен, кошелёк, тикер, RWA): «назад · X-RAY» и плашка DEVNET справа; контент растягивается (кнопка внизу — `marginTop: 'auto'`). */
 export function XrayScreen({ children }: { children: ReactNode }) {
   return (
-    <Screen back={t('xray.title')} right={<View style={{ height: 44, justifyContent: 'center', paddingRight: space[3] }}><NetworkBadge /></View>} testID="xray">
+    <Screen back={t('xray.title')} right={<View style={{ alignItems: 'flex-end', height: 44, justifyContent: 'center', minWidth: 44 }}><NetworkBadge style={{}} /></View>} testID="xray">
       <Stack.Screen options={{ headerShown: false }} />
       <View style={{ flexGrow: 1, marginTop: space[2] }}>{children}</View>
     </Screen>
