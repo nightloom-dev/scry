@@ -37,14 +37,8 @@ name: Design v2 screenshots (mock)
     text: "(?i)settings"
     optional: true
 - takeScreenshot: Settings
-- openLink:
-    link: "scry://design"
-    optional: true
-- takeScreenshot: Components
-- openLink:
-    link: "scry://sandbox"
-    optional: true
-- takeScreenshot: SandboxChat
+# Components: scry://design — после хостов design/sandbox в app.plugin.js (scry-edi.16); optional не спасает от «unable to resolve Intent».
+# SandboxChat: scry://sandbox — после хостов design/sandbox в app.plugin.js (scry-edi.16); optional не спасает от «unable to resolve Intent».
 - openLink:
     link: "scry://drill"
     optional: true
