@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import type { XrayWalletResponse } from '@scry/shared'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native'
 
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
@@ -99,7 +99,7 @@ function PostTimePicker({ times, value, onPick }: { times: string[]; value?: str
 }
 
 /** Shiller X-Ray кошелька §5.6: PnL, «получил бесплатно», выравнивание по времени поста (подтверждает пользователь), мусорные активы. */
-export function XrayWalletCard({ address, token, postTimes }: { address: string; token?: string; postTimes?: string[] }) {
+export function XrayWalletCard({ address, token, postTimes, onReady }: { address: string; token?: string; postTimes?: string[]; onReady?: () => void }) {
   // Время подтверждает пользователь: пока не выбрано, запрос идёт без postTs и alignment не строится (§5.6 п.5).
   const [picked, setPicked] = useState<string | undefined>()
   const [manual, setManual] = useState<string[]>([])
@@ -108,13 +108,14 @@ export function XrayWalletCard({ address, token, postTimes }: { address: string;
   return (
     <View className="gap-5">
       {token ? <PostTimePicker onPick={pick} times={times} value={picked} /> : null}
-      <WalletBody address={address} postTs={token ? picked : undefined} token={token} />
+      <WalletBody address={address} onReady={onReady} postTs={token ? picked : undefined} token={token} />
     </View>
   )
 }
 
-function WalletBody({ address, token, postTs }: { address: string; token?: string; postTs?: string }) {
+function WalletBody({ address, token, postTs, onReady }: { address: string; token?: string; postTs?: string; onReady?: () => void }) {
   const { data, isLoading } = useXrayWallet(address, token, postTs)
+  useEffect(() => { if (!isLoading) onReady?.() }, [isLoading, onReady])
   if (isLoading) return <ActivityIndicator />
   if (!data) return <Text className="text-foreground">{t('xray.error')}</Text>
 

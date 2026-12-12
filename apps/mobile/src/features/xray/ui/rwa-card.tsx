@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { ActivityIndicator, Text, View } from 'react-native'
 
@@ -11,8 +12,9 @@ import { premiumWarn, sortRwaTokens } from '../util/xray-views'
 import { SourceLines } from './fact-groups'
 
 /** X-Ray RWA §5.8: токены актива на Solana, премия к агрегированной цене, график, «биржа закрыта». */
-export function XrayRwaCard({ query, onOpenToken }: { query: string; onOpenToken?: (mint: string) => void }) {
+export function XrayRwaCard({ query, onOpenToken, onReady }: { query: string; onOpenToken?: (mint: string) => void; onReady?: () => void }) {
   const { data, isLoading } = useXrayRwa(query)
+  useEffect(() => { if (!isLoading) onReady?.() }, [isLoading, onReady])
   if (isLoading) return <ActivityIndicator />
   if (!data) return <Text className="text-foreground">{t('xray.error')}</Text>
 

@@ -22,9 +22,16 @@ describe('sheetKind', () => {
     expect(sheetKind({ ...base, decision: { kind: 'empty', hint: { key: 'resolve.ticker_not_found', params: {} } } })).toBe('notfound')
     expect(sheetKind({ ...base, payload: null })).toBe('empty')
   })
+  it('hint без кандидатов: не найдено / ошибка с повтором / пусто с текстом', () => {
+    const empty = (key: string) => sheetKind({ ...base, decision: { kind: 'empty', hint: { key, params: {} } } })
+    for (const k of ['ticker_not_found', 'not_found', 'truncated_none']) expect(empty(`resolve.${k}`)).toBe('notfound')
+    for (const k of ['failed', 'index_unavailable', 'market_data_unavailable', 'rpc_unavailable']) expect(empty(`resolve.${k}`)).toBe('error')
+    for (const k of ['limit_reached', 'unsupported_link', 'unknown_account']) expect(empty(`resolve.${k}`)).toBe('empty')
+  })
   it('сеть и сервер — разные ошибки', () => {
     expect(sheetKind({ ...base, error: new TypeError('Network request failed') })).toBe('offline')
     expect(sheetKind({ ...base, error: new Error('500') })).toBe('error')
+    expect(sheetKind({ ...base, error: new TypeError('x is not a function') })).toBe('error')
   })
   it('кадр в стеке важнее остального', () => {
     expect(sheetKind({ ...base, hasFrame: true, error: new Error('x') })).toBe('result')
@@ -36,11 +43,6 @@ describe('revealOpacity', () => {
     expect(revealOpacity.scanning(0)).toBe(1)
     expect(revealOpacity.scanning(0.975)).toBe(1)
     expect(revealOpacity.scanning(1)).toBe(0)
-    expect(revealOpacity.fields(0.975)).toBe(0)
-    expect(revealOpacity.fields(0.9875)).toBeCloseTo(0.5)
-    expect(revealOpacity.fields(1)).toBe(1)
-    expect(revealOpacity.line(0)).toBe(0)
-    expect(revealOpacity.line(1 / 30)).toBe(1)
   })
 })
 

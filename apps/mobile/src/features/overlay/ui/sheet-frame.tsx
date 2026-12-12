@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useRef } from 'react'
-import { PanResponder, Pressable, ScrollView, useWindowDimensions, View } from 'react-native'
+import { PanResponder, Pressable, ScrollView, View } from 'react-native'
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
 
 import { t } from '@/lib/i18n'
@@ -7,25 +7,20 @@ import { Text } from '@/lib/ui/text'
 import { color, font, radius, space } from '@/lib/ui/tokens'
 
 const SWIPE_CLOSE_DY = 80
-/** s-sheet / s-scrim макета: 4% цикла 9 с = 0.36 с; кривая входа cubic-bezier(0.2,0.8,0.2,1). */
+/** s-scrim макета: 4% цикла 9 с = 0.36 с. Въезд листа (s-sheet) делает нативный скелет OverlayActivity (scry-edi.17), здесь лист стоит с первого кадра. */
 const ENTER_MS = 360
 const SCRIM = `${color.bg000}a3` // rgba(7,9,11,0.64)
 
 /**
- * Рамка шторки (s-sheet/s-scrim): скрим + лист bg-100 со скруглением 20, ручка 36x4. Въезд — сразу с первого кадра, без задержки;
- * при reduced motion — конечное состояние. Свайп вниз от верха прокрутки закрывает шторку.
+ * Рамка шторки: скрим (fade) + лист bg-100 со скруглением 20, ручка 36x4. Без задержки до первого кадра; при reduced motion скрим сразу. Свайп вниз от верха прокрутки закрывает шторку.
  */
 export function SheetFrame({ onClose, header, children }: { onClose: () => void; header?: ReactNode; children: ReactNode }) {
   const reduced = useReducedMotion()
-  const { height } = useWindowDimensions()
-  const y = useSharedValue(reduced ? 0 : height)
   const scrim = useSharedValue(reduced ? 1 : 0)
   useEffect(() => {
     if (reduced) return
-    y.set(withTiming(0, { duration: ENTER_MS, easing: Easing.bezier(0.2, 0.8, 0.2, 1) }))
     scrim.set(withTiming(1, { duration: ENTER_MS, easing: Easing.linear }))
-  }, [reduced, y, scrim])
-  const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() }] }))
+  }, [reduced, scrim])
   const scrimStyle = useAnimatedStyle(() => ({ opacity: scrim.get() }))
 
   const scrollY = useRef(0)
@@ -42,16 +37,16 @@ export function SheetFrame({ onClose, header, children }: { onClose: () => void;
       <Pressable accessibilityLabel={t('overlay.close')} onPress={onClose} style={{ bottom: 0, left: 0, position: 'absolute', right: 0, top: 0 }}>
         <Animated.View style={[{ flex: 1, backgroundColor: SCRIM }, scrimStyle]} />
       </Pressable>
-      <Animated.View
+      <View
         {...swipe.panHandlers}
-        style={[{ backgroundColor: color.bg100, borderColor: color.line, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, borderTopWidth: 1, maxHeight: '85%', overflow: 'hidden' }, sheetStyle]}
+        style={{ backgroundColor: color.bg100, borderColor: color.line, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, borderTopWidth: 1, maxHeight: '85%', overflow: 'hidden' }}
       >
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ alignSelf: 'center', backgroundColor: color.lineStrong, borderRadius: 2, height: 4, marginBottom: space[1], marginTop: space[2], width: 36 }} />
         {header}
         <ScrollView keyboardShouldPersistTaps="handled" onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y }} scrollEventThrottle={16}>
           {children}
         </ScrollView>
-      </Animated.View>
+      </View>
     </View>
   )
 }

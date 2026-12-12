@@ -81,14 +81,14 @@ export function MessageBody({ title, body, action }: { title: string; body: stri
 const EXAMPLES = ['7xKp…9fQa', '$QUILL', 'pump.fun/coin/…', 'solscan.io/tx/…']
 
 /** SheetEmpty: что читает SCRY, примеры форматов, ручной ввод адреса или тикера. */
-export function EmptyBody({ assist, onSubmit }: { assist: boolean; onSubmit: (text: string) => void }) {
+export function EmptyBody({ assist, hint, onSubmit }: { assist: boolean; hint?: string; onSubmit: (text: string) => void }) {
   const [text, setText] = useState('')
   const value = text.trim()
   const submit = () => { if (value) onSubmit(value) }
   return (
     <Body>
       <Text variant="heading">{t('overlay.empty.title')}</Text>
-      <Text style={{ marginTop: space[2] }} tone="inkMuted" variant="bodySm">{t(assist ? 'overlay.empty.assist' : 'overlay.empty.hint')}</Text>
+      <Text style={{ marginTop: space[2] }} tone="inkMuted" variant="bodySm">{hint ?? t(assist ? 'overlay.empty.assist' : 'overlay.empty.hint')}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], marginTop: space[4] }}>
         {EXAMPLES.map((x) => (
           <View key={x} style={{ backgroundColor: color.bg200, borderRadius: radius.sm, paddingHorizontal: space[2], paddingVertical: space[1] }}>
@@ -124,7 +124,7 @@ function targetRow(x: Target) {
   switch (x.kind) {
     case 'token': return { title: x.symbol ? `$${x.symbol}` : (x.name ?? ellipsify(x.mint, 4)), sub: ellipsify(x.mint, 4) }
     case 'wallet': return { title: t('overlay.target.wallet'), sub: ellipsify(x.address, 4) }
-    case 'ticker': return { title: `$${x.symbol}`, sub: t('overlay.target.ticker_sub') }
+    case 'ticker': return { title: `$${x.symbol}`, sub: undefined }
     case 'rwa': return { title: x.query, sub: undefined }
   }
 }
@@ -158,7 +158,7 @@ export function ChooseBody({ title, body, targets, onPick }: { title: string; bo
                 </View>
                 {row.sub ? <Text numberOfLines={1} tone="inkMuted" variant="data">{row.sub}</Text> : null}
               </View>
-              <Icon name="chevron" tone="inkFaint" />
+              <Icon name="chevron" size={16} tone="inkFaint" />
             </Pressable>
           )
         })}
