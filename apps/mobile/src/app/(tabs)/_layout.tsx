@@ -22,11 +22,7 @@ export default function TabsLayout() {
       tabBar={(props) => <TabBar {...props} />}
     >
       {TABS.map((name) => (
-<<<<<<< HEAD
         <Tabs.Screen key={name} name={name} options={{ headerShown: !OWN_HEADER.includes(name), title: t(`screen.${name}.title`) }} />
-=======
-        <Tabs.Screen key={name} name={name} options={{ title: t(`screen.${name}.title`), ...(name === 'settings' ? { headerShown: false } : {}) }} />
->>>>>>> fb34ada (scry-edi.6: экран Settings по дизайну v2 (сеть, чувствительность, права, пузырь, общие, профиль SGT/SKR, данные))
       ))}
     </Tabs>
   )

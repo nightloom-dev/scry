@@ -2,11 +2,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { color } from './tokens';
 
-<<<<<<< HEAD
 export type IconName = 'shields' | 'discover' | 'history' | 'settings' | 'info' | 'back' | 'scan' | 'chevron' | 'phone';
-=======
-export type IconName = 'shields' | 'discover' | 'history' | 'settings' | 'info' | 'back' | 'scan' | 'chevron';
->>>>>>> fb34ada (scry-edi.6: экран Settings по дизайну v2 (сеть, чувствительность, права, пузырь, общие, профиль SGT/SKR, данные))
 
 /** Иконки макета Components.dc.html: viewBox 20x20, обводка 1.5, round. Цвет — токен. */
 export function Icon({ name, size = 20, tone = 'ink' }: { name: IconName; size?: number; tone?: keyof typeof color }) {
