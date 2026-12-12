@@ -36,23 +36,28 @@ export function ensureInstall(api: Api, store: TokenStore, appVersion: string): 
 type Push = { getToken: () => Promise<string>; addTokenListener: (cb: (token: string) => void) => unknown };
 type DevicePrefs = Pick<z.infer<typeof DeviceRequest>, 'locale' | 'sensitivity'>;
 
-let device: { prefs: DevicePrefs; token: string; send: () => Promise<void> } | undefined;
+let device: { prefs: DevicePrefs; token: string; ok: boolean; send: () => Promise<void> } | undefined;
 
-/** Регистрация устройства (POST /v1/devices, §5.2): один раз на рантайм (MainActivity и шторка делят JS), повтор при новом токене.
- *  Пустой токен или отказ getToken (FCM выключен, A-18) — запрос не уходит, без ошибки. Нужен installToken → вызывать после ensureInstall. */
+/** Регистрация устройства (POST /v1/devices, §5.2): подписка и getToken один раз на рантайм (MainActivity и шторка делят JS), повтор при новом токене.
+ *  Пустой токен или отказ getToken (FCM выключен, A-18) — запрос не уходит, без ошибки. Нужен installToken → вызывать после ensureInstall.
+ *  Неудачная отправка повторяется при следующем вызове (каждое монтирование AppProviders); после успеха вызов — no-op. */
 export async function ensureDevice(api: Api, push: Push, appVersion: string): Promise<void> {
-  if (device) return;
+  if (device) {
+    if (!device.ok) await device.send();
+    return;
+  }
   const d = (device = {
-    prefs: { locale: 'en', sensitivity: 'normal' } as DevicePrefs, // ponytail: глобального хранилища локали/чувствительности пока нет; setDevicePrefs при его появлении
+    prefs: { locale: 'en', sensitivity: 'normal' } satisfies DevicePrefs, // ponytail: глобального хранилища локали/чувствительности пока нет; setDevicePrefs при его появлении
     token: '',
+    ok: false as boolean,
     send: async () => {
       if (!d.token) return;
-      await api('devices', { body: { fcmToken: d.token, ...d.prefs, appVersion } }).catch(() => {}); // офлайн — повторится при новом токене/смене prefs
+      d.ok = await api('devices', { body: { fcmToken: d.token, ...d.prefs, appVersion } }).then(() => true, () => false);
     },
   });
   push.addTokenListener((token) => { d.token = token; void d.send(); });
-  d.token = await push.getToken().catch(() => '');
-  await d.send();
+  const t = await push.getToken().catch(() => '');
+  if (!d.token && t) { d.token = t; await d.send(); } // токен из listener, пришедший раньше, не перетираем
 }
 
 /** Смена локали/чувствительности → повторная регистрация (no-op до ensureDevice или без токена). */

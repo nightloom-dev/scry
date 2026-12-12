@@ -135,8 +135,10 @@ describe('ensureDevice (POST /v1/devices)', () => {
       getToken: async () => { if (token instanceof Error) throw token; return token; },
       addTokenListener: (cb: (t: string) => void) => { listener = cb; },
     };
+    const store = memoryStore();
+    void store.set(INSTALL_TOKEN_KEY, 'inst-token-1234567');
     const f = vi.fn(async () => json(200, fixtures.devices));
-    const api = createApi({ baseUrl: 'http://x', store: memoryStore(), fetch: f as unknown as typeof fetch });
+    const api = createApi({ baseUrl: 'http://x', store, fetch: f as unknown as typeof fetch });
     const bodies = () => (f.mock.calls as unknown as [string, RequestInit][]).map((c) => JSON.parse(c[1].body as string));
     return { push, api, f, bodies, emit: (t: string) => listener(t) };
   };
@@ -145,6 +147,9 @@ describe('ensureDevice (POST /v1/devices)', () => {
     const { push, api, f, bodies, emit } = setup('tok1');
     await ensureDevice(api, push, '1.2');
     await ensureDevice(api, push, '1.2');
+    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('http://x/v1/devices');
+    expect(new Headers(init.headers).get(INSTALL_HEADER)).toBe('inst-token-1234567');
     expect(bodies()).toEqual([{ fcmToken: 'tok1', locale: 'en', sensitivity: 'normal', appVersion: '1.2' }]);
     emit('tok2');
     await vi.waitFor(() => expect(f).toHaveBeenCalledTimes(2));
@@ -165,5 +170,16 @@ describe('ensureDevice (POST /v1/devices)', () => {
     await ensureDevice(api, push, '1');
     emit('late');
     await vi.waitFor(() => expect(f).toHaveBeenCalledTimes(1));
+  });
+
+  it('неудачная отправка: ensureDevice не бросает, следующий вызов повторяет, после успеха — no-op', async () => {
+    const { push, api, f } = setup('tok');
+    f.mockImplementationOnce(async () => json(500, err('boom')));
+    await ensureDevice(api, push, '1');
+    expect(f).toHaveBeenCalledTimes(1);
+    await ensureDevice(api, push, '1');
+    expect(f).toHaveBeenCalledTimes(2);
+    await ensureDevice(api, push, '1');
+    expect(f).toHaveBeenCalledTimes(2);
   });
 });
