@@ -1,0 +1,19 @@
+# AC-25 (мок): пропущенный звонок (нет ack 45 с) → запись в «Голосовой почте» (History) → инцидент.
+# Перед прогоном: APK с EXPO_PUBLIC_API_MOCK=1 (фикстура incidents: inc_2 call missed; деталь inc_2 — missed).
+# Реальный пропуск звонка на устройстве (45 с без ответа → «Missed SCRY call») — ручная проверка с сервером.
+# Запуск: maestro test e2e/maestro/ac-25.yaml
+appId: dev.nightloom.scry
+name: AC-25 voicemail (mock)
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: "onboarding-skip"
+- tapOn: "History"
+- extendedWaitUntil:
+    visible:
+      id: "history-voicemail"
+    timeout: 15000
+- tapOn:
+    id: "history-voicemail-item"
+- assertVisible: "Missed call"
