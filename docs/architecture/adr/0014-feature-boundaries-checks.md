@@ -36,7 +36,7 @@
 - INV-12: граф импортов между фичами `apps/mobile/src/features/*` ацикличен; проверка —
   `apps/mobile/src/lib/feature-graph.test.ts` (строит граф по импортам `@/features/<x>` и относительным путям).
 
-Правила вводятся в тех PR, что устраняют текущие нарушения (иначе verify красный): scry-9t0.25 — граф фич и
+Правила вводятся сразу после PR, что устраняют текущие нарушения (иначе verify красный); `.dependency-cruiser.cjs` — путь лида, правило добавляет лид: scry-9t0.25 — граф фич и
 `wallet-sdk-only-in-wallet`, scry-9t0.26 — `wallet-errors-only-in-wallet`. Строку INV-12 в INVARIANTS.md лид
 добавляет после мержа scry-9t0.25.
 
