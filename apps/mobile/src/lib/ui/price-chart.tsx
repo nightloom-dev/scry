@@ -1,25 +1,32 @@
-import { Text, View } from 'react-native'
-import Svg, { Polyline } from 'react-native-svg'
+import { useState } from 'react';
+import { View } from 'react-native';
+import Svg, { Polyline } from 'react-native-svg';
 
-import { chartView } from '@/lib/chart'
-import { formatPct, formatPrice } from '@/lib/format'
-import { t } from '@/lib/i18n'
+import { chartLine, chartView } from '../chart';
+import { formatPct } from '../format';
+import { t } from '../i18n';
 
-const W = 300, H = 120
+import { Text } from './text';
+import { color, space } from './tokens';
 
-/** Простой SVG-график цены (ponytail: victory-native, если понадобятся оси и жесты). */
-export function PriceChart({ chart, color }: { chart: [number, number][]; color: string }) {
-  const { points: pts, first, last, changePct } = chartView(chart)
-  if (!pts.length) return <Text className="text-muted">{t('chart.empty')}</Text>
+const H = 120;
+
+/** График цены макета (Incident.dc.html): линия ink 1.5, подпись и изменение за период слева сверху, нижняя линия line. */
+export function PriceChart({ chart, label }: { chart: [number, number][]; label: string }) {
+  const [w, setW] = useState(0);
+  const { points, changePct } = chartView(chart);
+  if (!points.length) return <Text tone="inkFaint" variant="bodySm">{t('chart.empty')}</Text>;
   return (
-    <View className="gap-1">
-      <Svg accessibilityLabel={t('chart.label')} height={H} viewBox={`0 0 ${W} ${H}`} width="100%">
-        <Polyline fill="none" points={pts.map((p) => `${p.x * W},${p.y * (H - 4) + 2}`).join(' ')} stroke={color} strokeWidth={2} />
-      </Svg>
-      <Text className="text-xs text-muted">
-        {formatPrice(first)} {'->'} {formatPrice(last)}
-        {changePct !== null ? ` (${formatPct(changePct)})` : ''}
-      </Text>
+    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ borderBottomColor: color.line, borderBottomWidth: 1, height: H }}>
+      {w > 0 ? (
+        <Svg accessibilityLabel={t('chart.label')} height={H} style={{ left: 0, position: 'absolute', top: 0 }} width={w}>
+          <Polyline fill="none" points={chartLine(points, w, H)} stroke={color.ink} strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} />
+        </Svg>
+      ) : null}
+      <View style={{ flexDirection: 'row', gap: space[3], left: 0, position: 'absolute', top: 0 }}>
+        <Text tone="inkFaint" variant="label">{label}</Text>
+        {changePct !== null ? <Text tone={changePct < 0 ? 'danger' : 'ink'} variant="label">{formatPct(changePct)}</Text> : null}
+      </View>
     </View>
-  )
+  );
 }

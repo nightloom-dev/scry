@@ -1,5 +1,5 @@
 // Вид бейджей Components.dc.html: вердикт, Guard, проверка цены, звонок, статус токена. Чистые данные, без React.
-import type { GuardStatus, Level, TokenStatus } from '@scry/shared';
+import type { GuardStatus, Incident, Level, TokenStatus } from '@scry/shared';
 
 import { color } from './tokens';
 
@@ -25,6 +25,14 @@ export const GUARD_BADGE: Record<GuardStatus, BadgeView> = {
   CALL_ONLY: { labelKey: 'guard.status.CALL_ONLY', shape: 'ring', bg: 'bg200', fg: 'inkMuted' },
   EXECUTED: { labelKey: 'guard.status.EXECUTED', shape: 'diamond', bg: 'infoDim', fg: 'info' },
   CANCELLED: { labelKey: 'guard.status.CANCELLED', shape: 'cross', bg: 'bg200', fg: 'inkFaint' },
+};
+
+/** Статус инцидента (экран Incident): автовыход — тот же «Executed», что у Guard. */
+export const INCIDENT_BADGE: Record<Incident['status'], BadgeView> = {
+  auto_executed: GUARD_BADGE.EXECUTED,
+  manual_needed: { labelKey: 'incident.status.manual_needed', shape: 'triangle', bg: 'cautionDim', fg: 'caution' },
+  open: { labelKey: 'incident.status.open', shape: 'ring', bg: 'bg200', fg: 'inkMuted' },
+  resolved: { labelKey: 'incident.status.resolved', shape: 'circle', bg: 'cleanDim', fg: 'clean' },
 };
 
 export type PriceCheck = 'OK' | 'WARN' | 'BLOCK';

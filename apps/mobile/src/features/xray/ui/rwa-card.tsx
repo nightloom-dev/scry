@@ -33,10 +33,7 @@ export function XrayRwaCard({ query, onOpenToken, onReady }: { query: string; on
           <ComputedBySCRY />
         </View>
       ) : null}
-      <View className="gap-2">
-        <Text className="text-base font-semibold text-foreground">{t('rwa.chart')}</Text>
-        <PriceChart chart={data.chart} color={LEVEL_VIEW.CLEAN.color} />
-      </View>
+      <PriceChart chart={data.chart} label={t('rwa.chart')} />
       {sortRwaTokens(data.tokens).map((tk) => {
         const warn = premiumWarn(tk.premiumPct, data.marketClosed)
         return (
