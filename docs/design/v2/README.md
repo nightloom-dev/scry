@@ -39,5 +39,6 @@ $B --no-sandbox --hide-scrollbars --window-size=390,844 --virtual-time-budget=40
 | RedPhoneFull, RedPhoneManual, RedPhoneAnswered, RedPhoneDark | звонок (нативно) | `IncomingAlarmActivity.kt` | scry-edi.16 |
 | Notifications (звонок, пропущенный), Bubble, AssistChips, SelectionMenu | нативные поверхности | `scry-native` | scry-edi.17 |
 | Notifications (L1 тихое, L2 heads-up с выходом) | пуш без звонка | `scry-native`, контракт пуша | после ADR пуша |
-| Widget, Tile | виджет, плитка | `scry-native` | после ADR виджета/плитки |
+| Widget | виджет щитов (ADR-0023) | `scry-native` `ScryWidgetProvider` | scry-edi.20 |
+| Tile | плитка быстрых настроек (ADR-0023) | `scry-native` `ScryTileService` | scry-edi.19 |
 | PublicReceipt | веб-страница квитанции `/r/{hash}` | сервер (artem) | artem |
