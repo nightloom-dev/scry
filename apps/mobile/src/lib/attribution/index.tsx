@@ -1,15 +1,29 @@
 import { COINGECKO_ATTRIBUTION_URL } from '@scry/shared';
+import { Linking, Pressable, View } from 'react-native';
+
 import { t } from '../i18n';
-import { Linking, Pressable, Text, View } from 'react-native';
+import { OutlineBadge } from '../ui/badge';
+import { Text } from '../ui/text';
+import { color, radius, space } from '../ui/tokens';
 
-const pill = 'self-start rounded-full bg-neutral-100 px-3 py-1 dark:bg-neutral-800';
+const open = () => void Linking.openURL(COINGECKO_ATTRIBUTION_URL);
 
-// §4.13: обязателен на каждой поверхности с рыночными данными. Логотип Brand Kit — ponytail: добавить ассет позже.
+// §4.13: обязателен на каждой поверхности с рыночными данными. Вид — Components.dc.html.
+// Логотип Brand Kit пока текстом (scry-2zy).
 export function CoinGeckoAttribution({ variant = 'inline' }: { variant?: 'inline' | 'badge' | 'footer' }) {
-  const box = variant === 'badge' ? pill : variant === 'footer' ? 'items-center py-3' : '';
+  if (variant === 'badge') {
+    return (
+      <Pressable accessibilityRole="link" onPress={open} style={{ alignSelf: 'flex-start' }}>
+        <OutlineBadge>
+          <Text tone="inkMuted" variant="label">{t('attribution.coingecko')}</Text>
+        </OutlineBadge>
+      </Pressable>
+    );
+  }
+  const key = variant === 'footer' ? 'attribution.footer' : 'attribution.inline';
   return (
-    <Pressable accessibilityRole="link" className={box} onPress={() => void Linking.openURL(COINGECKO_ATTRIBUTION_URL)}>
-      <Text className="text-xs text-neutral-500 dark:text-neutral-400">{t('attribution.coingecko')}</Text>
+    <Pressable accessibilityRole="link" onPress={open} style={variant === 'footer' ? { paddingVertical: space[3] } : undefined}>
+      <Text tone="inkFaint" variant="label">{t(key)}</Text>
     </Pressable>
   );
 }
@@ -17,8 +31,8 @@ export function CoinGeckoAttribution({ variant = 'inline' }: { variant?: 'inline
 // §4.13: рядом с вердиктом, скором, «коэффициентом выхода», «спасено $X», метками Crowd Radar.
 export function ComputedBySCRY() {
   return (
-    <View className={pill}>
-      <Text className="text-xs text-neutral-500 dark:text-neutral-400">{t('attribution.computed_by_scry')}</Text>
+    <View style={{ alignSelf: 'flex-start', backgroundColor: color.bg200, borderRadius: radius.sm, paddingHorizontal: space[2], paddingVertical: space[1] }}>
+      <Text tone="inkMuted" variant="label">{t('attribution.computed_by_scry')}</Text>
     </View>
   );
 }
