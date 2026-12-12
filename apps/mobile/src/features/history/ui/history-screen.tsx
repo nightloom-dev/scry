@@ -6,7 +6,7 @@ import { useIncidents } from '@/features/incident/data-access/use-incident'
 import { t } from '@/lib/i18n'
 import { missedCalls, sortIncidents } from '../util/history'
 
-/** History §4.5: секция инцидентов (проверки/квитанции — когда появится маршрут списка проверок). */
+/** History §4.5: голосовая почта (пропущенные звонки) и инциденты; проверки/квитанции — когда появится маршрут списка проверок. */
 export function HistoryScreen() {
   const router = useRouter()
   const { data, isLoading, isError } = useIncidents()
@@ -35,6 +35,7 @@ export function HistoryScreen() {
           ))}
         </View>
       ) : null}
+      {voicemail.length > 0 && list.length === 0 ? null : (
       <View className="gap-3">
         <Text className="text-base font-semibold text-foreground">{t('history.incidents')}</Text>
         {list.length === 0 ? <Text className="text-muted">{t('history.empty')}</Text> : null}
@@ -49,6 +50,7 @@ export function HistoryScreen() {
           </Pressable>
         ))}
       </View>
+      )}
     </View>
   )
 }

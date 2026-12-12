@@ -1,4 +1,4 @@
-import type { Incident } from '@scry/shared'
+import { IncidentDetail, IncidentsResponse, type Incident } from '@scry/shared'
 import { expect, it } from 'vitest'
 import { pickFixture } from '../../../lib/api/fixtures'
 import { missedCalls } from './history'
@@ -11,6 +11,9 @@ it('missedCalls: только call=missed, новые сверху', () => {
   expect(missedCalls([])).toEqual([])
 })
 
-it('мок incidents содержит пропущенный звонок', () => {
+it('фикстура для AC-25: в моке есть пропущенный звонок, и его деталь тоже missed', () => {
   expect(missedCalls((pickFixture('incidents') as { incidents: Incident[] }).incidents)).toHaveLength(1)
+  expect(IncidentDetail.parse(pickFixture('incident', { id: 'inc_2' })).call).toBe('missed')
+  IncidentsResponse.parse(pickFixture('incidents'))
+  expect((pickFixture('incident', { id: 'inc_1' }) as Incident).call).toBe('answered')
 })
