@@ -11,6 +11,8 @@ import { PoolError, WSOL } from '../dex/damm-v2.js';
 import { armIx, cancelIx, guardPda, guardProgramId, readGuard, updateIx, type GuardParams, type Idl } from '../guard/ix.js';
 import { auditLog, drills, executions, tokenIndex, watches } from '../db/schema.js';
 import type { Rpc } from '../rpc/client.js';
+import { exitRoutes, settleExit } from './exit.js';
+import { cancelIfClosed, FINISHED, rowOf as findRow } from './watches.js';
 import { buyInstructions, bytesOf, floorQ64, loadMarket, quoteBuy, type Market, type PoolLookup } from './market.js';
 import { FLOOR_PCT_NO_CANDLES, priceCheck } from './pricecheck.js';
 import { ata, createAtaIdempotent, unsignedV0 } from './tx.js';
@@ -22,7 +24,6 @@ export const CONFIRM_WAIT_MS = 20_000; // after this tx/confirm answers `pending
 export const CONFIRM_POLL_MS = 1_000;
 export const RPC_BUDGET_MS = 8_000; // per RPC call in tx/confirm; a timeout answers 502 rpc_unavailable
 export const MAX_AMOUNT = (1n << 63n) - 1n; // watches.protected_amount is a signed bigint
-const FINISHED = ['EXECUTED', 'CANCELLED'] as const;
 
 export type TradeDeps = {
   db: PostgresJsDatabase;
@@ -35,6 +36,9 @@ export type TradeDeps = {
   now?: () => Date;
   confirmWaitMs?: number;
   confirmPollMs?: number;
+  /** Test overrides of the exit limits (EXIT_DEADLINE_MS, EXIT_MAX_TXS in exit.ts). */
+  exitDeadlineMs?: number;
+  exitMaxTxs?: number;
   rpcBudgetMs?: number;
 };
 
@@ -65,24 +69,27 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
     (await d.db.select({ data: auditLog.data }).from(auditLog)
       .where(and(eq(auditLog.wallet, wallet), eq(auditLog.action, action), sql`${auditLog.data}->>'guardId' = ${guardId}`))
       .orderBy(desc(auditLog.ts)).limit(1))[0]?.data as Record<string, any> | undefined; // eslint-disable-line @typescript-eslint/no-explicit-any
-  const rowOf = async (wallet: string, id: string, active: boolean) =>
-    (await d.db.select().from(watches).where(and(eq(watches.guardPda, id), eq(watches.wallet, wallet), active ? notInArray(watches.status, [...FINISHED]) : undefined)).orderBy(desc(watches.armedAt)).limit(1))[0];
+  const rowOf = (wallet: string, id: string, active: boolean) => findRow(d.db, wallet, id, active);
   const activeGuard = async (wallet: string, mint: string, cluster: Cluster) =>
     (await d.db.select({ id: watches.id }).from(watches)
       .where(and(eq(watches.wallet, wallet), eq(watches.mint, mint), eq(watches.cluster, cluster), notInArray(watches.status, [...FINISHED]))).limit(1)).length > 0;
 
-  /** Only a pool we cannot trade (409) or an unreachable RPC (502) are reported as such; anything else is a logged 500. */
-  const upstreamError = (req: FastifyRequest, reply: FastifyReply, e: unknown, what: string) => {
-    if (e instanceof PoolError) return fail(reply, 409, 'pool_unsupported', e.message);
+  /** Only a pool we cannot trade (409) or an unreachable RPC (502) are upstream failures; anything else is a logged 500. */
+  const upstreamFail = (e: unknown): { status: number; code: string; message: string } | null => {
+    if (e instanceof PoolError) return { status: 409, code: 'pool_unsupported', message: e.message };
     const err = e as { name?: string };
-    if (isSolanaError(e) || e instanceof TypeError || err.name === 'AbortError' || err.name === 'TimeoutError') {
-      req.log.warn({ errName: err.name }, `${what}: rpc failed`);
-      return fail(reply, 502, 'rpc_unavailable', 'could not read the chain');
-    }
-    throw e;
+    if (isSolanaError(e) || e instanceof TypeError || err.name === 'AbortError' || err.name === 'TimeoutError') return { status: 502, code: 'rpc_unavailable', message: 'could not read the chain' };
+    return null;
   };
-  const timed = <T,>(call: { send(): Promise<T> }): Promise<T> =>
-    within(call.send(), d.rpcBudgetMs ?? RPC_BUDGET_MS, () => Object.assign(new Error('rpc timeout'), { name: 'TimeoutError' }));
+  const upstreamError = (req: FastifyRequest, reply: FastifyReply, e: unknown, what: string) => {
+    const f = upstreamFail(e);
+    if (!f) throw e;
+    if (f.status === 502) req.log.warn({ errName: (e as { name?: string }).name }, `${what}: rpc failed`);
+    return fail(reply, f.status, f.code, f.message);
+  };
+  const bounded = <T,>(p: Promise<T>): Promise<T> =>
+    within(p, d.rpcBudgetMs ?? RPC_BUDGET_MS, () => Object.assign(new Error('rpc timeout'), { name: 'TimeoutError' }));
+  const timed = <T,>(call: { send(): Promise<T> }): Promise<T> => bounded(call.send());
   const amountOf = (a: string | undefined): bigint | undefined | null => {
     if (a === undefined) return undefined;
     const x = BigInt(a);
@@ -168,6 +175,12 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
     } catch (e) {
       return upstreamError(req, reply, e, 'trade quote');
     }
+  });
+
+  // ---- POST /v1/exit/prepare
+  await exitRoutes(app, d, {
+    bounded, upstreamFail, upstreamError, common: prepareCommon, slippageBps: DEFAULT_SLIPPAGE_BPS,
+    solPriceUsd: async (mint) => (await refPrices(mint)).sol,
   });
 
   // ---- POST /v1/guards/prepare
@@ -318,17 +331,21 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
       return upstreamError(req, reply, e, 'tx confirm');
     }
     const answer = () => reply.send(rt.response.parse({ status, refId: refId ?? null }));
+    if (status === 'confirmed' && purpose === 'exit' && refId) {
+      try {
+        const settled = await settleExit(d, { wallet, refId, signature, slot, cluster, timed });
+        if (settled === 'unknown') return fail(reply, 404, 'unknown_ref', 'unknown refId');
+        if (settled === 'cluster') return fail(reply, 409, 'guard_account_mismatch', 'cluster does not match the prepared guard');
+      } catch (e) {
+        return upstreamError(req, reply, e, 'tx confirm exit');
+      }
+    }
     if (status !== 'confirmed' || !stateful || done) return answer();
 
     const guard = account && account.owner === programId ? readGuard(d.idl, account.bytes) : null;
     if (purpose === 'cancel') {
       // closed account = cancelled; a live account means this (possibly stale) signature is not what the chain holds now
-      // an executed guard is closed by the program too: never rewrite that as a cancel
-      const ran = row!.status === 'EXECUTED' || (await d.db.select({ id: executions.id }).from(executions).where(eq(executions.watchId, row!.id)).limit(1)).length > 0;
-      if (!account && !ran) {
-        await d.db.update(watches).set({ status: 'CANCELLED' })
-          .where(and(eq(watches.guardPda, guardId), eq(watches.wallet, wallet), notInArray(watches.status, [...FINISHED])));
-      }
+      await cancelIfClosed(d.db, row!, !!account);
       return answer();
     }
     const wantMint = purpose === 'arm' ? prep!.mint : row?.mint;

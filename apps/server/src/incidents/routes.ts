@@ -7,7 +7,7 @@ import { fail } from '../api/errors.js';
 import { devices, executions, incidentEvents, incidents, installs, watches } from '../db/schema.js';
 
 type Hook = (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
-const Uuid = z.uuid();
+export const Uuid = z.uuid();
 const Signals = z.object({ codes: z.array(z.string()), symbol: z.string().nullable(), drill: z.boolean() });
 const ACK_STATUS = { answer: 'answered', exit_100: 'answered', exit_50: 'answered', decline: 'declined', dismiss: 'declined', missed: 'missed' } as const;
 
