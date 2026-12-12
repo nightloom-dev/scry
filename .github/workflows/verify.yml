@@ -119,8 +119,9 @@ jobs:
           abis=x86_64; [ "${{ github.event_name }}" = pull_request ] || abis=x86_64,arm64-v8a
           cd android && ./gradlew assembleDebug testDebugUnitTest --no-daemon -PreactNativeArchitectures=$abis
       - uses: actions/upload-artifact@v4
-        if: hashFiles('apps/mobile/android/app/build/outputs/apk/debug/*.apk') != ''
+        # hashFiles обходит весь workspace (node_modules) и падает по таймауту 120 с — без него.
         with:
           name: scry-debug-apk
           path: apps/mobile/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: ignore
           retention-days: 3
