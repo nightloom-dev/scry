@@ -23,11 +23,11 @@ async function resolve(p: LaunchPayload): Promise<Decision> {
   const ocr = p.imageUri ? (await ScryNative.recognizeText(p.imageUri)).map((b) => b.text).join('\n') : ''
   const built = buildResolve(p, ocr)
   if (!built) return { kind: 'empty' }
-  const { req, postTs } = built
+  const { req, postTimes } = built
   // Холодный старт через шторку: install-токен должен быть до resolve; ошибку не глотаем → error-состояние.
   await ensureInstall(api, secureTokenStore, packageJson.version)
   const res = await api('resolve', { body: req })
-  return decide(targetsOf(req, res, postTs), res)
+  return decide(targetsOf(req, res, postTimes), res)
 }
 
 export function useOverlayResolve(payload: LaunchPayload | null | undefined) {
