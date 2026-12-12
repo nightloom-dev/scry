@@ -30,8 +30,9 @@ SPEC §4.7:323: на Seeker (рецепт Solana Mobile «Detecting Seeker Users
 
 Вариант 1.
 - Детект — по рецепту: `Platform.constants.Model === 'Seeker'`. Только для UI; доверие — SGT на сервере (§9.1).
-- На Seeker при `walletAvailability() !== 'none'`: `SeekerConnect.configure({ identity: walletIdentity, chain })`
-  один раз на процесс (chain по `useNet`), `restore()` при запуске, кнопка `SeekerConnectButton variant="sign-in"`
+- На Seeker: `SeekerConnect.configure({ identity: walletIdentity, chain })` один раз на процесс (chain по
+  `useNet`; SDK требует configure раньше любого вызова, кошелёк он не запускает), затем `walletAvailability()`:
+  `'none'` → MWA; иначе `restore()` при запуске, кнопка `SeekerConnectButton variant="sign-in"`
   → `signIn` (SIWS, тот же payload, что для MWA), `signAndSendTransactions`, `disconnect`. Смена сети —
   повторный `configure` с новым chain и `connect` (как `use-net-reauth`).
 - Иначе — MWA как сейчас.
@@ -41,7 +42,9 @@ SPEC §4.7:323: на Seeker (рецепт Solana Mobile «Detecting Seeker Users
 ## Последствия
 
 - Инварианты: нет.
-- Зависимости: `@solana-mobile/seeker-connect-react-native ADR-0012` в `deps.allow` (core — транзитивно).
+- Зависимости: `@solana-mobile/seeker-connect-react-native ADR-0012` в `deps.allow` (у пакета 0.2.0 нет npm-зависимостей).
+- Коды ошибок SDK строковые (`cancelled`, `authorization-declined`, `request-declined`, …) — числовых кодов MWA
+  (-4 статус неизвестен, -5 слишком много) нет; правило денег — A-60.
 - Затронутые модули и контракты: `mobile` (scry-9t0.19). Контракт API не меняется. Сборка: Compose и AAR
   Seeker Connect в APK — проверит CI android. На эмуляторе путь не меняется (Model ≠ Seeker); на Seeker —
   только ручная проверка (§13: SGT, Seeker Connect, Seed Vault) — в список S человеку. Кошелёк из шторки
