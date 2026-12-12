@@ -7,7 +7,7 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 import { ellipsify, formatNum } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { LEVEL_VIEW } from '@/lib/level-view'
-import { LevelBadge } from '@/lib/ui/level-badge'
+import { VerdictBadge } from '@/lib/ui/badge'
 import { usePositions } from '../data-access/use-positions'
 import type { Position } from '../util/positions'
 
@@ -28,7 +28,7 @@ function Row({ p, name, verdict, loading }: { p: Position; name: string; verdict
       {loading ? (
         <ActivityIndicator accessibilityLabel={t('overlay.loading')} />
       ) : (
-        <LevelBadge level={verdict?.level} />
+        <VerdictBadge level={verdict?.level} />
       )}
     </Pressable>
   )
