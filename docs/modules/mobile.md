@@ -4,7 +4,7 @@
 - Пути: `apps/mobile/` (кроме `modules/scry-native/`)
 - Контракты: `@scry/shared` (DTO API v1), JS API `scry-native` (§4.2)
 - Связанные ADR: ADR-0003, ADR-0006 (`expo-asset`), ADR-0009 («назад» шторки — `addOverlayBackListener`, без `BackHandler`),
-  ADR-0012 (Seeker Connect, scry-9t0.19), ADR-0013 (`onBubble`, scry-9t0.11); proposed — ADR-0007 (ack по installToken),
+  ADR-0012 (Seeker Connect, scry-9t0.19), ADR-0013 (`onBubble`, scry-9t0.11), ADR-0014 (границы: кошелёк, ошибки, граф фич); proposed — ADR-0007 (ack по installToken),
   ADR-0008 (порог Arm), ADR-0011 (`savingFlagIds`, scry-9t0.17)
 
 ## Назначение

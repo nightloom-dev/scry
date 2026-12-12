@@ -14,8 +14,8 @@ const files = (dir: string): string[] =>
     return /\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n) ? [p] : []
   })
 
-/** Спецификаторы из `from '...'` и `import('...')`. */
-const specifiers = (src: string) => [...src.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*)['"]([^'"]+)['"]/g)].map((m) => m[1])
+/** Спецификаторы из `from`, `import '...'`, `import()`, `require()`. */
+const specifiers = (src: string) => [...src.matchAll(/(?:\bfrom|\bimport|\brequire)\s*\(?\s*['"]([^'"]+)['"]/g)].map((m) => m[1])
 
 /** Фича, на которую указывает импорт из файла `file` (`@/features/<f>/…` или относительный путь), либо null. */
 function target(spec: string, file: string): string | null {
@@ -86,6 +86,6 @@ describe('feature graph (INV-12)', () => {
     expect(target('@/features/b/ui/z', f)).toBe('b')
     expect(target('../util/y', f)).toBe('a')
     expect(target('@/lib/format', f)).toBeNull()
-    expect(specifiers(`import { A } from '@/features/b/x'\nconst L = lazy(() => import('@/features/c/y'))`)).toEqual(['@/features/b/x', '@/features/c/y'])
+    expect(specifiers(`import { A } from '@/features/b/x'\nconst L = lazy(() => import('@/features/c/y'))\nimport '@/features/d/z'\nconst r = require('@/features/e/w')`)).toEqual(['@/features/b/x', '@/features/c/y', '@/features/d/z', '@/features/e/w'])
   })
 })

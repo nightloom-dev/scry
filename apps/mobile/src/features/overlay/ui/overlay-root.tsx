@@ -1,8 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, PanResponder, Pressable, ScrollView, Text, View } from 'react-native'
 
-import { useGuards } from '@/features/guard/data-access/use-guards'
-import { canCancel } from '@/features/guard/util/guard'
 import { t } from '@/lib/i18n'
 import { ellipsify } from '@/lib/format'
 import { ScryNative } from '../../../../modules/scry-native'
@@ -19,7 +17,7 @@ const XrayRwaCard = lazy(() => import('@/features/xray/ui/rwa-card').then((m) =>
 const XrayTickerCard = lazy(() => import('@/features/xray/ui/ticker-card').then((m) => ({ default: m.XrayTickerCard })))
 const ArmGuardCard = lazy(() => import('@/features/guard/ui/arm-guard-card').then((m) => ({ default: m.ArmGuardCard })))
 const TradeCard = lazy(() => import('@/features/trade/ui/trade-card').then((m) => ({ default: m.TradeCard })))
-const XrayTokenCard = lazy(() => import('@/features/xray/ui/xray-card').then((m) => ({ default: m.XrayTokenCard })))
+const TokenFrame = lazy(() => import('./token-frame').then((m) => ({ default: m.TokenFrame })))
 const XrayWalletCard = lazy(() => import('@/features/xray/ui/wallet-card').then((m) => ({ default: m.XrayWalletCard })))
 
 function targetLabel(x: Target) {
@@ -31,12 +29,6 @@ function targetLabel(x: Target) {
 
 const tokenTarget = (mint: string): Target => ({ kind: 'token', mint, symbol: null, name: null })
 
-/** Направление guard→xray (INV-12): «уже под защитой» считает шторка, карточка X-Ray про guard не знает. */
-function TokenFrame({ mint, push, open }: { mint: string; push: (f: Frame) => void; open: (x: Target) => void }) {
-  const armed = useGuards(true).data?.guards.some((g) => g.mint === mint && canCancel(g)) ?? false
-  return <XrayTokenCard armed={armed} mint={mint} onArm={() => push({ name: 'armguard', mint })} onOpenToken={(m) => open(tokenTarget(m))} onTrade={(guardSupported) => push({ name: 'trade', mint, guardSupported })} />
-}
-
 function FrameView({ frame, push, back }: { frame: Frame; push: (f: Frame) => void; back: () => void }) {
   if (frame.name === 'armguard') return <ArmGuardCard mint={frame.mint} onDone={back} />
   if (frame.name === 'trade') return <TradeCard guardSupported={frame.guardSupported} mint={frame.mint} onArm={() => push({ name: 'armguard', mint: frame.mint })} onDone={back} />
@@ -44,7 +36,7 @@ function FrameView({ frame, push, back }: { frame: Frame; push: (f: Frame) => vo
   const open = (x: Target) => push({ name: 'xray', target: x })
   switch (target.kind) {
     case 'token':
-      return <TokenFrame mint={target.mint} open={open} push={push} />
+      return <TokenFrame mint={target.mint} onArm={() => push({ name: 'armguard', mint: target.mint })} onOpenToken={(mint) => open(tokenTarget(mint))} onTrade={(guardSupported) => push({ name: 'trade', mint: target.mint, guardSupported })} />
     case 'wallet': return <XrayWalletCard address={target.address} postTimes={target.postTimes} token={target.token} />
     case 'rwa': return <XrayRwaCard onOpenToken={(mint) => open(tokenTarget(mint))} query={target.query} />
     case 'ticker':
