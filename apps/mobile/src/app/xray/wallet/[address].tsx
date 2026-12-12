@@ -9,7 +9,7 @@ export default function Screen() {
   return (
     <ShellUiPage contentClassName="pt-4">
       <Stack.Screen options={{ title: t('screen.xray_wallet.title') }} />
-      <XrayWalletCard address={address} postTs={postTs} token={token} />
+      <XrayWalletCard address={address} postTimes={postTs ? [postTs] : undefined} token={token} />
     </ShellUiPage>
   )
 }

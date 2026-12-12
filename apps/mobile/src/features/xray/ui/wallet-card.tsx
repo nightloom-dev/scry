@@ -3,13 +3,13 @@ import type { XrayWalletResponse } from '@scry/shared'
 import { useState } from 'react'
 import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native'
 
-import { parseManualPostTime } from '@/features/overlay/util/overlay-flow'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
 import { formatUsd } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { LEVEL_VIEW } from '@/lib/level-view'
 import { useXrayWallet } from '../data-access/use-xray-extra'
+import { formatPostTime, parseManualPostTime } from '../util/post-time'
 import { FactGroups, SourceLines } from './fact-groups'
 
 type Token = NonNullable<XrayWalletResponse['token']>
@@ -42,7 +42,7 @@ function AlignmentBlock({ a }: { a: Alignment }) {
   return (
     <View className="gap-1">
       <Text className="font-semibold text-foreground">{t(a.headline)}</Text>
-      <Text className="text-xs text-muted">{t('wallet_xray.align.post_time', { at: new Date(a.postTs).toLocaleString() })}</Text>
+      <Text className="text-xs text-muted">{t('wallet_xray.align.post_time', { at: formatPostTime(a.postTs) })}</Text>
       <Text className="text-muted">{t('wallet_xray.align.sells', { n: a.sellsAfterPost, pct: a.sellsAfterPostPct })}</Text>
       {a.sellingNow ? (
         <View accessibilityLabel={t('wallet_xray.align.selling_now')} className="flex-row items-center gap-2">
@@ -79,11 +79,11 @@ function PostTimePicker({ times, value, onPick }: { times: string[]; value?: str
       <Text className="font-semibold text-foreground">{t('wallet_xray.post_time.title')}</Text>
       <View className="flex-row flex-wrap gap-2">
         {times.map((ts) => {
-          const label = t('wallet_xray.post_time.chip', { at: new Date(ts).toLocaleString() })
+          const label = t('wallet_xray.post_time.chip', { at: formatPostTime(ts) })
           const on = ts === value
           return (
             <Pressable accessibilityLabel={label} accessibilityRole="button" accessibilityState={{ selected: on }} className={`rounded-full border px-3 py-1 ${on ? 'border-foreground bg-neutral-200 dark:bg-neutral-800' : 'border-neutral-400'}`} hitSlop={6} key={ts} onPress={() => onPick(ts)}>
-              <Text className="text-foreground">{new Date(ts).toLocaleString()}</Text>
+              <Text className="text-foreground">{formatPostTime(ts)}</Text>
             </Pressable>
           )
         })}
@@ -100,15 +100,16 @@ function PostTimePicker({ times, value, onPick }: { times: string[]; value?: str
 }
 
 /** Shiller X-Ray кошелька §5.6: PnL, «получил бесплатно», выравнивание по времени поста (подтверждает пользователь), мусорные активы. */
-export function XrayWalletCard({ address, token, postTs, postTimes }: { address: string; token?: string; postTs?: string; postTimes?: string[] }) {
-  const [picked, setPicked] = useState(postTs ?? postTimes?.[0])
+export function XrayWalletCard({ address, token, postTimes }: { address: string; token?: string; postTimes?: string[] }) {
+  // Время подтверждает пользователь: пока не выбрано, запрос идёт без postTs и alignment не строится (§5.6 п.5).
+  const [picked, setPicked] = useState<string | undefined>()
   const [manual, setManual] = useState<string[]>([])
-  const times = [...new Set([...(postTimes ?? (postTs ? [postTs] : [])), ...manual])]
+  const times = [...new Set([...(postTimes ?? []), ...manual])]
   const pick = (ts: string) => { setPicked(ts); setManual((m) => (m.includes(ts) ? m : [...m, ts])) }
   return (
     <View className="gap-5">
-      <PostTimePicker onPick={pick} times={times} value={picked} />
-      <WalletBody address={address} postTs={picked} token={token} />
+      {token ? <PostTimePicker onPick={pick} times={times} value={picked} /> : null}
+      <WalletBody address={address} postTs={token ? picked : undefined} token={token} />
     </View>
   )
 }

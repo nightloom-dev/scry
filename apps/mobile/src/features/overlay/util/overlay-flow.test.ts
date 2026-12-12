@@ -1,7 +1,7 @@
 import type { ResolveResponse, RouteBody } from '@scry/shared'
 import { describe, expect, it } from 'vitest'
 
-import { buildResolve, buildResolveRequest, decide, parseManualPostTime, parsePostTime, payloadText, postTimeOf, targetsOf, type Target } from './overlay-flow'
+import { buildResolve, buildResolveRequest, decide, payloadText, targetsOf, type Target } from './overlay-flow'
 
 const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
 const WSOL = 'So11111111111111111111111111111111111111112'
@@ -87,14 +87,14 @@ describe('targetsOf + decide', () => {
     const r = res([{ index: 0, type: 'unknown', confidence: 'low', candidates: [], hint }])
     expect(decide(targetsOf(req, r), r)).toEqual({ kind: 'empty', hint })
   })
-  it('wallet несёт mint при единственном токене и postTs', () => {
+  it('wallet несёт mint при единственном токене и кандидатов времени', () => {
     const t = targetsOf(req, res([
       { index: 0, type: 'token', confidence: 'high', candidates: [cand(WSOL)] },
       { index: 1, type: 'wallet', confidence: 'high', candidates: [cand(USDC)] },
-    ]), '2026-12-11T19:30:00.000Z')
-    expect(t[1]).toEqual({ kind: 'wallet', address: USDC, token: WSOL, postTs: '2026-12-11T19:30:00.000Z' })
+    ]), ['2026-12-11T19:30:00.000Z'])
+    expect(t[1]).toEqual({ kind: 'wallet', address: USDC, token: WSOL, postTimes: ['2026-12-11T19:30:00.000Z'] })
     const w = res([{ index: 1, type: 'wallet', confidence: 'high', candidates: [cand(USDC)] }])
-    expect(targetsOf(req, w, 'a', ['a', 'b'])[0]).toMatchObject({ postTs: 'a', postTimes: ['a', 'b'] })
+    expect(targetsOf(req, w, ['a', 'b'])[0]).toMatchObject({ postTimes: ['a', 'b'] })
     const two = targetsOf(req, res([
       { index: 0, type: 'token', confidence: 'low', candidates: [cand(WSOL), cand(USDC)] },
       { index: 1, type: 'wallet', confidence: 'high', candidates: [cand(USDC)] },
@@ -103,32 +103,12 @@ describe('targetsOf + decide', () => {
   })
 })
 
-describe('parsePostTime', () => {
-  const now = new Date(2026, 11, 11, 15, 0, 0)
-  it('относительное и «вчера»', () => {
-    expect(parsePostTime('2h', now)).toBe(new Date(2026, 11, 11, 13, 0, 0).toISOString())
-    expect(parsePostTime('30 min', now)).toBe(new Date(2026, 11, 11, 14, 30, 0).toISOString())
-    expect(parsePostTime('yesterday', now)).toBe(new Date(2026, 11, 10, 15, 0, 0).toISOString())
-  })
-  it('HH:MM: сегодня, а будущее время — вчера', () => {
-    expect(parsePostTime('12:41', now)).toBe(new Date(2026, 11, 11, 12, 41, 0).toISOString())
-    expect(parsePostTime('16:00', now)).toBe(new Date(2026, 11, 10, 16, 0, 0).toISOString())
-  })
-  it('мусор -> null; из текста берётся первое', () => {
-    expect(parsePostTime('abc', now)).toBeNull()
-    expect(postTimeOf('posted 2h ago, also 12:41', now)).toBe(new Date(2026, 11, 11, 13, 0, 0).toISOString())
-    expect(postTimeOf('no time here', now)).toBeUndefined()
-  })
-  it('кандидаты: все времена без дублей, первый — postTs', () => {
-    const b = buildResolve({ text: `${USDC} posted 2h ago, at 12:41, 2h` } as never, '', now)
+describe('buildResolve: кандидаты времени', () => {
+  it('все времена без дублей; postTs не выбирается автоматически', () => {
+    const now = new Date(2026, 11, 11, 15, 0, 0)
+    const b = buildResolve({ text: `${USDC} posted 2h ago, at 12:41, 2h` }, '', now)
     expect(b?.postTimes).toEqual([new Date(2026, 11, 11, 13, 0, 0).toISOString(), new Date(2026, 11, 11, 12, 41, 0).toISOString()])
-    expect(b?.postTs).toBe(b?.postTimes?.[0])
-  })
-  it('ручной ввод: форматы, будущее и мусор -> null', () => {
-    expect(parseManualPostTime(' 12:41 ', now)).toBe(new Date(2026, 11, 11, 12, 41, 0).toISOString())
-    expect(parseManualPostTime('2026-12-11 09:05', now)).toBe(new Date(2026, 11, 11, 9, 5, 0).toISOString())
-    expect(parseManualPostTime('2026-12-12 09:05', now)).toBeNull()
-    expect(parseManualPostTime('2026-13-45 99:99', now)).toBeNull()
-    expect(parseManualPostTime('soon', now)).toBeNull()
+    expect(b).not.toHaveProperty('postTs')
+    expect(buildResolve({ text: USDC }, '', now)).not.toHaveProperty('postTimes')
   })
 })
