@@ -17,7 +17,7 @@ export type Target =
 
 export type Decision =
   | { kind: 'open'; target: Target }
-  | { kind: 'choose'; targets: Target[] }
+  | { kind: 'choose'; targets: Target[]; hint?: I18n }
   | { kind: 'empty'; hint?: I18n }
 
 const MAX_CONTEXT = 10
@@ -78,6 +78,9 @@ export function targetsOf(req: ResolveRequest, res: ResolveResponse, postTimes?:
 export function decide(targets: Target[], res?: ResolveResponse): Decision {
   const [first] = targets
   if (!first) return { kind: 'empty', hint: res?.results.find((r) => r.hint)?.hint }
+  // §5.4.4: для tx показывается «это транзакция» вместе с вовлечёнными минтами — выбор с заголовком-hint даже при одной цели
+  const txHint = res?.results.find((r) => r.type === 'tx' && r.hint)?.hint
+  if (txHint) return { kind: 'choose', targets, hint: txHint }
   return targets.length === 1 ? { kind: 'open', target: first } : { kind: 'choose', targets }
 }
 

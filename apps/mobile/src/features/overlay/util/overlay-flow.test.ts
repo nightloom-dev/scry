@@ -1,7 +1,7 @@
 import type { ResolveResponse, RouteBody } from '@scry/shared'
 import { describe, expect, it, vi } from 'vitest'
 
-import hints from '../../../../../../packages/shared/fixtures/resolve.hints.json'
+import hints from '@scry/shared/fixtures/resolve.hints.json'
 import { buildResolve, buildResolveRequest, decide, payloadText, resolvePayload, routeBack, targetsOf, type Target } from './overlay-flow'
 
 const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
@@ -106,9 +106,18 @@ describe('targetsOf + decide', () => {
     })
     it('tx с живыми минтами по-прежнему открывает цели, hint не перекрывает', () => {
       const { rq, one } = only('tx', 'resolve.transaction')
-      expect(decide(targetsOf(rq, one), one).kind).toBe('choose')
+      const targets = targetsOf(rq, one)
+      expect(targets).toHaveLength(2)
+      expect(decide(targets, one)).toEqual({ kind: 'choose', targets, hint: one.results[0]!.hint })
     })
-    it('ticker без hint и без кандидатов (quick) по-прежнему открывает карточку тикера', () => {
+    it('tx с одним минтом → choose с одной целью и hint', () => {
+      const { rq, one } = only('tx', 'resolve.transaction')
+      const single = { results: [{ ...one.results[0]!, candidates: one.results[0]!.candidates.slice(0, 1) }] }
+      const targets = targetsOf(rq, single)
+      expect(decide(targets, single)).toEqual({ kind: 'choose', targets, hint: single.results[0]!.hint })
+      expect(targets).toHaveLength(1)
+    })
+    it('ticker без hint и без кандидатов (мок или отфильтрованный кандидат) → карточка тикера', () => {
       const rq: RouteBody<'resolve'> = { entities: [{ kind: 'ticker', symbol: 'WIF' }] }
       const r = res([{ index: 0, type: 'ticker', confidence: 'low', candidates: [] }])
       expect(decide(targetsOf(rq, r), r)).toEqual({ kind: 'open', target: { kind: 'ticker', symbol: 'WIF' } })
