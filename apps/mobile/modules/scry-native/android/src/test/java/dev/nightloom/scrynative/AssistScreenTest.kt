@@ -9,6 +9,10 @@ import org.junit.Test
 class AssistScreenTest {
   private val mint = "So11111111111111111111111111111111111111112"
   private fun leaf(t: String?, inputType: Int = 0, visible: Boolean = true) = AssistNode(text = t, inputType = inputType, visible = visible, width = 10, height = 5)
+  private fun payload(roots: List<AssistNode>, pkg: String?, now: Long): Map<String, Any?> {
+    val t = AssistScreen.collect(roots)
+    return AssistScreen.payloadOf(t, pkg, now, AssistScreen.located(t).singleOrNull()?.ref)
+  }
   private fun texts(vararg n: AssistNode) = AssistScreen.collect(n.toList()).map { it["text"] }
 
   @Test fun nestedTextsInTraversalOrder() {
@@ -47,7 +51,7 @@ class AssistScreenTest {
   }
 
   @Test fun oneEntityGoesIntoPayloadEntity() {
-    val p = AssistScreen.payload(listOf(AssistNode(children = listOf(leaf("hello"), leaf("mint $mint")))), "org.telegram", 42L)
+    val p = payload(listOf(AssistNode(children = listOf(leaf("hello"), leaf("mint $mint")))), "org.telegram", 42L)
     assertEquals("assist", p["source"])
     assertEquals(mapOf("kind" to "address", "value" to mint), p["entity"])
     val screen = p["screen"] as Map<*, *>
@@ -57,30 +61,30 @@ class AssistScreenTest {
   }
 
   @Test fun postTimeIsNotAnEntity() {
-    val p = AssistScreen.payload(listOf(leaf("\$BONK posted 5m ago")), null, 0L)
+    val p = payload(listOf(leaf("\$BONK posted 5m ago")), null, 0L)
     assertEquals(mapOf("kind" to "ticker", "symbol" to "BONK"), p["entity"])
   }
 
   @Test fun severalEntitiesLeaveChoiceToOverlay() {
-    val p = AssistScreen.payload(listOf(leaf("\$BONK and \$WIF")), null, 0L)
+    val p = payload(listOf(leaf("\$BONK and \$WIF")), null, 0L)
     assertNull(p["entity"])
     assertEquals(1, ((p["screen"] as Map<*, *>)["texts"] as List<*>).size)
   }
 
   @Test fun emptyScreenGivesEmptyTexts() { // FLAG_SECURE: структура пуста или null → шторка покажет подсказку
-    val p = AssistScreen.payload(emptyList(), null, 1L)
+    val p = payload(emptyList(), null, 1L)
     assertNull(p["entity"])
     assertTrue(((p["screen"] as Map<*, *>)["texts"] as List<*>).isEmpty())
   }
 
   @Test fun passwordTextNeverReachesEntities() {
-    val p = AssistScreen.payload(listOf(leaf(mint, 0x1 or 0x80)), null, 0L)
+    val p = payload(listOf(leaf(mint, 0x1 or 0x80)), null, 0L)
     assertNull(p["entity"])
   }
 
   @Test fun ocrCandidateUsesFirstVariantAsValue() {
     val cand = mint.replaceFirst("1", "l") // 'l' нет в base58 -> OCR-кандидат
-    val p = AssistScreen.payload(listOf(leaf("CA $cand")), null, 0L)
+    val p = payload(listOf(leaf("CA $cand")), null, 0L)
     val e = p["entity"] as Map<*, *>
     assertEquals("address", e["kind"])
     assertTrue(EntityGrammar.isBase58Pubkey(e["value"] as String))

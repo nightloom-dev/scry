@@ -2,7 +2,7 @@
 // Kotlin читается как текст (Gradle не нужен); расхождение молча ломает тревогу.
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { AUTH_HEADER, AlarmPush, EntityInput, IncidentAckRequest, INSTALL_HEADER, Level, routes } from '@scry/shared';
+import { AUTH_HEADER, AlarmPush, EntityInput, IncidentAckRequest, INSTALL_HEADER, Level, ResolveQuickRequest, routes } from '@scry/shared';
 import {
   LAUNCH_SOURCES,
   PERMISSION_KINDS,
@@ -174,5 +174,14 @@ describe('Kotlin ↔ контракт', () => {
       expect(read.has(f) || f in exempt, `${f}.kt: нет сверки kt('${f}') и нет в исключениях`).toBe(true);
     }
     for (const f of Object.keys(exempt)) expect(risky, `исключение ${f} устарело`).toContain(f);
+  });
+
+  it('AssistChips: resolve/quick — путь, лимит сущностей, уровни', () => {
+    const src = kt('AssistChips');
+    expect(src.match(/const val PATH = "([^"]*)"/)?.[1]).toBe(routes.resolveQuick.path);
+    const max = Number(src.match(/const val MAX_ENTITIES = (\d+)/)?.[1]);
+    const req = (n: number) => ResolveQuickRequest.safeParse({ entities: Array.from({ length: n }, () => ({ kind: 'ticker', symbol: 'A' })) }).success;
+    expect([req(max), req(max + 1)]).toEqual([true, false]);
+    expect(listOf(src, /val LEVELS = listOf\(([^)]*)\)/)).toEqual([...Level.options]);
   });
 });

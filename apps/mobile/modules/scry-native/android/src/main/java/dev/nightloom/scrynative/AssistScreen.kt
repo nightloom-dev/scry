@@ -54,20 +54,35 @@ object AssistScreen {
     return out
   }
 
-  /** Ровно одна сущность на экране → она же в `entity` (сразу X-Ray); иначе решает JS по `screen.texts` (выбор/подсказка). */
-  fun payload(roots: List<AssistNode>, packageName: String?, nowMs: Long): Map<String, Any?> {
-    val texts = collect(roots)
-    val entities = EntityGrammar.extractEntities(texts.joinToString("\n") { it["text"] as String }).filter { it !is ExtractedEntity.PostTime }
-    return buildMap<String, Any?> {
+  /** Сущность экрана с ограничивающим прямоугольником текста, где она найдена (координаты экрана). */
+  data class Located(val ref: Map<String, Any?>, val bounds: List<Int>)
+
+  /** Сущности по текстам (каждый узел отдельно), одинаковые схлопнуты: первая позиция. Без PostTime. */
+  fun located(texts: List<Map<String, Any?>>): List<Located> {
+    val seen = HashSet<Map<String, Any?>>()
+    val out = ArrayList<Located>()
+    for (t in texts) {
+      @Suppress("UNCHECKED_CAST") val b = t["bounds"] as List<Int>
+      for (e in EntityGrammar.extractEntities(t["text"] as String)) {
+        if (e is ExtractedEntity.PostTime) continue
+        val ref = entityRef(e)
+        if (seen.add(ref)) out.add(Located(ref, b))
+      }
+    }
+    return out
+  }
+
+  /** Одна сущность на экране → она же в `entity` (сразу X-Ray); иначе решает JS по `screen.texts` (выбор/подсказка). */
+  fun payloadOf(texts: List<Map<String, Any?>>, packageName: String?, nowMs: Long, entity: Map<String, Any?>?): Map<String, Any?> =
+    buildMap {
       put("source", "assist")
       put("screen", buildMap<String, Any?> {
         if (packageName != null) put("packageName", packageName)
         put("texts", texts)
         put("capturedAt", nowMs)
       })
-      entities.singleOrNull()?.let { put("entity", entityRef(it)) }
+      entity?.let { put("entity", it) }
     }
-  }
 
   private fun entityRef(e: ExtractedEntity): Map<String, Any?> = when (e) {
     is ExtractedEntity.Address -> {

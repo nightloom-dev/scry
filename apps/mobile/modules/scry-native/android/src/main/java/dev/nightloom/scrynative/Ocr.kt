@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -35,6 +36,33 @@ object Ocr {
   fun isOwnCopy(cacheDir: File, f: File): Boolean =
     f.name.startsWith("scry-share-") && f.canonicalFile.parentFile == cacheDir.canonicalFile
 
+  /**
+   * OCR готового Bitmap (скриншот ассистента — без файла на диске). [w]×[h] — размер оригинала для bounds,
+   * если [src] уже декодирован с inSampleSize. [src] не рециклим: владелец — вызывающий. Блокирует: только с фонового потока.
+   */
+  fun recognizeBitmap(src: Bitmap, w: Int = src.width, h: Int = src.height): List<Map<String, Any?>> {
+    val (tw, th) = targetSize(w, h)
+    val soft = if (Build.VERSION.SDK_INT >= 26 && src.config == Bitmap.Config.HARDWARE) src.copy(Bitmap.Config.ARGB_8888, false) else src
+    val bmp = if (soft.width == tw && soft.height == th) soft else Bitmap.createScaledBitmap(soft, tw, th, true)
+    val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    try {
+      val text = Tasks.await(recognizer.process(InputImage.fromBitmap(bmp, 0)), 5, java.util.concurrent.TimeUnit.SECONDS)
+      val kx = w.toFloat() / bmp.width
+      val ky = h.toFloat() / bmp.height
+      return text.textBlocks.map { b ->
+        val r = b.boundingBox
+        mapOf(
+          "text" to b.text,
+          "bounds" to (r?.let { listOf((r.left * kx).toInt(), (r.top * ky).toInt(), (r.right * kx).toInt(), (r.bottom * ky).toInt()) } ?: listOf(0, 0, 0, 0)),
+        )
+      }
+    } finally {
+      recognizer.close()
+      if (bmp !== src) bmp.recycle()
+      if (soft !== src && soft !== bmp) soft.recycle()
+    }
+  }
+
   fun recognize(ctx: Context, uriStr: String): List<Map<String, Any?>> {
     val uri = Uri.parse(uriStr)
     try {
@@ -46,25 +74,10 @@ object Ocr {
       opts.inJustDecodeBounds = false
       opts.inSampleSize = sampleSize(w, h)
       val decoded = open().use { BitmapFactory.decodeStream(it, null, opts) } ?: error("decode failed")
-      val (tw, th) = targetSize(w, h)
-      val bmp = if (decoded.width == tw && decoded.height == th) decoded
-      else Bitmap.createScaledBitmap(decoded, tw, th, true).also { decoded.recycle() }
-      val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
       try {
-        // Вызов идёт с фонового потока Expo-модуля, блокировка допустима.
-        val text = Tasks.await(recognizer.process(InputImage.fromBitmap(bmp, 0)), 5, java.util.concurrent.TimeUnit.SECONDS)
-        val kx = w.toFloat() / bmp.width
-        val ky = h.toFloat() / bmp.height
-        return text.textBlocks.map { b ->
-          val r = b.boundingBox
-          mapOf(
-            "text" to b.text,
-            "bounds" to (r?.let { listOf((r.left * kx).toInt(), (r.top * ky).toInt(), (r.right * kx).toInt(), (r.bottom * ky).toInt()) } ?: listOf(0, 0, 0, 0)),
-          )
-        }
+        return recognizeBitmap(decoded, w, h)
       } finally {
-        recognizer.close()
-        bmp.recycle()
+        decoded.recycle()
       }
     } catch (e: Exception) {
       android.util.Log.w("ScryOcr", "ocr failed: ${e.javaClass.simpleName}")
