@@ -64,6 +64,7 @@
 | A-57 | §5.2:423 `WS /v1/live?pool=&token=` — как передаётся install-auth | `token` — mint токена (как в `xray/wallet?token=`); install-токен — заголовком `x-install-token` в WS-апгрейде (RN WebSocket, третий аргумент) | M2 | open |
 | A-58 | §4.11 share card: «ACTION_SEND image + текст со ссылкой» — expo-sharing не передаёт EXTRA_TEXT | Ссылка на квитанцию печатается внутри PNG; текст в интенте не шлём. Честный EXTRA_TEXT — метод `share` в scry-native (смена JS API §4.2) или новый пакет, оба через ADR, после демо | M2 | open |
 | A-59 | §4.2/§4.3.4: меню пузыря меняет состояние на нативной стороне, а у `bubble` нет обратного канала | Событие `onBubble` (`unpin {mint}` / `hidden`) и `bubble.addListener` (ADR-0013); тап по кружку — `source: 'bubble'` | M2 | open |
+| A-60 | §4.7/§4.8 подпись через Seeker Connect: SDK не различает «не отправлено» (-4 MWA) и «слишком много транзакций» (-5) — только строковые коды | Seeker-путь: отказ пользователя (`cancelled`, `authorization-declined`, `request-declined`) — нейтрально; любая другая ошибка после `signAndSendTransactions` = «статус неизвестен» (как -4: кнопка не разблокируется, ссылка на Explorer, без авто-повтора — защита от двойной покупки); бандл режется заранее по `capabilities.maxTransactionsPerRequest` из авторизации. Проверка на Seeker — человек | M2 | open |
 
 ## Нужен спайк
 
