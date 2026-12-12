@@ -38,6 +38,8 @@
   <string name="scry_widget_desc">Active guards, monitoring link and the latest critical event</string>
   <string name="scry_widget_on">Monitoring on</string>
   <string name="scry_widget_warn">No heartbeat</string>
+  <string name="scry_widget_hb">Heartbeat %1$s</string>
+  <string name="scry_widget_updated">Updated %1$s</string>
   <string name="scry_widget_none">No data yet</string>
   <string name="scry_widget_last_event">Last event</string>
   <string name="scry_widget_guards_preview">guards active</string>

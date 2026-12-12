@@ -14,12 +14,11 @@ data class WidgetData(
   val lastEventAtMs: Long?,
 )
 
-enum class Monitoring { NONE, ON, WARN }
+/** NONE — данных нет; ON; HB_OLD — heartbeat старше 60 с; NO_HB — heartbeat null; STALE — данные старше 90 мин. */
+enum class Monitoring { NONE, ON, HB_OLD, NO_HB, STALE }
 
 /** Чистая логика виджета: разбор WidgetPush и GET /v1/guards, расчёт состояния. Без org.json (на JVM его нет). */
 object WidgetLogic {
-  /** WidgetPush из @scry/shared без `type` (INV-11, сверка в contract.test.ts). */
-  val PUSH_KEYS = listOf("armed", "heartbeatAt", "lastEvent")
   const val PUSH_TYPE = "widget"
 
   /** routes.guards.path; сессия не знает кластер (SessionInput без cluster) → считаем по обоим. */
@@ -57,11 +56,18 @@ object WidgetLogic {
     return Snapshot(ARMED.findAll(json).count().coerceAtMost(ARMED_MAX), ms)
   }
 
-  /** Сумма ARMED по кластерам, heartbeat — самый свежий. */
+  /**
+   * Сумма ARMED по кластерам. Heartbeat — самый старый среди кластеров с ARMED > 0 (живой не маскирует мёртвый;
+   * null у такого кластера = null); если щитов нет нигде — самый свежий из всех.
+   */
   fun combine(parts: List<Snapshot>, nowMs: Long): WidgetData? {
     if (parts.isEmpty()) return null
     val armed = parts.sumOf { it.armed }.coerceAtMost(ARMED_MAX)
-    return WidgetData(armed, parts.mapNotNull { it.heartbeatAtMs }.maxOrNull(), nowMs, null, null)
+    val guarded = parts.filter { it.armed > 0 }
+    val hb = if (guarded.isEmpty()) parts.mapNotNull { it.heartbeatAtMs }.maxOrNull()
+    else if (guarded.any { it.heartbeatAtMs == null }) null
+    else guarded.minOf { it.heartbeatAtMs!! }
+    return WidgetData(armed, hb, nowMs, null, null)
   }
 
   /** Событие приходит только в push: при обновлении из GET оставляем прежнее. */
@@ -71,9 +77,9 @@ object WidgetLogic {
 
   fun monitoring(d: WidgetData?, nowMs: Long): Monitoring {
     if (d == null) return Monitoring.NONE
-    val hb = d.heartbeatAtMs ?: return Monitoring.WARN
-    if (nowMs - d.receivedAtMs > DATA_MAX_AGE_MS) return Monitoring.WARN
-    return if (d.receivedAtMs - hb <= HEARTBEAT_MAX_MS) Monitoring.ON else Monitoring.WARN
+    if (nowMs - d.receivedAtMs > DATA_MAX_AGE_MS) return Monitoring.STALE
+    val hb = d.heartbeatAtMs ?: return Monitoring.NO_HB
+    return if (d.receivedAtMs - hb <= HEARTBEAT_MAX_MS) Monitoring.ON else Monitoring.HB_OLD
   }
 
   fun guardsRequest(s: Session, cluster: String): IncidentAck.Req {
@@ -83,16 +89,18 @@ object WidgetLogic {
     return IncidentAck.Req("${s.apiBase.trimEnd('/')}$GUARDS_PATH?cluster=$cluster", h, "")
   }
 
+  private val ISO = Regex("""^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d+))?(Z|[+-]\d\d:\d\d)$""")
+
+  /** ISO-8601 с зоной; дробная часть приводится к миллисекундам (.12 → .120, .123456 → .123). */
   fun parseIso(s: String?): Long? {
-    if (s.isNullOrBlank()) return null
-    for (p in listOf("yyyy-MM-dd'T'HH:mm:ss.SSSX", "yyyy-MM-dd'T'HH:mm:ssX")) {
-      val f = SimpleDateFormat(p, Locale.US)
-      f.timeZone = TimeZone.getTimeZone("UTC")
-      f.isLenient = false
-      val pos = ParsePosition(0)
-      val d = f.parse(s, pos)
-      if (d != null && pos.index == s.length) return d.time
-    }
-    return null
+    val m = ISO.matchEntire(s ?: return null) ?: return null
+    val frac = m.groupValues[2].padEnd(3, '0').take(3)
+    val f = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US)
+    f.timeZone = TimeZone.getTimeZone("UTC")
+    f.isLenient = false
+    val pos = ParsePosition(0)
+    val text = "${m.groupValues[1]}.$frac${m.groupValues[3]}"
+    val d = f.parse(text, pos)
+    return if (d != null && pos.index == text.length) d.time else null
   }
 }

@@ -10,7 +10,6 @@ import android.view.View
 import android.widget.RemoteViews
 import java.net.HttpURLConnection
 import java.net.URL
-import java.text.DateFormat
 import java.util.Date
 
 /**
@@ -35,11 +34,12 @@ class ScryWidgetProvider : AppWidgetProvider() {
 
   companion object {
     private const val PREFS = "scry_widget"
-    private const val TIMEOUT_MS = 4000
+    private const val TIMEOUT_MS = 2000 // goAsync: 2 запроса × (connect+read) ≈ 8 с в худшем случае
+    private const val MAX_BODY = 256 * 1024
 
     /** Push с новыми данными: сохранить и перерисовать (из любого потока). */
     fun push(c: Context, d: WidgetData) {
-      save(c, WidgetLogic.keepEvent(d, load(c)))
+      mergeAndSave(c, d)
       renderAll(c)
     }
 
@@ -50,24 +50,43 @@ class ScryWidgetProvider : AppWidgetProvider() {
       val parts = ArrayList<WidgetLogic.Snapshot>()
       for (cl in WidgetLogic.CLUSTERS) parts.add(fetch(s, cl) ?: return)
       val fresh = WidgetLogic.combine(parts, System.currentTimeMillis()) ?: return
-      save(c, WidgetLogic.keepEvent(fresh, load(c)))
+      mergeAndSave(c, fresh)
       renderAll(c)
     }
+
+    /** push и refresh идут с разных потоков: слияние с прежним событием и запись — атомарно. */
+    @Synchronized
+    private fun mergeAndSave(c: Context, d: WidgetData) = save(c, WidgetLogic.keepEvent(d, load(c)))
 
     private fun fetch(s: Session, cluster: String): WidgetLogic.Snapshot? = runCatching {
       val r = WidgetLogic.guardsRequest(s, cluster)
       val conn = URL(r.url).openConnection() as HttpURLConnection
       try {
         conn.requestMethod = "GET"
+        conn.instanceFollowRedirects = false
         conn.connectTimeout = TIMEOUT_MS
         conn.readTimeout = TIMEOUT_MS
         r.headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }
         if (conn.responseCode !in 200..299) null
-        else WidgetLogic.parseGuards(conn.inputStream.bufferedReader().use { it.readText() })
+        else readCapped(conn)?.let(WidgetLogic::parseGuards)
       } finally {
         conn.disconnect()
       }
     }.getOrNull()
+
+    /** Тело не больше MAX_BODY символов; больше — null (старые данные остаются). */
+    private fun readCapped(conn: HttpURLConnection): String? {
+      val buf = CharArray(MAX_BODY + 1)
+      conn.inputStream.bufferedReader().use { r ->
+        var n = 0
+        while (n < buf.size) {
+          val k = r.read(buf, n, buf.size - n)
+          if (k < 0) break
+          n += k
+        }
+        return if (n > MAX_BODY) null else String(buf, 0, n)
+      }
+    }
 
     private fun prefs(c: Context): SharedPreferences = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -105,18 +124,21 @@ class ScryWidgetProvider : AppWidgetProvider() {
       val d = load(c)
       val v = RemoteViews(c.packageName, R.layout.scry_widget)
       val state = WidgetLogic.monitoring(d, System.currentTimeMillis())
-      val statusRes = when (state) {
-        Monitoring.ON -> R.string.scry_widget_on
-        Monitoring.WARN -> R.string.scry_widget_warn
-        Monitoring.NONE -> R.string.scry_widget_none
+      val fmt = android.text.format.DateFormat.getTimeFormat(c)
+      val status = when (state) {
+        Monitoring.ON -> c.getString(R.string.scry_widget_on)
+        Monitoring.HB_OLD -> c.getString(R.string.scry_widget_hb, fmt.format(Date(d!!.heartbeatAtMs!!)))
+        Monitoring.NO_HB -> c.getString(R.string.scry_widget_warn)
+        Monitoring.STALE -> c.getString(R.string.scry_widget_updated, fmt.format(Date(d!!.receivedAtMs)))
+        Monitoring.NONE -> c.getString(R.string.scry_widget_none)
       }
       val textColor = when (state) {
         Monitoring.ON -> R.color.scry_ink_muted
-        Monitoring.WARN -> R.color.scry_caution
         Monitoring.NONE -> R.color.scry_ink_faint
+        else -> R.color.scry_caution
       }
-      val dotColor = if (state == Monitoring.WARN) R.color.scry_caution else R.color.scry_ink
-      v.setTextViewText(R.id.scry_w_status, c.getString(statusRes))
+      val dotColor = if (state == Monitoring.ON) R.color.scry_ink else R.color.scry_caution
+      v.setTextViewText(R.id.scry_w_status, status)
       v.setTextColor(R.id.scry_w_status, c.getColor(textColor))
       v.setInt(R.id.scry_w_dot, "setColorFilter", c.getColor(dotColor))
       val n = d?.armed ?: 0
@@ -127,7 +149,7 @@ class ScryWidgetProvider : AppWidgetProvider() {
       if (ev != null && evAt != null) {
         v.setViewVisibility(R.id.scry_w_event_block, View.VISIBLE)
         v.setTextViewText(R.id.scry_w_event, ev)
-        v.setTextViewText(R.id.scry_w_event_time, DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(evAt)))
+        v.setTextViewText(R.id.scry_w_event_time, fmt.format(Date(evAt)))
       } else {
         v.setViewVisibility(R.id.scry_w_event_block, View.GONE)
       }
