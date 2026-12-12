@@ -466,7 +466,7 @@ export const ru: Record<keyof typeof en, string> = {
   'wallet_xray.free.no': 'Бесплатных переводов не найдено',
   'wallet_xray.align.post_time': 'Время поста: {at}',
   'wallet_xray.post_time.title': 'Когда опубликован пост?',
-  'wallet_xray.post_time.input': 'Другое время, например 12:41, 2h, 2026-12-11 19:30',
+  'wallet_xray.post_time.input': 'напр. 12:41 или 2h',
   'wallet_xray.post_time.ago': '{ago} назад',
   'time.s': '{n} с',
   'time.m': '{n} мин',

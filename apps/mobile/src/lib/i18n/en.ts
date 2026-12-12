@@ -462,7 +462,7 @@ export const en = {
   'wallet_xray.free.no': 'No free transfers found',
   'wallet_xray.align.post_time': 'Post time: {at}',
   'wallet_xray.post_time.title': 'When was the post published?',
-  'wallet_xray.post_time.input': 'Other time, e.g. 12:41, 2h, 2026-12-11 19:30',
+  'wallet_xray.post_time.input': 'e.g. 12:41 or 2h',
   'wallet_xray.post_time.ago': '{ago} ago',
   'time.s': '{n}s',
   'time.m': '{n}m',

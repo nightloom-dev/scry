@@ -33,7 +33,7 @@ export function XrayTickerCard({ symbol, onOpenToken, onOpenRwa, onReady }: {
         <Text style={{ marginTop: space[3] }} tone="inkMuted" variant="bodySm">{t(data.note)}</Text>
       </View>
       {data.ambiguous ? <Text accessibilityLabel={t('ticker.ambiguous')} tone="caution" variant="bodySm">{t('ticker.ambiguous')}</Text> : null}
-      <View style={{ gap: space[2] }}>
+      <View style={{ gap: space[2], marginTop: space[1] }}>
         {candidatesOf(data).map((c) => <CandidateRow card c={c} key={c.address} onOpen={onOpenToken} />)}
       </View>
       {data.rwaId && onOpenRwa ? <Button label={t('ticker.open_rwa')} onPress={() => onOpenRwa(data.symbol)} variant="secondary" /> : null}

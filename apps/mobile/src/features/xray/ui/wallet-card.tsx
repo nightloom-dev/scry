@@ -11,7 +11,7 @@ import { Card } from '@/lib/ui/card'
 import { FilterChips } from '@/lib/ui/controls'
 import { FactList, FactRow } from '@/lib/ui/fact-row'
 import { Text } from '@/lib/ui/text'
-import { color, font, radius, space } from '@/lib/ui/tokens'
+import { color, font, radius, space, typography } from '@/lib/ui/tokens'
 import { useXrayWallet } from '../data-access/use-xray-extra'
 import { formatPostTime, parseManualPostTime } from '../util/post-time'
 import { FactsSection } from './facts-section'
@@ -97,7 +97,7 @@ function PostTimePicker({ times, value, onPick }: { times: string[]; value?: str
           onSubmitEditing={apply}
           placeholder={t('wallet_xray.post_time.input')}
           placeholderTextColor={color.inkFaint}
-          style={{ borderColor: color.lineStrong, borderRadius: radius.md, borderWidth: 1, color: color.ink, flex: 1, fontFamily: font.regular, fontSize: 14, height: 44, paddingHorizontal: space[3] }}
+          style={{ borderColor: color.lineStrong, borderRadius: radius.md, borderWidth: 1, color: color.ink, flex: 1, ...typography.bodySm, height: 44, paddingHorizontal: space[3] }}
           value={text}
         />
         <Button label={t('wallet_xray.post_time.apply')} onPress={apply} small variant="secondary" />
@@ -115,14 +115,12 @@ export function XrayWalletCard({ address, token, postTimes, onReady }: { address
   const times = [...new Set([...(postTimes ?? []), ...manual])]
   const pick = (ts: string) => { setPicked(ts); setManual((m) => (m.includes(ts) ? m : [...m, ts])) }
   return (
-    <View style={{ gap: space[6] }}>
-      {token ? <PostTimePicker onPick={pick} times={times} value={picked} /> : null}
-      <WalletBody address={address} onReady={onReady} postTs={token ? picked : undefined} token={token} />
-    </View>
+    <WalletBody address={address} onPick={token ? pick : undefined} onReady={onReady} postTs={token ? picked : undefined} times={times} token={token} />
   )
 }
 
-function WalletBody({ address, token, postTs, onReady }: { address: string; token?: string; postTs?: string; onReady?: () => void }) {
+/** keepPreviousData: при смене времени данные остаются на экране, поле ввода не перемонтируется. */
+function WalletBody({ address, token, postTs, times, onPick, onReady }: { address: string; token?: string; postTs?: string; times: string[]; onPick?: (ts: string) => void; onReady?: () => void }) {
   const { data, isLoading } = useXrayWallet(address, token, postTs)
   useEffect(() => { if (!isLoading) onReady?.() }, [isLoading, onReady])
   if (isLoading) return <ActivityIndicator />
@@ -131,16 +129,19 @@ function WalletBody({ address, token, postTs, onReady }: { address: string; toke
   return (
     <View style={{ gap: space[6] }}>
       <WalletHeader address={data.address} pnl={data.realizedPnlUsd} />
+      {onPick ? <PostTimePicker onPick={onPick} times={times} value={postTs} /> : null}
       {data.alignment ? <AlignmentBlock a={data.alignment} /> : null}
       {data.token ? <FreeReceived token={data.token} /> : null}
       {/* PnL — поля CoinGecko, без «Computed by SCRY»; доля прибыльных считается SCRY. */}
-      <View style={{ gap: space[1] }}>
-        <FactList>
-          <WalletRows data={data} only="win" />
-          {data.unrealizedPnlUsd !== null ? <FactRow label={t('wallet_xray.unrealized')} tone={data.unrealizedPnlUsd < 0 ? 'danger' : 'ink'} value={formatUsd(data.unrealizedPnlUsd)} /> : null}
-        </FactList>
-        {data.profitableShare !== null ? <ComputedBySCRY /> : null}
-      </View>
+      {data.profitableShare !== null || data.unrealizedPnlUsd !== null ? (
+        <View style={{ gap: space[1] }}>
+          <FactList>
+            <WalletRows data={data} only="win" />
+            {data.unrealizedPnlUsd !== null ? <FactRow label={t('wallet_xray.unrealized')} tone={data.unrealizedPnlUsd < 0 ? 'danger' : 'ink'} value={formatUsd(data.unrealizedPnlUsd)} /> : null}
+          </FactList>
+          {data.profitableShare !== null ? <ComputedBySCRY /> : null}
+        </View>
+      ) : null}
       <PnlGroup rows={pnlRows(data.topWinners)} title={t('wallet_xray.winners')} />
       <PnlGroup rows={pnlRows(data.topLosers)} title={t('wallet_xray.losers')} />
       <PnlGroup rows={data.unpriced.map((u) => ({ key: u.mint, label: u.symbol ?? ellipsify(u.mint, 4), value: formatNum(u.amount) }))} title={t('wallet_xray.unpriced')} />

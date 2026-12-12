@@ -5,7 +5,8 @@ import { ellipsify, formatUsd } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { TokenStatusBadge } from '@/lib/ui/badge'
 import { Text } from '@/lib/ui/text'
-import { color, font, radius, space } from '@/lib/ui/tokens'
+import { cardStyle } from '@/lib/ui/card'
+import { color, font, space } from '@/lib/ui/tokens'
 import { ageOf } from '../util/xray-views'
 import { TokenAvatar } from './token-header'
 
@@ -18,7 +19,7 @@ type Candidate = XrayTickerResponse['clones'][number]
 export function CandidateRow({ c, onOpen, card = false }: { c: Candidate; onOpen: (mint: string) => void; card?: boolean }) {
   const age = ageOf(c.ageHours)
   const box = card
-    ? { backgroundColor: color.bg100, borderColor: color.line, borderRadius: radius.md, borderWidth: 1, padding: space[4] }
+    ? cardStyle
     : { borderTopColor: color.line, borderTopWidth: 1, minHeight: 72, paddingVertical: space[3] }
   return (
     <Pressable accessibilityRole="button" onPress={() => onOpen(c.address)} style={{ alignItems: 'center', flexDirection: 'row', gap: space[3], ...box }}>
@@ -30,7 +31,7 @@ export function CandidateRow({ c, onOpen, card = false }: { c: Candidate; onOpen
         </View>
         <Text numberOfLines={1} tone="inkMuted" variant="data">{ellipsify(c.address, 4)}</Text>
       </View>
-      <View style={{ alignItems: 'flex-end', flexShrink: 0, maxWidth: 112 }}>
+      <View style={{ alignItems: 'flex-end', flexShrink: 0, gap: space[1], maxWidth: 112 }}>
         <Text variant="data">{c.score}</Text>
         <Text numberOfLines={2} style={{ textAlign: 'right' }} tone="inkFaint" variant="label">
           {t('sheet.ticker.liq', { usd: formatUsd(c.reserveUsd, 0), age: age ? t(age.key, { n: age.n }) : '-' })}

@@ -17,7 +17,7 @@ export function TickerSheet({ symbol, onOpenToken, onOpenRwa, onFull, onReady }:
   useEffect(() => { if (!isLoading) onReady?.() }, [isLoading, onReady])
   if (isLoading) return <ActivityIndicator />
   if (!data) return <Text>{t('xray.error')}</Text>
-    return (
+  return (
     <View style={{ gap: space[4] }}>
       <View style={{ gap: space[2] }}>
         <Text tone="inkMuted" variant="label">{t('sheet.ticker.eyebrow', { symbol: data.symbol })}</Text>
