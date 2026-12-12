@@ -19,7 +19,7 @@ sign,exit}` → `MainActivity` — config plugin `app.plugin.js`, A-49; он ж�
 
 ## Публичный API
 
-`ScryNative` (§4.2): `getLaunchPayload`, `addLaunchListener`, `finishOverlay`, `addOverlayBackListener` (ADR-0009: «назад» шторки, без подписчика Activity закрывается сама), `recognizeText`,
+`ScryNative` (§4.2): `getLaunchPayload`, `addLaunchListener`, `finishOverlay`, `addOverlayBackListener` (ADR-0009: «назад» шторки, без подписчика Activity закрывается сама), `recognizeText`, `shareImage` (чузер PNG из кэша без ожидания результата: expo-sharing в песочнице зависал на onActivityResult, scry-9t0.39; путь — file:// внутри cacheDir по canonicalPath, uri через `ScryShareFileProvider` с cache-path),
 `permissions.status/request`, `bubble.show/update/hide/addListener` (ADR-0013), `alarm.test`, `push.getToken/addTokenListener`,
 `setSession`. Плоский нативный модуль `ScryNative` (`src/native.ts`) собирается во вложенный API в `index.ts`;
 типы `LaunchPayload`, `LaunchSource`, `PermissionKind`, `PermissionStatus`, `EntityRef`, `Pin`, `BubbleEvent`, `AlarmPayload`,

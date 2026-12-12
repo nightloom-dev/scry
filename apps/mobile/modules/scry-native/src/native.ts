@@ -7,6 +7,7 @@ export type RawScryNative = {
   getLaunchPayload(): Promise<LaunchPayload | null>;
   finishOverlay(): void;
   recognizeText(uri: string): Promise<{ text: string; bounds: number[] }[]>;
+  shareImage(fileUri: string): Promise<void>;
   permissionsStatus(): Promise<Record<PermissionKind, PermissionStatus>>;
   permissionsRequest(kind: PermissionKind): Promise<void>;
   bubbleShow(pins: Pin[]): Promise<void>;
