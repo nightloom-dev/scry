@@ -72,9 +72,18 @@ export function TokenStatusBadge({ status }: { status: TokenStatus | null | unde
 export function ScoreMark({ level, score }: { level: Level; score: number }) {
   const v = verdictBadge(level);
   return (
-    <View accessibilityLabel={`${t(v.labelKey)}, ${score}`} accessible style={{ alignItems: 'center', flexDirection: 'row', gap: space[2] }}>
+    <View accessibilityLabel={t('badge.score_label', { level: t(v.labelKey), score })} accessible style={{ alignItems: 'center', flexDirection: 'row', gap: space[2] }}>
       <Glyph shape={v.shape} tone={v.fg} />
       <Text variant="data">{score}</Text>
     </View>
+  );
+}
+
+/** Плашка DEVNET (§3.4). */
+export function DevnetBadge() {
+  return (
+    <OutlineBadge borderTone="lineStrong">
+      <Text variant="label">{t('network.devnet_badge')}</Text>
+    </OutlineBadge>
   );
 }
