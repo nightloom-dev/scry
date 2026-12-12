@@ -3,6 +3,7 @@ import { Redis } from 'ioredis';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CG_TIMEOUT_MS, CgClient, CgError, CreditGovernor, DAY_MS, type CgCache, type CgFetch } from './client.js';
 import { MINT, tokenInfo, tokenPrice } from './fixtures.js';
+import { CG_CACHE_KEEP_SEC } from './ttl.js';
 
 const KEY = 'fake-key-do-not-leak';
 const INFO = `/onchain/networks/solana/tokens/${MINT}/info`;
@@ -46,6 +47,7 @@ function setup(responses: Array<ReturnType<typeof res> | Error>, budget = 15000,
     apiKey: KEY, cache, governor, fetch,
     sleep: async (ms) => { sleeps.push(ms); },
     random: () => 0.5,
+    now,
   });
   return { client, calls, sleeps, governor, cache, t };
 }
@@ -65,13 +67,13 @@ describe('cache', () => {
   });
   it('peek reads the cache only: no fetch, no credit, what get cached, nothing when absent or expired', async () => {
     const s = setup([res(200, tokenInfo)]);
-    expect(await s.client.peek(INFO, {})).toBeUndefined();
+    expect(await s.client.peek(INFO, {}, 10)).toBeUndefined();
     const a = await s.client.get(INFO, {}, { ttlSec: 10, priority: 1 });
-    expect(await s.client.peek(INFO, {})).toEqual(a);
+    expect(await s.client.peek(INFO, {}, 10)).toEqual(a);
     expect(s.calls).toHaveLength(1);
     expect(s.governor.spent).toBe(1);
     s.t.v += 10_001;
-    expect(await s.client.peek(INFO, {})).toBeUndefined();
+    expect(await s.client.peek(INFO, {}, 10)).toBeUndefined();
     expect(s.calls).toHaveLength(1);
   });
   it('expires after the TTL', async () => {
@@ -298,8 +300,8 @@ describe.skipIf(!url)('redis cache (integration)', () => {
       expect((await client.get(INFO, {}, { ttlSec: 300, priority: 1 })).data).toEqual(tokenInfo);
       expect(n).toBe(1);
       const ttl = await redis.pttl(prefix + INFO);
-      expect(ttl).toBeGreaterThan(290_000);
-      expect(ttl).toBeLessThanOrEqual(300_000);
+      expect(ttl).toBeGreaterThan(CG_CACHE_KEEP_SEC * 1000 - 10_000); // a 300 s write is kept 900 s; the reader's ttlSec decides freshness
+      expect(ttl).toBeLessThanOrEqual(CG_CACHE_KEEP_SEC * 1000);
     } finally {
       const keys = await redis.keys(`${prefix}*`);
       if (keys.length) await redis.del(...keys);

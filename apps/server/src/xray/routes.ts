@@ -1,0 +1,25 @@
+// Registers the deep token, ticker, wallet and RWA routes (the fast token route is `xrayRoutes` in token.ts).
+import { routes } from '@scry/shared';
+import type { FastifyInstance, preHandlerAsyncHookHandler } from 'fastify';
+import type { CgClient } from '../cg/client.js';
+import { xrayDeepRoutes, type MintAccount } from './deep.js';
+import type { DexIds } from './rules.config.js';
+import type { RwaStore } from './rwa.store.js';
+import { xrayRwaRoutes } from './rwa.js';
+import { xrayTickerRoutes } from './ticker.js';
+import { xrayWalletRoutes } from './wallet.js';
+
+export type XrayMoreOpts = {
+  cg?: CgClient; dexIds?: DexIds; rwa?: RwaStore; mintAccount?: MintAccount; now?: () => number;
+  deepBudgetMs?: number; budgetMs?: number;
+  /** Preheaders by auth kind, as `auth.guard` from createAuth (all deny when auth is not configured). */
+  guard: (kind: (typeof routes)[keyof typeof routes]['auth']) => preHandlerAsyncHookHandler;
+};
+
+export async function xrayMoreRoutes(app: FastifyInstance, o: XrayMoreOpts) {
+  const a = (k: keyof typeof routes) => o.guard(routes[k].auth);
+  await app.register(xrayDeepRoutes, { cg: o.cg, dexIds: o.dexIds, rwa: o.rwa, mintAccount: o.mintAccount, now: o.now, deepBudgetMs: o.deepBudgetMs, auth: a('xrayTokenDeep') });
+  await app.register(xrayTickerRoutes, { cg: o.cg, now: o.now, budgetMs: o.budgetMs, auth: a('xrayTicker') });
+  await app.register(xrayWalletRoutes, { cg: o.cg, now: o.now, budgetMs: o.budgetMs, auth: a('xrayWallet') });
+  await app.register(xrayRwaRoutes, { cg: o.cg, rwa: o.rwa, now: o.now, budgetMs: o.budgetMs, auth: a('xrayRwa') });
+}

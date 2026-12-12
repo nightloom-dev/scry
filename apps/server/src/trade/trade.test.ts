@@ -1,51 +1,27 @@
-import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { ApiError, routes } from '@scry/shared';
-import {
-  address, getAddressDecoder, getAddressEncoder, getBase64Decoder, getBase64Encoder, getCompiledTransactionMessageDecoder, getTransactionDecoder,
-  type Address,
-} from '@solana/kit';
+import { address, getAddressEncoder, getBase64Encoder, type Address } from '@solana/kit';
 import { sql } from 'drizzle-orm';
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { FastifyInstance } from 'fastify';
-import { SignJWT } from 'jose';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../api/app.js';
-import type { AuthDeps } from '../auth/index.js';
-import { CgClient, CreditGovernor, type CgFetch } from '../cg/client.js';
+import type { CgClient } from '../cg/client.js';
 import { createTestDb } from '../testdb.js';
 import { DAMM_V2_PROGRAM, estimateOut, parsePool, WSOL } from '../dex/damm-v2.js';
 import { buildIx, configPda, guardPda, guardProgramId, loadIdl, readGuard, type Idl } from '../guard/ix.js';
 import type { Rpc } from '../rpc/client.js';
 import { priceCheck } from './pricecheck.js';
 import { QUOTE_TTL_MS } from './routes.js';
+import { acc, authDeps, BLOCKHASH, cgWith, decode, jwtFor, mintAcc, poolDataOf, rnd, SQRT, tokenAcc } from './testkit.js';
 import { ata, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from './tx.js';
 
-const rnd = () => getAddressDecoder().decode(randomBytes(32));
 const WALLET = rnd(), OTHER = rnd(), MINT = rnd(), POOL = rnd(), VAULT_A = rnd(), VAULT_B = rnd();
 const idl = loadIdl();
 const PROGRAM = guardProgramId(idl);
-const b64 = (u: Uint8Array) => getBase64Decoder().decode(u);
-const bytes = (s: string) => new Uint8Array(getBase64Encoder().encode(s));
 
-// A DAMM v2 pool: wSOL is token A, the training token B (9 decimals); spot is 15.2 token atoms per lamport
-const SQRT = BigInt(Math.round(Math.sqrt(15.2) * 2 ** 32)) << 32n;
-const LIQ = 273416594894048749404521500212297n; // order of magnitude of a real pool
-function poolData(): Uint8Array {
-  const d = new Uint8Array(1112);
-  d.set([241, 154, 109, 4, 17, 177, 109, 188]);
-  const put = (o: number, v: bigint, n: number) => { for (let i = 0; i < n; i++) d[o + i] = Number((v >> BigInt(8 * i)) & 0xffn); };
-  put(8, 100_000n, 8);
-  const enc = (o: number, a: Address) => d.set(getAddressEncoder().encode(a), o);
-  enc(168, WSOL); enc(200, MINT); enc(232, VAULT_A); enc(264, VAULT_B);
-  put(360, LIQ, 16); put(424, 1n << 40n, 16); put(440, 1n << 100n, 16); put(456, SQRT, 16);
-  return d;
-}
-const tokenAcc = (amount: bigint) => { const d = new Uint8Array(165); new DataView(d.buffer).setBigUint64(64, amount, true); return d; };
-const mintAcc = () => { const d = new Uint8Array(82); d[44] = 9; return d; };
-const acc = (data: Uint8Array, owner: Address) => ({ data: [b64(data), 'base64'], owner, lamports: 1n, executable: false });
-
+// A DAMM v2 pool: wSOL is token A, the training token B (9 decimals)
+const poolData = () => poolDataOf({ mint: MINT, vaultA: VAULT_A, vaultB: VAULT_B });
 const OUT = 1_520_000_000n; // simulated: what the buy leaves in the token account
-const BLOCKHASH = rnd();
 type Sim = 'ok' | 'fail';
 function fakeRpc(o: { sim?: Sim; statuses?: Map<string, unknown>; userBalance?: bigint; accounts?: Map<string, unknown>; statusError?: Error; calls?: unknown[]; hang?: boolean } = {}): Rpc {
   const wrap = <T>(v: T) => ({ send: async () => v });
@@ -75,25 +51,6 @@ function guardAccount(g: { owner: string; mint: string; pool?: string; floor?: b
   int(g.floor ?? 123n, 16); out.push(g.stageB ? 1 : 0); int(BigInt(g.trigger ?? 0), 2); int(1n, 8); int(g.amount, 8); int(1n, 8); int(1n, 8);
   return acc(new Uint8Array(out), program as Address);
 }
-
-function decode(b64tx: string) {
-  const tx = getTransactionDecoder().decode(bytes(b64tx));
-  const msg = getCompiledTransactionMessageDecoder().decode(tx.messageBytes);
-  if (msg.version === 1) throw new Error('v0 expected');
-  const keys = msg.staticAccounts;
-  return {
-    version: msg.version, payer: keys[0]!, signatures: Object.values(tx.signatures),
-    ixs: msg.instructions.map((i) => ({ program: keys[i.programAddressIndex]!, accounts: (i.accountIndices ?? []).map((x) => keys[x]!), data: i.data ?? new Uint8Array() })),
-  };
-}
-
-const jwtKey = generateKeyPairSync('ed25519').privateKey;
-const jwtFor = (w: string) => new SignJWT({}).setProtectedHeader({ alg: 'EdDSA' }).setSubject(w).setIssuedAt().setExpirationTime('10m').sign(jwtKey);
-const authDeps = { installExists: async () => true, jwtKey } as unknown as AuthDeps;
-const cgWith = (prices: Record<string, string>) => {
-  const fetch: CgFetch = async () => ({ status: 200, headers: { get: () => null }, json: async () => ({ data: { attributes: { token_prices: prices } } }) });
-  return new CgClient({ apiKey: 'k', cache: { get: async () => null, set: async () => {} }, governor: new CreditGovernor(1000), fetch, sleep: async () => {} });
-};
 
 describe('DAMM v2 and IDL encoder (no services)', () => {
   it('parsePool reads the layout and rejects foreign accounts', () => {

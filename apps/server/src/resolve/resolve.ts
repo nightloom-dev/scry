@@ -8,11 +8,15 @@ import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { FastifyInstance, preHandlerAsyncHookHandler } from 'fastify';
 import { apiError, within } from '../api/errors.js';
 import type { CgClient, CgResult } from '../cg/client.js';
+import { bare, includedTokens, parseMulti, type Tok } from '../cg/parse.js';
 import { CG_TTL } from '../cg/ttl.js';
 import { tokenIndex } from '../db/schema.js';
 import type { Rpc } from '../rpc/client.js';
 import { FAST_PATH_BUDGET_MS, type DexIds } from '../xray/rules.config.js';
-import { buildXray, fastRequests, logoOf, num, str, type Src } from '../xray/token.js';
+import { RWA_ASSET_QUERY, rwaAttrsOf, rwaTokensOf } from '../xray/rwa.js';
+import type { RwaStore } from '../xray/rwa.store.js';
+import { rwaIdOf } from '../xray/ticker.js';
+import { buildXray, fastRequests, num, type Src } from '../xray/token.js';
 
 export const RPC_BATCH = 100; // getMultipleAccounts key limit
 export const MULTI_BATCH = 30; // tokens/multi address limit (SPEC 5.3)
@@ -43,7 +47,7 @@ const POOL_PROGRAMS = new Set([
 const LINK_HOSTS = ['geckoterminal.com', 'coingecko.com', 'dexscreener.com', 'birdeye.so', 'solscan.io', 'explorer.solana.com', 'pump.fun', 'meteora.ag', 'raydium.io', 'jup.ag'];
 
 type Kind = 'token' | 'wallet' | 'pool' | 'tx' | 'ticker' | 'unknown';
-type Cand = { address: string; symbol: string | null; name: string | null; logoUrl: string | null; reserveUsd: number | null };
+type Cand = Tok;
 type Res = { type: Kind; confidence: 'high' | 'medium' | 'low'; candidates: Cand[]; hint?: I18n };
 type Acct = { owner: string; data: Uint8Array } | null;
 type Row = { id?: string; type?: string; attributes?: Record<string, unknown>; relationships?: Record<string, { data?: { id?: string } }> };
@@ -63,12 +67,13 @@ export type ResolveOpts = {
   db?: PostgresJsDatabase;
   dexIds?: DexIds;
   budgetMs?: number;
+  /** RWA allow-list: the Solana mints of a tokenized asset (SPEC 5.4.2 p.1). */
+  rwa?: RwaStore;
 };
 
 const chunk = <T>(a: T[], n: number): T[][] => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, (i + 1) * n));
 const hint = (key: string, params: Record<string, string | number> = {}): I18n => ({ key, params });
 const unknown = (key: string): Res => ({ type: 'unknown', confidence: 'low', candidates: [], hint: hint(key) });
-const bare = (id?: string) => id?.replace(/^solana_/, '');
 const blank = (a: string): Cand => ({ address: a, symbol: null, name: null, logoUrl: null, reserveUsd: null });
 
 /** Address or transaction inside a supported link. Only mainnet links: a `cluster=` other than mainnet is refused. */
@@ -107,14 +112,14 @@ export async function resolveRoutes(app: FastifyInstance, opts: ResolveOpts) {
     const claim = (multi: boolean) => (multi && reserve > 0 ? (reserve--, true) : left > 0 ? (left--, true) : false);
     const memo = new Map<string, Promise<unknown>>();
     let queue: Promise<unknown> = Promise.resolve();
-    const cgGet = <T>(path: string, query: Record<string, string>, ttlSec: number, o: { multi?: boolean; cacheOnly?: boolean } = {}): Promise<CgResult<T>> => {
+    const cgGet = <T>(path: string, query: Record<string, string | number | boolean>, ttlSec: number, o: { multi?: boolean; cacheOnly?: boolean } = {}): Promise<CgResult<T>> => {
       const cg = opts.cg;
       if (!cg) return Promise.reject(new Error('no cg'));
       const key = `${path}?${JSON.stringify(query)}`;
       const known = memo.get(key);
       if (known) return known as Promise<CgResult<T>>;
       const p = (async () => {
-        const peeked = within(cg.peek<T>(path, query), PEEK_TIMEOUT_MS).catch(() => undefined); // all peeks run in parallel; late or failed = miss
+        const peeked = within(cg.peek<T>(path, query, ttlSec), PEEK_TIMEOUT_MS).catch(() => undefined); // all peeks run in parallel; late or failed = miss
         const prev = queue; // taken synchronously: the slot order is the call order
         let done!: () => void;
         queue = new Promise<void>((r) => { done = r; });
@@ -137,15 +142,7 @@ export async function resolveRoutes(app: FastifyInstance, opts: ResolveOpts) {
   }
   type Session = ReturnType<typeof session>;
 
-  const tokensOf = (d: Doc): Map<string, Cand> => {
-    const m = new Map<string, Cand>();
-    for (const t of d.included ?? []) if (t.type === 'token') {
-      const a = t.attributes ?? {};
-      const addr = str(a.address) ?? bare(t.id);
-      if (addr) m.set(addr, { address: addr, symbol: str(a.symbol), name: str(a.name), logoUrl: logoOf(a.image_url), reserveUsd: null });
-    }
-    return m;
-  };
+  const tokensOf = (d: Doc): Map<string, Cand> => includedTokens(d);
   const byLiquidity = (c: Cand[]) => [...c].sort((a, b) => (b.reserveUsd ?? 0) - (a.reserveUsd ?? 0)).slice(0, MAX_CHOICES);
 
   /** Fills name, symbol, logo and liquidity of bare candidates through tokens/multi (<= 30 per call); failures leave nulls. */
@@ -154,11 +151,7 @@ export async function resolveRoutes(app: FastifyInstance, opts: ResolveOpts) {
     const meta = new Map<string, Cand>();
     await Promise.allSettled(chunk(need, MULTI_BATCH).map(async (c) => {
       const d = (await s.cgGet<Doc>(`/onchain/networks/solana/tokens/multi/${c.join(',')}`, {}, CG_TTL.tokensMulti, { multi: true })).data;
-      for (const t of Array.isArray(d.data) ? d.data : []) {
-        const a = t.attributes ?? {};
-        const addr = str(a.address);
-        if (addr && Address.safeParse(addr).success) meta.set(addr, { address: addr, symbol: str(a.symbol), name: str(a.name), logoUrl: logoOf(a.image_url), reserveUsd: num(a.total_reserve_in_usd) });
-      }
+      for (const r of parseMulti(d, (x) => Address.safeParse(x).success)) meta.set(r.address, { address: r.address, symbol: r.symbol, name: r.name, logoUrl: r.logoUrl, reserveUsd: r.reserveUsd });
     }));
     for (const r of results) r.candidates = r.candidates.map((c) => (c.symbol === null && c.name === null ? (meta.get(c.address) ?? c) : c));
   }
@@ -227,15 +220,43 @@ export async function resolveRoutes(app: FastifyInstance, opts: ResolveOpts) {
     return { type: 'token', confidence: 'low', candidates: byLiquidity(list), hint: hint('resolve.choose', { count: list.length }) };
   }
 
-  async function ticker(s: Session, symbol: string): Promise<Res> {
-    try {
-      const sym = symbol.toLowerCase();
-      const c = (await searchPools(s, symbol)).filter((x) => x.symbol?.toLowerCase() === sym).slice(0, MAX_CHOICES);
-      if (!c.length) return { type: 'ticker', confidence: 'low', candidates: [], hint: hint('resolve.ticker_not_found') };
-      return { type: 'ticker', confidence: c.length === 1 ? 'high' : 'medium', candidates: c, hint: c.length > 1 ? hint('resolve.choose', { count: c.length }) : undefined };
-    } catch (err) {
-      return err instanceof LimitError ? unknown('resolve.limit_reached') : { type: 'ticker', confidence: 'low', candidates: [], hint: hint('resolve.market_data_unavailable') };
+  /** `matched`: the symbol is an RWA (`mints` may be empty); `none`: `rwas/list` answered and does not have it; `unknown`: the lookup did not complete. */
+  type RwaLookup = { state: 'matched' | 'none'; mints: string[] };
+  /** SPEC 5.4.2 p.1: the Solana mints of the RWA whose symbol equals `symbol` (`rwas/list`, then the allow-list, else `rwas/{id}`). */
+  async function rwaLookup(s: Session, symbol: string): Promise<RwaLookup> {
+    const id = rwaIdOf((await s.cgGet<unknown>('/rwas/list', {}, CG_TTL.rwa)).data, symbol);
+    if (id === undefined) throw new Error('unexpected rwas/list shape');
+    if (!id) return { state: 'none', mints: [] };
+    let mints: string[] = [];
+    try { if (opts.rwa) mints = (await opts.rwa.byAsset(id)).map((r) => r.mint); } catch { /* allow-list unreadable: the asset document names the tokens */ }
+    if (!mints.length) {
+      const aa = rwaAttrsOf((await s.cgGet<unknown>(`/rwas/${encodeURIComponent(id)}`, RWA_ASSET_QUERY, CG_TTL.rwa)).data);
+      mints = aa ? rwaTokensOf(aa).map((t) => t.mint) : [];
     }
+    return { state: 'matched', mints: [...new Set(mints)].slice(0, MAX_CHOICES) };
+  }
+  /** The RWA candidates of a ticker result: they stay in front when `run` sorts the rest by liquidity. */
+  const rwaGroup = new WeakMap<Res, Set<string>>();
+
+  async function ticker(s: Session, symbol: string): Promise<Res> {
+    const sym = symbol.toLowerCase();
+    const [pools, rwa] = await Promise.allSettled([
+      searchPools(s, symbol).then((l) => l.filter((x) => x.symbol?.toLowerCase() === sym)),
+      within(rwaLookup(s, symbol), budget), // one deadline for the whole RWA branch
+    ]);
+    const mints = rwa.status === 'fulfilled' ? rwa.value.mints : [];
+    const c = [...mints.map(blank), ...(pools.status === 'fulfilled' ? pools.value : [])] // the RWA group first
+      .filter((x, i, all) => all.findIndex((y) => y.address === x.address) === i).slice(0, MAX_CHOICES);
+    if (c.length) {
+      // a pool token is `high` only when the server could rule out that the symbol is an RWA, or the token is one of its mints
+      const ruledOut = rwa.status === 'fulfilled' && rwa.value.state === 'none';
+      const high = c.length === 1 && (ruledOut || mints.includes(c[0]!.address));
+      const res: Res = { type: 'ticker', confidence: high ? 'high' : 'medium', candidates: c, hint: c.length > 1 ? hint('resolve.choose', { count: c.length }) : undefined };
+      rwaGroup.set(res, new Set(mints));
+      return res;
+    }
+    if (pools.status === 'fulfilled') return rwa.status === 'rejected' && rwa.reason instanceof LimitError ? unknown('resolve.limit_reached') : { type: 'ticker', confidence: 'low', candidates: [], hint: hint('resolve.ticker_not_found') };
+    return pools.reason instanceof LimitError ? unknown('resolve.limit_reached') : { type: 'ticker', confidence: 'low', candidates: [], hint: hint('resolve.market_data_unavailable') };
   }
 
   /** Mints a transaction touched, from its parsed token balances; empty on any failure (SPEC 5.4.4). */
@@ -312,7 +333,9 @@ export async function resolveRoutes(app: FastifyInstance, opts: ResolveOpts) {
     if (o.enrich) await describe(s, results);
     for (const r of results) {
       r.candidates = r.candidates.filter((c) => Candidate.safeParse(c).success);
-      if (r.hint?.key === 'resolve.choose') r.candidates = byLiquidity(r.candidates);
+      const fixed = rwaGroup.get(r);
+      if (fixed) r.candidates = [...r.candidates.filter((c) => fixed.has(c.address)), ...byLiquidity(r.candidates.filter((c) => !fixed.has(c.address)))].slice(0, MAX_CHOICES);
+      else if (r.hint?.key === 'resolve.choose') r.candidates = byLiquidity(r.candidates);
     }
     return results;
   }

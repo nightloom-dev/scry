@@ -48,6 +48,7 @@ export function estimateOut(p: PoolState, amountIn: bigint, aToB: boolean): bigi
   const dx = amountIn - (amountIn * p.feeNumerator) / 1_000_000_000n;
   const L = p.liquidity;
   const s = p.sqrtPrice;
+  if (L === 0n || s === 0n) return 0n; // drained pool (a rug removes the liquidity): nothing to estimate, and no division by zero below
   if (aToB) {
     const next = (L * s) / (L + dx * s);
     return next < p.sqrtMinPrice ? 0n : (L * (s - next)) >> 128n;

@@ -6,20 +6,21 @@ import { address } from '@solana/kit';
 import { Redis } from 'ioredis';
 import postgres from 'postgres';
 import { CgClient, CreditGovernor } from '../cg/client.js';
-import { loadConfig } from '../config.js';
-import { parseTrustProxy } from '../config.js';
+import { pgStore } from '../discover/store.js';
+import { loadConfig, parseTrustProxy, REDIS_OPTIONS } from '../config.js';
 import { createClusterRpc } from '../rpc/client.js';
 import { heliusUpstream } from '../rpc/routes.js';
 import { loadIdl } from '../guard/ix.js';
 import { createFindPool } from '../trade/routes.js';
 import { runMigrations } from '../db/migrate.js';
+import { drizzleRwaStore } from '../xray/rwa.store.js';
 import { buildApp } from './app.js';
 
 const cfg = loadConfig();
 await runMigrations(cfg.DATABASE_URL);
 const pg = postgres(cfg.DATABASE_URL);
 const db = drizzle(pg);
-const redis = new Redis(cfg.REDIS_URL);
+const redis = new Redis(cfg.REDIS_URL, REDIS_OPTIONS);
 if (!cfg.JWT_PRIVATE_KEY) throw new Error('invalid config: JWT_PRIVATE_KEY');
 const jwtKey = createPrivateKey(cfg.JWT_PRIVATE_KEY.replaceAll('\\n', '\n'));
 if (jwtKey.asymmetricKeyType !== 'ed25519') throw new Error('invalid config: JWT_PRIVATE_KEY must be an Ed25519 key');
@@ -27,13 +28,17 @@ const clusterRpc = createClusterRpc(cfg);
 const rpc = clusterRpc('mainnet');
 const trustProxy = parseTrustProxy(cfg.TRUST_PROXY);
 const cg = new CgClient({ apiKey: cfg.COINGECKO_API_KEY, cache: redis, governor: new CreditGovernor(cfg.CG_DAILY_CREDIT_BUDGET), log: (m, e) => app.log.warn({ errName: (e as Error)?.name }, m) });
-const app = buildApp({ cg, xray: { dexIds: cfg.CG_DEX_IDS }, resolve: { rpc: clusterRpc, db },
+const mintAccount = async (mint: string) => {
+  const acc = (await rpc.getAccountInfo(address(mint), { encoding: 'base64' }).send()).value;
+  return acc ? { owner: String(acc.owner), dataB64: acc.data[0] } : null;
+};
+const app = buildApp({ cg, discover: { cache: redis, store: pgStore(db) }, xray: { dexIds: cfg.CG_DEX_IDS, rwa: drizzleRwaStore(db), mintAccount }, resolve: { rpc: clusterRpc, db },
   trade: { db, cg, rpc: clusterRpc, idl: loadIdl(), programId: cfg.SCRY_GUARD_PROGRAM_ID, findPool: createFindPool(db, cfg.DEVNET_DAMM_POOLS) },
   pingDb: () => db.execute(sql`select 1`), pingRedis: () => redis.ping(), rpcUpstream: heliusUpstream(cfg),
   auth: {
     db, redis, jwtKey,
     sgtMints: async (a) => (await getSeekerGenesisTokens(rpc, address(a))).map((t) => t.mint),
-    devWallets: cfg.SGT_DEV_ALLOWLIST, domain: cfg.SIWS_DOMAIN, uri: cfg.SIWS_URI,
+    domain: cfg.SIWS_DOMAIN, uri: cfg.SIWS_URI,
   },
 }, { logger: true, trustProxy });
 
