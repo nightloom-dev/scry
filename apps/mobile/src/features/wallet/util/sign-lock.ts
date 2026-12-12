@@ -31,4 +31,4 @@ export function nextLock(prev: SignLock | undefined, outcome: (Outcome & { signa
 }
 
 /** Замок снимается по ошибке, только если транзакция точно не ушла: отмена, отказ, -5 (кошелёк отказал до подписи). */
-export const releasesOnError = (e: unknown) => { const k = classifyWalletError(e); return k === 'cancelled' || k === 'declined' || k === 'too-many'; };
+export const releasesOnError = (e: unknown) => { const k = classifyWalletError(e); return k === 'cancelled' || k === 'declined' || k === 'too-many' || (e as { sent?: unknown } | null)?.sent === false; };

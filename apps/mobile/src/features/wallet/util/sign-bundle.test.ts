@@ -184,6 +184,17 @@ describe('settleSign (A-60)', () => {
     expect(outcomeKey(r, 'trade')).toBe('trade.pending');
     expect(canResetOutcome(r)).toBe(false);
   });
+  it('mwa: подписей меньше, чем транзакций, без ошибки — unknown, не partial, Buy заблокирован (A-63)', async () => {
+    for (const sigs of [['s1'], []]) {
+      const r = await settleSign('mwa', b, sigs, undefined, spy().fn);
+      expect(r).toMatchObject({ unknown: true, partial: false });
+      expect(outcomeKey(r, 'trade')).toBe('trade.pending');
+      expect(canResetOutcome(r)).toBe(false);
+    }
+  });
+  it('seeker: неполный ответ без ошибки — по-прежнему partial', async () => {
+    expect(await settleSign('seeker', b, ['s1'], undefined, spy().fn)).toMatchObject({ unknown: false, partial: true });
+  });
   it('полный успех: done', async () => {
     const r = await settleSign('mwa', b, ['s1', 's2'], undefined, confirmed);
     expect(r).toMatchObject({ unknown: false, partial: false, confirms: ['confirmed', 'confirmed'] });
