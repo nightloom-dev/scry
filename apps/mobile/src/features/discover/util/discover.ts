@@ -14,17 +14,14 @@ export type DiscoverRow = {
   note: DiscoverResponse['items'][number]['note']
 }
 
-/** Ответ API -> строки списка: без mint строки нет, пустой symbol заменяется именем, дубли mint схлопываются. */
+/** Ответ API -> строки списка: пустой symbol заменяется именем, дубли mint схлопываются. */
 export function toRows(res: DiscoverResponse | undefined): DiscoverRow[] {
   const seen = new Set<string>()
   const out: DiscoverRow[] = []
   for (const i of res?.items ?? []) {
-    if (!i.mint || seen.has(i.mint)) continue
+    if (seen.has(i.mint)) continue
     seen.add(i.mint)
     out.push({ mint: i.mint, title: i.symbol || i.name || i.mint.slice(0, 4), priceUsd: i.priceUsd, change24hPct: i.change24hPct, level: i.level, note: i.note })
   }
   return out
 }
-
-/** Токен -> маршрут X-Ray внутри приложения. */
-export const xrayHref = (mint: string) => ({ pathname: '/xray/token/[mint]' as const, params: { mint } })

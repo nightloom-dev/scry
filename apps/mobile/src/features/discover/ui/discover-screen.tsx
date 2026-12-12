@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native'
@@ -7,8 +6,10 @@ import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
 import { formatPct, formatPrice } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { LEVEL_VIEW } from '@/lib/level-view'
+import { chip, chipText } from '@/lib/ui/chip'
+import { LevelBadge } from '@/lib/ui/level-badge'
 import { useDiscover } from '../data-access/use-discover'
-import { DEFAULT_FILTER, FILTERS, toRows, xrayHref, type Filter } from '../util/discover'
+import { DEFAULT_FILTER, FILTERS, toRows, type Filter } from '../util/discover'
 
 /** Discover §5.10: чипы фильтров, список токенов с вердиктом (цвет + текст + иконка), тап -> X-Ray. */
 export function DiscoverScreen() {
@@ -23,12 +24,12 @@ export function DiscoverScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ selected: f === filter }}
-            className={`rounded-full px-4 py-2 ${f === filter ? 'bg-neutral-900 dark:bg-neutral-100' : 'bg-neutral-100 dark:bg-neutral-900'}`}
+            className={chip(f === filter)}
             key={f}
             onPress={() => setFilter(f)}
             testID={`discover-filter-${f}`}
           >
-            <Text className={f === filter ? 'font-semibold text-white dark:text-black' : 'text-foreground'}>{t(`discover.filter.${f}`)}</Text>
+            <Text className={chipText(f === filter)}>{t(`discover.filter.${f}`)}</Text>
           </Pressable>
         ))}
       </ScrollView>
@@ -39,11 +40,11 @@ export function DiscoverScreen() {
         const lv = r.level ? LEVEL_VIEW[r.level] : undefined
         return (
           <Pressable
-            accessibilityLabel={`${t('discover.open_xray', { name: r.title })}, ${lv ? t(lv.labelKey) : t('discover.unrated')}`}
+            accessibilityLabel={[t('discover.open_xray', { name: r.title }), formatPrice(r.priceUsd), r.change24hPct === null ? '' : formatPct(r.change24hPct), r.note ? t(r.note) : '', lv ? t(lv.labelKey) : t('level.unrated')].filter(Boolean).join(', ')}
             accessibilityRole="button"
             className="flex-row items-center justify-between gap-2 rounded-xl bg-neutral-100 p-3 dark:bg-neutral-900"
             key={r.mint}
-            onPress={() => router.push(xrayHref(r.mint))}
+            onPress={() => router.push({ pathname: '/xray/token/[mint]', params: { mint: r.mint } })}
             testID="discover-item"
           >
             <View className="flex-1">
@@ -54,10 +55,7 @@ export function DiscoverScreen() {
               </Text>
               {r.note ? <Text className="text-muted">{t(r.note)}</Text> : null}
             </View>
-            <View className={`flex-row items-center gap-1 rounded-full px-3 py-1 ${lv?.bgClass ?? 'bg-neutral-200 dark:bg-neutral-800'}`}>
-              <Ionicons color={lv?.color ?? '#737373'} name={lv?.icon ?? 'help-circle'} size={18} />
-              <Text className={`font-semibold ${lv?.textClass ?? 'text-muted'}`}>{lv ? t(lv.labelKey) : t('discover.unrated')}</Text>
-            </View>
+            <LevelBadge level={r.level} />
           </Pressable>
         )
       })}
