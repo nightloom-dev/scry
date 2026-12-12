@@ -49,3 +49,43 @@ export const bannerKind = (st: Partial<Record<PermissionKind, PermissionStatus>>
 /** §4.3.1: пользователь назначал SCRY ассистентом, а роль сброшена (переустановка) → баннер «вернуть». */
 export const assistantLost = (wasAssigned: boolean, st: Partial<Record<PermissionKind, PermissionStatus>> | null): boolean =>
   wasAssigned && st?.assistant === 'denied';
+
+/** c-reveal/c-scan макета: цикл 7 с, проявление и скан — 8%…36% цикла. В приложении — один проход при открытии шага 1. */
+const LOGO_CYCLE_MS = 7000;
+export const LOGO_ANIM = {
+  delayMs: Math.round(LOGO_CYCLE_MS * 0.08),
+  durationMs: Math.round(LOGO_CYCLE_MS * (0.36 - 0.08)),
+} as const;
+
+export type PermRowState = 'granted' | 'now' | 'next' | 'skipped' | 'unavailable';
+
+/**
+ * Шаг 3 «по одному»: строка на право. Первое невыданное и не пропущенное — `now` (его карточка), остальные невыданные — `next`.
+ * `current` — это право и его номер (с 1); статус ещё не пришёл — все `next`, карточки нет.
+ */
+export function permissionRows(
+  st: Partial<Record<PermissionKind, PermissionStatus>> | null,
+  skipped: ReadonlySet<PermissionKind>,
+): { rows: { kind: PermissionKind; state: PermRowState }[]; current: { kind: PermissionKind; n: number } | null } {
+  let current: { kind: PermissionKind; n: number } | null = null;
+  const rows = PERMISSION_ORDER.map((kind, i) => {
+    if (!st) return { kind, state: 'next' as const };
+    const ui = permissionUiState(st[kind]);
+    if (ui !== 'needs_action') return { kind, state: ui };
+    if (skipped.has(kind)) return { kind, state: 'skipped' as const };
+    if (current) return { kind, state: 'next' as const };
+    current = { kind, n: i + 1 };
+    return { kind, state: 'now' as const };
+  });
+  return { rows, current };
+}
+
+/** Группа в подписи карточки права (макет Permissions). */
+export const PERMISSION_GROUP: Record<PermissionKind, 'red_phone' | 'assistant' | 'bubble'> = {
+  notifications: 'red_phone',
+  fullScreenIntent: 'red_phone',
+  dnd: 'red_phone',
+  batteryOptimization: 'red_phone',
+  assistant: 'assistant',
+  overlay: 'bubble',
+};
