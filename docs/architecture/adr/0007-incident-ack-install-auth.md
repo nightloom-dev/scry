@@ -1,6 +1,6 @@
 # ADR-0007: ack инцидента принимает installToken
 
-- Статус: proposed (ждёт artem: контракт меняют оба лида)
+- Статус: accepted (ack artem 2026-12-12 06:23)
 - Дата: 2026-12-11
 - Машина/автор: naezo (лид)
 - Задача: scry-0ow.7 (нативный ack), scry-0ow.5 (Red Phone); сервер — задача artem

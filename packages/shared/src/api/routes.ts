@@ -40,12 +40,14 @@ export const routes = {
   guardUpdatePrepare: { method: 'POST', path: '/v1/guards/:id/update/prepare', auth: 'jwt', body: T.GuardUpdateRequest, response: T.GuardPrepareResponse },
   guardCancelPrepare: { method: 'POST', path: '/v1/guards/:id/cancel/prepare', auth: 'jwt', body: Empty, response: T.GuardPrepareResponse },
   guards: { method: 'GET', path: '/v1/guards', auth: 'jwt', query: T.GuardsQuery, response: T.GuardsResponse },
+  // ADR-0015: повтор по той же подписи — 200 с текущим status и тем же refId.
   txConfirm: { method: 'POST', path: '/v1/tx/confirm', auth: 'jwt', body: T.TxConfirmRequest, response: T.TxConfirmResponse },
 
   devices: { method: 'POST', path: '/v1/devices', auth: 'install', body: I.DeviceRequest, response: Ok },
   incidents: { method: 'GET', path: '/v1/incidents', auth: 'jwt', response: I.IncidentsResponse },
   incident: { method: 'GET', path: '/v1/incidents/:id', auth: 'jwt', response: I.IncidentDetail },
-  incidentAck: { method: 'POST', path: '/v1/incidents/:id/ack', auth: 'jwt', body: I.IncidentAckRequest, response: Ok },
+  // ADR-0007: ack шлёт натив из убитого процесса — installToken; сервер проверяет, что инцидент адресован устройству.
+  incidentAck: { method: 'POST', path: '/v1/incidents/:id/ack', auth: 'install', body: I.IncidentAckRequest, response: Ok },
 
   discover: { method: 'GET', path: '/v1/discover', auth: 'install', query: C.DiscoverQuery, response: C.DiscoverResponse },
   radarVote: { method: 'POST', path: '/v1/radar/votes', auth: 'jwt_sgt', body: C.RadarVoteRequest, response: C.RadarVoteResponse },

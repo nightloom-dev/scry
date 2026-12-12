@@ -80,7 +80,7 @@ Android / Seeker                                   SCRY backend (VPS, docker com
    поток `WS /v1/live?pool=`. «Назад» шторки — событие `onOverlayBack` (ADR-0009). Ассистент: `ScrySession` →
    `AssistScreen` (обход `AssistStructure`, только память) → шторка `source: 'assist'`; чипы с цветом из нативного
    `POST /v1/resolve/quick` и OCR скриншота в памяти (A-62) — scry-9t0.9.
-2. **Сделка + взвод.** `POST /v1/trade/quote` (порог Arm: ADR-0008, proposed; до accept — 30%, A-45)
+2. **Сделка + взвод.** `POST /v1/trade/quote` (порог Arm: ADR-0008 — `arm.floorPct: null` → порог считает сервер, итог в ответе квоты)
    → проверка цены, `[buyTx, armTx]` → замок подписи mint (`use-sign-lock`) → `use-sign-bundle` → кошелёк
    `signAndSendTransactions` → `POST /v1/tx/confirm` (только известные подписи; «статус неизвестен» — без повтора, A-60;
    4xx — `unconfirmed` и ручной «Retry confirmation», повтор по ADR-0015) → Guard в `GET /v1/guards`
@@ -88,7 +88,7 @@ Android / Seeker                                   SCRY backend (VPS, docker com
 3. **Тревога.** Helius `accountSubscribe` на vault пула → detector (S1–S8) → keeper `execute`
    (`scry_guard` → CPI DAMM v2/PumpSwap → SOL владельцу) → FCM `type=alarm` → `ScryMessagingService` →
    `IncomingAlarmActivity` поверх блокировки → TTS → `POST /v1/incidents/{id}/ack` (нативный HTTP по сессии
-   из `ScryNative.setSession`; авторизация installToken — ADR-0007, proposed). «Выйти 100/50%» → разблокировка →
+   из `ScryNative.setSession`; авторизация installToken — ADR-0007). «Выйти 100/50%» → разблокировка →
    `scry://exit?incident=&pct=` → `MainActivity`, маршрут `exit` (`features/incident`) → `POST /v1/exit/prepare`
    (`target: incident`) → превью → кошелёк → `tx/confirm`. Пропущенные звонки (нет ack) — голосовая почта в History.
    FCM-токен сервер получает из `POST /v1/devices` (JS при старте рантайма и при новом токене).
@@ -115,6 +115,6 @@ A `native` → B `mobile` — naezo; C `server` → D `guard` — artem. Сты�
 ADR-0004 (Gradle-зависимости `scry-native`), ADR-0005 (JUnit в `scry-native`), ADR-0006 (`expo-asset`),
 ADR-0009 («назад» шторки нативно), ADR-0010 (Kotlin-копии контракта, INV-11), ADR-0012 (Seeker Connect),
 ADR-0013 (события пузыря, `Pin.symbol`), ADR-0014 (машинные проверки границ: кошелёк, классификатор ошибок, граф фич),
-ADR-0015 (идемпотентный `tx/confirm`), ADR-0016 (`ago` — целые секунды, форматирует клиент). Proposed, ждут artem (меняют контракт): ADR-0007 (ack инцидента
-по installToken), ADR-0008 (порог Arm считает сервер), ADR-0011 (`RadarSummary.savingFlagIds`).
-До accept `routes.ts`/`trade.ts`/`xray.ts` по этим ADR не меняются.
+ADR-0015 (идемпотентный `tx/confirm`), ADR-0016 (`ago` — целые секунды, форматирует клиент),
+ADR-0007 (ack инцидента по installToken), ADR-0008 (порог Arm по умолчанию считает сервер, `floorPct` nullable),
+ADR-0011 (`RadarSummary.savingFlagIds`). Серверные ADR artem (0017+) — в `adr/`.

@@ -18,8 +18,9 @@
   `ApiError`, WS-сообщения `live`, FCM payload (`alarm`, `widget`), `GuardStatus`, `Cluster`; `community.ts` —
   радар, Discover, квитанции, SKR, drill.
   `routes.ts` — таблица маршрутов (method, path, auth, схемы) для клиента и сервера, `buildPath`, `RPC_PATH`;
-  `auth.ts` — `INSTALL_HEADER`, `AUTH_HEADER`. Ждут accept artem: ADR-0007 (`incidentAck.auth`), ADR-0008 (`floorPct`), ADR-0011 (`savingFlagIds`),
-  ADR-0015 (комментарий у `txConfirm`: повтор идемпотентен), ADR-0016 (`ago` — секунды; фикстуры `xrayToken*.danger`).
+  `auth.ts` — `INSTALL_HEADER`, `AUTH_HEADER`. Принято: ADR-0007 (`incidentAck.auth = 'install'`), ADR-0008 (`ArmRequest.floorPct` nullable,
+  итог `floorPct` в квоте и prepare), ADR-0011 (`RadarSummary.savingFlagIds`), ADR-0015 (повтор `txConfirm` идемпотентен),
+  ADR-0016 (`ago` — секунды; фикстуры `xrayToken*.danger` — scry-9t0.37).
 - `src/entities.ts` — `extractEntities(text)`: полный/обрезанный адрес, тикер, ссылки, время поста;
   `toEntityInputs` (→ вход `resolve`), `ocrVariants` (коррекция OCR), `isBase58Pubkey`. Тест-векторы
   `test-vectors/entities.json` — их же проходит Kotlin `EntityGrammar.kt` (native).
