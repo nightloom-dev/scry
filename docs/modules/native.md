@@ -14,15 +14,16 @@ RN-точка входа `ScryOverlay`, нативный скелет `scry_over
 (PROCESS_TEXT, SEND text/image, SEND_MULTIPLE image, VIEW `scry://xray/*` → шторка; `scry://{incident,drill,receipt,
 sign,exit}` → `MainActivity` — config plugin `app.plugin.js`, A-49; он же подключает `google-services.json`), OCR ML Kit,
 `ScryMessagingService` (FCM) и Red Phone (`IncomingAlarmActivity`, канал `scry_red_phone`, TTS),
-права, пузырь (`BubbleService`), ассистент (`ScryVoiceInteractionService`), плитка и
-`ClipboardProbeActivity`. SPEC: §4.1 (178–196), §4.2 (198–231), §4.3 (233–266), §4.10 (345–360).
+права, пузырь (`BubbleService`), ассистент (`ScryVoiceInteractionService`); плитка и `ClipboardProbeActivity` — позже
+(MILESTONES, после M3). SPEC: §4.1 (178–196), §4.2 (198–231), §4.3 (233–266), §4.10 (345–360).
 
 ## Публичный API
 
 `ScryNative` (§4.2): `getLaunchPayload`, `addLaunchListener`, `finishOverlay`, `addOverlayBackListener` (ADR-0009: «назад» шторки, без подписчика Activity закрывается сама), `recognizeText`,
-`permissions.status/request`, `bubble.show/update/hide`, `alarm.test`, `push.getToken/addTokenListener`,
+`permissions.status/request`, `bubble.show/update/hide/addListener` (ADR-0013), `alarm.test`, `push.getToken/addTokenListener`,
 `setSession`. Плоский нативный модуль `ScryNative` (`src/native.ts`) собирается во вложенный API в `index.ts`;
-типы `LaunchPayload`, `LaunchSource`, `PermissionKind`, `EntityRef`, `Pin`, `AlarmPayload` — `src/types.ts` (A-33).
+типы `LaunchPayload`, `LaunchSource`, `PermissionKind`, `PermissionStatus`, `EntityRef`, `Pin`, `BubbleEvent`, `AlarmPayload`,
+`SessionInput` и списки `LAUNCH_SOURCES`, `PERMISSION_KINDS`, `PERMISSION_STATUSES` (для INV-11) — `src/types.ts` (A-33).
 
 Состояние после M1-задач в main: работают `getLaunchPayload`/`addLaunchListener`/`finishOverlay` (PROCESS_TEXT,
 SEND text), `permissions`, `setSession`, `alarm.test`, `recognizeText` (ML Kit, даунскейл 1600 px, удаление своей копии `scry-share-*`; ML Kit bundled отправляет Google анонимную статистику использования API — без изображений и текста); `push` (FCM; без google-services.json getToken отклоняется ошибкой); `bubble` — `BubbleService` (scry-9t0.10). Манифест: `OverlayActivity`, `IncomingAlarmActivity`, `AlarmActionReceiver`; в debug — `DebugAlarmReceiver`.

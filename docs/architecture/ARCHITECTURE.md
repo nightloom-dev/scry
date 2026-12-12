@@ -1,6 +1,6 @@
 # Архитектура scry
 
-> Фиксируется в M0, проходит апрув на демо M0. Расхождение с кодом разбирает `arch-auditor`.
+> Текущее состояние (после M2). Расхождение с кодом разбирает `arch-auditor`; изменение — через ADR.
 > Источник: SPEC §3 (80–172), §4.1–4.5, §5.1–5.2, §13.3; решения — ADR-0003.
 
 ## Стек
@@ -33,6 +33,9 @@ Android / Seeker                                   SCRY backend (VPS, docker com
   (`depcruise:no-cross-app`). Ключи CoinGecko/Helius/Jupiter — только на сервере (прокси).
 - Мобильное не собирает транзакции программы: сервер отдаёт неподписанные v0-транзакции
   (`/prepare`-эндпоинты), приложение подписывает `signAndSendTransactions` и подтверждает `POST /v1/tx/confirm`.
+- Кошелёк в `mobile` — только через `features/wallet/data-access/use-wallet.ts` (MWA или Seeker Connect, ADR-0012);
+  подпись бандла — `use-sign-bundle` (батчи, «статус неизвестен» A-60). `@wallet-ui/react-native-kit` импортируют только
+  `wallet`, `cluster` (кластеры) и `core` (провайдер), Seeker Connect — только `wallet`.
 - `@scry/shared` — лист: не зависит ни от одного приложения (`depcruise:shared-is-leaf`).
 - IDL `scry_guard` — внутренний контракт `server` ↔ `guard` (обе — artem); в `@scry/shared` только
   Program ID и статусы Guard.
@@ -42,13 +45,13 @@ Android / Seeker                                   SCRY backend (VPS, docker com
 | Модуль | Путь | Назначение | Владелец | Док |
 | --- | --- | --- | --- | --- |
 | `native` | `apps/mobile/modules/scry-native/` | Поток A. Expo Module (Kotlin): `OverlayActivity`, точки входа, OCR ML Kit, FCM, Red Phone, пузырь, ассистент, права | naezo | `docs/modules/native.md` |
-| `mobile` | `apps/mobile/` (кроме `modules/`) | Поток B. RN UI: expo-router экраны, шторка `ScryOverlay`, X-Ray, кошелёк (MWA; на Seeker — Seeker Connect, ADR-0012) и SIWS, сделки, Guard UI, песочница, тревога | naezo | `docs/modules/mobile.md` |
+| `mobile` | `apps/mobile/` (кроме `modules/`) | Поток B. RN UI: expo-router экраны, шторка `ScryOverlay`, X-Ray (Radar, живой поток, share card), кошелёк (MWA; на Seeker — Seeker Connect, ADR-0012) и SIWS, сделки, Guard UI, Discover, History (квитанции, голосовая почта), выход из инцидента, закрепления пузыря, песочница, тревога | naezo | `docs/modules/mobile.md` |
 | `shared` | `packages/shared/` | Контракт: zod DTO API v1, константы, грамматика сущностей, тест-векторы, фикстуры | naezo | `docs/modules/shared.md` |
 | `server` | `apps/server/` | Поток C. api + worker: CoinGecko, resolver, X-Ray, сделки, guards, детектор, keeper, FCM, drill, SGT/радар | artem | `docs/modules/server.md` |
 | `guard` | `programs/scry-guard/` | Поток D. Anchor-программа Escape Hatch, LiteSVM-тесты, деплой | artem | `docs/modules/guard.md` |
 | `drill` | `tools/drill-capture/`, `drill-packs/` | Запись drill packs с CoinGecko, replay детектора | artem | `docs/modules/drill.md` |
 | `infra` | `infra/` | docker compose, Caddy, `.env.example`, деплой VPS | artem | `docs/modules/infra.md` |
-| корень | `package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `eslint.config.js`, `.dependency-cruiser.cjs`, `vitest.config.ts`, `.github/`, `.longhaul/verify.toml`; `e2e/` — общий путь (OWNERS), ведёт лид | Монорепо, verify, CI, приёмка | naezo (лид) | ADR-0003 |
+| корень | `package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `eslint.config.js`, `.dependency-cruiser.cjs`, `vitest.config.ts`, `.github/`, `.longhaul/verify.toml`; `e2e/` — общий путь (OWNERS), ведёт лид | Монорепо, verify, CI, релиз APK, приёмка | naezo (лид) | ADR-0003 |
 
 ## Контракт между половинами
 
@@ -56,29 +59,37 @@ Android / Seeker                                   SCRY backend (VPS, docker com
   ошибка `{ error: { code, message } }`, сообщения WS, payload FCM (`type=alarm|widget`).
 - `packages/shared/fixtures/` — эталонные ответы для мок-клиента мобильного (ASSUMPTIONS A-17);
   валидируются схемами в тестах.
-- `packages/shared/src/entities.ts` + `test-vectors/entities.json` — грамматика §4.4 (TS; Kotlin — по тем же векторам, scry-9t0.7).
-- Фиксируется в M0 (ASSUMPTIONS A-11); изменение — ADR + сообщение соседу + задачи владельцам.
+- `packages/shared/src/entities.ts` + `test-vectors/entities.json` — грамматика §4.4 (TS; Kotlin `EntityGrammar.kt` — паритет по тем же векторам).
+- Изменение — ADR + сообщение соседу + задачи владельцам (ASSUMPTIONS A-11).
 
 ## Потоки данных
 
-1. **X-Ray (M1).** Вход ОС → `OverlayActivity` (нативный скелет до первого кадра RN) → `scry-native` кладёт
+1. **X-Ray.** Вход ОС → `OverlayActivity` (нативный скелет до первого кадра RN) → `scry-native` кладёт
    `LaunchPayload` → `ScryOverlay` извлекает сущности (`@scry/shared`; картинка — `recognizeText`) →
    `POST /v1/resolve` → параллельно `GET /v1/xray/token/{mint}` (быстрый) и `/deep` → рендер вердикта с
-   атрибуцией; живой поток `WS /v1/live?pool=` (M2). «Назад» шторки — событие `onOverlayBack` (ADR-0009).
-2. **Сделка + взвод (M1).** `POST /v1/trade/quote` (порог Arm: ADR-0008, proposed; до accept — 30%, A-45)
-   → проверка цены, `[buyTx, armTx]` → кошелёк
-   `signAndSendTransactions` → `POST /v1/tx/confirm` → Guard в `GET /v1/guards`.
-3. **Тревога (M1).** Helius `accountSubscribe` на vault пула → detector (S1–S8) → keeper `execute`
+   атрибуцией; в карточке — Radar (`GET /v1/radar/token/{mint}`, голос `POST /v1/radar/votes` только с SGT) и живой
+   поток `WS /v1/live?pool=`. «Назад» шторки — событие `onOverlayBack` (ADR-0009). Ассистент: `ScrySession` →
+   `AssistScreen` (обход `AssistStructure`, только память) → шторка `source: 'assist'`; чипы с цветом из нативного
+   `POST /v1/resolve/quick` и OCR скриншота в памяти (A-62) — scry-9t0.9.
+2. **Сделка + взвод.** `POST /v1/trade/quote` (порог Arm: ADR-0008, proposed; до accept — 30%, A-45)
+   → проверка цены, `[buyTx, armTx]` → `use-sign-bundle` → кошелёк `signAndSendTransactions` →
+   `POST /v1/tx/confirm` (только известные подписи; «статус неизвестен» — без повтора, A-60) → Guard в `GET /v1/guards`.
+3. **Тревога.** Helius `accountSubscribe` на vault пула → detector (S1–S8) → keeper `execute`
    (`scry_guard` → CPI DAMM v2/PumpSwap → SOL владельцу) → FCM `type=alarm` → `ScryMessagingService` →
    `IncomingAlarmActivity` поверх блокировки → TTS → `POST /v1/incidents/{id}/ack` (нативный HTTP по сессии
    из `ScryNative.setSession`; авторизация installToken — ADR-0007, proposed). «Выйти 100/50%» → разблокировка →
-   `scry://exit?incident=&pct=` → `MainActivity` → `POST /v1/exit/prepare` (`target: incident`) → кошелёк
-   (маршрут `exit` в mobile — scry-0ow.42). FCM-токен сервер получает из `POST /v1/devices` (JS при старте
-   рантайма и при новом токене).
-4. **Учебная тревога (M1).** `POST /v1/drill/setup` (devnet токен + пул DAMM v2 + 0.05 SOL) → поток 2 →
+   `scry://exit?incident=&pct=` → `MainActivity`, маршрут `exit` (`features/incident`) → `POST /v1/exit/prepare`
+   (`target: incident`) → превью → кошелёк → `tx/confirm`. Пропущенные звонки (нет ack) — голосовая почта в History.
+   FCM-токен сервер получает из `POST /v1/devices` (JS при старте рантайма и при новом токене).
+4. **Учебная тревога.** `POST /v1/drill/setup` (devnet токен + пул DAMM v2 + 0.05 SOL) → поток 2 →
    `POST /v1/drill/{id}/start` → replay drill pack → drill authority выводит LP → поток 3.
-5. **Пузырь (M2, ADR-0013).** Закрепления JS → `bubble.show/update(pins)` → `BubbleService`; тап по кружку →
-   `OverlayActivity` с `source: 'bubble'` (поток 1); меню пузыря → событие `onBubble` (`unpin` | `hidden`) → JS.
+5. **Пузырь (ADR-0013).** Закрепления JS (≤5, MMKV; Pin в X-Ray, переключатель в настройках) → `startBubbleSync` →
+   `bubble.show(pins)` (идемпотентно) / `hide()` → `BubbleService`; тап по кружку →
+   `OverlayActivity` с `source: 'bubble'` (поток 1); меню пузыря → событие `onBubble` (`unpin` | `hidden`) → хранилище закреплений.
+6. **Квитанция.** X-Ray «Save receipt» → `POST /v1/receipts` (подпись сервера) → локальный список (MMKV) →
+   по желанию memo-транзакция из ответа → поток подписи 2 → `receipt/[hash]`, список в History. Share card — PNG
+   1080×1350 через системный share со ссылкой на квитанцию.
+7. **Discover.** `GET /v1/discover?filter=` (5 фильтров §5.10) → список с вердиктом → X-Ray приложения.
 
 ## Параллельные потоки (SPEC §13.3)
 

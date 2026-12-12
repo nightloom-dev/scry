@@ -17,21 +17,25 @@ SPEC: §4.5–4.9, §4.11–4.14 (285–387), §8.1–8.2 (858–897), §9 UI (9
 
 Маршруты (§4.5): `onboarding/[step]`, `(tabs)/shields|discover|history|settings`, `sandbox`, `drill`,
 `xray/token/[mint]`, `xray/wallet/[address]`, `xray/ticker/[symbol]`, `xray/rwa/[id]`, `incident/[id]`,
-`receipt/[hash]`; `exit` (из Red Phone `scry://exit?incident=&pct=`, §4.10 п.5) — scry-0ow.42. Deep links `scry://…`
+`receipt/[hash]`, `exit` (из Red Phone `scry://exit?incident=&pct=`, §4.10 п.5; экран — `features/incident`). Deep links `scry://…`
 (§4.3.5, A-49). Корни RN: `MainActivity` — expo-router (`src/app/_layout.tsx`),
 `OverlayActivity` — `ScryOverlay` (`src/overlay-entry.tsx`, `AppRegistry`). Оба под `AppProviders`
 (`features/core/data-access/app-providers.tsx`): один QueryClient, кластер и кошелёк на рантайм, `overlay` — прозрачный фон.
 
 Внутренняя раскладка (шаблон, ASSUMPTIONS A-27): `src/app/` — экраны expo-router; `src/features/<f>/{data-access,ui,util}`:
-`bubble` (Pin в X-Ray, закреплённые ≤5 в MMKV, переключатель пузыря в настройках, события `ScryNative.bubble`; `startBubbleSync` один раз на рантайм из `AppProviders`), `overlay` (шторка: свой лист на View + PanResponder, `@gorhom/bottom-sheet` не используется), `xray`, `incident`,
-`history`, `sandbox`, `wallet` (`use-wallet`: Seeker Connect на Seeker, иначе MWA, ADR-0012; SIWS; `wallet-identity` общий для обеих Activity), `cluster` (devnet/mainnet, MMKV),
-`settings`, `shell`, `core`, `trade`, `guard` (ArmGuard, Shields, позиции), `drill`, `onboarding`, `discover`; `radar` — M2.
+`bubble` (Pin в X-Ray, закреплённые ≤5 в MMKV, переключатель пузыря в настройках, события `ScryNative.bubble`; `startBubbleSync` один раз на рантайм из `AppProviders`), `overlay` (шторка: свой лист на View + PanResponder, `@gorhom/bottom-sheet` не используется; карточки xray/trade/guard — `lazy`),
+`xray` (карточки, Radar с голосом по SGT, живой поток `WS /v1/live`, share card PNG), `incident` (инцидент, экран `exit`),
+`receipt` (Save receipt, список в MMKV, memo-фиксация, `receipt/[hash]`), `history` (инциденты, голосовая почта, квитанции), `sandbox`, `wallet` (`use-wallet`: Seeker Connect на Seeker, иначе MWA, ADR-0012; SIWS; `wallet-identity` общий для обеих Activity), `cluster` (devnet/mainnet, MMKV),
+`settings`, `shell`, `core`, `trade`, `guard` (ArmGuard, Shields, позиции), `drill`, `onboarding` (+ баннер прав и «SCRY больше не ассистент», A-61), `discover`.
 `src/lib/`: `api/` (`client.ts` — клиент по таблице `routes` из `@scry/shared`, auth и refresh по 401, `apiBase`;
 `secure-store.ts` — единственный экземпляр `api`; `session.ts` — `ensureInstall`, `ensureDevice` (`POST /v1/devices`), SIWS;
-`native-sync.ts` — `setSession` в натив; `rpc.ts` — RPC-прокси сервера; `fixtures.ts` — мок по `EXPO_PUBLIC_API_MOCK=1`),
-`storage` (единственный MMKV `mobile`, `appStorage`), `i18n` (`t()`), `attribution` (`CoinGeckoAttribution`, `ComputedBySCRY`), `format` (+ `ellipsify`), `level-view`, `chart`,
+`native-sync.ts` — `setSession` в натив; `storage.ts` — `TokenStore`; `rpc.ts` — RPC-прокси сервера; `fixtures.ts` — мок по `EXPO_PUBLIC_API_MOCK=1`),
+`storage` (единственный MMKV `mobile`, `appStorage`), `i18n` (`t()`, `en.ts` + `ru.ts`, язык по локали), `attribution` (`CoinGeckoAttribution`, `ComputedBySCRY`), `format` (+ `ellipsify`), `level-view`, `chart`,
 `ui/` (`LevelBadge`, `chip`, `PriceChart`). Межфичевые импорты разрешены (шторка собирает карточки xray/trade/guard);
-общие форматтеры и хранилища — в `lib/` (scry-0ow.45). Циклов между фичами нет: `cluster` не знает `wallet` (`mainnet-rpc`, `util/net-of` — в `cluster`), `SettingsWallet` живёт в `wallet/ui`.
+общие форматтеры и хранилища — в `lib/` (scry-0ow.45). Циклов между фичами быть не должно: `cluster` не знает `wallet` (`mainnet-rpc`, `util/net-of` — в `cluster`), `SettingsWallet` живёт в `wallet/ui`;
+остаются guard↔xray и xray→receipt→incident→guard (`explorerTxUrl` в `incident/util`) — scry-9t0.25.
+SDK кошелька: `@wallet-ui/react-native-kit` — только `wallet`, `cluster`, `core` (исключение до scry-9t0.25 — `incident/util/incident.ts`);
+Seeker Connect — только `wallet`; остальные фичи берут `use-wallet`/`use-sign-bundle`/`use-wallet-session` (ADR-0012).
 `scry-native` импортируется относительным путём `modules/scry-native`; из `util/` — только типы.
 
 ## Зависит от
@@ -40,11 +44,13 @@ SPEC: §4.5–4.9, §4.11–4.14 (285–387), §8.1–8.2 (858–897), §9 UI (9
 
 ## Заметки для воркера
 
-- Любая поверхность с рыночными данными рендерит `CoinGeckoAttribution`; вердикт/скор — `ComputedBySCRY` (§4.13).
+- Любая поверхность с рыночными данными рендерит `CoinGeckoAttribution`; вердикт/скор — `ComputedBySCRY` (§4.13);
+  в PNG share card — те же тексты атрибуции (логотип — scry-0ow.18).
 - Все строки — через `t()`; EN сразу, RU в M3. Цвет вердикта дублируется текстом и иконкой (§11.5).
 - Только `signAndSendTransactions`, никогда `signTransactions` (§1.2, §4.7).
 - Логика — vitest в `src/lib` и `features/*/util`; экраны проверяют Maestro-флоу лида (`e2e/maestro/`).
 - Нативные вызовы без JS (ack Red Phone) работают по сессии из `ScryNative.setSession` — её обновляет JS
   при смене installToken/JWT/локали (`lib/api/native-sync.ts`); FCM-токен уходит в `POST /v1/devices` (`ensureDevice`).
-- Ошибки кошелька разбирает `features/wallet/util` (отмена, отказ, «статус неизвестен» — повтор покупки запрещён);
-  своих проверок `code` в карточках не заводить (scry-0ow.44).
+- Ошибки кошелька разбирает `features/wallet/util/wallet-error.ts` (`classifyWalletError`: отмена, отказ, «статус неизвестен» —
+  повтор покупки запрещён, too-many; MWA и Seeker Connect, A-60); текст итога — `wallet/ui/sign-error-text.tsx`.
+  Своих проверок `code` в карточках не заводить (остаток — `receipt-screen`, scry-9t0.26).

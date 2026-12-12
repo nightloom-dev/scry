@@ -20,10 +20,11 @@
   `auth.ts` — `INSTALL_HEADER`, `AUTH_HEADER`. Ждут accept artem: ADR-0007 (`incidentAck.auth`), ADR-0008 (`floorPct`), ADR-0011 (`savingFlagIds`).
 - `src/entities.ts` — `extractEntities(text)`: полный/обрезанный адрес, тикер, ссылки, время поста;
   `toEntityInputs` (→ вход `resolve`), `ocrVariants` (коррекция OCR), `isBase58Pubkey`. Тест-векторы
-  `test-vectors/entities.json` (Kotlin-реализация — scry-9t0.7).
+  `test-vectors/entities.json` — их же проходит Kotlin `EntityGrammar.kt` (native).
 - `src/constants.ts` — `APP_NAME`, ID PumpSwap/DAMM v2, минты WSOL/USDC/SKR, SGT, URL атрибуции;
   `SCRY_GUARD_PROGRAM_ID` = `null` до деплоя `guard` (artem).
-- `fixtures/` — эталонные ответы API (валидируются схемами в тестах).
+- `fixtures/` — эталонные ответы API; мок-клиент mobile отдаёт их через `api()` со схемами (`client.test.ts`).
+  Исключение до scry-9t0.27 — квитанция собрана в `apps/mobile/src/lib/api/fixtures.ts`.
 - Экспорты пакета: `.`, `./fixtures/*`, `./test-vectors/*`.
 
 ## Зависит от
@@ -32,4 +33,5 @@
 
 ## Заметки для воркера
 
-Меняешь `entities.ts` — меняй тест-векторы и проверяй, что Kotlin-реализация (M2) не разошлась.
+Меняешь `entities.ts` — меняй тест-векторы и проверяй, что `EntityGrammar.kt` не разошёлся (JUnit на тех же векторах).
+Меняешь `AlarmPush`, `IncidentAckRequest`, `routes.incidentAck` — правь Kotlin-копии в той же ветке (INV-11).
