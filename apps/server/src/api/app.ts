@@ -1,22 +1,28 @@
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyServerOptions, type preHandlerAsyncHookHandler } from 'fastify';
+import { createAuth, type AuthDeps } from '../auth/index.js';
 import { rpcRoutes, type RpcUpstream } from '../rpc/routes.js';
 import { installErrorHandlers } from './errors.js';
 
 /** Dependencies are probes so the app can be built (and unit-tested) without live services. */
-export type Deps = { pingDb: () => Promise<unknown>; pingRedis: () => Promise<unknown>; rpcUpstream?: RpcUpstream };
+export type Deps = {
+  pingDb: () => Promise<unknown>; pingRedis: () => Promise<unknown>; rpcUpstream?: RpcUpstream; auth?: AuthDeps;
+};
 
 const within = <T>(p: Promise<T>) => // probes must not hang /health
   Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error('timeout')), 2000).unref())]);
 
+const denyAll: preHandlerAsyncHookHandler = async (_req, reply) => {
+  return reply.code(401).send({ error: { code: 'unauthorized', message: 'authentication unavailable' } });
+};
+
 // ponytail: hand-written Prometheus text; switch to prom-client (needs an ADR) when we need histograms
-export function buildApp(deps: Deps, opts: { logger?: boolean } = {}): FastifyInstance {
-  const app = Fastify({ logger: opts.logger ?? false });
+export function buildApp(deps: Deps, opts: { logger?: boolean | { level: string; stream: { write(msg: string): void } }; trustProxy?: boolean | number | string } = {}): FastifyInstance {
+  const app = Fastify({ logger: opts.logger ?? false, trustProxy: opts.trustProxy ?? false } as FastifyServerOptions);
   installErrorHandlers(app);
-  void app.register(rpcRoutes, {
-    upstream: deps.rpcUpstream,
-    // TODO(scry-2ez.10): replace this no-op with the install-token preHandler; until then the route is open.
-    auth: async () => {},
-  });
+  const auth = deps.auth && createAuth(deps.auth);
+  if (auth) void app.register(auth.plugin);
+  // no auth deps = no way to check install tokens: the route refuses everything rather than being open
+  void app.register(rpcRoutes, { upstream: deps.rpcUpstream, auth: auth ? auth.installAuth : denyAll });
   const counts = new Map<string, number>();
 
   app.addHook('onResponse', async (req, reply) => {

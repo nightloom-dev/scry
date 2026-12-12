@@ -16,13 +16,18 @@ const Req = z.object({
 
 const fail = (code: string, message: string): ApiError => ({ error: { code, message } });
 
+/** Helius URL with the key: the one place that builds it. Never log or return it. */
+export function heliusUrl(cfg: Pick<Config, 'HELIUS_API_KEY' | 'HELIUS_MAINNET_URL' | 'HELIUS_DEVNET_URL'>, cluster: Cluster): string | undefined {
+  if (!cfg.HELIUS_API_KEY) return undefined;
+  const base = cluster === 'mainnet' ? cfg.HELIUS_MAINNET_URL : cfg.HELIUS_DEVNET_URL;
+  return `${base}/?api-key=${encodeURIComponent(cfg.HELIUS_API_KEY)}`;
+}
+
 /** Real upstream: Helius. The key is appended here and never leaves this closure. */
 export function heliusUpstream(cfg: Pick<Config, 'HELIUS_API_KEY' | 'HELIUS_MAINNET_URL' | 'HELIUS_DEVNET_URL'>): RpcUpstream | undefined {
-  const key = cfg.HELIUS_API_KEY;
-  if (!key) return undefined;
+  if (!cfg.HELIUS_API_KEY) return undefined;
   return async (cluster, payload) => {
-    const base = cluster === 'mainnet' ? cfg.HELIUS_MAINNET_URL : cfg.HELIUS_DEVNET_URL;
-    const res = await fetch(`${base}/?api-key=${encodeURIComponent(key)}`, {
+    const res = await fetch(heliusUrl(cfg, cluster)!, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: payload, signal: AbortSignal.timeout(10_000),
     });
     const chunks: Uint8Array[] = [];

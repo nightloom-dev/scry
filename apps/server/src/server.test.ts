@@ -5,13 +5,30 @@ import { Redis } from 'ioredis';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from './api/app.js';
-import { loadConfig } from './config.js';
+import { loadConfig, parseTrustProxy } from './config.js';
 import { runMigrations } from './db/migrate.js';
 
 const ok = async () => 1;
 const fail = async () => { throw new Error('down'); };
 
 describe('config', () => {
+  it('empty variables mean unset: optionals undefined, defaults apply', () => {
+    const empty = Object.fromEntries(['PORT', 'HOST', 'JWT_PRIVATE_KEY', 'SIWS_DOMAIN', 'SIWS_URI', 'SOLANA_RPC_URL', 'TRUST_PROXY',
+      'HELIUS_API_KEY', 'HELIUS_MAINNET_URL', 'HELIUS_DEVNET_URL', 'COINGECKO_API_KEY', 'CG_DAILY_CREDIT_BUDGET'].map((k) => [k, '']));
+    const c = loadConfig({ DATABASE_URL: 'postgres://x', REDIS_URL: 'redis://x', ...empty });
+    expect(c).toMatchObject({
+      PORT: 8787, HOST: '0.0.0.0', SIWS_DOMAIN: 'scry.nightloom.dev', SIWS_URI: 'https://scry.nightloom.dev',
+      HELIUS_MAINNET_URL: 'https://mainnet.helius-rpc.com', HELIUS_DEVNET_URL: 'https://devnet.helius-rpc.com',
+    });
+    for (const k of ['JWT_PRIVATE_KEY', 'SOLANA_RPC_URL', 'TRUST_PROXY', 'HELIUS_API_KEY', 'COINGECKO_API_KEY'] as const) {
+      expect(c[k]).toBeUndefined();
+    }
+  });
+  it('parseTrustProxy: unset/empty = off, digits = hops, else CIDR list', () => {
+    expect(parseTrustProxy(loadConfig({ DATABASE_URL: 'x', REDIS_URL: 'y', TRUST_PROXY: '' }).TRUST_PROXY)).toBe(false);
+    expect(parseTrustProxy('2')).toBe(2);
+    expect(parseTrustProxy('10.0.0.0/8,127.0.0.1')).toBe('10.0.0.0/8,127.0.0.1');
+  });
   it('treats an empty COINGECKO_API_KEY as unset', () => {
     expect(loadConfig({ DATABASE_URL: 'postgres://x', REDIS_URL: 'redis://x', COINGECKO_API_KEY: '' }).COINGECKO_API_KEY).toBeUndefined();
   });

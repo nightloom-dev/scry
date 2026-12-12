@@ -1,0 +1,184 @@
+import { createHash, createPublicKey, randomBytes, type KeyObject } from 'node:crypto';
+import { AUTH_HEADER, INSTALL_HEADER, routes, type ApiError, type AuthKind, type SiwsInput } from '@scry/shared';
+import type { SolanaSignInInput, SolanaSignInOutput } from '@solana/wallet-standard-features';
+import { verifySignIn } from '@solana/wallet-standard-util';
+import { and, eq, gt, sql } from 'drizzle-orm';
+import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { Redis } from 'ioredis';
+import { jwtVerify, SignJWT } from 'jose';
+import { installs, sessions, sgtClaims, users } from '../db/schema.js';
+
+const JWT_TTL_S = 15 * 60;
+const REFRESH_TTL_MS = 30 * 24 * 3600 * 1000; // SPEC §4.7
+const CHALLENGE_TTL_S = 5 * 60;
+const INSTALL_PER_IP_HOUR = 30;
+
+export type AuthDeps = {
+  db: PostgresJsDatabase;
+  redis: Redis;
+  /** Ed25519 private key; the public half is derived from it. */
+  jwtKey: KeyObject;
+  /** SGT mints held by a wallet (production: getSeekerGenesisTokens over RPC). Throw on RPC error. */
+  sgtMints: (address: string) => Promise<string[]>;
+  domain: string;
+  uri: string;
+  /** Redis key prefix (tests isolate themselves with it). */
+  prefix?: string;
+  now?: () => Date;
+  /** Override of the install-token lookup (unit tests without Postgres). Default: the `installs` table. */
+  installExists?: (token: string) => Promise<boolean>;
+};
+
+declare module 'fastify' {
+  interface FastifyRequest { wallet?: string }
+}
+
+const fail = (reply: FastifyReply, status: number, code: string, message: string) =>
+  reply.code(status).send({ error: { code, message } } satisfies ApiError);
+const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
+const token = () => randomBytes(32).toString('base64url');
+const bytes = (b64: string) => new Uint8Array(Buffer.from(b64, 'base64'));
+
+export function createAuth(d: AuthDeps) {
+  const pre = d.prefix ?? 'scry:';
+  const now = d.now ?? (() => new Date());
+  const pub = createPublicKey(d.jwtKey);
+
+  const installExists = d.installExists ??
+    (async (t: string) => (await d.db.select({ t: installs.installToken }).from(installs).where(eq(installs.installToken, t)).limit(1)).length > 0);
+
+  /** preHandler for `install` auth: header `x-install-token` must be a known install. */
+  const installAuth = async (req: FastifyRequest, reply: FastifyReply) => {
+    const t = req.headers[INSTALL_HEADER];
+    const ok = typeof t === 'string' && t.length > 0 && (await installExists(t));
+    if (!ok) return fail(reply, 401, 'unauthorized', 'invalid install token');
+  };
+
+  /** preHandler for `jwt` auth: Bearer EdDSA JWT; sets `req.wallet`. */
+  const jwtAuth = async (req: FastifyRequest, reply: FastifyReply) => {
+    const h = req.headers[AUTH_HEADER];
+    const m = typeof h === 'string' ? /^Bearer (\S+)$/.exec(h) : null;
+    try {
+      if (!m) throw new Error('no bearer');
+      const { payload } = await jwtVerify(m[1]!, pub, { algorithms: ['EdDSA'], currentDate: now(), requiredClaims: ['exp', 'sub'] });
+      if (!payload.sub) throw new Error('no sub');
+      req.wallet = payload.sub;
+    } catch {
+      return fail(reply, 401, 'unauthorized', 'invalid or expired token');
+    }
+  };
+
+  async function issue(wallet: string, sgtMintList: string[]) {
+    const iat = Math.floor(now().getTime() / 1000);
+    const accessToken = await new SignJWT({}).setProtectedHeader({ alg: 'EdDSA' })
+      .setSubject(wallet).setIssuedAt(iat).setExpirationTime(iat + JWT_TTL_S).sign(d.jwtKey);
+    const refreshToken = token();
+    await d.db.insert(sessions).values({
+      refreshHash: sha256(refreshToken), wallet, expiresAt: new Date(now().getTime() + REFRESH_TTL_MS),
+    });
+    return {
+      accessToken, refreshToken, expiresAt: new Date((iat + JWT_TTL_S) * 1000).toISOString(),
+      user: { address: wallet, sgtMints: sgtMintList },
+    };
+  }
+
+  // total map: every auth kind has an explicit preHandler; `refresh` checks its token in the handler body
+  const noop = async () => {};
+  const guard: Record<AuthKind, (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>> = {
+    none: noop, refresh: noop, install: installAuth, jwt: jwtAuth,
+    // fail closed until the SGT check exists (task scry-9t0.2): a valid JWT is required, then 403
+    jwt_sgt: async (req, reply) => (await jwtAuth(req, reply)) ?? (reply.sent ? undefined : fail(reply, 403, 'forbidden', 'SGT check not available')),
+  };
+
+  const plugin = async (app: FastifyInstance) => {
+    const r1 = routes.authInstall;
+    app.route({
+      method: r1.method, url: r1.path, preHandler: guard[r1.auth],
+      handler: async (req, reply) => {
+        const body = r1.body.safeParse(req.body);
+        if (!body.success) return fail(reply, 400, 'bad_request', 'invalid body');
+        const k = `${pre}rl:install:${req.ip}`;
+        // one atomic step: the key can never exist without a TTL
+        const res = await d.redis.multi().incr(k).expire(k, 3600, 'NX').exec();
+        if (Number(res?.[0]?.[1]) > INSTALL_PER_IP_HOUR) return fail(reply, 429, 'rate_limited', 'too many installs');
+        const installToken = token();
+        await d.db.insert(installs).values({ installToken, platform: body.data.platform, appVersion: body.data.appVersion });
+        return r1.response.parse({ installToken });
+      },
+    });
+
+    const r2 = routes.siwsChallenge;
+    app.route({
+      method: r2.method, url: r2.path, preHandler: guard[r2.auth],
+      handler: async (req, reply) => {
+        if (!r2.query.safeParse(req.query).success) return fail(reply, 400, 'bad_request', 'invalid query');
+        const t = now();
+        const input: SiwsInput = {
+          domain: d.domain, statement: 'Sign in to SCRY', uri: d.uri, version: '1',
+          chainId: 'solana:mainnet', // A-37: always mainnet, whatever the `cluster` query says
+          nonce: randomBytes(16).toString('hex'), issuedAt: t.toISOString(),
+          expirationTime: new Date(t.getTime() + CHALLENGE_TTL_S * 1000).toISOString(),
+        };
+        await d.redis.set(`${pre}siws:${input.nonce}`, JSON.stringify(input), 'EX', CHALLENGE_TTL_S);
+        return r2.response.parse(input);
+      },
+    });
+
+    const r3 = routes.siwsVerify;
+    app.route({
+      method: r3.method, url: r3.path, preHandler: guard[r3.auth],
+      handler: async (req, reply) => {
+        const body = r3.body.safeParse(req.body);
+        if (!body.success) return fail(reply, 400, 'bad_request', 'invalid body');
+        const { output } = body.data;
+        // single use: GETDEL; the stored challenge, not the client's copy, is what the wallet must have signed
+        const raw = await d.redis.getdel(`${pre}siws:${body.data.input.nonce}`);
+        const input = raw ? (JSON.parse(raw) as SiwsInput) : null;
+        if (!input || !input.expirationTime || new Date(input.expirationTime) <= now()) {
+          return fail(reply, 401, 'invalid_challenge', 'unknown, used or expired nonce');
+        }
+        const signIn = {
+          account: { address: output.account.address, publicKey: bytes(output.account.publicKey), chains: [], features: [] },
+          signature: bytes(output.signature), signedMessage: bytes(output.signedMessage),
+        } as unknown as SolanaSignInOutput;
+        let valid = false;
+        try { valid = verifySignIn(input as SolanaSignInInput, signIn); } catch { /* malformed input is just invalid */ }
+        if (!valid) return fail(reply, 401, 'invalid_signature', 'sign-in verification failed');
+
+        const wallet = output.account.address;
+        let mints: string[];
+        try { mints = await d.sgtMints(wallet); } catch (err) {
+          // the error message may carry the RPC URL with its key: log the name only
+          req.log.warn({ errName: (err as { name?: string }).name }, 'sgt lookup failed');
+          return fail(reply, 503, 'rpc_unavailable', 'could not read SGT mints');
+        }
+        await d.db.insert(users).values({ wallet }).onConflictDoNothing();
+        for (const sgtMint of mints) {
+          await d.db.insert(sgtClaims).values({ sgtMint, wallet })
+            .onConflictDoUpdate({ target: sgtClaims.sgtMint, set: { wallet: sql`excluded.wallet` } });
+        }
+        return r3.response.parse(await issue(wallet, mints));
+      },
+    });
+
+    const r4 = routes.authRefresh;
+    app.route({
+      method: r4.method, url: r4.path, preHandler: guard[r4.auth],
+      handler: async (req, reply) => {
+        const body = r4.body.safeParse(req.body);
+        if (!body.success) return fail(reply, 400, 'bad_request', 'invalid body');
+        // atomic rotation: only one caller can flip a live row to revoked; a replayed token matches nothing
+        const [row] = await d.db.update(sessions).set({ revoked: true })
+          .where(and(eq(sessions.refreshHash, sha256(body.data.refreshToken)), eq(sessions.revoked, false), gt(sessions.expiresAt, now())))
+          .returning({ wallet: sessions.wallet });
+        if (!row) return fail(reply, 401, 'invalid_refresh', 'refresh token is invalid, used or expired');
+        const claims = await d.db.select({ m: sgtClaims.sgtMint }).from(sgtClaims).where(eq(sgtClaims.wallet, row.wallet));
+        return r4.response.parse(await issue(row.wallet, claims.map((c) => c.m)));
+      },
+    });
+  };
+
+  return { installAuth, jwtAuth, guard, plugin };
+}
+export type Auth = ReturnType<typeof createAuth>;

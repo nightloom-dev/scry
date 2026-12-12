@@ -1,14 +1,21 @@
+import { generateKeyPairSync } from 'node:crypto';
 import { ApiError } from '@scry/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../api/app.js';
+import type { AuthDeps } from '../auth/index.js';
 import { heliusUpstream, type RpcUpstream } from './routes.js';
 
 const SECRET = 'sk-test-secret-key';
 const ok = { jsonrpc: '2.0', id: 1, result: { value: 5 } };
+const GOOD = 'known-install-token';
+// only the install lookup is real here; the rest of AuthDeps is unused by the RPC route
+const auth = { installExists: async (t: string) => t === GOOD, jwtKey: generateKeyPairSync('ed25519').privateKey } as unknown as AuthDeps;
 const mk = (up?: RpcUpstream) =>
-  buildApp({ pingDb: async () => 1, pingRedis: async () => 1, rpcUpstream: up });
-const call = (app: ReturnType<typeof mk>, cluster: string, payload: unknown) =>
-  app.inject({ method: 'POST', url: `/v1/rpc/${cluster}`, payload: payload as object });
+  buildApp({ pingDb: async () => 1, pingRedis: async () => 1, rpcUpstream: up, auth });
+const call = (app: ReturnType<typeof mk>, cluster: string, payload: unknown, token: string | null = GOOD) =>
+  app.inject({
+    method: 'POST', url: `/v1/rpc/${cluster}`, payload: payload as object, headers: token ? { 'x-install-token': token } : {},
+  });
 const code = (res: { json(): unknown }) => ApiError.parse(res.json()).error.code;
 const req = (method: string) => ({ jsonrpc: '2.0', id: 1, method, params: [] });
 
@@ -68,7 +75,22 @@ describe('POST /v1/rpc/:cluster', () => {
     expect(res.body).not.toContain('"x"');
   });
 
-  it.todo('401 without install token');
+  it('401 {error} without a valid install token, nothing reaches upstream', async () => {
+    const up = vi.fn<RpcUpstream>(async () => ({ status: 200, body: JSON.stringify(ok) }));
+    const app = mk(up);
+    for (const t of [null, 'unknown-token']) {
+      const res = await call(app, 'mainnet', req('getBalance'), t);
+      expect([res.statusCode, code(res)]).toEqual([401, 'unauthorized']);
+    }
+    expect(up).not.toHaveBeenCalled();
+    expect((await call(app, 'mainnet', req('getBalance'))).statusCode).toBe(200);
+  });
+
+  it('refuses everything when the app is built without auth deps', async () => {
+    const app = buildApp({ pingDb: async () => 1, pingRedis: async () => 1, rpcUpstream: async () => ({ status: 200, body: '{}' }) });
+    const res = await call(app, 'mainnet', req('getBalance'));
+    expect([res.statusCode, code(res)]).toEqual([401, 'unauthorized']);
+  });
 });
 
 describe('heliusUpstream', () => {
