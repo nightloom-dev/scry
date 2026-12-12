@@ -14,7 +14,10 @@ describe('signErrorView', () => {
   it('обычная ошибка — trade.failed_msg с текстом ошибки', () => {
     expect(signErrorView(new Error('boom'))).toEqual({ tone: 'error', key: 'trade.failed_msg', params: { msg: 'boom' } });
   });
-  it('-4 и -5 — error', () => {
-    for (const code of [-4, -5]) expect(signErrorView({ code, message: 'm' })?.tone).toBe('error');
+  it('-5 — error', () => expect(signErrorView({ code: -5, message: 'm' })?.tone).toBe('error'));
+  it('статус неизвестен (-4, A-63) — pending, не «не удалось»', () => {
+    for (const code of [-4, 'Timed out waiting for response', 'EUNSPECIFIED', 'Failed to end session']) {
+      expect(signErrorView({ code, message: 'm' })).toEqual({ tone: 'muted', key: 'sign.pending' });
+    }
   });
 });

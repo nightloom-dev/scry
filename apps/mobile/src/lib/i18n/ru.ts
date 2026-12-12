@@ -287,6 +287,7 @@ export const ru: Record<keyof typeof en, string> = {
   'trade.out': 'Вы получите примерно {out}',
   'trade.partial': 'Куплено, защита не включена.',
   'trade.arm_now_btn': 'Включить защиту',
+  'sign.pending': 'Отправлено, ждём подтверждения.',
   'sign.unconfirmed': 'Транзакция отправлена, но SCRY не смог её подтвердить.',
   'sign.retry_confirm': 'Повторить подтверждение',
   'sign.session_expired': 'Сессия истекла. Войдите заново и повторите подтверждение.',
