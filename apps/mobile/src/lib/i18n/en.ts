@@ -303,6 +303,7 @@ export const en = {
   'wallet.connect': 'Connect wallet',
   'wallet.connect_failed': 'Could not connect wallet',
   'wallet.unknown_error': 'Unknown error occurred',
+  'wallet.open_explorer': 'Check in Explorer',
   'wallet.connected': 'Connected: {address}',
   'wallet.disconnect': 'Disconnect',
   'pin.pin': 'Pin to bubble',

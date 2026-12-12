@@ -2,7 +2,7 @@ import { TradeQuoteResponse } from '@scry/shared';
 import ok from '@scry/shared/fixtures/tradeQuote.json';
 import { describe, expect, it } from 'vitest';
 import { ApiClientError } from '../../../lib/api/client';
-import { type Confirm, confirmKnown, retryConfirm, needsRetry, settleSign, outcomeKey, pairSignatures, planBatches } from './sign-bundle';
+import { canResetOutcome, isPendingOutcome, type Confirm, confirmKnown, retryConfirm, needsRetry, settleSign, outcomeKey, pairSignatures, planBatches } from './sign-bundle';
 import { isSignDeclined, isStatusUnknown, isStatusUnknownFor, isTooManyPayloads } from './wallet-error';
 
 const okQ = TradeQuoteResponse.parse(ok);
@@ -158,4 +158,24 @@ describe('settleSign (A-60)', () => {
     expect(r.unknown).toBe(true);
     expect(outcomeKey(r, 'trade')).toBe('trade.failed');
   });
+});
+
+describe('canResetOutcome / isPendingOutcome (A-60: итог с неясным статусом не стираем)', () => {
+  const net = async () => { throw new Error('net'); };
+  const err4xx = async () => { throw new ApiClientError('x', 'm', 400); };
+  const cases: [string, Promise<Awaited<ReturnType<typeof settleSign>>>, boolean][] = [
+    ['done', settleSign('mwa', b, ['s1', 's2'], undefined, spy().fn), true],
+    ['failed без unknown', settleSign('mwa', b, ['s1', 's2'], undefined, spy('failed').fn), true],
+    ['partial с confirmed', settleSign('seeker', b, ['s1'], { code: 'request-declined' }, spy().fn), true],
+    ['seeker: arm declined, txConfirm упал по сети', settleSign('seeker', b, ['s1'], { code: 'request-declined' }, net), false],
+    ['mwa -4 после failed buy', settleSign('mwa', b, ['s1'], { code: -4 }, spy('failed').fn), false],
+    ['mwa -4 без подписей', settleSign('mwa', b, [], { code: -4 }, net), false],
+    ['txConfirm 4xx -> unconfirmed', settleSign('mwa', b, ['s1', 's2'], undefined, err4xx), false],
+  ];
+  it.each(cases)('%s', async (_n, p, can) => {
+    const r = await p;
+    expect(canResetOutcome(r)).toBe(can);
+    expect(isPendingOutcome(r)).toBe(!can);
+  });
+  it('нет итога — можно', () => expect(canResetOutcome(undefined)).toBe(true));
 });

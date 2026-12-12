@@ -20,7 +20,7 @@ export function pairSignatures(bundle: TxBundle, sigs: string[]) {
 
 /** 'unconfirmed' — сервер отверг txConfirm (4xx/401): подпись ему не известна, guard не отслеживается; нужен ручной повтор. */
 export type Confirm = 'confirmed' | 'failed' | 'unknown' | 'unconfirmed';
-type Outcome = { unknown: boolean; partial: boolean; confirms: Confirm[] };
+export type Outcome = { unknown: boolean; partial: boolean; confirms: Confirm[] };
 
 /** Отказ txConfirm: 4xx/401 -> 'unconfirmed'; сеть, таймаут, 5xx, неясный ответ -> 'unknown' (pending). */
 export function confirmFailure(e: unknown): Confirm {
@@ -79,3 +79,9 @@ export function outcomeKey(r: Outcome, prefix: string) {
   if (r.partial) return `${prefix}.partial`;
   return `${prefix}.${r.confirms.includes('unknown') ? 'pending' : 'done'}`;
 }
+
+/** Итог «отправлено, статус неизвестен»: кошелёк не подтвердил отправку или сервер не подтвердил подпись. Решает по данным, не по тексту. */
+export const isPendingOutcome = (r: Outcome) => r.unknown || r.confirms.some((c) => c === 'unknown' || c === 'unconfirmed');
+
+/** Можно ли сбросить итог при смене ввода: пока статус неясен — нет (иначе Buy разблокируется = двойная покупка, A-60). */
+export const canResetOutcome = (r?: Outcome) => !r || (!r.unknown && r.confirms.every((c) => c === 'confirmed' || c === 'failed'));
