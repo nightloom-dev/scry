@@ -48,4 +48,4 @@ export const bannerKind = (st: Partial<Record<PermissionKind, PermissionStatus>>
 
 /** §4.3.1: пользователь назначал SCRY ассистентом, а роль сброшена (переустановка) → баннер «вернуть». */
 export const assistantLost = (wasAssigned: boolean, st: Partial<Record<PermissionKind, PermissionStatus>> | null): boolean =>
-  wasAssigned && !!st && st.assistant !== undefined && st.assistant !== 'granted';
+  wasAssigned && st?.assistant === 'denied';

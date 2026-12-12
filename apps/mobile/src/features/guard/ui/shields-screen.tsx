@@ -70,6 +70,7 @@ export function ShieldsScreen() {
   if (!account) {
     return (
       <View className="gap-3">
+        <AssistantLostBanner />
         <Text className="text-foreground">{t('guard.connect_first')}</Text>
         <Pressable accessibilityRole="button" className="items-center rounded-2xl bg-neutral-900 p-4 dark:bg-white" disabled={connecting} onPress={() => void connect()}>
           <Text className="font-bold text-white dark:text-black">{t('wallet.connect')}</Text>

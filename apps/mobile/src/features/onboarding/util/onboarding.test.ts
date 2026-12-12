@@ -43,5 +43,6 @@ describe('assistantLost', () => {
   it('assigned and not granted -> show', () => expect(assistantLost(true, { assistant: 'denied' })).toBe(true));
   it('never assigned -> no', () => expect(assistantLost(false, { assistant: 'denied' })).toBe(false));
   it('granted -> no', () => expect(assistantLost(true, { assistant: 'granted' })).toBe(false));
+  it('unavailable -> no', () => expect(assistantLost(true, { assistant: 'unavailable' })).toBe(false));
   it('status not loaded -> no', () => expect(assistantLost(true, null)).toBe(false));
 });
