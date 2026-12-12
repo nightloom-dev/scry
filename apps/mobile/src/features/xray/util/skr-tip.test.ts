@@ -4,7 +4,22 @@ import { ACCESS_TOKEN_KEY, createApi } from '../../../lib/api/client';
 import { memoryStore } from '../../../lib/api/storage';
 import { outcomeKey, settleSign } from '../../wallet/util/sign-bundle';
 import { signErrorView } from '../../wallet/util/sign-error-view';
-import { TIP_AMOUNTS, prepareTip, savingFlags, tipLockId } from './skr-tip';
+import { TIP_AMOUNTS, flagAgeSec, prepareTip, savingFlags, showHeldLock, tipLockId } from './skr-tip';
+
+describe('вид блока чаевых', () => {
+  it('во время подписи и при итоге «отправлено» по замку не показывается', () => {
+    const lock = { signatures: [], at: 1 };
+    expect(showHeldLock(lock, true, { isPending: true })).toBe(false);
+    expect(showHeldLock(lock, true, { isPending: false, data: {} })).toBe(false);
+    expect(showHeldLock(lock, true, { isPending: false })).toBe(true);
+    expect(showHeldLock(lock, false, { isPending: true })).toBe(true); // замок другого флага
+    expect(showHeldLock(undefined, true, { isPending: false })).toBe(false);
+  });
+  it('возраст флага в секундах', () => {
+    expect(flagAgeSec('2026-12-11T18:30:00Z', Date.parse('2026-12-11T18:32:00Z'))).toBe(120);
+    expect(flagAgeSec('2026-12-11T18:30:00Z', 0)).toBe(0);
+  });
+});
 
 const SIG = '5'.repeat(88);
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });

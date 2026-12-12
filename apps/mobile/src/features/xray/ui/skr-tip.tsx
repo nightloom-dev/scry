@@ -13,7 +13,7 @@ import { SignErrorText } from '@/features/wallet/ui/sign-error-text'
 import { api } from '@/lib/api/secure-store'
 import { formatError } from '@/lib/format'
 import { t } from '@/lib/i18n'
-import { TIP_AMOUNTS, prepareTip, savingFlags, tipLockId, type TipAmount } from '../util/skr-tip'
+import { TIP_AMOUNTS, flagAgeSec, prepareTip, savingFlags, showHeldLock, tipLockId, type TipAmount } from '../util/skr-tip'
 
 /** §9.4–9.5: чаевые SKR на подтверждённый флаг (10/50/100). Замок `tip:<flagId>` — тот же механизм, что у денег (A-60). */
 export function SkrTip({ radar }: { radar: NonNullable<XrayTokenResponse['radar']> }) {
@@ -39,7 +39,7 @@ export function SkrTip({ radar }: { radar: NonNullable<XrayTokenResponse['radar'
         const mine = active === f.id
         return (
           <View className="gap-2" key={f.id}>
-            <Text className="text-foreground">{t('skr.tip.title')}</Text>
+            <Text className="text-foreground">{t('skr.tip.title', { ago: flagAgeSec(f.confirmedAt, Date.now()) })}</Text>
             <View className="flex-row flex-wrap gap-2">
               {TIP_AMOUNTS.map((amount) => (
                 <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy || !!lock }} className="rounded-2xl bg-neutral-900 px-4 py-2 dark:bg-white" disabled={busy || !!lock} key={amount} onPress={() => prep.mutate({ flagId: f.id, amount })} testID={`skr-tip-${f.id}-${amount}`}>
@@ -47,7 +47,7 @@ export function SkrTip({ radar }: { radar: NonNullable<XrayTokenResponse['radar'
                 </Pressable>
               ))}
             </View>
-            {lock && !(mine && sign.data) ? (
+            {lock && showHeldLock(lock, mine, sign) ? (
               <>
                 <Text className="text-muted">{t('sign.pending')}</Text>
                 <PendingExplorerLink address={account.address} lock={{ ...lock, cluster: net }} />

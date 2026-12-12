@@ -300,7 +300,7 @@ export const ru: Record<keyof typeof en, string> = {
   'skr.tip.failed': 'Чаевые не прошли',
   'skr.tip.partial': 'Чаевые подписаны не полностью.',
   'skr.tip.pending': 'Отправлено, ждём подтверждения.',
-  'skr.tip.title': 'Этот флаг уберёг кого-то от рага. Отблагодарите автора:',
+  'skr.tip.title': 'Флаг подтверждён {ago} назад. Отблагодарите автора:',
   'sign.pending': 'Отправлено, ждём подтверждения.',
   'sign.unconfirmed': 'Транзакция отправлена, но SCRY не смог её подтвердить.',
   'sign.retry_confirm': 'Повторить подтверждение',

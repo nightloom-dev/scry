@@ -296,7 +296,7 @@ export const en = {
   'skr.tip.failed': 'Tip failed',
   'skr.tip.partial': 'The tip was not fully signed.',
   'skr.tip.pending': 'Sent, waiting for confirmation.',
-  'skr.tip.title': 'This flag saved someone from a rug. Tip the reporter:',
+  'skr.tip.title': 'Flag confirmed {ago} ago. Tip the reporter:',
   'sign.pending': 'Sent, waiting for confirmation.',
   'sign.unconfirmed': 'Transaction sent, but SCRY could not confirm it.',
   'sign.retry_confirm': 'Retry confirmation',
