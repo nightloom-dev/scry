@@ -32,7 +32,7 @@ class ScrySession(private val service: ScrySessionService) : VoiceInteractionSes
   // structure == null или пустая (FLAG_SECURE) → payload с пустым screen.texts → шторка покажет подсказку.
   @RequiresApi(29)
   override fun onHandleAssist(state: AssistState) {
-    if (state.isFocused) handle(state.assistStructure) else finish()
+    if (state.isFocused) handle(state.assistStructure)
   }
 
   @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
