@@ -141,6 +141,7 @@ export const en = {
   'overlay.back': 'Back',
   'overlay.choose': 'Which one do you mean?',
   'overlay.empty.title': 'Nothing to check here',
+  'overlay.empty.assist': 'This app blocks screen reading or shows no token. Select the text or copy the address, then choose Scan with SCRY.',
   'overlay.empty.hint': 'Select a token address or ticker and choose Scan with SCRY.',
   'overlay.loading': 'Looking...',
   'overlay.error': 'Could not resolve the selection',

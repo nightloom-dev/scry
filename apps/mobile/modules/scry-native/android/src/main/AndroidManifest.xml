@@ -69,6 +69,26 @@
         android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
         android:value="floating_token_monitor" />
     </service>
+    <!-- §4.1/§4.3.1: роль цифрового ассистента -->
+    <service
+      android:name="dev.nightloom.scrynative.ScryVoiceInteractionService"
+      android:exported="true"
+      android:permission="android.permission.BIND_VOICE_INTERACTION">
+      <meta-data android:name="android.voice_interaction" android:resource="@xml/interaction_service" />
+      <intent-filter>
+        <action android:name="android.service.voice.VoiceInteractionService" />
+      </intent-filter>
+    </service>
+    <service
+      android:name="dev.nightloom.scrynative.ScrySessionService"
+      android:exported="true"
+      android:permission="android.permission.BIND_VOICE_INTERACTION" />
+    <service android:name="dev.nightloom.scrynative.ScryRecognitionService" android:exported="true">
+      <intent-filter>
+        <action android:name="android.speech.RecognitionService" />
+        <category android:name="android.intent.category.DEFAULT" />
+      </intent-filter>
+    </service>
     <receiver android:name="dev.nightloom.scrynative.AlarmActionReceiver" android:exported="false" />
   </application>
 </manifest>

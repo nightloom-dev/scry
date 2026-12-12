@@ -105,7 +105,7 @@ export function OverlayRoot() {
     body = (
       <View className="gap-2">
         <Text className="text-lg font-semibold text-foreground">{t('overlay.empty.title')}</Text>
-        <Text className="text-muted">{decision?.kind === 'empty' && decision.hint ? t(decision.hint) : t('overlay.empty.hint')}</Text>
+        <Text className="text-muted">{decision?.kind === 'empty' && decision.hint ? t(decision.hint) : t(payload?.source === 'assist' ? 'overlay.empty.assist' : 'overlay.empty.hint')}</Text>
       </View>
     )
   } else body = <ActivityIndicator accessibilityLabel={t('overlay.loading')} />
