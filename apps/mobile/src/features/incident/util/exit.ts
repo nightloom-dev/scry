@@ -1,0 +1,23 @@
+// Deep link Red Phone `scry://exit?incident=<id>&pct=<50|100>` (§4.10 п.5): разбор параметров и тело exit/prepare.
+import type { Cluster } from '@scry/shared';
+
+export const EXIT_PCTS = [50, 100] as const;
+export type ExitPct = (typeof EXIT_PCTS)[number];
+type Param = string | string[] | undefined;
+const one = (p: Param) => (Array.isArray(p) ? p[0] : p);
+
+/** Допустимы только incident (непустой) и pct = 50 | 100; иное — null, запросов нет. */
+export function parseExitParams(incident: Param, pct: Param): { incidentId: string; pct: ExitPct } | null {
+  const id = one(incident)?.trim();
+  const p = one(pct)?.trim();
+  const n = p && /^\d+$/.test(p) ? Number(p) : NaN;
+  if (!id || !EXIT_PCTS.includes(n as ExitPct)) return null;
+  return { incidentId: id, pct: n as ExitPct };
+}
+
+export const exitIncidentBody = (incidentId: string, pct: ExitPct, cluster: Cluster, wallet: string) => ({
+  target: { kind: 'incident' as const, incidentId },
+  pct,
+  cluster,
+  wallet,
+});
