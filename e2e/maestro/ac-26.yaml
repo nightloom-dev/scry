@@ -1,0 +1,25 @@
+# AC-26 (мок): X-Ray → «Share card» → системный лист «Поделиться» с PNG карточки.
+# Перед прогоном: APK с EXPO_PUBLIC_API_MOCK=1 (фикстура xrayToken).
+# Размер 1080×1350 и содержимое (вердикт, 3 факта, Computed by SCRY, Powered by CoinGecko API) — вручную:
+#   adb shell run-as dev.nightloom.scry ls cache | grep ReactNative-snapshot-image → файл есть; adb pull и посмотреть.
+# Запуск: maestro test e2e/maestro/ac-26.yaml
+appId: dev.nightloom.scry
+name: AC-26 share card (mock)
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: "onboarding-sandbox"
+- longPressOn: "Screenshot post, long-press to share"
+- tapOn: "(?i)(scan with scry|scry)"
+- extendedWaitUntil:
+    visible:
+      id: "xray-share-card"
+    timeout: 20000
+- tapOn:
+    id: "xray-share-card"
+# Чузер Android с заголовком dialogTitle = «Share card»; при ошибке снимка — Alert «Could not share the card».
+- extendedWaitUntil:
+    visible: "Share card"
+    timeout: 10000
+- assertNotVisible: "Could not share the card"

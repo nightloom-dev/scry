@@ -1,0 +1,26 @@
+<resources>
+  <string name="scry_overlay_label">Scan with SCRY</string>
+  <string name="scry_channel_red_phone">Red Phone</string>
+  <string name="scry_channel_missed">Missed SCRY calls</string>
+  <string name="scry_missed_title">Missed SCRY call</string>
+  <string name="scry_incoming">SCRY · incoming alarm</string>
+  <string name="scry_powered_by">Powered by CoinGecko API</string>
+  <string name="scry_computed_by">Computed by SCRY, not a CoinGecko field</string>
+  <string name="scry_data_source">Data: CoinGecko</string>
+  <string name="scry_answer">Answer</string>
+  <string name="scry_dismiss">Dismiss</string>
+  <string name="scry_exit_pct">Exit %d%%</string>
+  <string name="scry_channel_bubble">Token bubble</string>
+  <string name="scry_bubble_notification">SCRY is watching your pinned tokens</string>
+  <string name="scry_bubble_unpin">Unpin</string>
+  <string name="scry_bubble_open_shields">Open Shields</string>
+  <string name="scry_bubble_hide">Hide bubble</string>
+  <style name="Theme.Scry.Overlay" parent="Theme.AppCompat.DayNight.NoActionBar">
+    <item name="android:windowIsTranslucent">true</item>
+    <item name="android:windowBackground">@android:color/transparent</item>
+    <item name="android:windowAnimationStyle">@null</item>
+    <item name="android:windowNoTitle">true</item>
+    <item name="android:statusBarColor">@android:color/transparent</item>
+    <item name="android:navigationBarColor">@android:color/transparent</item>
+  </style>
+</resources>

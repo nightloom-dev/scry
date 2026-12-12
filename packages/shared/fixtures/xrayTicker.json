@@ -1,0 +1,39 @@
+{
+  "symbol": "GIGA",
+  "count": 37,
+  "canonical": {
+    "address": "BgQ41Gv6nrCpz69auVzW5PNFquYsJ6eon3gswgGVuavX",
+    "symbol": "GIGA",
+    "name": "GIGA",
+    "logoUrl": null,
+    "reserveUsd": 2500000,
+    "priceUsd": 0.01,
+    "ageHours": 2000,
+    "holders": 50000,
+    "coingeckoCoinId": "gigachad-2",
+    "score": 88,
+    "status": "ORIGINAL"
+  },
+  "clones": [
+    {
+      "address": "3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F",
+      "symbol": "GIGA",
+      "name": "GIGA",
+      "logoUrl": null,
+      "reserveUsd": 43000,
+      "priceUsd": 0.01,
+      "ageHours": 3,
+      "holders": 120,
+      "coingeckoCoinId": null,
+      "score": 21,
+      "status": "CLONE"
+    }
+  ],
+  "ambiguous": false,
+  "rwaId": null,
+  "note": {
+    "key": "clones.note",
+    "params": {}
+  },
+  "dataAsOf": "2026-12-11T19:30:00.000Z"
+}

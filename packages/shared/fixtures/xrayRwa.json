@@ -1,0 +1,37 @@
+{
+  "query": "NVDA",
+  "asset": {
+    "id": "nvidia",
+    "name": "NVIDIA",
+    "symbol": "NVDA"
+  },
+  "aggregatedPriceUsd": 181.2,
+  "marketClosed": true,
+  "tokens": [
+    {
+      "mint": "4GEXWVv8JaqAAb63nNpXpLhVAbBp4bqCRhps7SE8Dw6w",
+      "issuer": "xStocks",
+      "symbol": "NVDAx",
+      "priceUsd": 181.9,
+      "premiumPct": 0.39,
+      "topPoolReserveUsd": 1200000
+    }
+  ],
+  "chart": [
+    [
+      1765400000000,
+      180.1
+    ],
+    [
+      1765486400000,
+      181.2
+    ]
+  ],
+  "dataAsOf": "2026-12-11T19:30:00.000Z",
+  "sources": [
+    {
+      "endpoint": "rwas/{id}",
+      "fetchedAt": "2026-12-11T19:30:00.000Z"
+    }
+  ]
+}

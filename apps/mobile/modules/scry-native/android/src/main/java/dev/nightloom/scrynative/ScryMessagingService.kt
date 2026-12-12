@@ -1,0 +1,42 @@
+package dev.nightloom.scrynative
+
+import android.content.Context
+import com.google.firebase.FirebaseApp
+import com.google.firebase.messaging.FirebaseMessaging
+import com.google.firebase.messaging.FirebaseMessagingService
+import com.google.firebase.messaging.RemoteMessage
+
+/** §4.10: FCM без JS. data `type=alarm` → Red Phone; логируется только класс исключения (§11.3). */
+class ScryMessagingService : FirebaseMessagingService() {
+  override fun onMessageReceived(message: RemoteMessage) {
+    val p = AlarmPayload.fromPush(message.data)
+    if (p == null) {
+      if (message.data["type"] == "alarm") android.util.Log.w("ScryFcm", "alarm push rejected")
+      return
+    }
+    try {
+      AlarmController.ring(applicationContext, p)
+    } catch (e: Exception) {
+      android.util.Log.w("ScryFcm", "ring failed: ${e.javaClass.name}")
+    }
+  }
+
+  override fun onNewToken(token: String) {
+    onToken?.invoke(token)
+  }
+
+  companion object {
+    /** Выставляется модулем, пока жив JS; без него новый токен JS получит через getToken. */
+    @Volatile var onToken: ((String) -> Unit)? = null
+
+    /** Без google-services.json FirebaseApp не поднят (A-18): понятная ошибка вместо падения. */
+    fun token(ctx: Context, ok: (String) -> Unit, fail: (Exception) -> Unit) {
+      if (FirebaseApp.getApps(ctx).isEmpty()) {
+        return fail(IllegalStateException("FCM disabled: google-services.json is missing (A-18)"))
+      }
+      FirebaseMessaging.getInstance().token
+        .addOnSuccessListener(ok)
+        .addOnFailureListener(fail)
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "guards": [
+    {
+      "id": "6Dpnoivk8uMSqaRhxV9Gs9yiagkMeWNJXHeAsprC6tG3",
+      "mint": "BPSNNGDxoCyzDn29YgroS3MV4dqku18a2gAkKciiWyNL",
+      "symbol": "CCAT",
+      "logoUrl": null,
+      "pool": "Cb5WLA8BdUNvXxML7cFzWvWnSFFC9pc6x3xyTZxmyRHH",
+      "dex": "damm_v2",
+      "cluster": "devnet",
+      "status": "ARMED",
+      "params": {
+        "floorPct": 25,
+        "stageB": true,
+        "sensitivity": "normal"
+      },
+      "protectedAmount": "1520000000",
+      "armedAt": "2026-12-11T19:30:00.000Z",
+      "executedTx": null,
+      "savedUsd": null
+    }
+  ],
+  "heartbeatAt": "2026-12-11T19:30:00.000Z"
+}

@@ -7,7 +7,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -21,21 +20,37 @@ jobs:
       programs: ${{ steps.f.outputs.programs }}
     steps:
       - uses: actions/checkout@v4
-      - uses: dorny/paths-filter@v3
-        id: f
         with:
-          filters: |
-            mobile:
-              - 'apps/mobile/**'
-              - 'packages/shared/**'
-              - 'pnpm-lock.yaml'
-              - '.github/workflows/verify.yml'
-            programs:
-              - 'programs/**'
+          fetch-depth: 0
+      # git diff вместо paths-filter: API списка файлов PR сразу после создания бывает неполным.
+      - id: f
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ]; then base="origin/${{ github.base_ref }}"; else base="${{ github.event.before }}"; fi
+          files=$(git diff --name-only "$base"...HEAD 2>/dev/null || git ls-files)
+          has() { echo "$files" | grep -qE "$1" && echo true || echo false; }
+          echo "mobile=$(has '^(apps/mobile/|packages/shared/|pnpm-lock.yaml)')" >> "$GITHUB_OUTPUT"
+          echo "programs=$(has '^programs/')" >> "$GITHUB_OUTPUT"
 
   verify:
     needs: changes
     runs-on: ubuntu-latest
+    # Интеграционные тесты @scry/server (scry-2ez.17): реальные Postgres и Redis.
+    services:
+      postgres:
+        image: public.ecr.aws/docker/library/postgres:16
+        env:
+          POSTGRES_USER: scry
+          POSTGRES_PASSWORD: scry
+          POSTGRES_DB: scry_test
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U scry" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: public.ecr.aws/docker/library/redis:7
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      SCRY_TEST_DATABASE_URL: postgres://scry:scry@localhost:5432/scry_test
+      SCRY_TEST_REDIS_URL: redis://localhost:6379
     steps:
       - uses: actions/checkout@v4
         with:
@@ -62,11 +77,12 @@ jobs:
         with:
           fetch-depth: 0
       - name: gitleaks (AC-20)
-        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest detect --source /repo --redact --no-banner
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest detect --source /repo --redact --no-banner -v
 
   android:
     needs: changes
-    if: needs.changes.outputs.mobile == 'true' || github.event_name != 'pull_request'
+    # Минуты CI ограничены (free plan): на PR — только при изменениях mobile (x86_64), полный APK — вручную.
+    if: (github.event_name == 'pull_request' && needs.changes.outputs.mobile == 'true') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -86,10 +102,12 @@ jobs:
         working-directory: apps/mobile
         run: |
           pnpm exec expo prebuild -p android --no-install
-          cd android && ./gradlew assembleDebug testDebugUnitTest --no-daemon
+          # PR — только x86_64 (эмулятор), быстрее в ~4 раза; main — плюс arm64-v8a (Seeker).
+          abis=x86_64; [ "${{ github.event_name }}" = pull_request ] || abis=x86_64,arm64-v8a
+          cd android && ./gradlew assembleDebug testDebugUnitTest --no-daemon -PreactNativeArchitectures=$abis
       - uses: actions/upload-artifact@v4
         if: hashFiles('apps/mobile/android/app/build/outputs/apk/debug/*.apk') != ''
         with:
           name: scry-debug-apk
           path: apps/mobile/android/app/build/outputs/apk/debug/*.apk
-          retention-days: 7
+          retention-days: 3

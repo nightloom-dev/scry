@@ -3,7 +3,8 @@
 - Владелец: naezo (см. OWNERS)
 - Пути: `packages/shared/`
 - Контракты: сам является контрактом между половинами (ARCHITECTURE.md «Контракт между половинами»)
-- Связанные ADR: ADR-0003
+- Связанные ADR: ADR-0003, ADR-0010 (Kotlin-копии `AlarmPush`, ack — INV-11); proposed — ADR-0007, ADR-0008, ADR-0011,
+  ADR-0015, ADR-0016
 
 ## Назначение
 
@@ -14,11 +15,19 @@
 ## Публичный API
 
 - `src/api/` (защищён: только лид через ADR) — схемы запросов/ответов §5.2, `Verdict`, `Fact`,
-  `ApiError`, WS-сообщения `live`, FCM payload (`alarm`, `widget`), `GuardStatus`, `Cluster`.
-- `src/entities.ts` — `extractEntities(text, ctx?)`: полный/обрезанный адрес, тикер, ссылки, время
-  поста; коррекция OCR (`ocrVariants`). Тест-векторы `test-vectors/entities.json` (их же гоняет Kotlin).
-- `src/constants.ts` — `APP_NAME`, Program ID `scry_guard`, ID PumpSwap/DAMM v2, URL атрибуции.
-- `fixtures/` — эталонные ответы API (валидируются схемами в тестах).
+  `ApiError`, WS-сообщения `live`, FCM payload (`alarm`, `widget`), `GuardStatus`, `Cluster`; `community.ts` —
+  радар, Discover, квитанции, SKR, drill.
+  `routes.ts` — таблица маршрутов (method, path, auth, схемы) для клиента и сервера, `buildPath`, `RPC_PATH`;
+  `auth.ts` — `INSTALL_HEADER`, `AUTH_HEADER`. Ждут accept artem: ADR-0007 (`incidentAck.auth`), ADR-0008 (`floorPct`), ADR-0011 (`savingFlagIds`),
+  ADR-0015 (комментарий у `txConfirm`: повтор идемпотентен), ADR-0016 (`ago` — секунды; фикстуры `xrayToken*.danger`).
+- `src/entities.ts` — `extractEntities(text)`: полный/обрезанный адрес, тикер, ссылки, время поста;
+  `toEntityInputs` (→ вход `resolve`), `ocrVariants` (коррекция OCR), `isBase58Pubkey`. Тест-векторы
+  `test-vectors/entities.json` — их же проходит Kotlin `EntityGrammar.kt` (native).
+- `src/constants.ts` — `APP_NAME`, ID PumpSwap/DAMM v2, минты WSOL/USDC/SKR, SGT, URL атрибуции;
+  `SCRY_GUARD_PROGRAM_ID` = `null` до деплоя `guard` (artem).
+- `fixtures/` — эталонные ответы API (в т.ч. `receipt.json` для `POST /v1/receipts`, scry-9t0.27); мок-клиент mobile
+  отдаёт их через `api()` со схемами (`client.test.ts`, `fixtures.test.ts`).
+- Экспорты пакета: `.`, `./fixtures/*`, `./test-vectors/*`.
 
 ## Зависит от
 
@@ -26,4 +35,5 @@
 
 ## Заметки для воркера
 
-Меняешь `entities.ts` — меняй тест-векторы и проверяй, что Kotlin-реализация (M2) не разошлась.
+Меняешь `entities.ts` — меняй тест-векторы и проверяй, что `EntityGrammar.kt` не разошёлся (JUnit на тех же векторах).
+Меняешь `AlarmPush`, `IncidentAckRequest`, `routes.incidentAck` — правь Kotlin-копии в той же ветке (INV-11).

@@ -1,0 +1,16 @@
+// Общее форматирование цен и сумм (X-Ray, инцидент, History).
+const fmt = (n: number, o: Intl.NumberFormatOptions) => n.toLocaleString('en-US', o);
+/** Цена токена: < 1 — 4 значащие цифры (0.00042 -> $0.00042), >= 1 — 2 знака после запятой. */
+export const formatPrice = (n: number | null) =>
+  n === null ? '-' : `$${fmt(n, n < 1 ? { maximumSignificantDigits: 4 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+/** Суммы: 2 знака, минус перед `$`. */
+export const formatUsd = (n: number | null) =>
+  n === null ? '-' : `${n < 0 ? '\u2212' : ''}$${fmt(Math.abs(n), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+/** Проценты со знаком: 0.39 -> +0.39%, -1 -> -1%. */
+export const formatPct = (n: number) => `${n > 0 ? '+' : ''}${n}%`;
+/** Количества: до 4 знаков после запятой. */
+export const formatNum = (n: number) => fmt(n, { maximumFractionDigits: 4 });
+/** Сокращение адреса/минта: `AbCd...WxYz`. */
+export function ellipsify(value: string, length = 6) {
+  return value.length > length * 2 ? `${value.slice(0, length)}...${value.slice(-length)}` : value;
+}
