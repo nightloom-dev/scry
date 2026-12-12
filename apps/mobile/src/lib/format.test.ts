@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { t } from './i18n';
-import { ellipsify, formatError, formatHm, formatNum, formatPct, formatPrice, formatShortDate, formatUsd } from './format';
+import { ellipsify, formatError, formatHm, formatNum, formatPct, formatPrice, formatShortDate, formatUtcClock, formatUtcDate, formatUsd } from './format';
 
 describe('форматирование', () => {
   it('цена: 4 значащие цифры', () => {
@@ -17,7 +17,7 @@ describe('форматирование', () => {
 });
 
 describe('formatPct', () => {
-  it('знак только у положительных', () => expect([formatPct(0.39), formatPct(-1), formatPct(0)]).toEqual(['+0.39%', '-1%', '0%']));
+  it('знак только у положительных', () => expect([formatPct(0.39), formatPct(-1), formatPct(0), formatPct(-96.4)]).toEqual(['+0.39%', '\u22121%', '0%', '\u221296.4%']));
 });
 
 describe('formatHm / formatShortDate', () => {
@@ -48,5 +48,15 @@ describe('formatError', () => {
     expect(formatError('text')).toBe('text');
     expect(formatError(null)).toBe(t('wallet.unknown_error'));
     expect(formatError('  ')).toBe(t('wallet.unknown_error'));
+  });
+});
+
+describe('UTC-форматы экранов инцидента и квитанции', () => {
+  it('время суток и дата в UTC', () => {
+    expect(formatUtcClock('2026-12-12T14:02:11.640Z')).toBe('14:02:11');
+    expect(formatUtcClock('2026-12-12T14:02:11.640Z', true)).toBe('14:02:11.6');
+    expect(formatUtcDate('2026-12-12T23:59:59.000Z')).toBe('12 Dec');
+    expect(formatUtcDate('2026-12-12T00:00:00.000Z', true)).toBe('12 Dec 2026');
+    expect(formatUtcDate('2026-12-12T00:00:00.000Z', true, 'ru-RU')).toBe('12 дек. 2026');
   });
 });

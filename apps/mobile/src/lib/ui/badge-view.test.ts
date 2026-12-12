@@ -1,12 +1,12 @@
-import { GuardStatus, Level, TokenStatus } from '@scry/shared';
+import { GuardStatus, Incident, Level, TokenStatus } from '@scry/shared';
 import { describe, expect, it } from 'vitest';
 
 import { en } from '../i18n/en';
 import { ru } from '../i18n/ru';
-import { CALL_BADGE, CHECK_BADGE, GUARD_BADGE, TOKEN_BADGE, tokenBadge, UNRATED_BADGE, VERDICT_BADGE, verdictBadge } from './badge-view';
+import { CALL_BADGE, CHECK_BADGE, GUARD_BADGE, INCIDENT_BADGE, TOKEN_BADGE, tokenBadge, UNRATED_BADGE, VERDICT_BADGE, verdictBadge } from './badge-view';
 import { color, typography } from './tokens';
 
-const all = [...Object.values(VERDICT_BADGE), ...Object.values(GUARD_BADGE), ...Object.values(CHECK_BADGE), ...Object.values(CALL_BADGE), UNRATED_BADGE];
+const all = [...Object.values(VERDICT_BADGE), ...Object.values(GUARD_BADGE), ...Object.values(CHECK_BADGE), ...Object.values(CALL_BADGE), ...Object.values(INCIDENT_BADGE), UNRATED_BADGE];
 
 const lum = (hex: string) => {
   const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
@@ -24,6 +24,7 @@ describe('бейджи Components v2', () => {
   it('вид есть для каждого значения контракта', () => {
     expect(Object.keys(VERDICT_BADGE).sort()).toEqual([...Level.options].sort());
     expect(Object.keys(GUARD_BADGE).sort()).toEqual([...GuardStatus.options].sort());
+    expect(Object.keys(INCIDENT_BADGE).sort()).toEqual([...Incident.shape.status.options].sort());
     expect(Object.keys(TOKEN_BADGE).sort()).toEqual(TokenStatus.options.filter((s) => s !== 'UNKNOWN').sort());
   });
 
