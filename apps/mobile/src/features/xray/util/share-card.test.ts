@@ -24,6 +24,6 @@ describe('factTone', () => {
 describe('ключи картинки', () => {
   it('есть в en', () => {
     expect(en['xray.share.receipt_label']).toBeTruthy();
-    expect(en['xray.share.computed_by']).toBe('Computed by SCRY');
+    expect(en['xray.share.computed_by']).toBe('Verdict computed by SCRY');
   });
 });

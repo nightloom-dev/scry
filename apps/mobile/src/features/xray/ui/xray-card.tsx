@@ -4,6 +4,7 @@ import { useWallet } from '@/features/wallet/data-access/use-wallet'
 import { Button } from 'heroui-native/button'
 import { ActivityIndicator, Image, Text, View } from 'react-native'
 
+import { useReceipts } from '@/features/receipt/data-access/use-receipts'
 import { SaveReceiptButton } from '@/features/receipt/ui/save-receipt-button'
 import { PinButton } from '@/features/bubble/ui/pin-button'
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
@@ -40,6 +41,8 @@ export function XrayTokenCard({ mint, armed = false, onArm, onOpenToken, onTrade
   const isClone = verdict?.status === 'CLONE'
   const ticker = useXrayTicker(data?.token.symbol ?? '', isClone && !!data)
   const live = useLiveStream(data?.token.topPool?.address, mint)
+  // Ссылка на квитанцию — из локального списка (MMKV): есть только после «Save receipt» (§4.11).
+  const receiptUrl = useReceipts().data?.find((r) => r.verdictId === verdict?.id)?.url
   const original = isClone && ticker.data ? originalFor(ticker.data, mint) : null
 
   if (isLoading) return <ActivityIndicator />
@@ -85,7 +88,7 @@ export function XrayTokenCard({ mint, armed = false, onArm, onOpenToken, onTrade
           <Button onPress={() => onOpenToken(original)} variant="secondary"><Button.Label>{t('ticker.switch_original')}</Button.Label></Button>
         ) : null}
         {onArm && token.guardSupported && !armed ? <Button onPress={onArm} variant="secondary"><Button.Label>{t('guard.arm')}</Button.Label></Button> : null}
-        <ShareCardButton symbol={token.symbol} verdict={verdict} />
+        <ShareCardButton receiptUrl={receiptUrl} symbol={token.symbol} verdict={verdict} />
         <PinButton level={verdict.level} mint={mint} symbol={token.symbol} />
         {onTrade ? <Button onPress={() => onTrade(token.guardSupported)}><Button.Label>{t('xray.action.buy_arm')}</Button.Label></Button> : null}
         <SaveReceiptButton key={verdict.id} verdictId={verdict.id} />

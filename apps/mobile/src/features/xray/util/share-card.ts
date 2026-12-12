@@ -3,6 +3,7 @@ import type { Fact } from '@scry/shared';
 
 import type { color } from '../../../lib/ui/tokens';
 
+// Месяцы английские осознанно: это UTC-штамп в моно-шапке, одинаковый для всех языков.
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const pad = (n: number) => String(n).padStart(2, '0');
 

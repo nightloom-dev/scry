@@ -433,7 +433,7 @@ export const ru: Record<keyof typeof en, string> = {
   'bubble.desc': 'Показывать закреплённые токены поверх других приложений.',
   'xray.action.buy_arm': 'Купить + Arm Escape Hatch',
   'xray.share.button': 'Поделиться карточкой',
-  'xray.share.computed_by': 'Расчёт SCRY',
+  'xray.share.computed_by': 'Verdict computed by SCRY',
   'xray.share.failed': 'Не удалось поделиться карточкой',
   'xray.share.receipt': 'Квитанция: {url}',
   'xray.share.receipt_label': 'Квитанция',

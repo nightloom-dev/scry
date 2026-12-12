@@ -1,7 +1,7 @@
 import type { Verdict } from '@scry/shared'
 import { Button } from 'heroui-native/button'
 import { type ComponentRef, type Ref, useRef } from 'react'
-import { Alert, View } from 'react-native'
+import { Alert, PixelRatio, View } from 'react-native'
 import Svg, { Line } from 'react-native-svg'
 import { captureRef } from 'react-native-view-shot'
 
@@ -11,24 +11,25 @@ import { t } from '@/lib/i18n'
 import { Glyph } from '@/lib/ui/badge'
 import { tokenBadge, verdictBadge } from '@/lib/ui/badge-view'
 import { Text, type TextProps } from '@/lib/ui/text'
-import { color, radius } from '@/lib/ui/tokens'
+import { color, font, radius } from '@/lib/ui/tokens'
 import { topFacts } from '../util/xray-card'
 import { factTone, formatCheckedAt } from '../util/share-card'
 
-// §4.11, ShareImage.dc.html: PNG 1080x1350. Карточка рисуется в 1080x1350 dp вне экрана (размеры макета = dp),
-// captureRef получает те же width/height и отдаёт ровно 1080x1350 px при любой плотности экрана.
+// §4.11, ShareImage.dc.html: PNG 1080x1350. Карточка 1:1 по макету (размеры = px) масштабируется в обёртке
+// одним коэффициентом 1/PixelRatio: обёртка занимает ровно 1080x1350 физ. px, снимок без гигантского bitmap и даунскейла.
 const PX = { width: 1080, height: 1350 }
 const PAD = 72
+const K = 1 / PixelRatio.get()
 const LABEL = { fontSize: 24, lineHeight: 32, letterSpacing: 1.92 } as const
 
 /** Текст картинки: масштаб шрифта системы отключён, иначе размер плывёт. */
 const T = (p: TextProps) => <Text allowFontScaling={false} {...p} />
 
 /** Бейдж с рамкой 2px (статус токена, атрибуция). */
-function Outline({ children, tone }: { children: string; tone: keyof typeof color }) {
+function Outline({ border, children, tone }: { border: keyof typeof color; children: string; tone: keyof typeof color }) {
   return (
-    <View style={{ alignSelf: 'flex-start', borderColor: color[tone], borderRadius: radius.md, borderWidth: 2, paddingHorizontal: 16, paddingVertical: 6 }}>
-      <T style={LABEL} tone={tone === 'line' ? 'inkMuted' : tone} variant="label">{children}</T>
+    <View style={{ alignSelf: 'flex-start', borderColor: color[border], borderRadius: radius.md, borderWidth: 2, paddingHorizontal: 16, paddingVertical: 6 }}>
+      <T style={LABEL} tone={tone} variant="label">{children}</T>
     </View>
   )
 }
@@ -38,7 +39,8 @@ function Card({ receiptUrl, ref, symbol, verdict }: { receiptUrl?: string; ref: 
   const vb = verdictBadge(verdict.level)
   const token = tokenBadge(verdict.status)
   return (
-    <View collapsable={false} importantForAccessibility="no-hide-descendants" pointerEvents="none" ref={ref} style={{ position: 'absolute', left: -4000, top: 0, ...PX, backgroundColor: color.bg000, overflow: 'hidden', padding: PAD }}>
+    <View collapsable={false} importantForAccessibility="no-hide-descendants" pointerEvents="none" ref={ref} style={{ position: 'absolute', left: -4000, top: 0, width: PX.width * K, height: PX.height * K, overflow: 'hidden' }}>
+    <View style={{ ...PX, transform: [{ scale: K }], transformOrigin: 'top left', backgroundColor: color.bg000, padding: PAD }}>
       <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
         <T style={{ fontSize: 56, lineHeight: 56, letterSpacing: -2.24 }} variant="title">SCRY</T>
         <T style={LABEL} tone="inkMuted" variant="label">{formatCheckedAt(verdict.dataAsOf)}</T>
@@ -46,9 +48,9 @@ function Card({ receiptUrl, ref, symbol, verdict }: { receiptUrl?: string; ref: 
 
       <View style={{ alignItems: 'center', flexDirection: 'row', gap: 24, marginTop: 96 }}>
         <T numberOfLines={1} style={{ fontSize: 56, lineHeight: 64, letterSpacing: -1.12, flexShrink: 1 }} variant="title">{`$${symbol}`}</T>
-        {token ? <Outline tone={token.fg === 'ink' ? 'lineStrong' : token.fg}>{t(token.labelKey)}</Outline> : null}
+        {token ? <Outline border={token.fg === 'ink' ? 'lineStrong' : token.fg} tone={token.fg}>{t(token.labelKey)}</Outline> : null}
         <View style={{ flex: 1 }} />
-        <T style={{ fontSize: 32, lineHeight: 40 }} tone="inkMuted" variant="data">{ellipsify(verdict.mint, 4)}</T>
+        <T style={{ fontFamily: font.monoRegular, fontSize: 32, lineHeight: 40 }} tone="inkMuted" variant="data">{ellipsify(verdict.mint, 4).replace('...', '\u2026')}</T>
       </View>
 
       <View style={{ alignItems: 'flex-end', flexDirection: 'row', gap: 40, marginTop: 48 }}>
@@ -57,7 +59,7 @@ function Card({ receiptUrl, ref, symbol, verdict }: { receiptUrl?: string; ref: 
           <T style={{ fontSize: 280, lineHeight: 280, letterSpacing: -11.2 }} variant="score">{String(verdict.score)}</T>
         </View>
         <View style={{ flex: 1, paddingBottom: 12 }}>
-          <View accessibilityLabel={t(vb.labelKey)} style={{ alignItems: 'center', flexDirection: 'row' }}>
+          <View style={{ alignItems: 'center', flexDirection: 'row' }}>
             <View style={{ alignItems: 'center', backgroundColor: color[vb.bg], borderRadius: radius.md, flexDirection: 'row', gap: 16, paddingHorizontal: 20, paddingVertical: 10 }}>
               <Glyph shape={vb.shape} size={24} tone={vb.fg} />
               <T style={LABEL} tone={vb.fg} variant="label">{t(vb.labelKey)}</T>
@@ -78,7 +80,7 @@ function Card({ receiptUrl, ref, symbol, verdict }: { receiptUrl?: string; ref: 
       <View style={{ borderBottomColor: color.line, borderBottomWidth: 2, marginTop: 56 }}>
         {topFacts(verdict.facts).map((f) => (
           <View key={f.rule} style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 2, flexDirection: 'row', gap: 24, height: 96, justifyContent: 'space-between' }}>
-            <T numberOfLines={1} style={{ ...LABEL, flexShrink: 0, maxWidth: 360 }} tone="inkFaint" variant="label">{t(`xray.group.${f.group}`)}</T>
+            <T numberOfLines={1} style={{ ...LABEL, flexShrink: 0, fontFamily: font.monoRegular, maxWidth: 360 }} tone="inkFaint" variant="label">{t(`xray.group.${f.group}`)}</T>
             <T adjustsFontSizeToFit minimumFontScale={0.6} numberOfLines={1} style={{ flex: 1, fontSize: 32, lineHeight: 40, textAlign: 'right' }} tone={factTone(f.severity)} variant="data">{t(f.title)}</T>
           </View>
         ))}
@@ -88,14 +90,15 @@ function Card({ receiptUrl, ref, symbol, verdict }: { receiptUrl?: string; ref: 
         {receiptUrl ? (
           <View style={{ flexShrink: 1 }}>
             <T style={LABEL} tone="inkFaint" variant="label">{t('xray.share.receipt_label')}</T>
-            <T numberOfLines={1} style={{ fontSize: 32, lineHeight: 40 }} variant="data">{receiptUrl}</T>
+            <T numberOfLines={1} style={{ fontFamily: font.monoRegular, fontSize: 32, lineHeight: 40 }} variant="data">{receiptUrl}</T>
           </View>
         ) : <View />}
         <View style={{ alignItems: 'flex-end', gap: 12 }}>
-          <Outline tone="line">{t('attribution.coingecko')}</Outline>
+          <Outline border="line" tone="inkMuted">{t('attribution.coingecko')}</Outline>
           <T style={LABEL} tone="inkFaint" variant="label">{t('xray.share.computed_by')}</T>
         </View>
       </View>
+    </View>
     </View>
   )
 }
