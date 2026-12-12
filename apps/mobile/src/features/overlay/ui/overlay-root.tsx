@@ -117,7 +117,7 @@ export function OverlayRoot() {
         <View {...swipe.panHandlers} className="items-center py-3">
           <View className="h-1.5 w-10 rounded-full bg-neutral-400" />
         </View>
-        <ScrollView contentContainerClassName="gap-4 px-4 pb-6">
+        <ScrollView contentContainerClassName="gap-4 px-4 pb-6" keyboardShouldPersistTaps="handled">
           {canPop ? (
             <Pressable accessibilityRole="button" onPress={back}>
               <Text className="text-muted">{t('overlay.back')}</Text>
