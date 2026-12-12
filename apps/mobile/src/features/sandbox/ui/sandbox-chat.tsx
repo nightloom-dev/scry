@@ -1,4 +1,3 @@
-import { Asset } from 'expo-asset'
 import * as Sharing from 'expo-sharing'
 import { Alert, Image, Pressable, Share, Text, View } from 'react-native'
 
@@ -15,8 +14,7 @@ const IMAGES: Record<(typeof IMAGE_KEYS)[number], number> = {
 
 async function shareImage(key: keyof typeof IMAGES) {
   try {
-    const { name, type, hash, uri } = Asset.fromModule(IMAGES[key])
-    const localUri = await assetCacheFileUri({ name, type, hash, uri }, (d) => new Asset(d))
+    const localUri = await assetCacheFileUri(IMAGES[key])
     await Sharing.shareAsync(localUri, { mimeType: 'image/png' })
   } catch {
     Alert.alert(t('sandbox.share_failed'))
