@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { LOCK_TTL_MS } from '../../wallet/util/sign-lock';
 import { signLockKey } from '../../wallet/util/sign-lock';
 import { DEFAULT_ARM } from '../../trade/util/trade';
-import { armBody, canCancel, clampFloor, nextFloor, exitAllBody, FLOOR_MAX, FLOOR_MIN, guardLockId, hasProtected, lockedIds, stepFloor } from './guard';
+import { armBody, armDefaults, canCancel, clampFloor, nextFloor, exitAllBody, FLOOR_MAX, FLOOR_MIN, guardLockId, hasProtected, lockedIds, stepFloor } from './guard';
 
 const W = '11111111111111111111111111111111';
 const guards = GuardsResponse.parse(guardsFx).guards;
@@ -82,5 +82,12 @@ describe('floor Auto (ADR-0008)', () => {
     expect(nextFloor(null, undefined, -1)).toBe(25);
     expect(nextFloor(25, 27, -1)).toBe(20);
     expect(nextFloor(60, null, 1)).toBe(60);
+  });
+});
+
+describe('armDefaults', () => {
+  it('чувствительность из настройки, порог Auto, Stage B как в DEFAULT_ARM', () => {
+    expect(armDefaults('combat')).toEqual({ ...DEFAULT_ARM, sensitivity: 'combat' });
+    expect(armDefaults('quiet').floorPct).toBeNull();
   });
 });
