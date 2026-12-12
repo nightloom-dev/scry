@@ -1,0 +1,58 @@
+import { LiveMessage } from '@scry/shared'
+
+/** Бездействие = нет касаний карточки 10 мин (§4.6). */
+export const LIVE_IDLE_MS = 10 * 60 * 1000
+export const LIVE_MAX_TRADES = 20
+
+type Stats = Extract<LiveMessage, { type: 'stats' }>
+export type LiveTrade = Extract<LiveMessage, { type: 'trade' }>
+export type LiveState = { stats: Stats | null; trades: LiveTrade[] }
+export const LIVE_EMPTY: LiveState = { stats: null, trades: [] }
+
+/** Сообщение сервера → LiveMessage; мусор (не JSON, не по схеме) → null. */
+export function parseLive(raw: unknown): LiveMessage | null {
+  try {
+    const r = LiveMessage.safeParse(typeof raw === 'string' ? JSON.parse(raw) : raw)
+    return r.success ? r.data : null
+  } catch {
+    return null
+  }
+}
+
+/** stats заменяет полосу, trade идёт в начало ленты (≤ N), price блоку не нужен. */
+export function reduceLive(s: LiveState, m: LiveMessage): LiveState {
+  if (m.type === 'stats') return { ...s, stats: m }
+  if (m.type === 'trade') return { ...s, trades: [m, ...s.trades].slice(0, LIVE_MAX_TRADES) }
+  return s
+}
+
+export const isInsiderSelling = (t: LiveTrade) => t.side === 'sell' && t.insider
+
+/** Доля покупателей m5, 0..1; нет данных → 0.5. */
+export const buyerShare = (s: Stats | null) => {
+  const n = s ? s.buyers5m + s.sellers5m : 0
+  return n > 0 && s ? s.buyers5m / n : 0.5
+}
+
+/**
+ * Жизненный цикл потока: `connect` открывает источник и возвращает его закрытие.
+ * close() — отписка (размонтирование); само закрывается через idleMs после последнего touch().
+ */
+export function openLive(connect: () => () => void, idleMs = LIVE_IDLE_MS, onIdle?: () => void) {
+  const disconnect = connect()
+  let timer: ReturnType<typeof setTimeout>
+  let done = false
+  const close = () => {
+    if (done) return
+    done = true
+    clearTimeout(timer)
+    disconnect()
+  }
+  const touch = () => {
+    if (done) return
+    clearTimeout(timer)
+    timer = setTimeout(() => { close(); onIdle?.() }, idleMs)
+  }
+  touch()
+  return { touch, close }
+}

@@ -13,7 +13,9 @@ import { LEVEL_VIEW } from '@/lib/level-view'
 import { useXrayTicker } from '../data-access/use-xray-extra'
 import { useXrayToken } from '../data-access/use-xray-token'
 import { originalFor } from '../util/xray-views'
+import { useLiveStream } from '../data-access/use-live-stream'
 import { FactGroups } from './fact-groups'
+import { LiveBlock } from './live-block'
 
 function Personal({ p }: { p: NonNullable<XrayTokenResponse['personal']> }) {
   return (
@@ -35,6 +37,7 @@ export function XrayTokenCard({ mint, onArm, onOpenToken, onTrade }: { mint: str
   // §4.6 п.4: у клона ищем оригинал по тикеру; для остальных запрос не уходит.
   const isClone = verdict?.status === 'CLONE'
   const ticker = useXrayTicker(data?.token.symbol ?? '', isClone && !!data)
+  const live = useLiveStream(data?.token.topPool?.address)
   const original = isClone && ticker.data ? originalFor(ticker.data, mint) : null
 
   if (isLoading) return <ActivityIndicator />
@@ -43,7 +46,7 @@ export function XrayTokenCard({ mint, onArm, onOpenToken, onTrade }: { mint: str
   const lv = LEVEL_VIEW[verdict.level]
   const { token } = data
   return (
-    <View className="gap-6">
+    <View className="gap-6" onTouchStart={live.touch}>
       <View className={`gap-2 rounded-2xl p-4 ${lv.bgClass}`}>
         <View className="flex-row items-center gap-3">
           {token.logoUrl ? <Image accessibilityIgnoresInvertColors className="size-10 rounded-full" source={{ uri: token.logoUrl }} /> : null}
@@ -65,6 +68,8 @@ export function XrayTokenCard({ mint, onArm, onOpenToken, onTrade }: { mint: str
           <CoinGeckoAttribution variant="badge" />
         </View>
       </View>
+
+      <LiveBlock state={live.state} />
 
       <FactGroups facts={verdict.facts} />
 

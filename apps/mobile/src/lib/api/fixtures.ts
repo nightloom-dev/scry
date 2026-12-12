@@ -70,3 +70,14 @@ export const rpcTokenAccountsMock = {
   spl: { value: [rpcAcc(xrayTokenClean.token.mint, '1250.5'), rpcAcc(UNKNOWN_MINT, '42'), rpcAcc('Zero111111111111111111111111111111111111111', '0')] },
   token2022: { value: [rpcAcc(xrayTokenDanger.token.mint, '9000')] },
 };
+
+// Мок живого потока (§4.6): таймер крутит эти сообщения по кругу вместо сокета (формат LiveMessage).
+const W = (n: number) => String(n).repeat(32);
+export const liveMockMessages = [
+  { type: 'stats', buyers5m: 18, sellers5m: 7, buyUsd5m: 5200, sellUsd5m: 1900 },
+  { type: 'trade', at: '2026-12-12T12:00:01Z', side: 'buy', usd: 120, wallet: W(2), insider: false, tx: 'mocktx1' },
+  { type: 'trade', at: '2026-12-12T12:00:03Z', side: 'sell', usd: 2400, wallet: W(3), insider: true, tx: 'mocktx2' },
+  { type: 'stats', buyers5m: 15, sellers5m: 14, buyUsd5m: 4100, sellUsd5m: 4300 },
+  { type: 'trade', at: '2026-12-12T12:00:06Z', side: 'sell', usd: 35, wallet: W(4), insider: false, tx: 'mocktx3' },
+  { type: 'price', at: '2026-12-12T12:00:07Z', usd: 0.0042 },
+] as const;
