@@ -1,0 +1,18 @@
+# AC-3 / AC-7: картинка из песочницы → «Поделиться» → SCRY → OCR → шторка X-Ray.
+# Перед прогоном: APK с EXPO_PUBLIC_API_MOCK=1. После прогона (AC-3, файл удалён):
+#   adb shell run-as dev.nightloom.scry ls cache | grep scry-share   → пусто
+# Время OCR (§11.1 ≤ 800 мс) — вручную по logcat, не в этом сценарии.
+# Запуск: maestro test e2e/maestro/ac-3.yaml
+appId: dev.nightloom.scry
+name: AC-3 share image OCR X-Ray
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: "onboarding-sandbox"
+- longPressOn: "Screenshot post, long-press to share"
+# Системный лист «Поделиться»: цель SCRY (интент-фильтр SEND image/*).
+- tapOn: "(?i)(scan with scry|scry)"
+- extendedWaitUntil:
+    visible: "Powered by CoinGecko API"
+    timeout: 20000

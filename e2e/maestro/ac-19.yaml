@@ -1,0 +1,27 @@
+# AC-19 (мок): чистый запуск → режим судьи (§8.2) → setup → Start → опрос → ссылка Explorer.
+# Перед прогоном: APK с EXPO_PUBLIC_API_MOCK=1 (фикстуры drill*.json, статусы running → triggered → executed),
+# fakewallet-v1-debug.apk. Buy + Arm (удержание кнопки + подпись) в моке не проверяется — AC-14 на devnet.
+# С сервером artem на devnet ≤ 3 мин — ручной прогон.
+# Запуск: maestro test e2e/maestro/ac-19.yaml
+appId: dev.nightloom.scry
+name: AC-19 judge mode drill (mock)
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: "onboarding-judge"
+- tapOn: "(?i)connect.*"
+- tapOn:
+    text: "(?i)sign in"
+- tapOn:
+    id: "drill-setup"
+- assertVisible:
+    id: "drill-banner"
+- tapOn:
+    id: "drill-start"
+- extendedWaitUntil:
+    visible:
+      id: "drill-explorer"
+    timeout: 30000
+- assertVisible: "Computed by SCRY.*"
+- assertVisible: "Powered by CoinGecko API"
