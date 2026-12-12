@@ -37,6 +37,14 @@ export const PERMISSION_ORDER: readonly PermissionKind[] = [
   'overlay',
 ];
 
+/** Первый API, где плитку можно предложить системным диалогом (requestAddTileService); ниже — только вручную. */
+export const TILE_REQUEST_API = 33;
+export type TileState = 'granted' | 'allow' | 'manual';
+
+/** Плитка QS: добавлена → granted; запрос возможен (API 33+) → allow; иначе подсказка «добавьте сами». */
+export const tileState = (s: PermissionStatus | undefined, api: number): TileState =>
+  s === 'granted' ? 'granted' : api >= TILE_REQUEST_API ? 'allow' : 'manual';
+
 export type PermissionUiState = 'granted' | 'needs_action' | 'unavailable';
 
 export const permissionUiState = (s: PermissionStatus | undefined): PermissionUiState =>

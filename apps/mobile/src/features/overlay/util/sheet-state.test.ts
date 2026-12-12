@@ -58,6 +58,8 @@ describe('pendingLabel / sourceHeader', () => {
   it('заголовок по источнику', () => {
     expect(sourceHeader({ imageUri: 'f' }).titleKey).toBe('overlay.src.screenshot')
     expect(sourceHeader({ text: 'abc' })).toMatchObject({ titleKey: 'overlay.src.selection', chars: 3 })
+    expect(sourceHeader({ source: 'tile', text: 'abcd' })).toMatchObject({ titleKey: 'overlay.src.clipboard', chars: 4 })
+    expect(sourceHeader({ source: 'clipboard' }).titleKey).toBe('overlay.src.clipboard')
     expect(sourceHeader(null).titleKey).toBe('overlay.src.screen')
   })
 })

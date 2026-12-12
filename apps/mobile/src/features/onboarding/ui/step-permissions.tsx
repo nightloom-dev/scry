@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { View } from 'react-native'
+import { Platform, Pressable, View } from 'react-native'
 
 import { usePermissions } from '@/features/onboarding/data-access/use-permissions'
 import { OnboardingFrame, StepHeader } from '@/features/onboarding/ui/onboarding-frame'
-import { PERMISSION_GROUP, PERMISSION_ORDER, permissionRows, type PermRowState } from '@/features/onboarding/util/onboarding'
+import { PERMISSION_GROUP, PERMISSION_ORDER, permissionRows, tileState, type PermRowState } from '@/features/onboarding/util/onboarding'
 import { t } from '@/lib/i18n'
 import { Button } from '@/lib/ui/button'
 import { Icon } from '@/lib/ui/icons'
@@ -12,12 +12,12 @@ import { Text } from '@/lib/ui/text'
 import { color, radius, space } from '@/lib/ui/tokens'
 import { ScryNative, type PermissionKind } from '../../../../modules/scry-native'
 
-/** Плитка быстрых настроек — системная: из приложения не запрашивается, в списке последней строкой (макет: «из 7»). */
+/** Плитка быстрых настроек — в списке последней строкой (макет: «из 7»); запрос — системный диалог на API 33+, ниже — вручную. */
 const TOTAL = PERMISSION_ORDER.length + 1
 
-function StateMark({ state }: { state: PermRowState | 'manual' }) {
-  const label = state === 'granted' ? t('permissions.granted') : t(`onboarding.perm.state.${state}`)
-  const strong = state === 'granted' || state === 'now'
+function StateMark({ state }: { state: PermRowState | 'manual' | 'allow' }) {
+  const label = state === 'granted' ? t('permissions.granted') : state === 'allow' ? t('onboarding.perm.allow') : t(`onboarding.perm.state.${state}`)
+  const strong = state === 'granted' || state === 'now' || state === 'allow'
   return (
     <View style={{ alignItems: 'center', flexDirection: 'row', gap: space[2] }}>
       {state === 'granted' ? <Icon name="check" size={16} /> : null}
@@ -27,7 +27,7 @@ function StateMark({ state }: { state: PermRowState | 'manual' }) {
   )
 }
 
-function Row({ kind, label, state }: { kind: string; label: string; state: PermRowState | 'manual' }) {
+function Row({ kind, label, state }: { kind: string; label: string; state: PermRowState | 'manual' | 'allow' }) {
   return (
     <View style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', height: 40, justifyContent: 'space-between' }} testID={`permission-${kind}`}>
       <Text tone={state === 'granted' || state === 'now' ? 'ink' : 'inkMuted'} variant="bodySm">{label}</Text>
@@ -42,6 +42,7 @@ export function StepPermissions({ onFinish }: { onFinish: () => void }) {
   const [skipped, setSkipped] = useState<ReadonlySet<PermissionKind>>(new Set())
   const [callFailed, setCallFailed] = useState(false)
   const { rows, current } = permissionRows(status, skipped)
+  const tile = status ? tileState(status.tile, Number(Platform.Version)) : 'manual'
 
   const testCall = () => {
     setCallFailed(false)
@@ -92,7 +93,10 @@ export function StepPermissions({ onFinish }: { onFinish: () => void }) {
         {rows.map((r) => (
           <Row key={r.kind} kind={r.kind} label={t(`permissions.${r.kind}.title`)} state={r.state} />
         ))}
-        <Row kind="tile" label={t('permissions.tile')} state="manual" />
+        <Pressable accessibilityRole="button" disabled={tile !== 'allow'} onPress={() => void request('tile')}>
+          <Row kind="tile" label={t('permissions.tile')} state={tile} />
+        </Pressable>
+        {tile === 'manual' ? <Text style={{ paddingBottom: space[2] }} tone="inkFaint" variant="bodySm">{t('permissions.tile.manual')}</Text> : null}
       </View>
     </OnboardingFrame>
   )
