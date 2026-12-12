@@ -55,8 +55,8 @@
      Explorer. Шторка «назад», голосовая почта (History).
   4. Maestro в CI: `gh workflow run e2e.yml` (эмулятор раннера, артефакт `maestro`); локально —
      `maestro test e2e/maestro/` (ac-0.2, 3, 9, 19, 21, 25, 26).
-- e2e M1 в CI (run 48973049021, release x86_64 мок): AC-0.2, AC-3 (scry-share-* удалён), AC-9, AC-19, AC-21 —
-  зелёные; по пути починены share картинки в release (0ow.46) и первый тап при клавиатуре (0ow.47).
+- e2e в CI на main (run 48985092985, release x86_64 мок): 7/7 — AC-0.2, AC-3 (scry-share-* удалён), AC-9,
+  AC-19, AC-21, AC-25, AC-26; по пути починены share картинки в release (0ow.46) и первый тап при клавиатуре (0ow.47).
 - Оговорки: реальный
   devnet-сценарий — после сервера artem (0ow.33…40); FCM — нужен google-services.json от людей (Firebase);
   логотип CoinGecko — scry-0ow.18 (Brand Kit за Cloudflare); OCR-приёмка 0ow.4 закрыта по AC-3 (≤800 мс — на Seeker).
@@ -88,7 +88,7 @@
      → Fake Wallet → итог; Настройки → баланс SKR + ссылка на стейк. Arm-порог «Auto» → «27% (auto)» (ADR-0008).
 - Оговорки: живой поток, Discover, mainnet-покупка
   и квитанции на сервере — задачи artem 9t0.1…6; android-сборка и JUnit (AC-23) — в CI (репо публичный);
-  e2e CI: AC-25 зелёный, AC-26 — «Could not share the card» в release (scry-9t0.39).
+  e2e CI: AC-25 и AC-26 зелёные (run 48985092985; AC-26 починен в scry-9t0.39, ADR-0020 — нативный шаринг).
 - Новые допущения M2: A-56…A-63.
 
 ## M3: Сабмит — status: active
