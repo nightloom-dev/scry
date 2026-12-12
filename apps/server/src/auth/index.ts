@@ -10,7 +10,7 @@ import { jwtVerify, SignJWT } from 'jose';
 import { fail, within } from '../api/errors.js';
 import { hourlyHit } from '../api/rate-limit.js';
 import { installs, sessions, sgtClaims, users } from '../db/schema.js';
-import { DEV_SGT_PREFIX, SGT_RECHECK_MS } from '../radar/config.js';
+import { SGT_RECHECK_MS } from '../radar/config.js';
 
 const JWT_TTL_S = 15 * 60;
 const REFRESH_TTL_MS = 30 * 24 * 3600 * 1000; // SPEC §4.7
@@ -32,12 +32,10 @@ export type AuthDeps = {
   now?: () => Date;
   /** Override of the install-token lookup (unit tests without Postgres). Default: the `installs` table. */
   installExists?: (token: string) => Promise<boolean>;
-  /** Development wallets (SGT_DEV_ALLOWLIST): they act as holders of a synthetic dev SGT, the emulator has none. */
-  devWallets?: string[];
 };
 
 declare module 'fastify' {
-  interface FastifyRequest { wallet?: string; sgt?: { mint: string; dev: boolean } }
+  interface FastifyRequest { wallet?: string; sgt?: { mint: string } }
 }
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -73,19 +71,18 @@ export function createAuth(d: AuthDeps) {
     }
   };
 
-  /** preHandler for `jwt_sgt`: a valid JWT whose wallet holds a verified SGT; sets `req.sgt` (SPEC 9.2). */
-  const jwtSgt = async (req: FastifyRequest, reply: FastifyReply) => {
-    await jwtAuth(req, reply);
-    if (reply.sent) return;
-    const wallet = req.wallet!;
-    if (d.devWallets?.includes(wallet)) { req.sgt = { mint: `${DEV_SGT_PREFIX}${wallet}`, dev: true }; return; }
+  /**
+   * The SGT a wallet votes with (SPEC 9.2): its lowest claimed mint, re-verified over RPC when the claim
+   * is older than 24 h. `mint: null` = no SGT; `ok: false` = the check failed or timed out (never "no SGT").
+   */
+  async function resolveSgt(wallet: string, log: FastifyRequest['log']): Promise<{ ok: true; mint: string | null } | { ok: false }> {
     const claims = await d.db.select().from(sgtClaims).where(eq(sgtClaims.wallet, wallet)).orderBy(sgtClaims.sgtMint);
     let live = claims;
     if (claims.some((c) => now().getTime() - c.verifiedAt.getTime() > SGT_RECHECK_MS)) {
       let held: Set<string>;
       try { held = new Set(await within(d.sgtMints(wallet), SGT_RECHECK_TIMEOUT_MS)); } catch (err) {
-        req.log.warn({ errName: (err as { name?: string }).name }, 'sgt lookup failed');
-        return fail(reply, 503, 'rpc_unavailable', 'could not read SGT mints');
+        log.warn({ errName: (err as { name?: string }).name }, 'sgt lookup failed');
+        return { ok: false };
       }
       live = claims.filter((c) => held.has(c.sgtMint));
       // a wallet that no longer holds the SGT loses the claim (it signs in again to claim a new one); no repeat RPC calls
@@ -94,8 +91,17 @@ export function createAuth(d: AuthDeps) {
       if (live.length) await d.db.update(sgtClaims).set({ verifiedAt: now() }).where(inArray(sgtClaims.sgtMint, live.map((c) => c.sgtMint)));
     }
     // ponytail: a wallet with several SGTs votes as the lowest mint; per-SGT choice needs a client field
-    if (!live[0]) return fail(reply, 403, 'forbidden', 'a Seeker Genesis Token is required');
-    req.sgt = { mint: live[0].sgtMint, dev: false };
+    return { ok: true, mint: live[0]?.sgtMint ?? null };
+  }
+
+  /** preHandler for `jwt_sgt`: a valid JWT whose wallet holds a verified SGT; sets `req.sgt` (SPEC 9.2). */
+  const jwtSgt = async (req: FastifyRequest, reply: FastifyReply) => {
+    await jwtAuth(req, reply);
+    if (reply.sent) return;
+    const r = await resolveSgt(req.wallet!, req.log);
+    if (!r.ok) return fail(reply, 503, 'rpc_unavailable', 'could not read SGT mints');
+    if (!r.mint) return fail(reply, 403, 'forbidden', 'a Seeker Genesis Token is required');
+    req.sgt = { mint: r.mint };
   };
 
   async function issue(wallet: string, sgtMintList: string[]) {
@@ -208,6 +214,6 @@ export function createAuth(d: AuthDeps) {
     });
   };
 
-  return { installAuth, jwtAuth, guard, plugin };
+  return { installAuth, jwtAuth, guard, plugin, resolveSgt };
 }
 export type Auth = ReturnType<typeof createAuth>;

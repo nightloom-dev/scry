@@ -26,8 +26,6 @@ export const ENRICH_MAX_MINTS = 30; // SPEC 5.3: tokens/multi takes up to 30
 export const RADAR_WINDOW_SEC = 3600; // SPEC: checks and votes "per hour"
 export const RADAR_MIN_ACTIVITY = 1; // ASSUMED: checks + votes needed to appear
 
-/** Prefix of `sgt_mint` for development SGTs (SGT_DEV_ALLOWLIST): such rows never enter the public radar. The radar module owns this constant; the lead unifies it with this one. */
-export const DEV_SGT_PREFIX = 'dev:';
 
 /** An incomplete feed (a source failed or was late) is remembered this long, so a degraded source is retried at most once a minute. */
 export const INCOMPLETE_FEED_TTL_SEC = 60;

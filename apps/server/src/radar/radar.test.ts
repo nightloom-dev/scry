@@ -1,15 +1,18 @@
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { ApiError, routes } from '@scry/shared';
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import type { FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance } from 'fastify';
 import { Redis } from 'ioredis';
 import { SignJWT } from 'jose';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../api/app.js';
+import { installErrorHandlers } from '../api/errors.js';
+import { createAuth } from '../auth/index.js';
 import { createTestDb } from '../testdb.js';
 import { installs, sgtClaims, votes, xrayViews } from '../db/schema.js';
 import fixture from '@scry/shared/fixtures/radarToken.json';
-import { radarSummary } from './radar.js';
+import { UNWEIGHTED_PREFIX } from './config.js';
+import { radarRoutes, radarSummary } from './radar.js';
 
 const DB = process.env.SCRY_TEST_DATABASE_URL;
 const REDIS = process.env.SCRY_TEST_REDIS_URL;
@@ -18,7 +21,7 @@ const M2 = 'BPSNNGDxoCyzDn29YgroS3MV4dqku18a2gAkKciiWyNL';
 const SGT_A = 'GT22s89nU4iWFkNXj1Bw6uYhJJWDRPpShHt4Bk8f99Te';
 const SGT_B = 'Cb5WLA8BdUNvXxML7cFzWvWnSFFC9pc6x3xyTZxmyRHH';
 const W_A = '11111111111111111111111111111112', W_B = '11111111111111111111111111111113';
-const W_NONE = '11111111111111111111111111111114', W_DEV = '11111111111111111111111111111115';
+const W_NONE = '11111111111111111111111111111114';
 const TOKEN = 'install-1';
 
 describe.skipIf(!DB || !REDIS)('Crowd Radar (Postgres + Redis)', () => {
@@ -41,7 +44,7 @@ describe.skipIf(!DB || !REDIS)('Crowd Radar (Postgres + Redis)', () => {
     await db.insert(sgtClaims).values([{ sgtMint: SGT_A, wallet: W_A }, { sgtMint: SGT_B, wallet: W_B }]);
     app = buildApp({
       pingDb: async () => 1, pingRedis: async () => 1,
-      auth: { db, redis, jwtKey: jwt, domain: 'd', uri: 'u', prefix, sgtMints: async () => [], devWallets: [W_DEV] },
+      auth: { db, redis, jwtKey: jwt, domain: 'd', uri: 'u', prefix, sgtMints: async () => [] },
     });
   });
   afterAll(async () => {
@@ -72,14 +75,66 @@ describe.skipIf(!DB || !REDIS)('Crowd Radar (Postgres + Redis)', () => {
     expect(Object.keys(s).sort()).toEqual(Object.keys(routes.radarToken.response.parse(fixture)).filter((k) => k !== 'savingFlagIds').sort());
   });
 
-  it('a development SGT votes (stored, not weighted) and is absent from the public summary', async () => {
-    const r = await vote(W_DEV, { mint: M2, label: 'danger' });
-    expect(r.json()).toEqual({ weighted: false });
-    expect(await rows(M2)).toHaveLength(1);
-    expect((await rows(M2))[0]!.sgt_mint).toBe(`dev:${W_DEV}`);
-    expect((await radarSummary(db, M2)).votes).toEqual({ danger: 0, clone: 0, safe: 0 });
-    await db.insert(xrayViews).values([{ sgtMint: `dev:${W_DEV}`, mint: M2, hourBucket: new Date() }, { sgtMint: SGT_A, mint: M2, hourBucket: new Date() }]);
-    expect(await radarSummary(db, M2)).toMatchObject({ checks1h: 1, checks24h: 1, sgtCheckers24h: 1 });
+  // the route table still says jwt_sgt; ADR-0019 makes it jwt, so register the route with the jwt guard directly
+  describe('auth kind jwt: vote without SGT (ADR-0019)', () => {
+    const M3 = '11111111111111111111111111111119';
+    const W_STALE = '11111111111111111111111111111120', SGT_STALE = '11111111111111111111111111111123';
+    let lookup: () => Promise<string[]> = async () => [];
+    let calls = 0;
+    let jwtApp: FastifyInstance;
+    const cast = async (wallet: string, body: object) =>
+      jwtApp.inject({ method: 'POST', url: '/v1/radar/votes', headers: { authorization: await bearer(wallet) }, payload: body });
+    beforeAll(async () => {
+      jwtApp = Fastify();
+      installErrorHandlers(jwtApp);
+      const a = createAuth({ db, redis, jwtKey: jwt, domain: 'd', uri: 'u', prefix, sgtMints: async () => { calls++; return lookup(); } });
+      void jwtApp.register(radarRoutes, { installAuth: a.installAuth, voteAuth: a.guard.jwt, resolveSgt: a.resolveSgt, deps: { db, redis, prefix } });
+      await jwtApp.ready();
+    });
+    afterAll(() => jwtApp.close());
+
+    it('AC-24: no SGT gives 200 weighted:false; the vote is stored and the summary does not change', async () => {
+      const before = await radarSummary(db, M3);
+      const r = await cast(W_NONE, { mint: M3, label: 'danger' });
+      expect([r.statusCode, routes.radarVote.response.parse(r.json())]).toEqual([200, { weighted: false }]);
+      expect((await rows(M3)).map((x) => x.sgt_mint)).toEqual([`${UNWEIGHTED_PREFIX}${W_NONE}`]);
+      expect(await radarSummary(db, M3)).toEqual(before);
+      await db.insert(xrayViews).values({ sgtMint: `${UNWEIGHTED_PREFIX}${W_NONE}`, mint: M3, hourBucket: new Date() });
+      expect(await radarSummary(db, M3)).toEqual(before);
+    });
+
+    it('a second unweighted vote from the same wallet for the same mint replaces the first', async () => {
+      await cast(W_NONE, { mint: M3, label: 'safe' });
+      const all = await rows(M3);
+      expect(all).toHaveLength(1);
+      expect(all[0]!.label).toBe('safe');
+    });
+
+    it('with an SGT: weighted:true and the summary counts it', async () => {
+      const r = await cast(W_A, { mint: M3, label: 'clone' });
+      expect(r.json()).toEqual({ weighted: true });
+      expect((await radarSummary(db, M3)).votes).toEqual({ danger: 0, clone: 1, safe: 0 });
+    });
+
+    it('an SGT check that throws or hangs answers 503 and records no vote', async () => {
+      await db.insert(sgtClaims).values({ sgtMint: SGT_STALE, wallet: W_STALE });
+      await pg`update sgt_claims set verified_at = now() - interval '2 days' where sgt_mint = ${SGT_STALE}`;
+      const M4 = '11111111111111111111111111111121';
+      for (const l of [async () => { throw new Error('boom'); }, () => new Promise<string[]>(() => {})]) {
+        lookup = l;
+        const r = await cast(W_STALE, { mint: M4, label: 'safe' });
+        expect([r.statusCode, ApiError.parse(r.json()).error.code]).toEqual([503, 'rpc_unavailable']);
+      }
+      expect(await rows(M4)).toHaveLength(0);
+      expect(calls).toBeGreaterThan(0);
+    });
+
+    it('the hourly limit applies to an unweighted voter', async () => {
+      const W = '11111111111111111111111111111122';
+      await redis.set(`${prefix}rl:vote:${UNWEIGHTED_PREFIX}${W}`, '30', 'EX', 3600);
+      const r = await cast(W, { mint: M3, label: 'safe' });
+      expect([r.statusCode, ApiError.parse(r.json()).error.code]).toEqual([429, 'rate_limited']);
+    });
   });
 
   it('confirmed danger flags are counted; changing the label drops the confirmation', async () => {
@@ -97,7 +152,7 @@ describe.skipIf(!DB || !REDIS)('Crowd Radar (Postgres + Redis)', () => {
     expect(await code(await vote(W_A, { label: 'safe' }))).toEqual([400, 'invalid_mint']);
     expect(await code(await vote(W_A, { mint: M2, label: 'nope' }))).toEqual([400, 'bad_request']);
     expect(await code(await summary('xyz'))).toEqual([400, 'invalid_mint']);
-    expect(await rows(M2)).toHaveLength(1); // only the dev vote from above
+    expect(await rows(M2)).toHaveLength(0);
   });
 
   it('a session without an SGT is refused on the vote route; no token is 401; summary needs an install token', async () => {
