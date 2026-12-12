@@ -26,7 +26,7 @@ export interface CgCache {
 export class CgError extends Error {
   retryAfterMs?: number;
   constructor(
-    readonly code: 'budget' | 'http' | 'timeout' | 'network',
+    readonly code: 'config' | 'budget' | 'http' | 'timeout' | 'network',
     message: string,
     readonly status?: number,
   ) {
@@ -48,7 +48,6 @@ export class CreditGovernor {
     private readonly budget: number,
     private readonly now: () => number = Date.now,
     // spend allowed ahead of the linear pace before degrading, as a share of the budget
-    private readonly slack = P3_OFF_AHEAD,
   ) {}
 
   private roll(): number {
@@ -72,7 +71,7 @@ export class CreditGovernor {
     if (spent >= this.budget) return 'exhausted';
     const ahead = spent - this.budget * frac;
     if (ahead > P2_POLL_AHEAD * this.budget) return 'p2_poll';
-    if (ahead > this.slack * this.budget) return 'p3_off';
+    if (ahead > P3_OFF_AHEAD * this.budget) return 'p3_off';
     return 'ok';
   }
 
@@ -95,7 +94,7 @@ export class CreditGovernor {
 }
 
 export interface CgClientOptions {
-  apiKey: string;
+  apiKey: string | undefined; // from config; missing = every call fails with a config CgError
   cache: CgCache;
   governor: CreditGovernor;
   fetch?: CgFetch;
@@ -124,7 +123,6 @@ export class CgClient {
   private readonly prefix: string;
 
   constructor(private readonly o: CgClientOptions) {
-    if (!o.apiKey) throw new Error('CgClient: apiKey is required');
     this.fetchFn = o.fetch ?? realFetch;
     this.sleep = o.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
     this.random = o.random ?? Math.random;
@@ -143,6 +141,9 @@ export class CgClient {
       .join('&');
     const rel = qs ? `${path}?${qs}` : path;
     const key = this.prefix + rel;
+    if (!this.o.apiKey) {
+      return Promise.reject(new CgError('config', 'COINGECKO_API_KEY is not set'));
+    }
     if (!this.o.governor.allows(opts.priority)) return this.denied<T>(key, opts);
     const running = this.inflight.get(key);
     if (running) return running as Promise<T>;
@@ -194,7 +195,7 @@ export class CgClient {
       let failure: CgError;
       try {
         const res = await this.fetchFn(this.baseUrl + rel, {
-          headers: { 'x-cg-pro-api-key': this.o.apiKey, accept: 'application/json' },
+          headers: { 'x-cg-pro-api-key': this.o.apiKey!, // guarded in get() accept: 'application/json' },
           signal: ctl.signal,
         });
         if (res.status >= 200 && res.status < 300) return await res.json();

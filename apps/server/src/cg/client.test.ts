@@ -21,8 +21,10 @@ function memCache(now: () => number): CgCache & { size(): number } {
   };
 }
 
+const cancel = vi.fn(async () => {});
 const res = (status: number, body: unknown = {}, headers: Record<string, string> = {}) => ({
   status,
+  body: { cancel },
   headers: { get: (n: string) => headers[n.toLowerCase()] ?? null },
   json: async () => body,
 });
@@ -120,6 +122,7 @@ describe('retries and timeout', () => {
     await expect(s.client.get(INFO, {}, { ttlSec: 0, priority: 1 })).resolves.toEqual(tokenInfo);
     expect(s.calls).toHaveLength(3);
     expect(s.sleeps).toEqual([375, 750]); // 250*1.5, 500*1.5
+    expect(cancel).toHaveBeenCalledTimes(2); // bodies of the 429 and the 503 are released
     expect(s.governor.spent).toBe(3);
   });
   it('gives up after 3 retries (4 attempts) and does not leak the key', async () => {
@@ -246,9 +249,12 @@ describe('credit governor P0-P3', () => {
   });
 });
 
-describe('construction', () => {
-  it('requires a key', () => {
-    expect(() => new CgClient({ apiKey: '', cache: memCache(() => 0), governor: new CreditGovernor(1) })).toThrow();
+describe('missing key', () => {
+  it('fails with a config error naming the variable and makes no upstream call', async () => {
+    const calls: string[] = [];
+    const c = new CgClient({ apiKey: undefined, cache: memCache(() => 0), governor: new CreditGovernor(1), fetch: async (u) => { calls.push(u); return res(200, {}); } });
+    await expect(c.get('/x', {}, { ttlSec: 0, priority: 0 })).rejects.toMatchObject({ code: 'config', message: expect.stringContaining('COINGECKO_API_KEY') });
+    expect(calls).toHaveLength(0);
   });
 });
 

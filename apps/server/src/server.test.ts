@@ -12,6 +12,9 @@ const ok = async () => 1;
 const fail = async () => { throw new Error('down'); };
 
 describe('config', () => {
+  it('treats an empty COINGECKO_API_KEY as unset', () => {
+    expect(loadConfig({ DATABASE_URL: 'postgres://x', REDIS_URL: 'redis://x', COINGECKO_API_KEY: '' }).COINGECKO_API_KEY).toBeUndefined();
+  });
   it('treats an empty HELIUS_API_KEY as unset', () => {
     expect(loadConfig({ DATABASE_URL: 'postgres://x', REDIS_URL: 'redis://x', HELIUS_API_KEY: '' }).HELIUS_API_KEY).toBeUndefined();
   });

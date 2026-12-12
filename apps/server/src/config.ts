@@ -4,7 +4,7 @@ const schema = z.object({
   DATABASE_URL: z.string().min(1),
   REDIS_URL: z.string().min(1),
   PORT: z.coerce.number().int().min(1).max(65535).default(8787),
-  COINGECKO_API_KEY: z.string().min(1).optional(),
+  COINGECKO_API_KEY: z.string().optional().transform((v) => v || undefined), // empty (as in .env.example) = unset
   CG_DAILY_CREDIT_BUDGET: z.coerce.number().int().positive().default(15000),
   HOST: z.string().default('0.0.0.0'),
   HELIUS_API_KEY: z.string().optional().transform((v) => v || undefined), // empty (as in .env.example) = unset
