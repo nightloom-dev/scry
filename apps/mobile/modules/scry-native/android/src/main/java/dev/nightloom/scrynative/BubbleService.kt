@@ -178,7 +178,7 @@ class BubbleService : Service() {
     var downX = 0f; var downY = 0f; var winX = 0; var winY = 0
     var moved = false; var longFired = false
     val long = Runnable { longFired = true; v.performLongClick() }
-    v.setOnClickListener { if (menuFor != null) { menuFor = null; render() } else openXray(p.mint) }
+    v.setOnClickListener { if (menuFor != null) { menuFor = null; render() } else probeClipboard(p.mint) }
     v.setOnLongClickListener {
       menuFor = if (menuFor == p.mint) null else p.mint
       render()
@@ -260,13 +260,10 @@ class BubbleService : Service() {
     item(getString(R.string.scry_bubble_hide), R.color.scry_ink_muted) { BubbleStore.emit?.invoke(mapOf("type" to "hidden")); stopSelf() }
   }
 
-  private fun openXray(mint: String) {
-    startActivity(
-      Intent(Intent.ACTION_VIEW, Uri.parse(BubbleLogic.xrayLink(mint)), this, OverlayActivity::class.java)
-        .putExtra("scry_origin", "bubble")
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-    )
-  }
+  private fun openXray(mint: String) = startActivity(xrayIntent(this, mint))
+
+  // §4.3.4: тап → проверка буфера; пуст или без сущностей — X-Ray токена (решает ClipboardProbeActivity).
+  private fun probeClipboard(mint: String) = startActivity(ClipboardProbeActivity.intent(this, "clipboard", mint))
 
   override fun onDestroy() {
     BubbleStore.onChange = null
@@ -277,6 +274,11 @@ class BubbleService : Service() {
   }
 
   companion object {
+    fun xrayIntent(c: Context, mint: String): Intent =
+      Intent(Intent.ACTION_VIEW, Uri.parse(BubbleLogic.xrayLink(mint)), c, OverlayActivity::class.java)
+        .putExtra("scry_origin", "bubble")
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
     const val CHANNEL = "scry_bubble"
     const val NOTIF_ID = 4107
     private const val CIRCLE = 56 // dp, макет Bubble
