@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { activeLock, LOCK_TTL_MS, nextLock, signLockKey } from './sign-lock';
+import { activeLock, beginLock, LOCK_TTL_MS, nextLock, signLockKey } from './sign-lock';
 
 const out = (confirms: ('confirmed' | 'failed' | 'unknown' | 'unconfirmed')[], unknown = false) => ({ signatures: ['s1'], confirms, partial: false, unknown });
 
@@ -21,7 +21,7 @@ describe('sign-lock (A-60)', () => {
   it('повторный pending не продлевает срок; после TTL начинается новый', () => {
     const l = { signatures: ['s1'], at: 100 };
     expect(nextLock(l, out(['unknown']), 5000)?.at).toBe(100);
-    expect(nextLock(l, out(['unknown']), 100 + LOCK_TTL_MS)?.at).toBe(100 + LOCK_TTL_MS);
+    expect(nextLock(l, { ...out(['unknown']), signatures: ['s2'] }, 100 + LOCK_TTL_MS)?.at).toBe(100 + LOCK_TTL_MS);
   });
   it('истекает ровно по LOCK_TTL_MS', () => {
     const l = { signatures: ['s1'], at: 100 };
@@ -32,5 +32,19 @@ describe('sign-lock (A-60)', () => {
   it('другой mint или кластер — другой ключ', () => {
     expect(signLockKey('devnet', 'A')).not.toEqual(signLockKey('devnet', 'B'));
     expect(signLockKey('devnet', 'A')).not.toEqual(signLockKey('mainnet', 'A'));
+  });
+  it('begin: временный замок до итога; итог заменяет подписи и сохраняет срок', () => {
+    const b = beginLock(100);
+    expect(b).toEqual({ signatures: [], at: 100 });
+    expect(activeLock(b, 100 + LOCK_TTL_MS - 1)).toBe(b);
+    expect(nextLock(b, out(['unknown']), 5000)).toEqual({ signatures: ['s1'], at: 100 });
+    expect(nextLock(b, out(['confirmed']), 5000)).toBeUndefined();
+  });
+  it('те же подписи после истечения — срок от первой отправки', () => {
+    const l = { signatures: ['s1'], at: 100 };
+    expect(nextLock(l, out(['unknown']), 100 + LOCK_TTL_MS + 5)?.at).toBe(100);
+  });
+  it('partial без неясных статусов — замка нет', () => {
+    expect(nextLock(undefined, { signatures: ['s1'], confirms: ['confirmed'], partial: true, unknown: false }, 100)).toBeUndefined();
   });
 });

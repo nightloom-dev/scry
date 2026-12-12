@@ -32,7 +32,7 @@ export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => vo
   const { account, busy: connecting, connect } = useWalletSession()
   const [params, setParams] = useState<ArmParams>(DEFAULT_ARM)
   const { sign, prep, prepared, arm, confirm, dismiss } = useGuardActions()
-  const lock = useSignLock(mint, sign) // после «закрыть → открыть» итога нет, а подпись прошлого Arm ещё может пройти (A-60)
+  const { lock, begin } = useSignLock(mint, sign) // после «закрыть → открыть» итога нет, а подпись прошлого Arm ещё может пройти (A-60)
   const off = prep.isPending || !!sign.data || !!lock
   const frozen = prep.isPending || sign.isPending // параметры не меняем, пока prepare/подпись в пути: подписывается ровно то, что на экране
   const set = (p: Partial<ArmParams>) => {
@@ -85,7 +85,7 @@ export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => vo
           }
         />
       ) : prepared ? (
-        <BundlePreview armParams={params} busy={sign.isPending} onBack={dismiss} onConfirm={confirm} p={prepared} />
+        <BundlePreview armParams={params} busy={sign.isPending} onBack={dismiss} onConfirm={() => { if (!lock) { begin(); confirm() } }} p={prepared} />
       ) : (
         <Pressable
           accessibilityLabel={t('guard.arm')}
@@ -98,7 +98,7 @@ export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => vo
           {prep.isPending ? <ActivityIndicator color="#fff" /> : <Text className="text-base font-bold text-white">{t('guard.arm')}</Text>}
         </Pressable>
       )}
-      {lock && !sign.data ? (
+      {lock && sign.isIdle ? (
         <View className="gap-2">
           <Text className="text-foreground">{t('guard.pending')}</Text>
           <PendingExplorerLink address={account?.address} lock={lock} />
