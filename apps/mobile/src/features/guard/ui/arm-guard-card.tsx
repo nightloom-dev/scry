@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { ActivityIndicator, Pressable, Switch, Text, View } from 'react-native'
 
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
+import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
 import { formatError } from '@/features/wallet/util/format-error'
 import { isWalletCanceled } from '@/features/wallet/util/is-wallet-canceled'
 import { isSignDeclined, outcomeKey } from '@/features/wallet/util/sign-bundle'
@@ -74,9 +75,13 @@ export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => vo
       <GuardPermits />
 
       {!account ? (
-        <Pressable accessibilityRole="button" className="items-center rounded-2xl bg-neutral-900 p-4 dark:bg-white" disabled={connecting} onPress={() => void connect()}>
-          <Text className="font-bold text-white dark:text-black">{t('wallet.connect')}</Text>
-        </Pressable>
+        <WalletConnectButton
+          button={
+            <Pressable accessibilityRole="button" className="items-center rounded-2xl bg-neutral-900 p-4 dark:bg-white" disabled={connecting} onPress={() => void connect()}>
+              <Text className="font-bold text-white dark:text-black">{t('wallet.connect')}</Text>
+            </Pressable>
+          }
+        />
       ) : prepared ? (
         <BundlePreview armParams={params} busy={sign.isPending} onBack={dismiss} onConfirm={confirm} p={prepared} />
       ) : (

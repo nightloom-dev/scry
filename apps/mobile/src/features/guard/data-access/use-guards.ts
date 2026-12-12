@@ -1,6 +1,6 @@
 import type { ArmParams, Guard, TxBundle } from '@scry/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { useWallet } from '@/features/wallet/data-access/use-wallet'
 import { useRef, useState } from 'react'
 
 import { useNet } from '@/features/cluster/data-access/use-net'
@@ -11,7 +11,7 @@ import { armBody, exitAllBody, lockedIds } from '../util/guard'
 /** §4.9 «Щиты»: список Guard кошелька в выбранной сети. */
 export function useGuards(enabled = true) {
   const net = useNet()
-  const wallet = useMobileWallet().account?.address
+  const wallet = useWallet().account?.address
   return useQuery({
     enabled: enabled && !!wallet,
     queryKey: ['guards', net, wallet],
@@ -31,7 +31,7 @@ type Prep = Omit<Prepared, 'snapshot'> & { snapshot?: Snapshot }
  */
 export function useGuardActions(list: Guard[] = []) {
   const net = useNet()
-  const wallet = useMobileWallet().account?.address
+  const wallet = useWallet().account?.address
   const qc = useQueryClient()
   const sign = useSignBundle()
   const [prepared, setPrepared] = useState<Prepared | null>(null)

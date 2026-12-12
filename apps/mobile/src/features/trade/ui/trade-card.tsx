@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { ActivityIndicator, Pressable, Switch, Text, TextInput, View } from 'react-native'
 
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
+import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
 import { isWalletCanceled } from '@/features/wallet/util/is-wallet-canceled'
 import { formatError } from '@/features/wallet/util/format-error'
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
@@ -117,9 +118,13 @@ export function TradeCard({ mint, guardSupported, onArm, onDone }: { mint: strin
       ) : null}
 
       {!account ? (
-        <Pressable accessibilityRole="button" className="items-center rounded-2xl bg-neutral-900 p-4 dark:bg-white" disabled={connecting} onPress={() => void connect()}>
-          <Text className="font-bold text-white dark:text-black">{t('wallet.connect')}</Text>
-        </Pressable>
+        <WalletConnectButton
+          button={
+            <Pressable accessibilityRole="button" className="items-center rounded-2xl bg-neutral-900 p-4 dark:bg-white" disabled={connecting} onPress={() => void connect()}>
+              <Text className="font-bold text-white dark:text-black">{t('wallet.connect')}</Text>
+            </Pressable>
+          }
+        />
       ) : quote.isError ? <Text className="text-foreground">{t('trade.quote_error')}</Text>
         : q && settled ? <Summary q={q} />
         : quote.isFetching || !settled ? <ActivityIndicator accessibilityLabel={t('trade.quoting')} /> : null}

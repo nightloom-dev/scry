@@ -24,7 +24,7 @@ SPEC: §4.5–4.9, §4.11–4.14 (285–387), §8.1–8.2 (858–897), §9 UI (9
 
 Внутренняя раскладка (шаблон, ASSUMPTIONS A-27): `src/app/` — экраны expo-router; `src/features/<f>/{data-access,ui,util}`:
 `overlay` (шторка: свой лист на View + PanResponder, `@gorhom/bottom-sheet` не используется), `xray`, `incident`,
-`history`, `sandbox`, `wallet` (MWA + SIWS, `wallet-identity` общий для обеих Activity), `cluster` (devnet/mainnet, MMKV),
+`history`, `sandbox`, `wallet` (`use-wallet`: Seeker Connect на Seeker, иначе MWA, ADR-0012; SIWS; `wallet-identity` общий для обеих Activity), `cluster` (devnet/mainnet, MMKV),
 `settings`, `shell`, `core`, `trade`, `guard` (ArmGuard, Shields, позиции), `drill`, `onboarding`, `discover`; `radar` — M2.
 `src/lib/`: `api/` (`client.ts` — клиент по таблице `routes` из `@scry/shared`, auth и refresh по 401, `apiBase`;
 `secure-store.ts` — единственный экземпляр `api`; `session.ts` — `ensureInstall`, `ensureDevice` (`POST /v1/devices`), SIWS;

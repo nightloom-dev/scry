@@ -1,9 +1,22 @@
 import { TradeQuoteResponse } from '@scry/shared';
 import ok from '@scry/shared/fixtures/tradeQuote.json';
 import { describe, expect, it } from 'vitest';
-import { isSignDeclined, outcomeKey, isStatusUnknown, isTooManyPayloads, pairSignatures, planBatches } from './sign-bundle';
+import { isSignDeclined, outcomeKey, isStatusUnknown, isStatusUnknownFor, isTooManyPayloads, pairSignatures, planBatches } from './sign-bundle';
 
 const okQ = TradeQuoteResponse.parse(ok);
+
+describe('isStatusUnknownFor', () => {
+  it('mwa: только -4', () => {
+    expect(isStatusUnknownFor('mwa', { code: -4 })).toBe(true);
+    expect(isStatusUnknownFor('mwa', { code: 'wallet-error' })).toBe(false);
+    expect(isStatusUnknownFor('mwa', { code: -3 })).toBe(false);
+  });
+  it('seeker: отказ пользователя — нет, любая другая ошибка — да (защита от двойной покупки)', () => {
+    for (const code of ['cancelled', 'authorization-declined', 'request-declined']) expect(isStatusUnknownFor('seeker', { code })).toBe(false);
+    for (const code of ['wallet-error', 'session-closed', 'association-failed', 'not-configured']) expect(isStatusUnknownFor('seeker', { code })).toBe(true);
+    expect(isStatusUnknownFor('seeker', new Error('boom'))).toBe(true);
+  });
+});
 
 describe('planBatches', () => {
   it('[buy, arm] одним батчем при max>=2, иначе по одной', () => {
@@ -20,6 +33,7 @@ describe('ошибки MWA', () => {
     expect(isTooManyPayloads(new Error('x'))).toBe(false);
     expect(isSignDeclined({ code: -3 })).toBe(true);
     expect(isSignDeclined({ code: -1 })).toBe(true);
+    expect(isSignDeclined({ code: 'request-declined' })).toBe(true);
     expect(isSignDeclined({ code: -4 })).toBe(false);
   });
   it('NOT_SUBMITTED (-4) — статус неизвестен', () => {

@@ -5,6 +5,7 @@ import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { useNet } from '@/features/cluster/data-access/use-net'
 import { explorerTxUrl } from '@/features/incident/util/incident'
 import { TradeCard } from '@/features/trade/ui/trade-card'
+import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
 import { formatError } from '@/features/wallet/util/format-error'
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
@@ -60,9 +61,13 @@ export function DrillScreen() {
           <Text className={btnText}>{t('drill.switch_devnet')}</Text>
         </Pressable>
       ) : !account ? (
-        <Pressable accessibilityRole="button" className={btn} disabled={busy} onPress={() => void connect()}>
-          <Text className={btnText}>{t('wallet.connect')}</Text>
-        </Pressable>
+        <WalletConnectButton
+          button={
+            <Pressable accessibilityRole="button" className={btn} disabled={busy} onPress={() => void connect()}>
+              <Text className={btnText}>{t('wallet.connect')}</Text>
+            </Pressable>
+          }
+        />
       ) : !s ? (
         <Pressable accessibilityLabel={t('drill.btn.setup')} accessibilityRole="button" className={btn} disabled={setup.isPending} testID="drill-setup" onPress={() => setup.mutate(account.address)}>
           {setup.isPending ? <ActivityIndicator /> : <Text className={btnText}>{t('drill.btn.setup')}</Text>}

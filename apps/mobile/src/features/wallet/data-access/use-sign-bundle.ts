@@ -1,11 +1,11 @@
 import type { TxBundle } from '@scry/shared'
 import { getBase58Decoder, getBase64Encoder, getTransactionDecoder } from '@solana/kit'
 import { useMutation } from '@tanstack/react-query'
-import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { useWallet } from '@/features/wallet/data-access/use-wallet'
 import { useRef } from 'react'
 
 import { api } from '@/lib/api/secure-store'
-import { isStatusUnknown, isTooManyPayloads, pairSignatures, planBatches } from '../util/sign-bundle'
+import { isStatusUnknownFor, isTooManyPayloads, pairSignatures, planBatches } from '../util/sign-bundle'
 
 type Confirm = 'confirmed' | 'failed' | 'unknown'
 
@@ -15,7 +15,7 @@ type Confirm = 'confirmed' | 'failed' | 'unknown'
  * Параллельный `mutate` игнорируется (двойной тап не даёт двух подписей) — защита одна на все фичи.
  */
 export function useSignBundle() {
-  const { signAndSendTransactions } = useMobileWallet()
+  const { signAndSendTransactions, path, maxTransactionsPerRequest } = useWallet()
   const sending = useRef(false)
   const m = useMutation({
     onSettled: () => { sending.current = false },
@@ -35,15 +35,20 @@ export function useSignBundle() {
       // ponytail: getCapabilities отдельной сессией кошелька = лишний экран; добавить, если wallet-ui отдаст.
       let walletError: unknown
       try {
-        try {
-          await send([txs])
-        } catch (e) {
-          if (!isTooManyPayloads(e) || sigs.length) throw e
-          await send(planBatches(txs, 1))
+        if (path === 'seeker') {
+          // Seeker (A-60): кодов -5 нет, режем заранее по capabilities авторизации.
+          await send(planBatches(txs, maxTransactionsPerRequest ?? txs.length))
+        } else {
+          try {
+            await send([txs])
+          } catch (e) {
+            if (!isTooManyPayloads(e) || sigs.length) throw e
+            await send(planBatches(txs, 1))
+          }
         }
       } catch (e) {
-        // -4: статус неизвестен — не ошибка и не повод включать кнопку обратно.
-        if (isStatusUnknown(e)) return { signatures: sigs, confirms: [] as Confirm[], partial: false, unknown: true, walletError: undefined }
+        // MWA -4 / любая не-отказная ошибка Seeker: статус неизвестен — не ошибка и не повод включать кнопку обратно.
+        if (isStatusUnknownFor(path, e)) return { signatures: sigs, confirms: [] as Confirm[], partial: false, unknown: true, walletError: undefined }
         if (!sigs.length) throw e
         walletError = e
       }

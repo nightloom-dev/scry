@@ -2,7 +2,7 @@ import { useGuards } from '@/features/guard/data-access/use-guards'
 import { canCancel } from '@/features/guard/util/guard'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import type { XrayTokenResponse } from '@scry/shared'
-import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { useWallet } from '@/features/wallet/data-access/use-wallet'
 import { Button } from 'heroui-native/button'
 import { ActivityIndicator, Image, Text, View } from 'react-native'
 
@@ -34,7 +34,7 @@ function Personal({ p }: { p: NonNullable<XrayTokenResponse['personal']> }) {
 
 /** Карточка X-Ray токена §4.6: общая для маршрута xray/token/[mint] и шторки overlay. */
 export function XrayTokenCard({ mint, onArm, onOpenToken, onTrade }: { mint: string; onArm?: () => void; onOpenToken?: (mint: string) => void; onTrade?: (guardSupported: boolean) => void }) {
-  const wallet = useMobileWallet().account?.address
+  const wallet = useWallet().account?.address
   const armed = useGuards(!!onArm).data?.guards.some((g) => g.mint === mint && canCancel(g)) ?? false
   const { data, verdict, refined, refining, isLoading } = useXrayToken(mint, wallet)
   // §4.6 п.4: у клона ищем оригинал по тикеру; для остальных запрос не уходит.

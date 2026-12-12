@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { useWallet } from '@/features/wallet/data-access/use-wallet'
 import { createMMKV } from 'react-native-mmkv'
 
 import { APP_STORAGE_ID } from '@/features/cluster/data-access/create-cluster-props'
@@ -14,7 +14,7 @@ const KEY = ['receipts']
 export const useReceipts = () => useQuery({ queryKey: KEY, queryFn: () => readReceipts(kv), staleTime: Infinity })
 
 export function useSaveReceipt() {
-  const account = useMobileWallet().account?.address
+  const account = useWallet().account?.address
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (verdictId: string) => saveReceipt({ account, request: (id) => api('receipt', { body: { verdictId: id } }), kv }, verdictId),
@@ -24,7 +24,7 @@ export function useSaveReceipt() {
 
 /** Memo-транзакция: свежий memo с сервера -> общий useSignBundle (txConfirm внутри) -> подпись в список только после confirmed. */
 export function useAnchorReceipt() {
-  const account = useMobileWallet().account?.address
+  const account = useWallet().account?.address
   const net = useNet()
   const qc = useQueryClient()
   const sign = useSignBundle()
