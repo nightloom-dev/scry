@@ -366,6 +366,25 @@ describe.skipIf(!DB)('trade routes (Postgres)', () => {
     expect((await db.execute(sql`select status from watches where wallet = ${w}`))[0]).toEqual({ status: 'ARMED' });
   });
 
+  it('keeper rows that are not confirmed (sent, failed) neither block a cancel nor show as the executed tx', async () => {
+    const w = rnd();
+    const accounts = new Map<string, unknown>(), statuses = new Map<string, unknown>();
+    const { app, guard } = await armed(w, accounts, statuses, OUT, sig('9'));
+    expect((await confirm(app, 'arm', guard, sig('9'), w)).json().status).toBe('confirmed');
+    await db.execute(sql`insert into executions (watch_id, stage, signature, status) select id, 'A', ${sig('1')}, 'failed' from watches where wallet = ${w}`);
+    await db.execute(sql`insert into executions (watch_id, stage, signature, status) select id, 'B', ${sig('2')}, 'sent' from watches where wallet = ${w}`);
+    // the Guard was cancelled by the owner while the earlier execute attempts never landed
+    accounts.delete(guard);
+    statuses.set(sig('3'), OK);
+    expect((await confirm(app, 'cancel', guard, sig('3'), w)).json().status).toBe('confirmed');
+    expect((await db.execute(sql`select status from watches where wallet = ${w}`))[0]).toEqual({ status: 'CANCELLED' });
+    // executed with a confirmed row among them: the list shows the confirmed signature, not the failed one
+    await db.execute(sql`update watches set status = 'EXECUTED' where wallet = ${w}`);
+    await db.execute(sql`insert into executions (watch_id, stage, signature, status) select id, 'B', ${sig('4')}, 'confirmed' from watches where wallet = ${w}`);
+    const g = routes.guards.response.parse((await call(app, 'GET', `${routes.guards.path}?cluster=devnet`, undefined, w)).json()).guards;
+    expect(g.find((x) => x.id === guard)?.executedTx).toBe(sig('4'));
+  });
+
   it('amount for a guard must be 1..2^63-1 before anything is encoded', async () => {
     const w = rnd();
     const app = mk({ rpc: fakeRpc({ userBalance: 5n }) });

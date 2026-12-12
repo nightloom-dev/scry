@@ -17,6 +17,7 @@ const schema = z.object({
   CG_DEX_IDS: z.string().transform((v, ctx) => {
     try { return JSON.parse(v) as unknown; } catch { ctx.addIssue({ code: 'custom', message: 'not JSON' }); return z.NEVER; }
   }).pipe(z.object({ pumpswap: z.string().min(1).optional(), damm_v2: z.string().min(1).optional() }).strict()).optional(),
+  KEEPER_KEYPAIR: z.string().min(1).optional(), // a FILE PATH to the keeper's Solana keypair JSON (SPEC 5.9.2 name); read only by the worker; unset = auto-exit answers manual
   SCRY_GUARD_PROGRAM_ID: z.string().min(32).optional(), // default: the address in the committed IDL
   // JSON object {"<mint>":"<DAMM v2 pool>"}: devnet training pools not (yet) recorded in `drills`
   DEVNET_DAMM_POOLS: z.string().transform((v, ctx) => {

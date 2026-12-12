@@ -269,7 +269,7 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
     if (!q.success) return fail(reply, 400, 'bad_request', 'invalid query');
     const rows = await d.db.select({
       w: watches, symbol: tokenIndex.symbol,
-      executedTx: sql<string | null>`(select signature from ${executions} where ${executions.watchId} = ${watches.id} limit 1)`,
+      executedTx: sql<string | null>`(select signature from ${executions} where ${executions.watchId} = ${watches.id} and ${executions.status} = 'confirmed' order by ${executions.id} limit 1)`,
     }).from(watches).leftJoin(tokenIndex, eq(tokenIndex.mint, watches.mint))
       .where(and(eq(watches.wallet, req.wallet!), eq(watches.cluster, q.data.cluster), inArray(watches.mode, ['auto', 'call_only'])))
       .orderBy(desc(watches.armedAt));
