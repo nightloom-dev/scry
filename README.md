@@ -15,15 +15,15 @@ Built for the CoinGecko x Superteam Long Tail hackathon, Seeker Mobile Apps trac
 
 1. Download the APK from the [latest GitHub Release](https://github.com/nightloom-dev/scry/releases/latest)
    (signed universal build: `arm64-v8a` + `x86_64`).
-2. Install it on a Seeker or Android phone, or on an x86_64 emulator (API 35 recommended):
+2. Install it on a Seeker or Android phone, or on an x86_64 or arm64 emulator (API 35 recommended):
    `adb install scry-universal.apk` (use the actual asset file name from the release).
-3. Wallet: on an emulator install a Fake Wallet (a Mobile Wallet Adapter test wallet) first; the app then
+3. Wallet: on an emulator install a Fake Wallet ([releases](https://github.com/solana-mobile/mobile-wallet-adapter/releases)) (a Mobile Wallet Adapter test wallet) first; the app then
    connects and signs through MWA. On Seeker the app uses "Connect with Seeker" (Seed Vault Wallet).
 4. Open the app, connect the wallet, then use Judge mode (sandbox chat and Rug Drill on devnet).
 
 ## Run the app
 
-Requires Node 24, pnpm, JDK 17+ and the Android SDK. The app needs a development build (not Expo Go).
+Requires Node 24, pnpm, JDK 17+ (CI uses 21) and the Android SDK. The app needs a development build (not Expo Go).
 
 ```bash
 pnpm i
@@ -35,6 +35,7 @@ EXPO_PUBLIC_API_MOCK=1 pnpm android            # = expo run:android
 # against a running server
 EXPO_PUBLIC_API_URL=<server base url> pnpm android
 
+# .env: Expo reads it only from apps/mobile (see .env.example)
 pnpm android:build                             # expo prebuild -p android only
 pnpm dev                                       # Metro for an installed dev client
 ```
@@ -69,7 +70,7 @@ Source: SPEC section 5.3 (the server implementation is in progress; rows follow 
 | `/tokens/{a}/top_holders`, `/holders_chart`, `/top_traders` | Insider set, holder concentration, trader PnL, Shiller X-Ray |
 | `/onchain/wallets/{w}/balances`, `/pnl`, `/wallets/{w}/trades`, `/transfers` | Wallet X-Ray |
 | `/rwas/*` | Tokenised real-world assets view |
-| `/news`, `/insights`, `/coins/{id}`, `/companies/public_treasury/{coin_id}` | Context for listed coins |
+| `/news`, `/insights`, `/coins/{id}` | Context for listed coins |
 | `/onchain/networks/solana/dexes` | Mapping PumpSwap / DAMM v2 / pump.fun / LaunchLab |
 | WebSocket `OnchainTrade`, `OnchainPoolStats`, `OnchainOHLCV` | Live trade feed, buyers/sellers balance, 1s chart in an open card |
 | WebSocket `OnchainSimpleTokenPrice`, `OnchainNewToken` | Bubble pinned-token prices, new-token index |
@@ -85,11 +86,12 @@ on every surface that displays its data.
   emulators with a Fake Wallet.
 - **SIWS**: Sign In With Solana against the server (`/v1/auth/*`, nonce consumed once, signature verified
   server-side); the JWT then authorises API calls.
-- **`scry_guard`**: Anchor program on devnet/mainnet; Escape Hatch delegate that can only sell to the owner.
+- **`scry_guard`**: Anchor program on devnet/mainnet (Program ID: TBD); Escape Hatch delegate that can only sell to the owner.
 - **SGT**: Seeker Genesis Token holders are detected server-side (trust comes from the chain, not the device model).
-- **SKR**: `.skr` domain, SKR balance/stake and tier, tips and purchases through prepared transactions.
-- **Memo receipts**: verdict receipts are signed by the server (ed25519) and anchored with a Memo transaction;
+- **SKR**: `.skr` domain, SKR balance and tier, tips and purchases through prepared transactions.
+- **Memo receipts**: verdict receipts are signed by the server (ed25519) and optionally anchored with a Memo transaction;
   public signing key: TBD (published here before submission).
+- **Drill packs**: TBD (published before submission).
 
 ## Screenshots
 
@@ -103,7 +105,7 @@ on every surface that displays its data.
 
 - pnpm monorepo: `apps/mobile` (Expo / React Native + Kotlin Expo module `scry-native`), `apps/server`,
   `packages/shared` (API v1 DTOs, zod schemas), `programs/` (on-chain `scry_guard`).
-- Android entry points (PROCESS_TEXT, Share, Assist, bubble, tile) open an overlay React root that shares one
+- Android entry points (PROCESS_TEXT, Share, Assist, bubble) open an overlay React root that shares one
   ReactHost with the main app.
 - Mobile and server talk only through HTTP/WS API v1; types live in `@scry/shared`. API keys live on the
   server only (proxy).
