@@ -54,6 +54,10 @@ class ShareImageTest {
     assertNull(resolve(uri(jpg)))
   }
 
+  @Test fun directoryNamedPngIsRejected() {
+    assertNull(resolve(uri(File(cache, "d.png").apply { mkdirs() })))
+  }
+
   @Test fun siblingWithSamePrefixIsRejected() {
     val evil = File(root, "cache-evil").apply { mkdirs() }
     assertNull(resolve(uri(File(evil, "a.png").apply { writeText("x") })))

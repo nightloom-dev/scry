@@ -50,7 +50,7 @@ export function ShareCardButton({ name, receiptUrl, verdict }: { name: string; r
       // PNG не удаляем: получатель читает URI асинхронно, снимки чистит сам view-shot.
       await ScryNative.shareImage(uri, { title: t('xray.share.button'), text: receiptUrl ? t('xray.share.receipt', { url: receiptUrl }) : undefined })
     } catch (e) {
-      // В release причину видно только в logcat (ReactNativeJS): captureRef и shareAsync отвечают разными кодами (scry-9t0.39).
+      // В release причину видно только в logcat (ReactNativeJS): captureRef и shareImage отвечают разными кодами (scry-9t0.39).
       console.warn(`share card failed: ${e instanceof Error ? e.message : String(e)}`)
       Alert.alert(t('xray.share.failed'))
     }
