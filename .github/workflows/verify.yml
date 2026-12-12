@@ -117,7 +117,8 @@ jobs:
           pnpm exec expo prebuild -p android --no-install
           # PR — только x86_64 (эмулятор), быстрее в ~4 раза; main — плюс arm64-v8a (Seeker).
           abis=x86_64; [ "${{ github.event_name }}" = pull_request ] || abis=x86_64,arm64-v8a
-          cd android && ./gradlew assembleDebug testDebugUnitTest --no-daemon -PreactNativeArchitectures=$abis
+          # JUnit только своего модуля: тесты сторонних модулей (expo, view-shot) тянут Robolectric из сети и флакают.
+          cd android && ./gradlew assembleDebug :scry-native:testDebugUnitTest --no-daemon -PreactNativeArchitectures=$abis
       - uses: actions/upload-artifact@v4
         # hashFiles обходит весь workspace (node_modules) и падает по таймауту 120 с — без него.
         with:
