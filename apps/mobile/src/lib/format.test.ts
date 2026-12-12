@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatPct, formatPrice, formatUsd } from './format';
+import { formatNum, formatPct, formatPrice, formatUsd } from './format';
 
 describe('форматирование', () => {
   it('цена: 4 значащие цифры', () => {
@@ -16,4 +16,8 @@ describe('форматирование', () => {
 
 describe('formatPct', () => {
   it('знак только у положительных', () => expect([formatPct(0.39), formatPct(-1), formatPct(0)]).toEqual(['+0.39%', '-1%', '0%']));
+});
+
+describe('formatNum', () => {
+  it('до 4 знаков', () => expect([formatNum(1520), formatNum(0.123456)]).toEqual(['1,520', '0.1235']));
 });

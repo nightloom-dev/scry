@@ -26,7 +26,7 @@ function Personal({ p }: { p: NonNullable<XrayTokenResponse['personal']> }) {
 }
 
 /** Карточка X-Ray токена §4.6: общая для маршрута xray/token/[mint] и шторки overlay. */
-export function XrayTokenCard({ mint, onOpenToken }: { mint: string; onOpenToken?: (mint: string) => void }) {
+export function XrayTokenCard({ mint, onOpenToken, onTrade }: { mint: string; onOpenToken?: (mint: string) => void; onTrade?: (guardSupported: boolean) => void }) {
   const wallet = useMobileWallet().account?.address
   const { data, verdict, refined, refining, isLoading } = useXrayToken(mint, wallet)
   // §4.6 п.4: у клона ищем оригинал по тикеру; для остальных запрос не уходит.
@@ -67,12 +67,11 @@ export function XrayTokenCard({ mint, onOpenToken }: { mint: string; onOpenToken
 
       {data.personal ? <Personal p={data.personal} /> : null}
 
-      {/* ponytail: заглушки, реальные действия — scry-0ow.12 */}
       <View className="gap-2">
         {original && onOpenToken ? (
           <Button onPress={() => onOpenToken(original)} variant="secondary"><Button.Label>{t('ticker.switch_original')}</Button.Label></Button>
         ) : null}
-        <Button isDisabled={!token.guardSupported}><Button.Label>{t('xray.action.buy_arm')}</Button.Label></Button>
+        {onTrade ? <Button onPress={() => onTrade(token.guardSupported)}><Button.Label>{t('xray.action.buy_arm')}</Button.Label></Button> : null}
       </View>
 
       <CoinGeckoAttribution variant="footer" />
