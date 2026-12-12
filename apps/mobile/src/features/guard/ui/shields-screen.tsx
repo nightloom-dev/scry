@@ -6,6 +6,7 @@ import { useNet } from '@/features/cluster/data-access/use-net'
 import { AssistantLostBanner, PermissionBanner } from '@/features/onboarding/ui/permission-banner'
 import { useTheme } from '@/features/shell/data-access/use-theme'
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
+import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
 import { formatError } from '@/features/wallet/util/format-error'
 import { isWalletCanceled } from '@/features/wallet/util/is-wallet-canceled'
@@ -72,9 +73,13 @@ export function ShieldsScreen() {
       <View className="gap-3">
         <AssistantLostBanner />
         <Text className="text-foreground">{t('guard.connect_first')}</Text>
-        <Pressable accessibilityRole="button" className="items-center rounded-2xl bg-neutral-900 p-4 dark:bg-white" disabled={connecting} onPress={() => void connect()}>
-          <Text className="font-bold text-white dark:text-black">{t('wallet.connect')}</Text>
-        </Pressable>
+        <WalletConnectButton
+          button={
+            <Pressable accessibilityRole="button" className="items-center rounded-2xl bg-neutral-900 p-4 dark:bg-white" disabled={connecting} onPress={() => void connect()}>
+              <Text className="font-bold text-white dark:text-black">{t('wallet.connect')}</Text>
+            </Pressable>
+          }
+        />
       </View>
     )
   }

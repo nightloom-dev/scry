@@ -5,7 +5,7 @@ import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { useNet } from '@/features/cluster/data-access/use-net'
 import { explorerTxUrl } from '@/features/incident/util/incident'
 import { TradeCard } from '@/features/trade/ui/trade-card'
-import { SeekerSignInButton } from '@/features/wallet/ui/seeker-sign-in-button'
+import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
 import { formatError } from '@/features/wallet/util/format-error'
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
@@ -43,7 +43,7 @@ function Running({ setup }: { setup: DrillSetupResponse }) {
 
 /** Режим судьи §8.2: setup → Buy + Arm (Guarded Trade) → Start → статус → звонок → Explorer. */
 export function DrillScreen() {
-  const { account, busy, connect, path } = useWalletSession()
+  const { account, busy, connect } = useWalletSession()
   const setup = useDrillSetup()
   const start = useDrillStart()
   const s = setup.data
@@ -60,12 +60,14 @@ export function DrillScreen() {
         <Pressable accessibilityRole="button" className={btn} testID="drill-switch-devnet" onPress={() => setCluster('solana:devnet')}>
           <Text className={btnText}>{t('drill.switch_devnet')}</Text>
         </Pressable>
-      ) : !account && path === 'seeker' ? (
-        <SeekerSignInButton busy={busy} onPress={() => void connect()} />
       ) : !account ? (
-        <Pressable accessibilityRole="button" className={btn} disabled={busy} onPress={() => void connect()}>
-          <Text className={btnText}>{t('wallet.connect')}</Text>
-        </Pressable>
+        <WalletConnectButton
+          button={
+            <Pressable accessibilityRole="button" className={btn} disabled={busy} onPress={() => void connect()}>
+              <Text className={btnText}>{t('wallet.connect')}</Text>
+            </Pressable>
+          }
+        />
       ) : !s ? (
         <Pressable accessibilityLabel={t('drill.btn.setup')} accessibilityRole="button" className={btn} disabled={setup.isPending} testID="drill-setup" onPress={() => setup.mutate(account.address)}>
           {setup.isPending ? <ActivityIndicator /> : <Text className={btnText}>{t('drill.btn.setup')}</Text>}
