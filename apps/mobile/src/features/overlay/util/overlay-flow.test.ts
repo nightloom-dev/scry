@@ -1,7 +1,7 @@
 import type { ResolveResponse, RouteBody } from '@scry/shared'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { buildResolve, buildResolveRequest, decide, payloadText, targetsOf, type Target } from './overlay-flow'
+import { buildResolve, buildResolveRequest, decide, payloadText, routeBack, targetsOf, type Target } from './overlay-flow'
 
 const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
 const WSOL = 'So11111111111111111111111111111111111111112'
@@ -110,5 +110,18 @@ describe('buildResolve: кандидаты времени', () => {
     expect(b?.postTimes).toEqual([new Date(2026, 11, 11, 13, 0, 0).toISOString(), new Date(2026, 11, 11, 12, 41, 0).toISOString()])
     expect(b).not.toHaveProperty('postTs')
     expect(buildResolve({ text: USDC }, '', now)).not.toHaveProperty('postTimes')
+  })
+})
+
+describe('routeBack', () => {
+  it('стек не пуст → pop, не закрывает', () => {
+    const pop = vi.fn(), close = vi.fn()
+    routeBack(true, pop, close)
+    expect([pop.mock.calls.length, close.mock.calls.length]).toEqual([1, 0])
+  })
+  it('корень → закрывает шторку', () => {
+    const pop = vi.fn(), close = vi.fn()
+    routeBack(false, pop, close)
+    expect([pop.mock.calls.length, close.mock.calls.length]).toEqual([0, 1])
   })
 })

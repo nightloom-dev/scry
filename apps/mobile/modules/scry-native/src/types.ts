@@ -47,6 +47,8 @@ export interface ScryNativeApi {
   getLaunchPayload(): Promise<LaunchPayload | null>;
   addLaunchListener(cb: (p: LaunchPayload) => void): Subscription;
   finishOverlay(): void;
+  /** «Назад» в OverlayActivity (ADR-0009). Без подписчика шторка закрывается сама. */
+  addOverlayBackListener(cb: () => void): Subscription;
   recognizeText(uri: string): Promise<{ text: string; bounds: number[] }[]>;
   permissions: {
     status(): Promise<Record<PermissionKind, PermissionStatus>>;

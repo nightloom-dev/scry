@@ -79,3 +79,9 @@ export function decide(targets: Target[], res?: ResolveResponse): Decision {
   if (!first) return { kind: 'empty', hint: res?.results.find((r) => r.type === 'unknown' && r.hint)?.hint }
   return targets.length === 1 ? { kind: 'open', target: first } : { kind: 'choose', targets }
 }
+
+/** «Назад» шторки (ADR-0009): стек не пуст → pop, иначе закрыть. */
+export function routeBack(canPop: boolean, pop: () => void, close: () => void) {
+  if (canPop) pop()
+  else close()
+}

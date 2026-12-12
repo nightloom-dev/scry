@@ -9,10 +9,14 @@ class ScryNativeModule : Module() {
     Name("ScryNative")
 
     // Тело события Expo — всегда объект: onLaunch = LaunchPayload, onPushToken = { token: String }.
-    Events("onLaunch", "onPushToken")
+    Events("onLaunch", "onOverlayBack", "onPushToken")
+
+    // Подписчик JS включает перехват «назад» в OverlayActivity (ADR-0009); без него шторка закрывается сама.
+    OnStartObserving("onOverlayBack") { OverlayBack.emit = { sendEvent("onOverlayBack", mapOf<String, Any?>()) } }
+    OnStopObserving("onOverlayBack") { OverlayBack.emit = null }
 
     OnCreate { LaunchStore.emit = { sendEvent("onLaunch", it) } }
-    OnDestroy { LaunchStore.emit = null }
+    OnDestroy { LaunchStore.emit = null; OverlayBack.emit = null }
 
     AsyncFunction("getLaunchPayload") { LaunchStore.payload }
     // Закрывает шторку; фокус возвращается в исходное приложение (возврат в вызывающее приложение).
