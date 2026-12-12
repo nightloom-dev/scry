@@ -17,7 +17,7 @@ SPEC: §4.5–4.9, §4.11–4.14 (285–387), §8.1–8.2 (858–897), §9 UI (9
 
 Маршруты (§4.5): `onboarding/[step]`, `(tabs)/shields|discover|history|settings`, `sandbox`, `drill`,
 `xray/token/[mint]`, `xray/wallet/[address]`, `xray/ticker/[symbol]`, `xray/rwa/[id]`, `incident/[id]`,
-`receipt/[hash]`, `exit` (из Red Phone `scry://exit?incident=&pct=`, §4.10 п.5; экран — `features/incident`). Deep links `scry://…`
+`receipt/[hash]`, `exit` (из Red Phone `scry://exit?incident=&pct=`, §4.10 п.5; экран — `features/incident`), `judge` (быстрый путь жюри, `features/onboarding/ui/judge-screen`), `design` (каталог примитивов `lib/ui`, `scry://design`, ADR-0021). Deep links `scry://…`
 (§4.3.5, A-49; хост `sign` зарезервирован под запасной путь подписи спайка S1, §4.5 — маршрута нет). Корни RN: `MainActivity` — expo-router (`src/app/_layout.tsx`),
 `OverlayActivity` — `ScryOverlay` (`src/overlay-entry.tsx`, `AppRegistry`). Оба под `AppProviders`
 (`features/core/data-access/app-providers.tsx`): один QueryClient, кластер и кошелёк на рантайм, `overlay` — прозрачный фон.
@@ -31,9 +31,9 @@ SPEC: §4.5–4.9, §4.11–4.14 (285–387), §8.1–8.2 (858–897), §9 UI (9
 `secure-store.ts` — единственный экземпляр `api`; `session.ts` — `ensureInstall`, `ensureDevice` (`POST /v1/devices`), SIWS;
 `native-sync.ts` — `setSession` в натив; `storage.ts` — `TokenStore`; `rpc.ts` — RPC-прокси сервера; `fixtures.ts` — мок по `EXPO_PUBLIC_API_MOCK=1`),
 `storage` (единственный MMKV `mobile`, `appStorage`), `i18n` (`t()`, `shortAgo`, `en.ts` + `ru.ts`; язык фиксируется на старте по `Intl`-локали, его же получают `setSession` и `POST /v1/devices`; нет ключа в ru → en), `attribution` (`CoinGeckoAttribution`, `ComputedBySCRY`), `format` (+ `ellipsify`, `formatError` — текст ошибки для UI, без wallet), `level-view`, `chart`, `refresh-guards` (инвалидация guards/positions после подписи),
-`ui/` (`LevelBadge`, `chip`, `PriceChart`). Межфичевые импорты разрешены (шторка собирает карточки xray/trade/guard);
+`sensitivity` (чувствительность по умолчанию в MMKV, `useSensitivity`), `ui/` — примитивы дизайна v2 (ADR-0021): `tokens`, `text`, `button` (`Button`, `HoldButton` 1,5 с), `controls` (`Segmented`, `Slider`, `Switch`, `Chip`), `fact-row` (`FactRow`, `FactList`), `badge`, `page-header`, `screen` (`Screen` с `back`), `tab-page`, `tab-bar`, `motion` (`BlinkDot`, reduced motion — конечное состояние), `states`, `action-tile`, `icons`, `price-chart`; цвета и отступы экранов — только из `tokens`. Межфичевые импорты разрешены (шторка собирает карточки xray/trade/guard);
 общие форматтеры и хранилища — в `lib/` (scry-0ow.45). Циклов между фичами нет (INV-12, `lib/feature-graph.test.ts`): `cluster` не знает `wallet` (`mainnet-rpc`, `util/net-of` — в `cluster`), `SettingsWallet` живёт в `wallet/ui`;
-направление guard→xray (`xrayTokenQuery`), `xray` про `guard` не знает: «уже под защитой» считает шторка (`overlay-root`) и передаёт `XrayTokenCard` пропом `armed`;
+направления guard→xray и trade→xray (`xrayTokenQuery`; trade берёт символ токена из того же кэша), `xray` про `guard` не знает: «уже под защитой» считает шторка (`overlay-root`) и передаёт `XrayTokenCard` пропом `armed`;
 `explorerTxUrl`/`explorerAddressUrl` — в `lib/explorer` (без SDK), фичи берут оттуда.
 SDK кошелька: `@wallet-ui/react-native-kit` — только `wallet`, `cluster`, `core`;
 Seeker Connect — только `wallet`; остальные фичи берут `use-wallet`/`use-sign-bundle`/`use-wallet-session` (ADR-0012).
