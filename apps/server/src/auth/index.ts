@@ -83,8 +83,13 @@ export function createAuth(d: AuthDeps) {
     };
   }
 
-  // auth kind -> preHandler; `none` and `refresh` (token is in the body) have none
-  const guard: Partial<Record<AuthKind, typeof installAuth>> = { install: installAuth, jwt: jwtAuth };
+  // total map: every auth kind has an explicit preHandler; `refresh` checks its token in the handler body
+  const noop = async () => {};
+  const guard: Record<AuthKind, (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>> = {
+    none: noop, refresh: noop, install: installAuth, jwt: jwtAuth,
+    // fail closed until the SGT check exists (task scry-9t0.2): a valid JWT is required, then 403
+    jwt_sgt: async (req, reply) => (await jwtAuth(req, reply)) ?? (reply.sent ? undefined : fail(reply, 403, 'forbidden', 'SGT check not available')),
+  };
 
   const plugin = async (app: FastifyInstance) => {
     const r1 = routes.authInstall;
@@ -174,6 +179,6 @@ export function createAuth(d: AuthDeps) {
     });
   };
 
-  return { installAuth, jwtAuth, plugin };
+  return { installAuth, jwtAuth, guard, plugin };
 }
 export type Auth = ReturnType<typeof createAuth>;

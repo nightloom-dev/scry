@@ -12,7 +12,7 @@ const within = <T>(p: Promise<T>) => // probes must not hang /health
   Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error('timeout')), 2000).unref())]);
 
 const denyAll: preHandlerAsyncHookHandler = async (_req, reply) => {
-  reply.code(401).send({ error: { code: 'unauthorized', message: 'authentication unavailable' } });
+  return reply.code(401).send({ error: { code: 'unauthorized', message: 'authentication unavailable' } });
 };
 
 // ponytail: hand-written Prometheus text; switch to prom-client (needs an ADR) when we need histograms

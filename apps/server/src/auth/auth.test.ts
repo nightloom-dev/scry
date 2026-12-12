@@ -268,6 +268,7 @@ describe.skipIf(!DB || !REDIS)('auth (Postgres + Redis)', () => {
       const a = createAuth({ db, redis, jwtKey: jwt, sgtMints: async () => [], domain: 'd', uri: 'u' });
       probe = buildApp({ pingDb: async () => 1, pingRedis: async () => 1 });
       probe.get('/me', { preHandler: a.jwtAuth }, async (req) => ({ wallet: req.wallet }));
+      probe.get('/sgt', { preHandler: a.guard.jwt_sgt }, async () => ({ ok: true }));
     });
     const get = (authorization?: string) => probe.inject({ url: '/me', headers: authorization ? { authorization } : {} });
     const now = () => Math.floor(Date.now() / 1000);
@@ -275,6 +276,17 @@ describe.skipIf(!DB || !REDIS)('auth (Postgres + Redis)', () => {
     it('accepts a valid token', async () => {
       const r = await get(`Bearer ${await sign_('EdDSA', jwt, now() + 60)}`);
       expect(r.json()).toEqual({ wallet });
+    });
+    it('rejects a correctly signed token without exp', async () => {
+      const t = await new SignJWT({}).setProtectedHeader({ alg: 'EdDSA' }).setSubject(wallet).sign(jwt);
+      expect((await get(`Bearer ${t}`)).statusCode).toBe(401);
+    });
+    it('jwt_sgt fails closed: 401 without a token, 403 with a valid one', async () => {
+      const sgt = (h: Record<string, string>) => probe.inject({ url: '/sgt', headers: h });
+      expect((await sgt({})).statusCode).toBe(401);
+      const r = await sgt({ authorization: `Bearer ${await sign_('EdDSA', jwt, now() + 60)}` });
+      expect(r.statusCode).toBe(403);
+      expect(r.json().error.code).toBe('forbidden');
     });
     it('rejects expired, wrong-alg, wrong-key and missing tokens', async () => {
       const bad = [
