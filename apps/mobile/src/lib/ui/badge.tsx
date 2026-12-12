@@ -12,10 +12,10 @@ import { color, radius, space } from './tokens';
 type Tone = keyof typeof color;
 
 /** Иконка 10x10 из макета: цвет дублируется формой (§11.5). */
-export function Glyph({ shape, tone }: { shape: Shape; tone: Tone }) {
+export function Glyph({ shape, size = 10, tone }: { shape: Shape; size?: number; tone: Tone }) {
   const c = color[tone];
   return (
-    <Svg accessibilityElementsHidden height={10} importantForAccessibility="no-hide-descendants" viewBox="0 0 10 10" width={10}>
+    <Svg accessibilityElementsHidden height={size} importantForAccessibility="no-hide-descendants" viewBox="0 0 10 10" width={size}>
       {shape === 'circle' ? <Circle cx={5} cy={5} fill={c} r={5} /> : null}
       {shape === 'triangle' ? <Path d="M5 0l5 10H0z" fill={c} /> : null}
       {shape === 'square' ? <Rect fill={c} height={10} width={10} /> : null}

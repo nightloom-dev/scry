@@ -1,18 +1,20 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, PanResponder, Pressable, ScrollView, Text, View } from 'react-native'
-
-import type { I18n } from '@scry/shared'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { View } from 'react-native'
 
 import { t } from '@/lib/i18n'
-import { ellipsify } from '@/lib/format'
+import { Button } from '@/lib/ui/button'
+import { ErrorState } from '@/lib/ui/states'
+import { space } from '@/lib/ui/tokens'
 import { ScryNative } from '../../../../modules/scry-native'
 import { useLaunchPayload, useOverlayResolve } from '../data-access/use-overlay-resolve'
-import { routeBack, targetKey, type Target } from '../util/overlay-flow'
+import { routeBack, type Target } from '../util/overlay-flow'
+import { pendingLabel, sheetKind, sourceHeader } from '../util/sheet-state'
+import { SheetFrame, SheetHeader, SheetStatus } from './sheet-frame'
+import { SheetReveal, SheetSkeleton } from './sheet-reveal'
+import { Body, ChooseBody, EmptyBody, MessageBody, OcrBody } from './sheet-states'
 
 /** Стек шторки §4.5: Resolve → XRay (→ Trade | ArmGuard). Resolve — корень, не кадр. */
 type Frame = { name: 'xray'; target: Target } | { name: 'trade'; mint: string; guardSupported: boolean } | { name: 'armguard'; mint: string }
-
-const SWIPE_CLOSE_DY = 80
 
 // Откладываем только модули карточек (scry-0ow.20): zod/heroui/кошелёк остаются в старте бандла (inlineRequires выключен).
 const XrayRwaCard = lazy(() => import('@/features/xray/ui/rwa-card').then((m) => ({ default: m.XrayRwaCard })))
@@ -22,57 +24,55 @@ const TradeCard = lazy(() => import('@/features/trade/ui/trade-card').then((m) =
 const TokenFrame = lazy(() => import('./token-frame').then((m) => ({ default: m.TokenFrame })))
 const XrayWalletCard = lazy(() => import('@/features/xray/ui/wallet-card').then((m) => ({ default: m.XrayWalletCard })))
 
-function targetLabel(x: Target) {
-  if (x.kind === 'token') return x.symbol ?? x.name ?? ellipsify(x.mint, 4)
-  if (x.kind === 'wallet') return ellipsify(x.address, 4)
-  if (x.kind === 'rwa') return x.query
-  return `$${x.symbol}`
-}
-
 const tokenTarget = (mint: string): Target => ({ kind: 'token', mint, symbol: null, name: null })
 
-function FrameView({ frame, push, back }: { frame: Frame; push: (f: Frame) => void; back: () => void }) {
+function FrameView({ frame, push, back, onReady }: { frame: Frame; push: (f: Frame) => void; back: () => void; onReady: () => void }) {
   if (frame.name === 'armguard') return <ArmGuardCard mint={frame.mint} onDone={back} />
   if (frame.name === 'trade') return <TradeCard guardSupported={frame.guardSupported} mint={frame.mint} onArm={() => push({ name: 'armguard', mint: frame.mint })} onDone={back} />
   const { target } = frame
   const open = (x: Target) => push({ name: 'xray', target: x })
   switch (target.kind) {
     case 'token':
-      return <TokenFrame mint={target.mint} onArm={() => push({ name: 'armguard', mint: target.mint })} onOpenToken={(mint) => open(tokenTarget(mint))} onTrade={(guardSupported) => push({ name: 'trade', mint: target.mint, guardSupported })} />
-    case 'wallet': return <XrayWalletCard address={target.address} postTimes={target.postTimes} token={target.token} />
-    case 'rwa': return <XrayRwaCard onOpenToken={(mint) => open(tokenTarget(mint))} query={target.query} />
+      return <TokenFrame mint={target.mint} onReady={onReady} onArm={() => push({ name: 'armguard', mint: target.mint })} onOpenToken={(mint) => open(tokenTarget(mint))} onTrade={(guardSupported) => push({ name: 'trade', mint: target.mint, guardSupported })} />
+    case 'wallet': return <XrayWalletCard address={target.address} onReady={onReady} postTimes={target.postTimes} token={target.token} />
+    case 'rwa': return <XrayRwaCard onReady={onReady} onOpenToken={(mint) => open(tokenTarget(mint))} query={target.query} />
     case 'ticker':
-      return <XrayTickerCard onOpenRwa={(query) => open({ kind: 'rwa', query })} onOpenToken={(mint) => open(tokenTarget(mint))} symbol={target.symbol} />
+      return <XrayTickerCard onReady={onReady} onOpenRwa={(query) => open({ kind: 'rwa', query })} onOpenToken={(mint) => open(tokenTarget(mint))} symbol={target.symbol} />
   }
 }
 
-function Choose({ targets, hint, onPick }: { targets: Target[]; hint?: I18n; onPick: (x: Target) => void }) {
+/** Результат под скелетом: проявление стартует, когда карточка сообщила о готовности данных (или ошибке); trade/armguard готовы сразу. */
+function ResultSheet({ frame, label, canPop, back, push }: { frame: Frame; label: string | null; canPop: boolean; back: () => void; push: (f: Frame) => void }) {
+  const [ready, setReady] = useState(frame.name !== 'xray')
+  const onReady = useCallback(() => setReady(true), [])
   return (
-    <View className="gap-3">
-      <Text className="text-lg font-semibold text-foreground">{hint ? t(hint) : t('overlay.choose')}</Text>
-      {targets.map((x) => (
-        <Pressable
-          accessibilityRole="button"
-          className="flex-row items-center justify-between rounded-xl bg-neutral-100 p-3 dark:bg-neutral-900"
-          key={targetKey(x)}
-          onPress={() => onPick(x)}
-        >
-          <Text className="font-semibold text-foreground">{targetLabel(x)}</Text>
-          <Text className="text-muted">{t(`overlay.target.${x.kind}`)}</Text>
-        </Pressable>
-      ))}
-    </View>
+    <SheetReveal label={label} ready={ready}>
+      <View style={{ paddingBottom: space[6], paddingHorizontal: space[6], paddingTop: 20 }}>
+        {canPop ? (
+          <View style={{ marginBottom: space[2] }}>
+            <Button label={t('overlay.back')} onPress={back} variant="text" />
+          </View>
+        ) : null}
+        <Suspense fallback={null}><FrameView back={back} frame={frame} onReady={onReady} push={push} /></Suspense>
+      </View>
+    </SheetReveal>
   )
 }
 
 export function OverlayRoot() {
-  const payload = useLaunchPayload()
+  const launch = useLaunchPayload()
+  // Ручной ввод из пустого состояния: тот же поток resolve по введённому тексту.
+  const [manual, setManual] = useState<string | null>(null)
+  const payload = useMemo(() => (manual && launch !== undefined ? { source: launch?.source ?? 'process_text', text: manual } : launch), [launch, manual])
   const resolved = useOverlayResolve(payload)
   const [stack, setStack] = useState<Frame[]>([])
   const close = useCallback(() => ScryNative.finishOverlay(), [])
 
   // Новый запуск поверх живой шторки → начинаем с корня.
-  useEffect(() => setStack([]), [payload])
+  useEffect(() => {
+    setStack([])
+    setManual(null)
+  }, [launch])
 
   const decision = resolved.data
   const top = stack[stack.length - 1] ?? (decision?.kind === 'open' ? ({ name: 'xray', target: decision.target } as Frame) : undefined)
@@ -91,43 +91,59 @@ export function OverlayRoot() {
     return () => sub.remove()
   }, [])
 
-  const swipe = useMemo(
-    () => PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) => g.dy > 10 && Math.abs(g.dy) > Math.abs(g.dx),
-      onPanResponderRelease: (_, g) => { if (g.dy > SWIPE_CLOSE_DY) close() },
-    }),
-    [close],
-  )
+  // Повтор (refetch) — снова скелет, а не прошлая ошибка.
+  const fetching = resolved.isFetching
+  const kind = sheetKind({ payload, decision: fetching ? undefined : decision, error: !fetching && resolved.isError ? resolved.error : undefined, hasFrame: !!top })
+  const label = useMemo(() => pendingLabel(payload), [payload])
+  const retry = () => void resolved.refetch()
+  const pick = (x: Target) => setStack([{ name: 'xray', target: x }])
+  const src = sourceHeader(payload)
+  const srcSub = src.chars === undefined ? undefined : t('overlay.chars', { count: src.chars })
 
-  let body
-  if (resolved.isError) body = <Text className="text-foreground">{t('overlay.error')}</Text>
-  else if (top) body = <FrameView back={back} frame={top} push={push} />
-  else if (decision?.kind === 'choose') body = <Choose onPick={(x) => setStack([{ name: 'xray', target: x }])} hint={decision.hint} targets={decision.targets} />
-  else if (decision?.kind === 'empty' || payload === null) {
-    body = (
-      <View className="gap-2">
-        <Text className="text-lg font-semibold text-foreground">{t('overlay.empty.title')}</Text>
-        <Text className="text-muted">{decision?.kind === 'empty' && decision.hint ? t(decision.hint) : t(payload?.source === 'assist' ? 'overlay.empty.assist' : 'overlay.empty.hint')}</Text>
-      </View>
-    )
-  } else body = <ActivityIndicator accessibilityLabel={t('overlay.loading')} />
+  let header: ReactNode = null
+  let body: ReactNode = null
+  switch (kind) {
+    case 'loading':
+      body = <SheetSkeleton label={label} />
+      break
+    case 'ocr':
+      header = <SheetHeader glyph={src.glyph} status={<SheetStatus>{t('overlay.status.reading')}</SheetStatus>} title={t(src.titleKey)} />
+      body = <OcrBody onCancel={close} />
+      break
+    case 'result':
+      body = top ? <ResultSheet back={back} canPop={canPop} frame={top} label={label} push={push} /> : null
+      break
+    case 'choose':
+    case 'tx': {
+      const targets = decision?.kind === 'choose' ? decision.targets : []
+      const tx = kind === 'tx' && decision?.kind === 'choose'
+      header = tx
+        ? <SheetHeader glyph="↔" status={<SheetStatus>{t('overlay.status.from_link')}</SheetStatus>} sub={label ?? undefined} title={t('overlay.tx.header')} />
+        : <SheetHeader glyph={src.glyph} status={<SheetStatus>{t('overlay.status.found', { count: targets.length })}</SheetStatus>} sub={srcSub} title={t(src.titleKey)} />
+      body = <ChooseBody body={tx ? t('overlay.tx.body') : undefined} onPick={pick} targets={targets} title={tx && decision?.kind === 'choose' && decision.hint ? t(decision.hint) : t('overlay.found.title', { count: targets.length })} />
+      break
+    }
+    case 'empty':
+      header = <SheetHeader glyph={src.glyph} status={<SheetStatus>{t('overlay.status.nothing')}</SheetStatus>} sub={srcSub} title={t(src.titleKey)} />
+      body = <EmptyBody assist={payload?.source === 'assist'} hint={decision?.kind === 'empty' && decision.hint ? t(decision.hint) : undefined} onSubmit={setManual} />
+      break
+    case 'notfound':
+      header = <SheetHeader glyph="?" status={<SheetStatus>{t('overlay.status.not_found')}</SheetStatus>} sub={label ?? undefined} title={t('overlay.unknown_token')} />
+      body = <MessageBody action={{ label: t('overlay.notfound.retry'), onPress: retry, testID: 'overlay-retry' }} body={t('overlay.notfound.body')} title={decision?.kind === 'empty' && decision.hint ? t(decision.hint) : ''} />
+      break
+    case 'offline':
+      header = <SheetHeader glyph="–" status={<SheetStatus>{t('overlay.status.offline')}</SheetStatus>} sub={label ?? undefined} title={t('overlay.not_scanned')} />
+      body = <MessageBody action={{ label: t('ui.try_again'), onPress: retry, testID: 'overlay-retry' }} body={t('overlay.offline.body')} title={t('overlay.offline.title')} />
+      break
+    case 'error':
+      header = <SheetHeader glyph="–" sub={label ?? undefined} title={t('overlay.not_scanned')} />
+      body = <Body><ErrorState body={t('overlay.error.body')} onRetry={retry} testID="overlay-error" title={decision?.kind === 'empty' && decision.hint ? t(decision.hint) : t('overlay.error')} /></Body>
+      break
+  }
 
   return (
-    <View className="flex-1 justify-end">
-      <Pressable accessibilityLabel={t('overlay.close')} className="flex-1" onPress={close} />
-      <View className="max-h-[85%] rounded-t-3xl bg-white dark:bg-black">
-        <View {...swipe.panHandlers} className="items-center py-3">
-          <View className="h-1.5 w-10 rounded-full bg-neutral-400" />
-        </View>
-        <ScrollView contentContainerClassName="gap-4 px-4 pb-6" keyboardShouldPersistTaps="handled">
-          {canPop ? (
-            <Pressable accessibilityRole="button" onPress={back}>
-              <Text className="text-muted">{t('overlay.back')}</Text>
-            </Pressable>
-          ) : null}
-          <Suspense fallback={<ActivityIndicator accessibilityLabel={t('overlay.loading')} />}>{body}</Suspense>
-        </ScrollView>
-      </View>
-    </View>
+    <SheetFrame header={header} onClose={close}>
+      {body}
+    </SheetFrame>
   )
 }

@@ -6,8 +6,8 @@ const fmt = (n: number, o: Intl.NumberFormatOptions) => n.toLocaleString('en-US'
 export const formatPrice = (n: number | null) =>
   n === null ? '-' : `$${fmt(n, n < 1 ? { maximumSignificantDigits: 4 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 /** Суммы: 2 знака, минус перед `$`. */
-export const formatUsd = (n: number | null) =>
-  n === null ? '-' : `${n < 0 ? '\u2212' : ''}$${fmt(Math.abs(n), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export const formatUsd = (n: number | null, digits = 2) =>
+  n === null ? '-' : `${n < 0 ? '\u2212' : ''}$${fmt(Math.abs(n), { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 /** Проценты со знаком: 0.39 -> +0.39%, -1 -> -1%. */
 export const formatPct = (n: number) => `${n > 0 ? '+' : ''}${n}%`;
 /** Количества: до 4 знаков после запятой. */
@@ -30,3 +30,8 @@ export function formatError(error: unknown) {
   }
   return t('wallet.unknown_error')
 }
+
+/** Время суток по локали, без секунд. */
+export const formatHm = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+/** Короткая дата по локали: «Dec 12». */
+export const formatShortDate = (d: Date) => d.toLocaleDateString([], { month: 'short', day: 'numeric' });

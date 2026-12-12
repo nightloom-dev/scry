@@ -1,9 +1,11 @@
+import { useEffect } from 'react'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import type { XrayTokenResponse } from '@scry/shared'
 import { useWallet } from '@/features/wallet/data-access/use-wallet'
 import { Button } from 'heroui-native/button'
 import { ActivityIndicator, Image, Text, View } from 'react-native'
 
+import { useReceipts } from '@/features/receipt/data-access/use-receipts'
 import { SaveReceiptButton } from '@/features/receipt/ui/save-receipt-button'
 import { PinButton } from '@/features/bubble/ui/pin-button'
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
@@ -33,15 +35,18 @@ function Personal({ p }: { p: NonNullable<XrayTokenResponse['personal']> }) {
 }
 
 /** Карточка X-Ray токена §4.6: общая для маршрута xray/token/[mint] и шторки overlay. */
-export function XrayTokenCard({ mint, armed = false, onArm, onOpenToken, onTrade }: { mint: string; armed?: boolean; onArm?: () => void; onOpenToken?: (mint: string) => void; onTrade?: (guardSupported: boolean) => void }) {
+export function XrayTokenCard({ mint, armed = false, onArm, onOpenToken, onTrade, onReady }: { mint: string; armed?: boolean; onReady?: () => void; onArm?: () => void; onOpenToken?: (mint: string) => void; onTrade?: (guardSupported: boolean) => void }) {
   const wallet = useWallet().account?.address
   const { data, verdict, refined, refining, isLoading } = useXrayToken(mint, wallet)
   // §4.6 п.4: у клона ищем оригинал по тикеру; для остальных запрос не уходит.
   const isClone = verdict?.status === 'CLONE'
   const ticker = useXrayTicker(data?.token.symbol ?? '', isClone && !!data)
   const live = useLiveStream(data?.token.topPool?.address, mint)
+  // Ссылка на квитанцию — из локального списка (MMKV): есть только после «Save receipt» (§4.11).
+  const receiptUrl = useReceipts().data?.find((r) => r.verdictId === verdict?.id)?.url
   const original = isClone && ticker.data ? originalFor(ticker.data, mint) : null
 
+  useEffect(() => { if (!isLoading) onReady?.() }, [isLoading, onReady])
   if (isLoading) return <ActivityIndicator />
   if (!data || !verdict) return <Text className="text-foreground">{t('xray.error')}</Text>
 
@@ -85,7 +90,7 @@ export function XrayTokenCard({ mint, armed = false, onArm, onOpenToken, onTrade
           <Button onPress={() => onOpenToken(original)} variant="secondary"><Button.Label>{t('ticker.switch_original')}</Button.Label></Button>
         ) : null}
         {onArm && token.guardSupported && !armed ? <Button onPress={onArm} variant="secondary"><Button.Label>{t('guard.arm')}</Button.Label></Button> : null}
-        <ShareCardButton name={`${token.name} (${token.symbol})`} verdict={verdict} />
+        <ShareCardButton receiptUrl={receiptUrl} symbol={token.symbol} verdict={verdict} />
         <PinButton level={verdict.level} mint={mint} symbol={token.symbol} />
         {onTrade ? <Button onPress={() => onTrade(token.guardSupported)}><Button.Label>{t('xray.action.buy_arm')}</Button.Label></Button> : null}
         <SaveReceiptButton key={verdict.id} verdictId={verdict.id} />

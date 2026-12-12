@@ -1,68 +1,77 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native'
+import { ActivityIndicator, Pressable, View } from 'react-native'
 
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
 import { formatPct, formatPrice } from '@/lib/format'
 import { t } from '@/lib/i18n'
-import { LEVEL_VIEW } from '@/lib/level-view'
-import { chip, chipText } from '@/lib/ui/chip'
 import { VerdictBadge } from '@/lib/ui/badge'
+import { verdictBadge } from '@/lib/ui/badge-view'
+import { EmptyState, ErrorState } from '@/lib/ui/states'
+import { FilterChips } from '@/lib/ui/controls'
+import { TabPage } from '@/lib/ui/tab-page'
+import { Text } from '@/lib/ui/text'
+import { color, font, radius, space } from '@/lib/ui/tokens'
 import { useDiscover } from '../data-access/use-discover'
-import { DEFAULT_FILTER, FILTERS, toRows, type Filter } from '../util/discover'
+import { DEFAULT_FILTER, FILTERS, toRows, type DiscoverRow, type Filter } from '../util/discover'
 
-/** Discover §5.10: чипы фильтров, список токенов с вердиктом (цвет + текст + иконка), тап -> X-Ray. */
+const OPTIONS = FILTERS.map((f) => ({ value: f, label: t(`discover.filter.${f}`) }))
+
+function Row({ r, onPress }: { r: DiscoverRow; onPress: () => void }) {
+  const price = formatPrice(r.priceUsd)
+  const pct = r.change24hPct === null ? null : formatPct(r.change24hPct).replace('-', '−')
+  const note = r.note ? t(r.note) : null
+  return (
+    <Pressable
+      accessibilityLabel={[t('discover.open_xray', { name: r.title }), price, pct, note, t(verdictBadge(r.level).labelKey)].filter(Boolean).join(', ')}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={{ backgroundColor: color.bg100, borderColor: color.line, borderRadius: radius.md, borderWidth: 1, padding: space[4] }}
+      testID="discover-item"
+    >
+      <View style={{ alignItems: 'center', flexDirection: 'row', gap: space[3] }}>
+        <View style={{ alignItems: 'center', backgroundColor: color.bg200, borderColor: color.line, borderRadius: 18, borderWidth: 1, height: 36, justifyContent: 'center', width: 36 }}>
+          <Text tone="inkMuted" variant="data">{r.title.replace('$', '').charAt(0).toUpperCase()}</Text>
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text numberOfLines={1} style={{ fontFamily: font.semibold }}>{r.title}</Text>
+          {r.name ? <Text numberOfLines={1} tone="inkFaint" variant="label">{r.name}</Text> : null}
+        </View>
+        <View style={{ alignItems: 'flex-end' }}>
+          <Text variant="data">{price}</Text>
+          {pct ? <Text tone={r.change24hPct !== null && r.change24hPct < 0 ? 'inkMuted' : 'ink'} variant="label">{pct}</Text> : null}
+        </View>
+      </View>
+      <View style={{ alignItems: 'center', flexDirection: 'row', gap: space[3], marginTop: space[3] }}>
+        <VerdictBadge level={r.level} />
+        {note ? <Text numberOfLines={1} style={{ flex: 1 }} tone="inkMuted" variant="bodySm">{note}</Text> : null}
+      </View>
+    </Pressable>
+  )
+}
+
+/** Discover §5.10 по макету v2: чипы фильтров, карточки токенов с вердиктом (цвет + текст + иконка), тап -> X-Ray. */
 export function DiscoverScreen() {
   const router = useRouter()
   const [filter, setFilter] = useState<Filter>(DEFAULT_FILTER)
-  const { data, isLoading, isError } = useDiscover(filter)
+  const { data, isLoading, isError, refetch } = useDiscover(filter)
   const rows = toRows(data)
   return (
-    <View className="gap-3">
-      <ScrollView contentContainerClassName="gap-2" horizontal showsHorizontalScrollIndicator={false}>
-        {FILTERS.map((f) => (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ selected: f === filter }}
-            className={chip(f === filter)}
-            key={f}
-            onPress={() => setFilter(f)}
-            testID={`discover-filter-${f}`}
-          >
-            <Text className={chipText(f === filter)}>{t(`discover.filter.${f}`)}</Text>
-          </Pressable>
+    <TabPage right={<CoinGeckoAttribution />} title={t('screen.discover.title')}>
+      <View style={{ marginTop: space[2] }}>
+        <FilterChips label={t('screen.discover.title')} onChange={setFilter} options={OPTIONS} testID="discover-filter" value={filter} />
+      </View>
+      <View style={{ gap: space[2], marginTop: space[3] }}>
+        {isLoading ? <ActivityIndicator accessibilityLabel={t('overlay.loading')} color={color.ink} /> : null}
+        {isError ? <ErrorState body={t('discover.error_body')} onRetry={() => void refetch()} title={t('discover.error')} /> : null}
+        {!isLoading && !isError && !rows.length ? <EmptyState body={t('discover.empty_body')} title={t('discover.empty')} /> : null}
+        {rows.map((r) => (
+          <Row key={r.mint} onPress={() => router.push({ pathname: '/xray/token/[mint]', params: { mint: r.mint } })} r={r} />
         ))}
-      </ScrollView>
-      {isLoading ? <ActivityIndicator accessibilityLabel={t('overlay.loading')} /> : null}
-      {isError ? <Text className="text-foreground">{t('discover.error')}</Text> : null}
-      {!isLoading && !isError && !rows.length ? <Text className="text-muted">{t('discover.empty')}</Text> : null}
-      {rows.map((r) => {
-        const lv = r.level ? LEVEL_VIEW[r.level] : undefined
-        return (
-          <Pressable
-            accessibilityLabel={[t('discover.open_xray', { name: r.title }), formatPrice(r.priceUsd), r.change24hPct === null ? '' : formatPct(r.change24hPct), r.note ? t(r.note) : '', lv ? t(lv.labelKey) : t('level.unrated')].filter(Boolean).join(', ')}
-            accessibilityRole="button"
-            className="flex-row items-center justify-between gap-2 rounded-xl bg-neutral-100 p-3 dark:bg-neutral-900"
-            key={r.mint}
-            onPress={() => router.push({ pathname: '/xray/token/[mint]', params: { mint: r.mint } })}
-            testID="discover-item"
-          >
-            <View className="flex-1">
-              <Text className="font-semibold text-foreground">{r.title}</Text>
-              <Text className="text-muted">
-                {formatPrice(r.priceUsd)}
-                {r.change24hPct === null ? '' : `  ${formatPct(r.change24hPct)}`}
-              </Text>
-              {r.note ? <Text className="text-muted">{t(r.note)}</Text> : null}
-            </View>
-            <VerdictBadge level={r.level} />
-          </Pressable>
-        )
-      })}
-      <View className="flex-row items-center gap-2">
-        <CoinGeckoAttribution variant="badge" />
+      </View>
+      <View style={{ marginTop: space[4] }}>
         <ComputedBySCRY />
       </View>
-    </View>
+    </TabPage>
   )
 }

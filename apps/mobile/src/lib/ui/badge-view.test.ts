@@ -8,6 +8,18 @@ import { color, typography } from './tokens';
 
 const all = [...Object.values(VERDICT_BADGE), ...Object.values(GUARD_BADGE), ...Object.values(CHECK_BADGE), ...Object.values(CALL_BADGE), UNRATED_BADGE];
 
+const lum = (hex: string) => {
+  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+};
+const contrast = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+
+describe('доступность GUARD_BADGE', () => {
+  it('иконка и текст статуса дают контраст >=3:1 с плашкой', () => {
+    for (const v of Object.values(GUARD_BADGE)) expect(contrast(color[v.fg], color[v.bg])).toBeGreaterThanOrEqual(3);
+  });
+});
+
 describe('бейджи Components v2', () => {
   it('вид есть для каждого значения контракта', () => {
     expect(Object.keys(VERDICT_BADGE).sort()).toEqual([...Level.options].sort());

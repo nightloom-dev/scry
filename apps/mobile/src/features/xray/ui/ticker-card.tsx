@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import type { XrayTickerResponse } from '@scry/shared'
 import { Button } from 'heroui-native/button'
@@ -26,13 +27,16 @@ function CandidateRow({ c }: { c: Candidate }) {
 }
 
 /** X-Ray тикера §5.4.2: оригинал и клоны; «Switch to original» открывает карточку токена. */
-export function XrayTickerCard({ symbol, onOpenToken, onOpenRwa }: {
+export function XrayTickerCard({ symbol, onOpenToken, onOpenRwa, onReady }: {
   symbol: string
   onOpenToken: (mint: string) => void
   /** Получает тикер актива: экран RWA ищется по символу (§5.8). */
   onOpenRwa?: (symbol: string) => void
+  /** Данные готовы (или ошибка). */
+  onReady?: () => void
 }) {
   const { data, isLoading } = useXrayTicker(symbol)
+  useEffect(() => { if (!isLoading) onReady?.() }, [isLoading, onReady])
   if (isLoading) return <ActivityIndicator />
   if (!data) return <Text className="text-foreground">{t('xray.error')}</Text>
 
