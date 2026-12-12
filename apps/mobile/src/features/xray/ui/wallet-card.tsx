@@ -3,9 +3,8 @@ import type { XrayWalletResponse } from '@scry/shared'
 import { useState } from 'react'
 import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native'
 
-import { ellipsify } from '@/features/wallet/util/ellipsify'
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
-import { formatUsd } from '@/lib/format'
+import { ellipsify, formatNum, formatUsd } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { LEVEL_VIEW } from '@/lib/level-view'
 import { useXrayWallet } from '../data-access/use-xray-extra'
@@ -29,7 +28,7 @@ function FreeReceived({ token }: { token: Token }) {
       <Text className="text-xs text-muted">{t('wallet_xray.free.window', { days: token.windowDays })}</Text>
       {token.freeTransfers.map((x) => (
         <Text className="text-muted" key={x.txHash}>
-          {t('wallet_xray.free.from', { from: ellipsify(x.from, 4), amount: x.amount.toLocaleString('en-US'), at: new Date(x.at).toLocaleString() })}
+          {t('wallet_xray.free.from', { from: ellipsify(x.from, 4), amount: formatNum(x.amount), at: new Date(x.at).toLocaleString() })}
         </Text>
       ))}
       <ComputedBySCRY />
@@ -140,7 +139,7 @@ function WalletBody({ address, token, postTs }: { address: string; token?: strin
       {data.unpriced.length ? (
         <View className="gap-1">
           <Text className="text-base font-semibold text-foreground">{t('wallet_xray.unpriced')}</Text>
-          {data.unpriced.map((u) => <Text className="text-muted" key={u.mint}>{u.symbol ?? ellipsify(u.mint, 4)}: {u.amount.toLocaleString('en-US')}</Text>)}
+          {data.unpriced.map((u) => <Text className="text-muted" key={u.mint}>{u.symbol ?? ellipsify(u.mint, 4)}: {formatNum(u.amount)}</Text>)}
         </View>
       ) : null}
       <FactGroups facts={data.facts} />

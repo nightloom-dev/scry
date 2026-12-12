@@ -3,7 +3,7 @@ import { createSolanaDevnet, createSolanaMainnet } from '@wallet-ui/react-native
 import type { SolanaClusterId } from '@wallet-ui/react-native-kit'
 
 import type { SyncCache } from '@/features/cluster/data-access/sync-cache'
-import { MAINNET_RPC_URL } from '@/features/wallet/data-access/mainnet-rpc'
+import { MAINNET_RPC_URL } from '@/features/cluster/data-access/mainnet-rpc'
 
 export interface AppCluster {
   id: SolanaClusterId

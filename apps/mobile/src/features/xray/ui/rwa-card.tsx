@@ -1,9 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { ActivityIndicator, Text, View } from 'react-native'
 
-import { ellipsify } from '@/features/wallet/util/ellipsify'
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
-import { formatPct, formatPrice, formatUsd } from '@/lib/format'
+import { ellipsify, formatPct, formatPrice, formatUsd } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { LEVEL_VIEW } from '@/lib/level-view'
 import { PriceChart } from '@/lib/ui/price-chart'

@@ -3,8 +3,8 @@ import { Text, View } from 'react-native'
 
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
 import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
-import { ellipsify } from '@/features/wallet/util/ellipsify'
 import { t } from '@/lib/i18n'
+import { ellipsify } from '@/lib/format'
 
 export function SettingsWallet() {
   const { account, busy, connect, disconnect } = useWalletSession()
