@@ -9,8 +9,9 @@ export const ru: Record<keyof typeof en, string> = {
   'alignment.bought_before_post': 'Купил {pct}% предложения за {min} мин до поста',
   'attribution.coingecko': 'Powered by CoinGecko API', // обязательная формулировка CoinGecko, не переводим
   'attribution.computed_by_scry': 'Computed by SCRY, not a CoinGecko field',
-  'attribution.footer': 'Данные: CoinGecko · Расчёт SCRY',
-  'attribution.inline': 'Данные: CoinGecko',
+  'attribution.footer': 'Powered by CoinGecko API · Computed by SCRY',
+  'attribution.inline': 'Powered by CoinGecko API',
+  'badge.score_label': '{level}, счёт {score}',
   'badge.call.ANSWERED': 'Принят',
   'badge.call.DECLINED': 'Отклонён',
   'badge.call.MISSED': 'Пропущен',

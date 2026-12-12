@@ -10,10 +10,10 @@ function useLoop(durationMs: number, reduced: boolean) {
   useEffect(() => {
     if (reduced) {
       cancelAnimation(p);
-      p.value = 0;
+      p.set(0);
       return;
     }
-    p.value = withRepeat(withTiming(1, { duration: durationMs, easing: Easing.linear }), -1, false);
+    p.set(withRepeat(withTiming(1, { duration: durationMs, easing: Easing.linear }), -1, false));
     return () => cancelAnimation(p);
   }, [durationMs, reduced, p]);
   return p;
@@ -28,14 +28,14 @@ export function Blink({ children }: { children: ReactNode }) {
 }
 
 /** k-scan макета: линия 1px сверху вниз по родителю, linear, `seconds` на проход (1.6/1.8). Reduced motion — линии нет. */
-export function ScanLine({ seconds = 1.6, tone = 'clean' }: { seconds?: number; tone?: keyof typeof color }) {
+export function ScanLine({ seconds = 1.6, tone = 'ink', opacity = 0.6 }: { seconds?: number; tone?: keyof typeof color; opacity?: number }) {
   const reduced = useReducedMotion();
   const p = useLoop(seconds * 1000, reduced);
   const style = useAnimatedStyle(() => ({ top: `${p.value * 100}%` }));
   if (reduced) return null;
   return (
     <View pointerEvents="none" style={{ bottom: 0, left: 0, position: 'absolute', right: 0, top: 0 }}>
-      <Animated.View style={[{ backgroundColor: color[tone], height: 1, left: 0, position: 'absolute', right: 0 }, style]} />
+      <Animated.View style={[{ backgroundColor: color[tone], height: 1, left: 0, opacity, position: 'absolute', right: 0 }, style]} />
     </View>
   );
 }

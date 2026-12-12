@@ -2,9 +2,8 @@ import { Stack } from 'expo-router';
 import type { ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 
-import { DevnetBadge } from '@/features/shell/ui/network-badge';
 import { ComputedBySCRY, CoinGeckoAttribution } from '@/lib/attribution';
-import { CallBadge, GuardBadge, PriceCheckBadge, ScoreMark, TokenStatusBadge, VerdictBadge } from '@/lib/ui/badge';
+import { CallBadge, DevnetBadge, GuardBadge, PriceCheckBadge, ScoreMark, TokenStatusBadge, VerdictBadge } from '@/lib/ui/badge';
 import { Blink, ScanLine } from '@/lib/ui/motion';
 import { Text } from '@/lib/ui/text';
 import { color, space, type TextVariant } from '@/lib/ui/tokens';
@@ -116,7 +115,7 @@ export default function DesignScreen() {
             <ScanLine seconds={1.6} />
           </View>
           <View style={{ backgroundColor: color.bg100, height: 64, overflow: 'hidden', width: 120 }}>
-            <ScanLine seconds={1.8} tone="caution" />
+            <ScanLine seconds={1.8} />
           </View>
         </Row>
       </Section>
