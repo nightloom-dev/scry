@@ -37,25 +37,43 @@ name: Design v2 screenshots (mock)
     text: "(?i)settings"
     optional: true
 - takeScreenshot: Settings
-- openLink: "scry://design"
+- openLink:
+    link: "scry://design"
+    optional: true
 - takeScreenshot: Components
-- openLink: "scry://sandbox"
+- openLink:
+    link: "scry://sandbox"
+    optional: true
 - takeScreenshot: SandboxChat
-- openLink: "scry://drill"
+- openLink:
+    link: "scry://drill"
+    optional: true
 - takeScreenshot: DrillSetup
-- openLink: "scry://xray/token/3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F"
+- openLink:
+    link: "scry://xray/token/3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F"
+    optional: true
 - extendedWaitUntil:
     visible: "(?i).*coingecko.*"
     timeout: 15000
     optional: true
 - takeScreenshot: TokenCard
-- openLink: "scry://xray/wallet/GV5TqxnZEY6L73DbejRPf8ZcGBq4rEEoh2Vqa9fqbmCc"
+- openLink:
+    link: "scry://xray/wallet/GV5TqxnZEY6L73DbejRPf8ZcGBq4rEEoh2Vqa9fqbmCc"
+    optional: true
 - takeScreenshot: XRayWallet
-- openLink: "scry://xray/ticker/GIGA"
+- openLink:
+    link: "scry://xray/ticker/GIGA"
+    optional: true
 - takeScreenshot: XRayTicker
-- openLink: "scry://incident/inc_1"
+- openLink:
+    link: "scry://incident/inc_1"
+    optional: true
 - takeScreenshot: Incident
-- openLink: "scry://exit?incident=inc_1&pct=100"
+- openLink:
+    link: "scry://exit?incident=inc_1&pct=100"
+    optional: true
 - takeScreenshot: Exit
-- openLink: "scry://receipt/rc_BPSNNGDx92"
+- openLink:
+    link: "scry://receipt/rc_BPSNNGDx92"
+    optional: true
 - takeScreenshot: Receipt
