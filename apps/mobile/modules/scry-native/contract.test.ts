@@ -117,6 +117,13 @@ describe('Kotlin ↔ контракт', () => {
     expect(uniq([...ses.matchAll(/getString\("(\w+)"/g)].map((m) => m[1]!))).toEqual(expected);
   });
 
+  it('ClipboardLogic.source: значения ⊂ LaunchSource', () => {
+    const fn = must(kt('ClipboardLogic'), /fun source\(([^\n]*)/);
+    const values = [...fn.matchAll(/"(\w+)"/g)].map((m) => m[1]!);
+    expect(values).toEqual(expect.arrayContaining(['tile', 'clipboard', 'process_text']));
+    for (const v of values) expect(LAUNCH_SOURCES as readonly string[]).toContain(v);
+  });
+
   it('LaunchParser: source ⊂ LaunchSource, ключи ⊂ LaunchPayload, entity ⊂ EntityInput', () => {
     const src = kt('LaunchParser');
     const sources = new Set([...src.matchAll(/"source" to "(\w+)"/g)].map((m) => m[1]!));

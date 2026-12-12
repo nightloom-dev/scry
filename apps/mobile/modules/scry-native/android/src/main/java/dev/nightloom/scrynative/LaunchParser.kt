@@ -7,7 +7,7 @@ data class IntentData(
   val dataUri: String? = null, // VIEW: scry://…
   val text: String? = null, // EXTRA_TEXT / EXTRA_PROCESS_TEXT
   val streams: List<String> = emptyList(), // content:// из EXTRA_STREAM / ClipData
-  val origin: String? = null, // extra scry_origin: "bubble" — тап по пузырю (§4.2 LaunchSource)
+  val origin: String? = null, // extra scry_origin: "bubble" — тап по пузырю; "tile"/"clipboard" — буфер (PROCESS_TEXT) (§4.2 LaunchSource)
 )
 
 // §4.3.2, §4.3.3, §4.3.5: Intent → LaunchPayload (форма §4.2); null — вход не наш.
@@ -18,7 +18,7 @@ object LaunchParser {
 
   /** copy(uri, тип из интента): content:// → file:// в cacheDir или null (не картинка, слишком большая, нет доступа). */
   fun parse(d: IntentData, copy: (uri: String, declaredType: String?) -> String?): Map<String, Any?>? = when (d.action) {
-    "android.intent.action.PROCESS_TEXT" -> mapOf("source" to "process_text", "text" to d.text)
+    "android.intent.action.PROCESS_TEXT" -> mapOf("source" to ClipboardLogic.source(d.origin), "text" to d.text)
     "android.intent.action.SEND", "android.intent.action.SEND_MULTIPLE" -> share(d, copy)
     "android.intent.action.VIEW" -> d.dataUri?.let { deeplink(it)?.let { p -> if (d.origin == "bubble") p + ("source" to "bubble") else p } }
     else -> null
