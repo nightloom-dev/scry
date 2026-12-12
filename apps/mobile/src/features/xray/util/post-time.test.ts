@@ -46,6 +46,11 @@ describe('formatPostTime', () => {
     expect(formatPostTime(at(2026, 11, 11, 14, 30), now)).toBe('30m ago')
     expect(formatPostTime(at(2026, 11, 11, 13, 0), now)).toBe('2h ago')
     expect(formatPostTime(at(2026, 11, 11, 3, 0), now)).toMatch(/today/)
+  })
+  it('границы', () => {
+    const ago = (s: number) => formatPostTime(new Date(now.getTime() - s * 1000).toISOString(), now)
+    expect([ago(0), ago(59), ago(60), ago(59 * 60), ago(3600), ago(359 * 60)]).toEqual(['0s ago', '59s ago', '1m ago', '59m ago', '1h ago', '5h ago'])
+    expect(ago(360 * 60)).toMatch(/today/)
     expect(formatPostTime(at(2026, 11, 9, 3, 0), now)).not.toMatch(/ago|today/)
   })
 })
