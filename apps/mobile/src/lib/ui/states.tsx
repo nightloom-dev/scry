@@ -33,7 +33,7 @@ export function EmptyState({ title, body, action, testID }: { title: string; bod
       <Text style={{ fontFamily: font.semibold, marginTop: space[3] }}>{title}</Text>
       <Text style={{ marginTop: space[1] }} tone="inkMuted" variant="bodySm">{body}</Text>
       {action ? (
-        <View style={{ marginTop: space[4] }}>
+        <View style={{ alignItems: 'flex-start', marginTop: space[4] }}>
           <Button label={action.label} onPress={action.onPress} small testID={action.testID} variant="secondary" />
         </View>
       ) : null}
@@ -52,7 +52,7 @@ export function ErrorState({ title, body, onRetry, label, retryLabel, testID }: 
       <Text style={{ fontFamily: font.semibold, marginTop: space[2] }}>{title}</Text>
       <Text style={{ marginTop: space[1] }} tone="inkMuted" variant="bodySm">{body}</Text>
       {onRetry ? (
-        <View style={{ marginTop: space[4] }}>
+        <View style={{ alignItems: 'flex-start', marginTop: space[4] }}>
           <Button label={retryLabel ?? t('ui.try_again')} onPress={onRetry} small variant="secondary" />
         </View>
       ) : null}

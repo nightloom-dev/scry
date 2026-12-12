@@ -1,15 +1,22 @@
 import { describe, expect, it } from 'vitest';
 
-import { factTone, HOLD_MS, holdProgress, sliderValue, thumbLeft } from './controls-logic';
+import { factTone, HOLD_MS, sliderValue, thumbLeft } from './controls-logic';
 
 describe('логика контролов v2', () => {
-  it('удержание: 1.5 с, прогресс линеен и ограничен', () => {
+  it('удержание: 1.5 с (A-79)', () => {
     expect(HOLD_MS).toBe(1500);
-    expect(holdProgress(0)).toBe(0);
-    expect(holdProgress(750)).toBe(0.5);
-    expect(holdProgress(1500)).toBe(1);
-    expect(holdProgress(9000)).toBe(1);
-    expect(holdProgress(-5)).toBe(0);
+  });
+
+  it('слайдер: значение монотонно растёт по x и всегда в границах', () => {
+    let prev = 15;
+    for (let x = -20; x <= 320; x += 4) {
+      const v = sliderValue(x, 300, 15, 60);
+      expect(v).toBeGreaterThanOrEqual(prev);
+      expect(v).toBeLessThanOrEqual(60);
+      prev = v;
+    }
+    expect(sliderValue(8, 300, 15, 60)).toBe(15);
+    expect(sliderValue(292, 300, 15, 60)).toBe(60);
   });
 
   it('слайдер 15–60: края, середина, вне трека; бегунок обратен значению', () => {

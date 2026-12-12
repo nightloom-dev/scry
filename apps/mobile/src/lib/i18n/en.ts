@@ -470,7 +470,6 @@ export const en = {
   'xray.radar.voted': 'Your vote: {label}',
   'xray.radar.vote_failed': 'Could not send your vote',
   'xray.refined': 'Refined',
-  'xray.source.label': 'Source',
   'xray.source.line': '{endpoint}, {at}',
   'xray.status.CLONE': 'Clone',
   'xray.status.GRADUATED': 'Graduated',

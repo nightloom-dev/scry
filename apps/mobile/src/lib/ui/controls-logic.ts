@@ -8,9 +8,6 @@ export const SLIDER_THUMB = 16;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-/** Доля заливки HoldButton после `elapsedMs` удержания. */
-export const holdProgress = (elapsedMs: number) => clamp(elapsedMs / HOLD_MS, 0, 1);
-
 /** Целое значение слайдера по x касания: центр бегунка идёт от thumb/2 до width - thumb/2. */
 export function sliderValue(x: number, width: number, min: number, max: number, thumb = SLIDER_THUMB) {
   const span = width - thumb;

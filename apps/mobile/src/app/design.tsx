@@ -4,6 +4,7 @@ import { ScrollView, View } from 'react-native';
 
 import { ComputedBySCRY, CoinGeckoAttribution } from '@/lib/attribution';
 import { CallBadge, DevnetBadge, GuardBadge, PriceCheckBadge, ScoreMark, TokenStatusBadge, VerdictBadge } from '@/lib/ui/badge';
+import { t } from '@/lib/i18n';
 import { Button, HoldButton } from '@/lib/ui/button';
 import { Chip, Segmented, Slider, Switch } from '@/lib/ui/controls';
 import { FactList, FactRow } from '@/lib/ui/fact-row';
@@ -43,7 +44,6 @@ export default function DesignScreen() {
   const [threshold, setThreshold] = useState(35);
   const [bubble, setBubble] = useState(true);
   const [chip, setChip] = useState(0);
-  const [held, setHeld] = useState(0);
   return (
     <ScrollView style={{ backgroundColor: color.bg000, flex: 1 }} contentContainerStyle={{ padding: space[6], paddingBottom: space[12] }}>
       <Stack.Screen options={{ headerShown: false }} />
@@ -133,8 +133,7 @@ export default function DesignScreen() {
         <Button label="Primary" onPress={noop} />
         <Button label="Secondary" onPress={noop} variant="secondary" />
         <Button disabled label="Disabled" />
-        <HoldButton onConfirm={() => setHeld((n) => n + 1)} />
-        <Text tone="inkFaint" variant="label">{`Confirmed: ${held}`}</Text>
+        <HoldButton onConfirm={noop} />
         <Row gap={space[4]}>
           <Button label="Small" onPress={noop} small variant="secondary" />
           <Button label="Text button" onPress={noop} variant="text" />
@@ -175,7 +174,7 @@ export default function DesignScreen() {
       </Section>
 
       <Section title="Page header">
-        <PageHeader title="Shields" />
+        <PageHeader status={t('ui.monitoring_on')} title="Shields" />
         <BackHeader label="X-Ray" onBack={noop} />
       </Section>
 
