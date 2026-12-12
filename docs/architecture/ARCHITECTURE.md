@@ -118,3 +118,4 @@ ADR-0013 (события пузыря, `Pin.symbol`), ADR-0014 (машинные
 ADR-0015 (идемпотентный `tx/confirm`), ADR-0016 (`ago` — целые секунды, форматирует клиент),
 ADR-0007 (ack инцидента по installToken), ADR-0008 (порог Arm по умолчанию считает сервер, `floorPct` nullable),
 ADR-0011 (`RadarSummary.savingFlagIds`). Серверные ADR artem (0017+) — в `adr/`.
+Proposed: ADR-0019 (голос Crowd Radar без SGT — `weighted: false`, `radarVote.auth: jwt`).
