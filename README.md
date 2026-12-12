@@ -99,7 +99,8 @@ on every surface that displays its data.
 | --- | --- | --- |
 | ![X-Ray verdict](docs/screenshots/xray.png) | ![Discover](docs/screenshots/discover.png) | ![Red Phone](docs/screenshots/red-phone.png) |
 
-(Images are added to `docs/screenshots/` before submission.)
+(Mock build on the CI emulator, captured by `e2e/maestro/readme-shots.yaml`; the Red Phone ring is shown as a
+heads-up because the screen was on.)
 
 ## Architecture
 
