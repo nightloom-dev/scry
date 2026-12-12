@@ -3,8 +3,10 @@ package dev.nightloom.scrynative
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import com.sun.net.httpserver.HttpServer
-import java.net.InetSocketAddress
+import java.io.InputStream
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.SocketException
 
 class AssistChipsTest {
   private val mint = "So11111111111111111111111111111111111111112"
@@ -70,22 +72,61 @@ class AssistChipsTest {
     assertEquals(listOf<String?>(null, "CAUTION"), AssistChips.parseLevels(pretty, 2))
   }
 
-  // Настоящий HTTP: JDK HttpServer на loopback. Поведение таймаута/ошибки/успеха проверяем без моков.
+  // Настоящий HTTP: минимальный loopback-сервер на ServerSocket (com.sun.net.httpserver нет в android.jar).
+  // Поведение таймаута/ошибки/успеха проверяем без моков.
+  private fun readLine(i: InputStream): String? {
+    val sb = StringBuilder()
+    while (true) {
+      val c = i.read()
+      if (c < 0) return if (sb.isEmpty()) null else sb.toString()
+      if (c == '\n'.code) return sb.toString().trimEnd('\r')
+      sb.append(c.toChar())
+    }
+  }
+
   private fun withServer(status: Int, body: String, delayMs: Long = 0, check: (String, String?, String) -> Unit = { _, _, _ -> }, f: (String) -> Unit) {
-    val srv = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-    srv.createContext("/") { ex ->
-      val req = ex.requestBody.readBytes().toString(Charsets.UTF_8)
-      check(ex.requestURI.path, ex.requestHeaders.getFirst(IncidentAck.INSTALL_HEADER), req)
-      if (delayMs > 0) Thread.sleep(delayMs)
-      val b = body.toByteArray()
+    val srv = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
+    val t = Thread {
       try {
-        ex.sendResponseHeaders(status, b.size.toLong())
-        ex.responseBody.use { it.write(b) }
-      } catch (_: java.io.IOException) { // клиент уже ушёл по таймауту
+        while (true) {
+          val s = srv.accept()
+          try {
+            val inp = s.getInputStream()
+            val path = (readLine(inp) ?: "").split(" ").getOrElse(1) { "" }.substringBefore('?')
+            val headers = HashMap<String, String>()
+            while (true) {
+              val l = readLine(inp)
+              if (l == null || l.isEmpty()) break
+              val k = l.indexOf(':')
+              if (k > 0) headers[l.substring(0, k).trim().lowercase()] = l.substring(k + 1).trim()
+            }
+            val len = headers["content-length"]?.toIntOrNull() ?: 0
+            val buf = ByteArray(len)
+            var n = 0
+            while (n < len) {
+              val r = inp.read(buf, n, len - n)
+              if (r < 0) break
+              n += r
+            }
+            check(path, headers[IncidentAck.INSTALL_HEADER.lowercase()], String(buf, 0, n, Charsets.UTF_8))
+            if (delayMs > 0) Thread.sleep(delayMs)
+            val b = body.toByteArray(Charsets.UTF_8)
+            val head = "HTTP/1.1 $status X\r\nContent-Type: application/json\r\nContent-Length: ${b.size}\r\nConnection: close\r\n\r\n"
+            val out = s.getOutputStream()
+            out.write(head.toByteArray(Charsets.US_ASCII))
+            out.write(b)
+            out.flush()
+          } catch (_: java.io.IOException) { // клиент уже ушёл по таймауту
+          } finally {
+            s.close()
+          }
+        }
+      } catch (_: SocketException) { // srv закрыт
       }
     }
-    srv.start()
-    try { f("http://127.0.0.1:${srv.address.port}/") } finally { srv.stop(0) }
+    t.isDaemon = true
+    t.start()
+    try { f("http://127.0.0.1:${srv.localPort}/") } finally { srv.close() }
   }
 
   private val two = listOf(mapOf<String, Any?>("kind" to "ticker", "symbol" to "A"), mapOf<String, Any?>("kind" to "ticker", "symbol" to "B"))
