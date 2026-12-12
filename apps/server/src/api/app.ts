@@ -5,7 +5,10 @@ import { incidentRoutes } from '../incidents/routes.js';
 import type { CgCache, CgClient } from '../cg/client.js';
 import { discoverRoutes } from '../discover/routes.js';
 import type { DiscoverStore } from '../discover/store.js';
+import type { MintAccount } from '../xray/deep.js';
+import { xrayMoreRoutes } from '../xray/routes.js';
 import type { DexIds } from '../xray/rules.config.js';
+import type { RwaStore } from '../xray/rwa.store.js';
 import { radarRoutes } from '../radar/radar.js';
 import { resolveRoutes, type ResolveOpts } from '../resolve/resolve.js';
 import { xrayRoutes } from '../xray/token.js';
@@ -15,7 +18,8 @@ import { fail, installErrorHandlers, within } from './errors.js';
 
 /** Dependencies are probes so the app can be built (and unit-tested) without live services. */
 export type Deps = {
-  pingDb: () => Promise<unknown>; pingRedis: () => Promise<unknown>; rpcUpstream?: RpcUpstream; auth?: AuthDeps; cg?: CgClient; discover?: { cache?: CgCache; store?: DiscoverStore; now?: () => number }; resolve?: Pick<ResolveOpts, 'rpc' | 'rpcTimeoutMs' | 'quickDeadlineMs' | 'db'>; xray?: { dexIds?: DexIds; budgetMs?: number };
+  pingDb: () => Promise<unknown>; pingRedis: () => Promise<unknown>; rpcUpstream?: RpcUpstream; auth?: AuthDeps; cg?: CgClient; discover?: { cache?: CgCache; store?: DiscoverStore; now?: () => number }; resolve?: Pick<ResolveOpts, 'rpc' | 'rpcTimeoutMs' | 'quickDeadlineMs' | 'db'>;
+  xray?: { dexIds?: DexIds; budgetMs?: number; deepBudgetMs?: number; rwa?: RwaStore; mintAccount?: MintAccount; now?: () => number };
   trade?: TradeDeps;
 };
 
@@ -32,7 +36,8 @@ export function buildApp(deps: Deps, opts: { logger?: boolean | { level: string;
   // no auth deps = no way to check install tokens: the route refuses everything rather than being open
   void app.register(rpcRoutes, { upstream: deps.rpcUpstream, auth: auth ? auth.installAuth : denyAll });
   if (auth && deps.auth) void app.register(incidentRoutes, { db: deps.auth.db, install: auth.installAuth, jwt: auth.jwtAuth });
-  void app.register(xrayRoutes, { cg: deps.cg, ...deps.xray, auth: auth ? auth.guard[routes.xrayToken.auth] : denyAll });
+  void app.register(xrayRoutes, { cg: deps.cg, dexIds: deps.xray?.dexIds, budgetMs: deps.xray?.budgetMs, rwa: deps.xray?.rwa, auth: auth ? auth.guard[routes.xrayToken.auth] : denyAll });
+  void app.register(xrayMoreRoutes, { cg: deps.cg, ...deps.xray, guard: (k) => (auth ? auth.guard[k] : denyAll) });
   void app.register(discoverRoutes, { cg: deps.cg, ...deps.discover, dexIds: deps.xray?.dexIds, auth: auth ? auth.guard[routes.discover.auth] : denyAll });
   void app.register(radarRoutes, {
     installAuth: auth ? auth.guard[routes.radarToken.auth] : denyAll, voteAuth: auth ? auth.guard[routes.radarVote.auth] : denyAll, resolveSgt: auth ? auth.resolveSgt : async () => ({ ok: false }),

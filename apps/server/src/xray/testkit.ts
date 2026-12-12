@@ -1,0 +1,106 @@
+// Test helpers and hand-written CoinGecko documents for the X-Ray routes.
+// Every document below: shape per SPEC, not recorded (no API key on the build machine; spike S4 replaces them with live recordings).
+import { generateKeyPairSync } from 'node:crypto';
+import type { FastifyInstance } from 'fastify';
+import { iso } from './parse.js';
+import { buildApp } from '../api/app.js';
+import type { AuthDeps } from '../auth/index.js';
+import { CgClient, CreditGovernor, type CgCache, type CgFetch } from '../cg/client.js';
+import type { RwaRow, RwaStore } from './rwa.store.js';
+import type { MintAccount } from './deep.js';
+
+export const TOKEN = 'known-install-token';
+export const NOW = Date.parse('2026-12-12T12:00:00Z');
+export const MINT = '3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F';
+export const OTHER = 'BgQ41Gv6nrCpz69auVzW5PNFquYsJ6eon3gswgGVuavX';
+export const DEV = 'DgX9xEoN7RZGWevFVCy13JuzKsnmAx9B3VLfvoJxwqKn';
+export const POOL = '5LnuAUg83ZoeP82vtWuYHZdDkyYavfnbdqV2KJTre9gC';
+export const WALLET = 'GV5TqxnZEY6L73DbejRPf8ZcGBq4rEEoh2Vqa9fqbmCc';
+export const RWA_MINT = '4GEXWVv8JaqAAb63nNpXpLhVAbBp4bqCRhps7SE8Dw6w';
+export const TX = '2yX4QmtfumodxpP2jYXSargPKTSa3gHJ8SZdXxhBKu2gEKQhaSXt4MAaukX6B1Bi';
+export const addr = (i: number) => ['6GLomKGTziuxykkLyECLNEzs2MKmJm8nEtnk1CN96zHp', 'BPSNNGDxoCyzDn29YgroS3MV4dqku18a2gAkKciiWyNL', 'Cb5WLA8BdUNvXxML7cFzWvWnSFFC9pc6x3xyTZxmyRHH', 'So11111111111111111111111111111111111111112', 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB', 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263', 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN', 'mSoLzYCxHdYgdzU16g5QSh3i5K3z3KZK7ytfqcJm7So', 'orcaEKTdK7LKz57vaAYr9QeNsVEPfiu6QeMU1kektZE'][i]!;
+export { iso };
+export const ago = (sec: number) => iso(NOW - sec * 1000);
+
+export const res = (status: number, body: unknown = {}) => ({ status, headers: { get: () => null }, json: async () => body });
+/** Response of a fake endpoint: a body, an HTTP status, or 'hang' (never answers). */
+export type Resp = unknown | number | 'hang';
+export type Table = Array<[RegExp, Resp]>;
+const nocache: CgCache = { get: async () => null, set: async () => {} };
+
+/** First matching pattern wins (tested against path and query); no match = HTTP 500. */
+export function fake(table: Table) {
+  const urls: string[] = [];
+  const fetch: CgFetch = async (url) => {
+    const u = url.replace('https://pro-api.coingecko.com/api/v3', '');
+    urls.push(u);
+    const hit = table.find(([re]) => re.test(u));
+    const r = hit?.[1];
+    if (r === 'hang') return new Promise<never>(() => {});
+    return typeof r === 'number' ? res(r) : hit ? res(200, r) : res(500);
+  };
+  return { fetch, urls };
+}
+
+const auth = { installExists: async (t: string) => t === TOKEN, jwtKey: generateKeyPairSync('ed25519').privateKey } as unknown as AuthDeps;
+export function appWith(table: Table, xray: { rwa?: RwaStore; mintAccount?: MintAccount; budgetMs?: number; deepBudgetMs?: number } = {}, withKey = true, cache: CgCache = nocache, clock: () => number = () => NOW) {
+  const f = fake(table);
+  const cg = new CgClient({ apiKey: withKey ? 'k' : undefined, cache, governor: new CreditGovernor(100_000), fetch: f.fetch, sleep: async () => {}, now: clock });
+  const app: FastifyInstance = buildApp({ pingDb: async () => 1, pingRedis: async () => 1, auth, cg, xray: { now: clock, ...xray } });
+  return { app, urls: f.urls };
+}
+export const getJson = async (app: FastifyInstance, url: string, token: string | null = TOKEN) => {
+  const r = await app.inject({ method: 'GET', url, headers: token ? { 'x-install-token': token } : {} });
+  return { status: r.statusCode, body: r.json() as Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
+};
+
+export const memRwa = (rows: RwaRow[]): RwaStore => ({
+  byMint: async (m) => rows.find((r) => r.mint === m) ?? null,
+  byAsset: async (id) => rows.filter((r) => r.rwaId.toLowerCase() === id.toLowerCase()),
+});
+export const splMint: MintAccount = async () => ({ owner: 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA', dataB64: Buffer.alloc(82).toString('base64') });
+
+// ---- documents ----
+export const infoDoc = (over: Record<string, unknown> = {}) => ({ data: { attributes: {
+  address: MINT, name: 'Giga', symbol: 'GIGA', mint_authority: null, freeze_authority: null, is_honeypot: false, gt_score: 80, gt_verified: false,
+  developer_address: DEV, developer_holding_percentage: 1, coingecko_coin_id: null, holders: { count: 900, distribution_percentage: { top_10: '25.0' } }, ...over } } });
+export const poolAttrs = (over: Record<string, unknown> = {}) => ({ address: POOL, reserve_in_usd: '200000', pool_created_at: ago(10 * 86_400), ...over });
+export const marketDoc = (over: Record<string, unknown> = {}, pool: Record<string, unknown> = {}, dex = 'meteora-damm-v2') => ({
+  data: { attributes: { name: 'Giga', symbol: 'GIGA', price_usd: '0.5', fdv_usd: '1000000', market_cap_usd: null, total_supply: '1000000000000000', decimals: 6, ...over } },
+  included: [{ type: 'pool', attributes: poolAttrs(pool), relationships: { dex: { data: { id: dex } } } }],
+});
+export const poolDoc = (over: Record<string, unknown> = {}) => ({ data: { attributes: {
+  reserve_in_usd: '200000', pool_created_at: ago(10 * 86_400), locked_liquidity_percentage: '100',
+  transactions: { m5: { buyers: 10, sellers: 5 } }, volume_breakdown: { m5: { buy_volume_usd: '1000', sell_volume_usd: '500' } }, ...over } } });
+export const priceDoc = (change = 5) => ({ data: { attributes: { token_prices: { [MINT]: '0.5' }, h24_price_change_percentage: { [MINT]: String(change) }, total_reserve_in_usd: { [MINT]: '200000' } } } });
+export const holdersDoc = (pcts: number[], label: (i: number) => string | null = () => null) => ({ data: { attributes: { holders: pcts.map((p, i) => ({ address: addr(i % 10), label: label(i), percentage: String(p) })) } } });
+export const tradersDoc = (rows: Array<[number, number]>) => ({ data: { attributes: { traders: rows.map(([b, s], i) => ({ address: addr(i), total_buy_token_amount: String(b), total_sell_token_amount: String(s) })) } } });
+export const chartDoc = (pairs: Array<[number, number]>) => ({ data: { attributes: { token_holders_list: pairs.map(([secAgo, n]) => [Math.floor((NOW - secAgo * 1000) / 1000), n]) } } });
+export const liqDoc = (rows: Array<{ kind: string; usd: number; secAgo: number; from?: string }>) => ({ data: rows.map((r) => ({ attributes: { kind: r.kind, volume_in_usd: String(r.usd), block_timestamp: ago(r.secAgo), tx_from_address: r.from ?? DEV, tx_hash: TX } })) });
+export const tradesDoc = (rows: Array<{ kind: string; usd?: number; secAgo: number; from?: string; out?: number; slot?: number }>) => ({ data: rows.map((r) => ({ attributes: {
+  kind: r.kind, volume_in_usd: String(r.usd ?? 0), block_timestamp: ago(r.secAgo), tx_from_address: r.from ?? DEV, to_token_amount: String(r.out ?? 0), block_number: r.slot ?? 1, tx_hash: TX } })) });
+export const pnlDoc = (stats: Array<{ buys: number; sells: number }>) => ({ data: { attributes: { token_stats: stats.map((s, i) => ({ token_address: addr(i), total_buy_count: s.buys, total_sell_count: s.sells })) } } });
+export const searchDoc = (rows: Array<{ a: string; symbol?: string; reserve?: number; ageSec?: number; coin?: string | null }>) => ({
+  data: rows.map((r) => ({ attributes: { address: `pool-${r.a}`, reserve_in_usd: String(r.reserve ?? 1000), pool_created_at: ago(r.ageSec ?? 3600) }, relationships: { base_token: { data: { id: `solana_${r.a}` } } } })),
+  included: rows.map((r) => ({ id: `solana_${r.a}`, type: 'token', attributes: { address: r.a, symbol: r.symbol ?? 'GIGA', name: 'Giga', coingecko_coin_id: r.coin ?? null } })),
+});
+export const multiDoc = (rows: Array<{ a: string; price?: number }>) => ({ data: rows.map((r) => ({ attributes: { address: r.a, price_usd: String(r.price ?? 0.1) } })) });
+
+/** A healthy deep token: every deep source arrives and nothing fires. Overrides replace entries by pattern source. */
+export const healthy = (): Table => [
+  [/\/info(\?|$)/, infoDoc()],
+  [/\/tokens\/multi\//, multiDoc([{ a: MINT }])],
+  [new RegExp(`/tokens/${MINT}\\?`), marketDoc()],
+  [/token_price/, priceDoc()],
+  [/top_holders/, holdersDoc([2, 2, 2, 2, 2, 2, 2, 2, 2, 2])],
+  [/top_traders/, tradersDoc([[100, 10], [100, 10], [100, 10], [100, 10], [100, 10]])],
+  [/holders_chart/, chartDoc([[0, 1000], [90_000, 900]])],
+  [/liquidity_events/, liqDoc([])],
+  [/\/trades\/range/, tradesDoc([])],
+  [new RegExp(`/tokens/${MINT}/trades`), tradesDoc([])],
+  [/\/pools\/[^/?]+\?/, poolDoc()],
+  [/\/wallets\/.+\/pnl/, pnlDoc([])],
+  [/search\/pools/, searchDoc([{ a: MINT }])],
+];
+/** `healthy()` with some entries replaced (matched by the source string of their pattern) or prepended. */
+export const withOver = (over: Table): Table => [...over, ...healthy()];

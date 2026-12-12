@@ -7,6 +7,7 @@ import { CgClient, CreditGovernor, type CgCache, type CgFetch } from '../cg/clie
 import { loadConfig } from '../config.js';
 import { MINT, tokenInfo } from '../cg/fixtures.js';
 import type { DexIds } from './rules.config.js';
+import { buildXray } from './token.js';
 
 const TOKEN = 'known-install-token';
 const auth = { installExists: async (t: string) => t === TOKEN, jwtKey: generateKeyPairSync('ed25519').privateKey } as unknown as AuthDeps;
@@ -151,5 +152,17 @@ describe('GET /v1/xray/token/:mint', () => {
     expect(errOf(await get(app, MINT, '?wallet=zzz'))).toEqual([400, 'invalid_query']);
     expect((await get(app, MINT, '', null)).statusCode).toBe(401);
     expect(urls).toHaveLength(0);
+  });
+});
+
+describe('buildXray with a malformed market document', () => {
+  const at = '2026-12-12T00:00:00.000Z';
+  const verdict = (m: unknown) => buildXray(MINT, { data: info(), fetchedAt: at }, { data: m, fetchedAt: at });
+  it.each([['body null', null], ['included is a number', { data: { attributes: {} }, included: 3 }], ['no attributes', { data: {} }]])('%s: partial, no price, no pool', (_n, m) => {
+    const r = verdict(m);
+    expect([r.verdict.partial, r.token.priceUsd, r.token.topPool]).toEqual([true, null, null]);
+  });
+  it('a well-formed market document is not partial', () => {
+    expect(verdict(market).verdict.partial).toBe(false);
   });
 });

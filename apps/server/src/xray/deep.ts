@@ -1,0 +1,105 @@
+// GET /v1/xray/token/:mint/deep (SPEC 5.5.2): every source runs in parallel inside one time budget; a source that failed or
+// was late means the rules that need it are skipped and the verdict is `partial`. The verdict itself comes from buildXray.
+import { Address, routes } from '@scry/shared';
+import type { FastifyInstance, preHandlerAsyncHookHandler } from 'fastify';
+import { fail, within } from '../api/errors.js';
+import { CgError, type CgClient } from '../cg/client.js';
+import { CG_TTL } from '../cg/ttl.js';
+import { loadCandidates } from './clones.js';
+import { parseChart, parseDevPnl, parseHolders, parseLiq, parsePool, parsePrice, parseTrades, parseTraders } from './deep.parse.js';
+import { NET } from './endpoints.js';
+import { addrOf, attrsOf, iso, ms, poolOf, str } from './parse.js';
+import { CLONE_SCORE, DEEP_PATH_BUDGET_MS, RULE, type DexIds } from './rules.config.js';
+import type { RwaState } from './rules.core.js';
+import type { RwaStore } from './rwa.store.js';
+import type { Slot } from './sink.js';
+import { dexOf, buildXray, fastRequests, type Src } from './token.js';
+import { dangerousExtensions, mintAuthorities } from './token2022.js';
+import type { Deep, Ext22 } from './types.js';
+
+export type MintAccount = (mint: string) => Promise<{ owner: string; dataB64: string } | null>;
+export type DeepOpts = { cg?: CgClient; auth: preHandlerAsyncHookHandler; dexIds?: DexIds; deepBudgetMs?: number; rwa?: RwaStore; mintAccount?: MintAccount; now?: () => number };
+
+export async function xrayDeepRoutes(app: FastifyInstance, opts: DeepOpts) {
+  const r = routes.xrayTokenDeep;
+  app.get<{ Params: { mint: string } }>(r.path, { preHandler: opts.auth }, async (req, reply) => {
+    const mint = Address.safeParse(req.params.mint);
+    if (!mint.success) return fail(reply, 400, 'invalid_mint', 'mint is not a valid address');
+    if (!r.query.safeParse(req.query).success) return fail(reply, 400, 'invalid_query', 'invalid query');
+    const cg = opts.cg;
+    if (!cg) return fail(reply, 503, 'upstream_not_configured', 'market data source not configured');
+    const budget = opts.deepBudgetMs ?? DEEP_PATH_BUDGET_MS;
+    const now = opts.now ?? Date.now;
+    const deadline = Date.now() + budget;
+    const left = () => Math.max(1, deadline - Date.now());
+    const late = () => new CgError('timeout', `deep path budget ${budget} ms`);
+    const a = mint.data;
+    const get = (path: string, q: Record<string, string | number | boolean>, ttlSec: number) => within(cg.get(path, q, { ttlSec, priority: 1 }), left(), late);
+    /** A slot that never rejects: arrived, or 'failed' (error, late, unexpected shape). */
+    const slot = async <T>(p: () => Promise<{ data: unknown; fetchedAt: string }>, parse: (d: unknown) => T | null): Promise<Slot<T>> => {
+      try { const x = await p(); const v = parse(x.data); return v === null ? 'failed' : { v, at: x.fetchedAt }; } catch { return 'failed'; }
+    };
+    const base = `${NET}/tokens/${a}`;
+    const [fi, fm] = fastRequests(a);
+    const fetchDoc = (q: typeof fi | typeof fm) => within(cg.get<Src['data']>(q.path, q.query, { ttlSec: q.ttlSec, priority: 1 }), left(), late)
+      .then((v) => { if (!attrsOf(v.data)) throw new CgError('http', 'unexpected document shape'); return v; });
+    const infoP = fetchDoc(fi);
+    const marketP = fetchDoc(fm);
+    const rwaP = opts.rwa ? within(opts.rwa.byMint(a), left(), late) : Promise.resolve(null);
+    const independent = Promise.all([
+      slot(() => get(`/onchain/simple/networks/solana/token_price/${a}`, { include_24hr_price_change: true, include_total_reserve_in_usd: true }, CG_TTL.tokenPrice), (d) => parsePrice(d, a)),
+      slot(() => get(`${base}/top_holders`, { holders: 40, include_pnl_details: true }, CG_TTL.topHolders), parseHolders),
+      slot(() => get(`${base}/top_traders`, { traders: 50, sort: 'realized_pnl_usd_desc', include_address_label: true }, CG_TTL.topTraders), parseTraders),
+      slot(() => get(`${base}/holders_chart`, { days: 7 }, CG_TTL.holdersChart), parseChart),
+      slot<Ext22>(async () => {
+        if (!opts.mintAccount) throw new Error('no rpc');
+        const acc = await within(opts.mintAccount(a), left(), late);
+        return { data: acc, fetchedAt: iso(now()) };
+      }, (acc) => {
+        const x = acc as { owner: string; dataB64: string } | null;
+        const flags = x ? dangerousExtensions(x.owner, x.dataB64) : null;
+        const authorities = x ? mintAuthorities(x.dataB64) : null;
+        return flags && authorities ? { program: 'spl-token', flags, authorities } : null;
+      }),
+    ]);
+    // sources that need the token documents: the top pool, the creator, the symbol
+    const dependent = Promise.all([infoP.catch(() => null), marketP.catch(() => null)]).then(async ([info, market]) => {
+      const ia = attrsOf(info?.data) ?? {};
+      const ma = attrsOf(market?.data) ?? {};
+      const pool = poolOf(market?.data);
+      const pa = pool?.attrs ?? {};
+      const poolAddr = addrOf(pa.address);
+      const dex = dexOf(pool?.dexId, opts.dexIds ?? {});
+      const dev = addrOf(ia.developer_address);
+      const created = ms(pa.pool_created_at);
+      const symbol = str(ia.symbol) ?? str(ma.symbol);
+      const toSec = created === null ? null : Math.floor((created + RULE.R18.windowSec * 1000) / 1000);
+      const [pl, liq, trades, devPnl, range, clones] = await Promise.all([
+        poolAddr ? slot(() => get(`${NET}/pools/${poolAddr}`, { include: 'base_token,quote_token,dex', include_volume_breakdown: true }, CG_TTL.pool), parsePool) : undefined,
+        poolAddr && dex !== 'other' ? slot(() => get(`${NET}/pools/${poolAddr}/liquidity_events`, { per_page: RULE.R07.eventsPerPage }, CG_TTL.liquidityEvents), parseLiq) : undefined,
+        info && dev ? slot(() => get(`${base}/trades`, {}, CG_TTL.tokenTrades), parseTrades) : undefined,
+        info && dev ? slot(() => get(`/onchain/wallets/${dev}/pnl`, { networks: 'solana' }, CG_TTL.wallet), parseDevPnl) : undefined,
+        poolAddr && created !== null && toSec !== null
+          ? slot(() => get(`${NET}/pools/${poolAddr}/trades/range`, { from: Math.floor(created / 1000), to: toSec }, toSec * 1000 < now() ? CG_TTL.poolTradesRange : 0), parseTrades) : undefined,
+        info && symbol ? slot(() => within(loadCandidates(cg, symbol, now(), CLONE_SCORE.searchPagesDeep, a), left(), late).then((c) => ({ data: c, fetchedAt: c.at })), (c) => c as Awaited<ReturnType<typeof loadCandidates>>) : undefined,
+      ]);
+      return { pool: pl, liq, trades, devPnl, range, clones };
+    });
+    const [info, market, rwaR, ind, dep] = await Promise.all([infoP.then((v) => ({ v }), (e: unknown) => ({ e })), marketP.then((v) => ({ v }), (e: unknown) => ({ e })), rwaP.then((v) => ({ v }), () => ({ e: 1 })), independent, dependent]);
+    if ('e' in info) {
+      const e = info.e;
+      const code = e instanceof CgError ? e.code : 'unknown';
+      const gone = (x: object) => 'e' in x && x.e instanceof CgError && x.e.status === 404;
+      if (gone(info) && gone(market)) return fail(reply, 404, 'token_not_found', 'token not found');
+      if (code === 'config') return fail(reply, 503, 'upstream_not_configured', 'market data source not configured');
+      req.log.warn({ code }, 'xray deep path: token info unavailable');
+      return fail(reply, code === 'budget' ? 503 : 502, 'upstream_unavailable', 'market data unavailable');
+    }
+    const rwa: RwaState = 'e' in rwaR ? 'unknown' : rwaR.v ? { rwaId: rwaR.v.rwaId, issuerId: rwaR.v.issuerId, updatedAt: rwaR.v.updatedAt } : null;
+    const [price, holders, traders, chart, mint22] = ind;
+    const deepData: Deep = { nowMs: now(), price, holders, traders, chart, mint22, ...dep };
+    // a source asked for but missing the mint account callback counts as failed, so the verdict says partial
+    const body = buildXray(a, info.v, 'e' in market ? undefined : market.v, opts.dexIds, { rwa, deep: deepData });
+    return reply.send(r.response.parse(body));
+  });
+}
