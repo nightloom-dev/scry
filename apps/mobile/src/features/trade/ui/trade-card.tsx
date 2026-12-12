@@ -1,83 +1,129 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
 import type { TradeQuoteResponse } from '@scry/shared'
-import { useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import { ActivityIndicator, Pressable, Switch, Text, TextInput, View } from 'react-native'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { type ComponentRef, type ReactNode, useRef, useState } from 'react'
+import { Linking, Pressable, TextInput, View } from 'react-native'
 
-import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
-import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
-import { ConfirmRetry } from '@/features/wallet/ui/confirm-retry'
-import { SignErrorText } from '@/features/wallet/ui/sign-error-text'
-import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
-import { formatNum, formatUsd } from '@/lib/format'
-import { t } from '@/lib/i18n'
-import { refreshGuards } from '@/lib/refresh-guards'
-import { LEVEL_VIEW } from '@/lib/level-view'
-import { chip, chipText } from '@/lib/ui/chip'
+import { xrayTokenQuery } from '@/features/xray/data-access/use-xray-token'
 import { useSignBundle } from '@/features/wallet/data-access/use-sign-bundle'
 import { useSignLock } from '@/features/wallet/data-access/use-sign-lock'
+import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
+import { ConfirmRetry } from '@/features/wallet/ui/confirm-retry'
 import { PendingExplorerLink } from '@/features/wallet/ui/pending-explorer-link'
-import { canResetOutcome, outcomeKey } from '@/features/wallet/util/sign-bundle'
+import { SignErrorText } from '@/features/wallet/ui/sign-error-text'
+import { SignStatus } from '@/features/wallet/ui/sign-status'
+import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
+import { canResetOutcome, isPendingOutcome, outcomeKey } from '@/features/wallet/util/sign-bundle'
+import { CoinGeckoAttribution } from '@/lib/attribution'
+import { explorerTxUrl } from '@/lib/explorer'
+import { ellipsify, formatNum, formatPrice, formatUsd } from '@/lib/format'
+import { t } from '@/lib/i18n'
+import { refreshGuards } from '@/lib/refresh-guards'
+import { GuardBadge, PriceCheckBadge } from '@/lib/ui/badge'
+import { Button, HoldButton } from '@/lib/ui/button'
+import { Segmented, Switch } from '@/lib/ui/controls'
+import { FactList, FactRow, LabelRow } from '@/lib/ui/fact-row'
+import { BlinkDot } from '@/lib/ui/motion'
+import { Text } from '@/lib/ui/text'
+import { color, font, radius, space, typography } from '@/lib/ui/tokens'
 import { useTradeQuote } from '../data-access/use-trade'
-import { buttonMode, CHECK_VIEW, HOLD_MS, isAmbiguousAmount, parseAmount, PRESETS } from '../util/trade'
+import { buttonMode, CHECK_TONE, deviationText, isAmbiguousAmount, paidPriceUsd, parseAmount, priceNote, PRESETS } from '../util/trade'
 
+type Unit = 'SOL' | 'USD'
+type Sign = ReturnType<typeof useSignBundle>
+/** Снимок котировки в момент подтверждения: итог показываем по ней, а не по обновляемой котировке. */
+type Filled = { q: TradeQuoteResponse; unit: Unit; value: number }
 
-function Summary({ q }: { q: TradeQuoteResponse }) {
-  const cv = CHECK_VIEW[q.check]
-  const lv = q.verdictLevel ? LEVEL_VIEW[q.verdictLevel] : null
+/** Переключатель единицы суммы (BuyReview): сегмент 28 dp в рамке 1 px. */
+function UnitToggle({ unit, onChange }: { unit: Unit; onChange: (u: Unit) => void }) {
   return (
-    <View className={`gap-2 rounded-2xl p-4 ${cv.bgClass}`}>
-      <View accessibilityLabel={t(cv.labelKey)} className="flex-row items-center gap-2">
-        <Ionicons color={cv.color} name={cv.icon} size={28} />
-        <Text className={`text-xl font-extrabold ${cv.textClass}`}>{t(cv.labelKey)}</Text>
-      </View>
-      <Text className="text-foreground">{t('trade.out', { out: formatNum(q.quotedOutUi) })}</Text>
-      <Text className="text-muted">
-        {q.deviationBps === null ? t('trade.no_ref') : t(q.lossUsd === null ? 'trade.deviation_pct' : 'trade.deviation', { pct: (q.deviationBps / 100).toFixed(2), usd: formatUsd(q.lossUsd) })}
-        {' · '}{t('trade.impact', { pct: formatNum(q.priceImpactPct) })}
-      </Text>
-      {q.floorPct !== null ? <Text className="text-foreground">{t('trade.floor_auto', { pct: q.floorPct })}</Text> : null}
-      {q.checkReasons.map((r) => <Text className={cv.textClass} key={r.key}>{t(r)}</Text>)}
-      {q.check === 'BLOCK' && q.lossUsd !== null ? <Text className="font-semibold text-red-700 dark:text-red-400">{t('trade.loss', { usd: formatUsd(q.lossUsd) })}</Text> : null}
-      {q.check === 'WARN' && lv ? <Text className="text-muted">{t('trade.verdict', { level: t(lv.labelKey) })}</Text> : null}
-      <View className="flex-row flex-wrap gap-2">
-        <ComputedBySCRY />
-        <CoinGeckoAttribution variant="badge" />
+    <View accessibilityLabel={t('trade.unit_label')} accessibilityRole="radiogroup" style={{ borderColor: color.line, borderRadius: radius.sm, borderWidth: 1, flexDirection: 'row', padding: 1 }}>
+      {(['USD', 'SOL'] as const).map((u) => (
+        <Pressable accessibilityRole="radio" accessibilityState={{ checked: unit === u }} hitSlop={{ bottom: 8, top: 8 }} key={u} onPress={() => onChange(u)} style={{ backgroundColor: unit === u ? color.bg200 : 'transparent', borderRadius: radius.sm, height: 28, justifyContent: 'center', paddingHorizontal: 10 }}>
+          <Text tone={unit === u ? 'ink' : 'inkFaint'} variant="label">{u}</Text>
+        </Pressable>
+      ))}
+    </View>
+  )
+}
+
+/** Предпросмотр транзакций (§4.7): подписывается именно этот список. */
+function TxPreview({ txs }: { txs: NonNullable<TradeQuoteResponse['bundle']>['transactions'] }) {
+  const line = { ...typography.data, fontFamily: font.monoRegular, fontSize: 12, lineHeight: 18 }
+  return (
+    <View style={{ backgroundColor: color.bg000, borderColor: color.line, borderRadius: radius.sm, borderWidth: 1, paddingHorizontal: space[3], paddingVertical: 10 }}>
+      <Text tone="inkFaint" variant="label">{t('trade.preview')}</Text>
+      <View style={{ marginTop: 6 }}>
+        {txs.map((x, i) => (
+          <View key={`${x.purpose}${i}`} style={{ flexDirection: 'row', gap: space[3] }}>
+            <Text style={[line, { color: color.inkFaint }]}>{i + 1}</Text>
+            <Text style={[line, { color: color.inkMuted, flex: 1 }]}>{t(x.description)}</Text>
+          </View>
+        ))}
       </View>
     </View>
   )
 }
 
-/** Кнопка: OK — тап, WARN — нативное удержание HOLD_MS (§4.8 п.3; onLongPress отменяется и доступен в TalkBack), BLOCK — неактивна. */
-function ActionButton({ mode, off, label, busy, onConfirm }: { mode: ReturnType<typeof buttonMode>; off: boolean; label: string; busy: boolean; onConfirm: () => void }) {
-  const [holding, setHolding] = useState(false)
-  const dead = mode === 'disabled' || off
+/** Итог подписи (BuyDone и состояния подписи): снимок котировки, подпись из итога, SignStatus для «статус неизвестен». */
+function TradeResult({ exec, filled, symbol, address, onArm, onDone, locked }: { exec: Sign; filled: Filled | null; symbol?: string; address?: string; onArm?: () => void; onDone?: () => void; locked: boolean }) {
+  const r = exec.data!
+  const key = outcomeKey(r, 'trade')
+  const done = key === 'trade.done' && !!filled
+  const q = filled?.q
+  const arm = !!q?.bundle?.transactions.some((x) => x.purpose === 'arm')
+  const armed = done && arm
+  const sym = symbol ? `$${symbol}` : t('trade.token_fallback')
+  const sig = r.signatures[0]
+  const cluster = exec.variables?.cluster
+  const paid = q && filled ? paidPriceUsd(filled.unit, filled.value, q.quotedOutUi) : null
+  const closeBtn = onDone ? <Button label={t('trade.close')} onPress={onDone} variant="secondary" /> : null
+  if (isPendingOutcome(r) && !r.confirms.includes('failed')) {
+    return (
+      <SignStatus body={t(key)} kind="unknown" title={t('sign.unknown_title')}>
+        <ConfirmRetry prefix="trade" sign={exec} />
+        <PendingExplorerLink address={address} sign={exec} />
+        {closeBtn}
+      </SignStatus>
+    )
+  }
   return (
-    <Pressable
-      accessibilityLabel={label}
-      accessibilityRole="button"
-      accessibilityState={{ disabled: dead }}
-      className={`items-center rounded-2xl p-4 ${dead ? 'bg-neutral-300 dark:bg-neutral-700' : mode === 'hold' ? 'bg-red-700' : 'bg-green-700'}`}
-      delayLongPress={HOLD_MS}
-      disabled={dead}
-      onLongPress={mode === 'hold' ? onConfirm : undefined}
-      onPress={mode === 'press' ? onConfirm : undefined}
-      onPressIn={() => setHolding(true)}
-      onPressOut={() => setHolding(false)}
-    >
-      {busy ? <ActivityIndicator color="#fff" /> : <Text className="text-base font-bold text-white">{mode === 'hold' ? (holding ? t('trade.holding') : t('trade.hold', { label })) : label}</Text>}
-    </Pressable>
+    <View style={{ gap: space[4] }}>
+      {!r.confirms.includes('failed') ? <Text tone="inkFaint" variant="label">{t('trade.confirmed')}</Text> : null}
+      <Text accessibilityRole="header" variant="heading">
+        {done && q && filled ? t('trade.bought', { out: `${formatNum(q.quotedOutUi)}${symbol ? ` ${symbol}` : ''}`, paid: filled.unit === 'USD' ? formatUsd(filled.value) : `${filled.value} SOL` }) : t(key)}
+      </Text>
+      {done && q ? (
+        <FactList>
+          {paid !== null ? <FactRow label={t('trade.paid')} value={formatPrice(paid)} /> : null}
+          {q.refPriceUsd !== null ? <FactRow label={t('trade.cg_quote')} value={formatPrice(q.refPriceUsd)} /> : null}
+          {sig && cluster ? <FactRow label={t('trade.tx')} onPressValue={() => void Linking.openURL(explorerTxUrl(sig, cluster))} value={ellipsify(sig, 4)} /> : null}
+          {armed ? <LabelRow label={t('trade.hatch')}><GuardBadge status="ARMED" /></LabelRow> : null}
+        </FactList>
+      ) : null}
+      {armed ? <Text tone="inkMuted" variant="bodySm">{t('trade.armed_note', { sym })}</Text> : null}
+      <SignErrorText error={exec.error} />
+      <ConfirmRetry prefix="trade" sign={exec} />
+      {!done ? <PendingExplorerLink address={address} sign={exec} /> : null}
+      <View style={{ flexDirection: 'row', gap: space[2] }}>
+        {r.partial && !r.confirms.includes('failed') && onArm && !locked ? <View style={{ flex: 1 }}><Button label={t('trade.arm_now_btn')} onPress={onArm} /></View> : null}
+        {closeBtn ? <View style={{ flex: 1 }}>{closeBtn}</View> : null}
+      </View>
+      <CoinGeckoAttribution variant="inline" />
+    </View>
   )
 }
 
-/** Кадр Trade §4.8: сумма -> котировка + проверка цены -> Buy (+ Arm одной подписью). */
+/** Кадр Trade §4.8: сумма -> котировка + проверка цены (OK/WARN/BLOCK) -> Buy (+ Arm одной подписью). */
 export function TradeCard({ mint, guardSupported, onArm, onDone }: { mint: string; guardSupported: boolean; onArm?: () => void; onDone?: () => void }) {
   const { account, busy: connecting, connect } = useWalletSession()
-  const [unit, setUnit] = useState<'SOL' | 'USD'>('SOL')
+  const [unit, setUnit] = useState<Unit>('USD')
   const [text, setText] = useState('')
   const [arm, setArm] = useState(guardSupported)
+  const [filled, setFilled] = useState<Filled | null>(null)
+  const input = useRef<ComponentRef<typeof TextInput>>(null)
   const value = parseAmount(text)
   const { quote, settled } = useTradeQuote(mint, value === null ? null : { value, unit }, arm && guardSupported)
+  const symbol = useQuery({ ...xrayTokenQuery(mint, account?.address), retry: false, staleTime: 5 * 60_000 }).data?.token.symbol
   const exec = useSignBundle()
   const qc = useQueryClient()
   const refresh = () => refreshGuards(qc) // Buy(+Arm) меняет позиции и список Guard; зовётся из mutationFn — переживает закрытие шторки
@@ -86,97 +132,131 @@ export function TradeCard({ mint, guardSupported, onArm, onDone }: { mint: strin
   const q = quote.data
   // Котировка годна только свежая, по текущей сумме и после завершённого запроса (§4.8: цена подписи = цена проверки).
   const fresh = quote.isSuccess && !quote.isFetching && settled
-  const input = (f: () => void) => () => { f(); if (!exec.isPending && canResetOutcome(exec.data)) exec.reset() }
+  const reset = () => { if (!exec.isPending && canResetOutcome(exec.data)) exec.reset() }
+  const edit = (f: () => void) => () => { f(); reset() }
   const confirm = () => {
-    if (q?.bundle && !lock) { begin(); exec.mutate(q.bundle, { onSigned: refresh, onRetried: refresh }) }
+    if (q?.bundle && !lock && value !== null) { setFilled({ q, unit, value }); begin(); exec.mutate(q.bundle, { onSigned: refresh, onRetried: refresh }) }
   }
   const txs = q?.bundle?.transactions ?? []
+  const shown = q && settled ? q : undefined
+  const mode = buttonMode(fresh ? q : undefined, Date.now())
+  const off = exec.isPending || !!exec.data || !!lock
+  const buyLabel = t(txs.some((x) => x.purpose === 'arm') ? 'trade.buy_arm_sign' : 'trade.buy_sign')
+  const presets = PRESETS[unit]
+  const preset: number | 'other' = presets.some((p) => p === value) ? (value as number) : text !== '' ? 'other' : -1
+  const note = shown ? priceNote(shown) : null
+  const tone = shown ? CHECK_TONE[shown.check] : 'ink'
+  const solIn = shown && unit === 'USD' ? Number(shown.inLamports) / 1e9 : null
+
+  if (exec.data) return <TradeResult address={account?.address} exec={exec} filled={filled} locked={!!lock} onArm={onArm} onDone={onDone} symbol={symbol} />
 
   return (
-    <View className="gap-4">
-      <Text className="text-lg font-semibold text-foreground">{t('trade.title')}</Text>
-      <View className="flex-row gap-2">
-        {(['SOL', 'USD'] as const).map((u) => (
-          <Pressable accessibilityRole="button" className={chip(unit === u)} key={u} onPress={input(() => { setUnit(u); setText('') })}>
-            <Text className={chipText(unit === u)}>{u}</Text>
-          </Pressable>
-        ))}
+    <View>
+      <View style={{ alignItems: 'center', flexDirection: 'row', height: 28, justifyContent: 'space-between' }}>
+        <Text tone="inkFaint" variant="label">{t('trade.you_pay')}</Text>
+        <UnitToggle onChange={(u) => edit(() => { setUnit(u); setText('') })()} unit={unit} />
       </View>
-      <View className="flex-row flex-wrap gap-2">
-        {PRESETS[unit].map((p) => (
-          <Pressable accessibilityRole="button" className={chip(value === p)} key={p} onPress={input(() => setText(String(p)))}>
-            <Text className={chipText(value === p)}>{p}</Text>
-          </Pressable>
-        ))}
+      <View style={{ alignItems: 'baseline', flexDirection: 'row', gap: space[3], height: 56, marginTop: space[1] }}>
+        <View style={{ alignItems: 'baseline', flexDirection: 'row', flexShrink: 1 }}>
+          {unit === 'USD' ? <Text variant="score">$</Text> : null}
+          <TextInput
+            accessibilityLabel={t('trade.amount', { unit })}
+            keyboardType="decimal-pad"
+            onChangeText={(v) => edit(() => setText(v))()}
+            placeholder="0"
+            placeholderTextColor={color.ink}
+            ref={input}
+            // ponytail: ширина по числу знаков (моноширинный 56 dp ≈ 0.6 em); авто-ширины у TextInput нет
+            style={[typography.score, { color: color.ink, minWidth: 34, padding: 0, width: Math.max(text.length, 1) * 34 }]}
+            value={text}
+          />
+        </View>
+        {solIn !== null ? <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.monoMedium, fontSize: 20, lineHeight: 26 }} tone="inkMuted">{`≈ ${formatNum(solIn)} SOL`}</Text> : null}
       </View>
-      <TextInput
-        accessibilityLabel={t('trade.amount', { unit })}
-        className="rounded-xl bg-neutral-100 p-3 text-foreground dark:bg-neutral-900"
-        keyboardType="decimal-pad"
-        onChangeText={(v) => input(() => setText(v))()}
-        placeholder={t('trade.amount', { unit })}
-        value={text}
-      />
+      <View style={{ marginTop: space[3] }}>
+        <Segmented
+          label={t('trade.you_pay')}
+          onChange={(v) => edit(() => (v === 'other' ? (setText(''), input.current?.focus()) : setText(String(v))))()}
+          options={[...presets.map((p) => ({ value: p as number | 'other', label: unit === 'USD' ? `$${p}` : String(p) })), { value: 'other' as const, label: t('trade.other') }]}
+          value={preset}
+        />
+      </View>
+      {value === null && text !== '' ? <Text style={{ marginTop: space[2] }} tone="inkMuted" variant="bodySm">{t(isAmbiguousAmount(text) ? 'trade.amount_ambiguous' : 'trade.amount_invalid')}</Text> : null}
+
       {guardSupported ? (
-        <View className="flex-row items-center justify-between">
-          <Text className="flex-1 text-foreground">{t('trade.arm_now')}</Text>
-          <Switch accessibilityLabel={t('trade.arm_now')} onValueChange={(v) => input(() => setArm(v))()} value={arm} />
+        <View style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[4], marginTop: space[2], minHeight: 60, paddingVertical: space[2] }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: font.semibold }}>{t('trade.arm_now')}</Text>
+            <Text tone="inkMuted" variant="bodySm">{t('trade.arm_sub')}</Text>
+          </View>
+          <Switch label={t('trade.arm_now')} onChange={(v) => edit(() => setArm(v))()} value={arm} />
         </View>
       ) : null}
 
       {!account ? (
-        <WalletConnectButton
-          button={
-            <Pressable accessibilityRole="button" className="items-center rounded-2xl bg-neutral-900 p-4 dark:bg-white" disabled={connecting} onPress={() => void connect()}>
-              <Text className="font-bold text-white dark:text-black">{t('wallet.connect')}</Text>
-            </Pressable>
-          }
-        />
-      ) : quote.isError ? <Text className="text-foreground">{t('trade.quote_error')}</Text>
-        : q && settled ? <Summary q={q} />
-        : quote.isFetching || !settled ? <ActivityIndicator accessibilityLabel={t('trade.quoting')} /> : null}
+        <View style={{ marginTop: space[4] }}>
+          <WalletConnectButton button={<Button disabled={connecting} label={t('wallet.connect')} onPress={() => void connect()} />} />
+        </View>
+      ) : null}
 
-      {account && q && fresh && txs.length ? (
-        <View className="gap-1">
-          <Text className="text-muted">{t('trade.tx_list')}</Text>
-          {txs.map((x, i) => <Text className="text-foreground" key={`${x.purpose}${i}`}>{`${i + 1}. ${t(x.description)}`}</Text>)}
+      {account && quote.isError ? <Text style={{ marginTop: space[4] }} variant="bodySm">{t('trade.quote_error')}</Text> : null}
+      {account && !quote.isError && !shown && (quote.isFetching || !settled) ? (
+        <View accessibilityLabel={t('trade.quoting')} accessibilityLiveRegion="polite" style={{ alignItems: 'center', flexDirection: 'row', gap: space[2], height: 24, marginTop: space[2] }}>
+          <BlinkDot />
+          <Text tone="inkFaint" variant="label">{t('trade.quoting')}</Text>
         </View>
       ) : null}
-      {account && q ? (
-        <ActionButton
-          busy={exec.isPending}
-          label={t(txs.some((x) => x.purpose === 'arm') ? 'xray.action.buy_arm' : 'trade.buy')}
-          mode={buttonMode(fresh ? q : undefined, Date.now())}
-          off={exec.isPending || !!exec.data || !!lock}
-          onConfirm={confirm}
-        />
+
+      {account && shown ? (
+        <>
+          <View style={{ alignItems: 'center', flexDirection: 'row', height: 24, justifyContent: 'space-between', marginTop: space[2] }}>
+            <Text tone="inkFaint" variant="label">{t('trade.price_check')}</Text>
+            <PriceCheckBadge check={shown.check} />
+          </View>
+          <View style={{ marginTop: space[1] }}>
+            <FactList>
+              <LabelRow label={t('trade.you_receive')}><Text variant="data">{`≈ ${formatNum(shown.quotedOutUi)}${symbol ? ` ${symbol}` : ''}`}</Text></LabelRow>
+              <FactRow label={t('trade.vs_coingecko')} tone={tone} value={`${deviationText(shown.deviationBps) ?? '—'}${shown.lossUsd !== null ? ` · ${formatUsd(shown.lossUsd)}` : ''}`} />
+              <FactRow label={t('trade.impact_label')} tone={tone} value={`${formatNum(shown.priceImpactPct)}%`} />
+              {shown.floorPct !== null ? <FactRow label={t('guard.floor_title')} value={t('guard.floor_value_auto', { pct: shown.floorPct })} /> : null}
+            </FactList>
+          </View>
+          {note ? <Text style={{ marginTop: space[3] }}>{t(note.key, note.params)}</Text> : null}
+          {shown.checkReasons.filter((r) => !(note && r.key === 'check.deviation')).map((r) => <Text key={r.key} style={{ marginTop: space[1] }} tone="inkMuted" variant="bodySm">{t(r)}</Text>)}
+          {fresh && txs.length ? <View style={{ marginTop: space[3] }}><TxPreview txs={txs} /></View> : null}
+        </>
       ) : null}
-      {held ? (
-        <View className="gap-2">
-          <Pressable accessibilityRole="button" onPress={onDone}>
-            <Text className="text-foreground">{t('trade.pending')}</Text>
-          </Pressable>
-          <PendingExplorerLink address={account?.address} lock={lock} />
+
+      <ActionArea blocked={shown?.check === 'BLOCK'} buyLabel={buyLabel} hasQuote={!!account && !!shown} mode={mode} off={off} onConfirm={confirm} onRefresh={() => void quote.refetch()}>
+        {exec.isPending ? <SignStatus body={t('sign.waiting_body')} kind="waiting" title={t('sign.waiting_title')} /> : null}
+        {held ? (
+          <SignStatus body={t('sign.sent_body')} kind="sent" title={t('sign.sent_title')}>
+            <PendingExplorerLink address={account?.address} lock={lock} />
+            {onDone ? <Button label={t('trade.close')} onPress={onDone} variant="secondary" /> : null}
+          </SignStatus>
+        ) : null}
+        {exec.isError ? <SignErrorText error={exec.error} /> : null}
+      </ActionArea>
+      <View style={{ marginTop: space[4] }}>
+        <CoinGeckoAttribution variant="footer" />
+      </View>
+    </View>
+  )
+}
+
+/** Кнопки: OK — Buy, WARN — удержание 1.5 с (§4.8 п.3), BLOCK — «Refresh price» + неактивная «Buy blocked»; ниже — состояния подписи. */
+function ActionArea({ blocked, buyLabel, hasQuote, mode, off, onConfirm, onRefresh, children }: { blocked: boolean; buyLabel: string; hasQuote: boolean; mode: ReturnType<typeof buttonMode>; off: boolean; onConfirm: () => void; onRefresh: () => void; children: ReactNode }) {
+  return (
+    <View style={{ gap: space[3], marginTop: space[4] }}>
+      {hasQuote && blocked ? (
+        <View style={{ flexDirection: 'row', gap: space[2] }}>
+          <View style={{ flex: 1 }}><Button label={t('trade.refresh')} onPress={onRefresh} variant="secondary" /></View>
+          <View style={{ flex: 1 }}><Button disabled label={t('trade.blocked')} /></View>
         </View>
+      ) : hasQuote && !off ? (
+        mode === 'hold' ? <HoldButton label={t('trade.hold_anyway')} onConfirm={onConfirm} /> : <Button disabled={mode === 'disabled'} label={buyLabel} onPress={onConfirm} />
       ) : null}
-      {exec.isPending ? <Text className="text-muted">{t('trade.signing')}</Text> : null}
-      {exec.isError ? <SignErrorText error={exec.error} /> : null}
-      {value === null && text !== '' ? <Text className="text-muted">{t(isAmbiguousAmount(text) ? 'trade.amount_ambiguous' : 'trade.amount_invalid')}</Text> : null}
-      {exec.data ? (
-        <View className="gap-2">
-          <Pressable accessibilityRole="button" onPress={onDone}>
-            <Text className="text-foreground">{t(outcomeKey(exec.data, 'trade'))}</Text>
-          </Pressable>
-          <ConfirmRetry prefix="trade" sign={exec} />
-          <PendingExplorerLink address={account?.address} sign={exec} />
-          {exec.data.partial && !exec.data.confirms.includes('failed') && onArm && !lock ? (
-            <Pressable accessibilityRole="button" className="items-center rounded-2xl bg-neutral-900 p-4 dark:bg-white" onPress={onArm}>
-              <Text className="font-bold text-white dark:text-black">{t('trade.arm_now_btn')}</Text>
-            </Pressable>
-          ) : null}
-        </View>
-      ) : null}
-      <CoinGeckoAttribution variant="footer" />
+      {children}
     </View>
   )
 }
