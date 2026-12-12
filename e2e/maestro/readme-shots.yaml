@@ -1,5 +1,5 @@
 # AC-30: скриншоты README (docs/screenshots: xray, discover, red-phone) с мок-сборки.
-# takeScreenshot пишет PNG в рабочий каталог maestro; e2e.yml переносит их в артефакт (shots/).
+# takeScreenshot пишет PNG в debug-вывод: артефакт maestro, debug/.maestro/tests/*/README screenshots (mock)/takeScreenshot/.
 # Red Phone — тестовый звонок из онбординга (шаг 3); на эмуляторе может не открыться — шаги optional.
 appId: dev.nightloom.scry
 name: README screenshots (mock)
@@ -23,9 +23,9 @@ name: README screenshots (mock)
     timeout: 15000
     optional: true
 - takeScreenshot: red-phone
-- pressKey: back
-- launchApp:
-    stopApp: true
+- tapOn:
+    text: "Decline"
+    optional: true
 - scrollUntilVisible:
     element:
       id: "onboarding-next"
@@ -33,7 +33,6 @@ name: README screenshots (mock)
     optional: true
 - tapOn:
     id: "onboarding-next"
-    optional: true
 - tapOn: "Discover"
 - extendedWaitUntil:
     visible:
