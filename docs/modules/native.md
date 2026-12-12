@@ -22,15 +22,15 @@ RN-точка входа `ScryOverlay`), точки входа (PROCESS_TEXT, SE
 типы `LaunchPayload`, `LaunchSource`, `PermissionKind`, `EntityRef`, `Pin`, `AlarmPayload` — `src/types.ts` (A-33).
 
 Состояние после M1-задач в main: работают `getLaunchPayload`/`addLaunchListener`/`finishOverlay` (PROCESS_TEXT,
-SEND text), `permissions`, `setSession`, `alarm.test`; заглушки — `recognizeText` (scry-0ow.4), `push` (scry-0ow.6),
+SEND text), `permissions`, `setSession`, `alarm.test`, `recognizeText` (ML Kit, даунскейл 1600 px, удаление своей копии `scry-share-*`); заглушки — `push` (scry-0ow.6),
 `bubble` (M2). Манифест: `OverlayActivity`, `IncomingAlarmActivity`, `AlarmActionReceiver`; в debug — `DebugAlarmReceiver`.
 
 ## Зависит от
 
 Шаблон `expo-kit-wallet` (`MainApplication`, общий `ReactHost`). Gradle — только по ADR-0004/0005: сейчас
-`androidx.appcompat`, `androidx.security:security-crypto`, `junit` (test); `compileOnly react-android` — RN хоста
-для `OverlayActivity : ReactActivity` (ADR-0003), в APK не добавляет нового; ML Kit и firebase-messaging — с
-scry-0ow.4 / scry-0ow.6. Сервер — только нативный HTTP к
+`androidx.appcompat`, `androidx.security:security-crypto`, `com.google.mlkit:text-recognition` 16.0.1, `junit` (test); `compileOnly react-android` — RN хоста
+для `OverlayActivity : ReactActivity` (ADR-0003), в APK не добавляет нового; firebase-messaging — с
+scry-0ow.6. Сервер — только нативный HTTP к
 `POST /v1/resolve/quick`, `POST /v1/incidents/{id}/ack` (контракт `@scry/shared`).
 
 ## Заметки для воркера

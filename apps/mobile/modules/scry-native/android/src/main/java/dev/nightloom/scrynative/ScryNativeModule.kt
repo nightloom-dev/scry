@@ -3,7 +3,7 @@ package dev.nightloom.scrynative
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
-// §4.2: реализованы getLaunchPayload, finishOverlay, alarmTest, permissions, setSession; остальное — заглушки.
+// §4.2: реализованы getLaunchPayload, finishOverlay, recognizeText, alarmTest, permissions, setSession; остальное — заглушки.
 class ScryNativeModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("ScryNative")
@@ -17,7 +17,7 @@ class ScryNativeModule : Module() {
     AsyncFunction("getLaunchPayload") { LaunchStore.payload }
     // Закрывает шторку; фокус возвращается в исходное приложение (возврат в вызывающее приложение).
     Function("finishOverlay") { (appContext.currentActivity as? OverlayActivity)?.finish() }
-    AsyncFunction("recognizeText") { _: String -> emptyList<Map<String, Any?>>() }
+    AsyncFunction("recognizeText") { uri: String -> Ocr.recognize(appContext.reactContext ?: error("no context"), uri) }
     AsyncFunction("permissionsStatus") { Permissions.statusAll(appContext.reactContext ?: error("no context")) }
     AsyncFunction("permissionsRequest") { kind: String ->
       Permissions.request(appContext.currentActivity ?: throw IllegalStateException("no activity"), kind)
