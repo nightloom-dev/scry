@@ -4,12 +4,15 @@
 - Пути: `apps/mobile/modules/scry-native/`
 - Контракты: JS API `apps/mobile/modules/scry-native/index.ts` (SPEC §4.2); payload FCM — `@scry/shared`
 - Связанные ADR: ADR-0003 (компоненты в Android-библиотеке модуля, manifest merger), ADR-0004 (Gradle),
-  ADR-0005 (JUnit); proposed — ADR-0007 (ack по installToken)
+  ADR-0005 (JUnit), ADR-0009 (`onOverlayBack`), ADR-0010 (INV-11: Kotlin-копии контракта), ADR-0013 (`onBubble`,
+  `Pin.symbol`); proposed — ADR-0007 (ack по installToken)
 
 ## Назначение
 
 Поток A. Все системные интеграции Android в одном Expo Module (Kotlin): `OverlayActivity` (вторая
-RN-точка входа `ScryOverlay`), точки входа (PROCESS_TEXT, SEND/SEND_MULTIPLE, `scry://`), OCR ML Kit,
+RN-точка входа `ScryOverlay`, нативный скелет `scry_overlay_skeleton.xml` до первого кадра RN), точки входа
+(PROCESS_TEXT, SEND text/image, SEND_MULTIPLE image, VIEW `scry://xray/*` → шторка; `scry://{incident,drill,receipt,
+sign,exit}` → `MainActivity` — config plugin `app.plugin.js`, A-49; он же подключает `google-services.json`), OCR ML Kit,
 `ScryMessagingService` (FCM) и Red Phone (`IncomingAlarmActivity`, канал `scry_red_phone`, TTS),
 права, пузырь (`BubbleService`), ассистент (`ScryVoiceInteractionService`), плитка и
 `ClipboardProbeActivity`. SPEC: §4.1 (178–196), §4.2 (198–231), §4.3 (233–266), §4.10 (345–360).
@@ -38,15 +41,18 @@ Foreground `specialUse`, subtype `floating_token_monitor`. ponytail: стату�
 Шаблон `expo-kit-wallet` (`MainApplication`, общий `ReactHost`). Gradle — только по ADR-0004/0005: сейчас
 `androidx.appcompat`, `androidx.security:security-crypto`, `com.google.mlkit:text-recognition` 16.0.1, `firebase-messaging`, `junit` (test); `compileOnly react-android` — RN хоста
 для `OverlayActivity : ReactActivity` (ADR-0003), в APK не добавляет нового. Сервер — только нативный HTTP к
-`POST /v1/resolve/quick`, `POST /v1/incidents/{id}/ack` (контракт `@scry/shared`).
+`POST /v1/incidents/{id}/ack` и (M2, scry-9t0.9) `POST /v1/resolve/quick` (контракт `@scry/shared`).
 
 ## Заметки для воркера
 
 - Сборка: `pnpm --filter @scry/mobile exec expo prebuild -p android` и `./gradlew assembleDebug`
   в `apps/mobile/android` (локально — `~/Android/Sdk`, JDK 21). В CI — джоб `android`.
 - Скриншоты, буфер и текст не покидают устройство и не логируются (§11.3).
-- Kotlin дублирует контракт (без JS в рантайме): `IncidentAck.kt` (заголовки, действия ack ← `@scry/shared`
-  `auth.ts`, `incidents.ts`), `AlarmPayload.kt` (← `AlarmPush`), `Permissions.KINDS` (← `PERMISSION_KINDS`),
-  `EntityGrammar.kt` (← `packages/shared/src/entities.ts`; паритет через `test-vectors/entities.json`).
-  Меняешь одну сторону — меняй другую; машинная сверка — scry-0ow.27.
+- Kotlin дублирует контракт (без JS в рантайме). INV-11 (`contract.test.ts`) сверяет `IncidentAck.kt` (заголовки,
+  действия ack ← `auth.ts`, `incidents.ts`), `AlarmPayload.kt` (поля, `fromMap`, `PUSH_KEYS` ← `AlarmPush`),
+  `Permissions.KINDS` (← `PERMISSION_KINDS`), `BubbleLogic.kt` (строки `Level`, ключи `Pin`). `EntityGrammar.kt`
+  (← `packages/shared/src/entities.ts`) — паритет через `test-vectors/entities.json`. Ещё не сверяются
+  (scry-0ow.43): имена событий `Events(...)`, ключи `setSession`, источники и ключи `LaunchParser`, статусы прав,
+  путь ack, имя компонента `ScryOverlay`.
+  Меняешь одну сторону — меняй другую в той же ветке; новая копия — сразу кейс в `contract.test.ts`.
 - Порядок вех: M0 скелет; M1 overlay + PROCESS_TEXT/share + OCR + Red Phone; M2 ассистент, пузырь.
