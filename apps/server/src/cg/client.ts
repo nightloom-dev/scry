@@ -141,7 +141,7 @@ export class CgClient {
   }
 
   /** GET `path` (starting with `/`) with query params; returns parsed JSON. Key is never part of the cache key. */
-  get<T = unknown>(path: string, query: Record<string, string | number | boolean | undefined>, opts: CgGetOptions): Promise<CgResult<T>> {
+  private keyOf(path: string, query: Record<string, string | number | boolean | undefined>) {
     const qs = Object.entries(query)
       .filter(([, v]) => v !== undefined)
       .map(([k, v]) => [k, String(v)] as const)
@@ -149,7 +149,17 @@ export class CgClient {
       .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
       .join('&');
     const rel = qs ? `${path}?${qs}` : path;
-    const key = this.prefix + rel;
+    return { rel, key: this.prefix + rel };
+  }
+
+  /** Cache-only read: no network, no credits, no governor. */
+  peek<T = unknown>(path: string, query: Record<string, string | number | boolean | undefined>): Promise<CgResult<T> | undefined> {
+    return this.cacheGet<T>(this.keyOf(path, query).key);
+  }
+
+  /** GET `path` (starting with `/`) with query params; returns parsed JSON. Key is never part of the cache key. */
+  get<T = unknown>(path: string, query: Record<string, string | number | boolean | undefined>, opts: CgGetOptions): Promise<CgResult<T>> {
+    const { rel, key } = this.keyOf(path, query);
     if (!this.o.apiKey) {
       return Promise.reject(new CgError('config', 'COINGECKO_API_KEY is not set'));
     }

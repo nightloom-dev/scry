@@ -55,6 +55,11 @@ describe('GET /v1/xray/token/:mint', () => {
     expect(v.score).toBe(0);
   });
 
+  it('a logo that is not an absolute URL (missing.png) becomes null instead of failing the response', async () => {
+    const body = await parse(mk(infoOnly({ image_url: 'missing.png' })).app);
+    expect(body.token.logoUrl).toBeNull();
+  });
+
   it('one critical rule alone is DANGER; a mint authority alone is CAUTION', async () => {
     const d = (await parse(mk(infoOnly({ freeze_authority: 'yes' })).app)).verdict;
     expect([d.level, d.score]).toEqual(['DANGER', 35]);

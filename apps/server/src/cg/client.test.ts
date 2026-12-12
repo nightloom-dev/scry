@@ -63,6 +63,17 @@ describe('cache', () => {
     expect(s.calls[0]!.url).toBe(`https://pro-api.coingecko.com/api/v3${INFO}`);
     expect(s.governor.spent).toBe(1);
   });
+  it('peek reads the cache only: no fetch, no credit, what get cached, nothing when absent or expired', async () => {
+    const s = setup([res(200, tokenInfo)]);
+    expect(await s.client.peek(INFO, {})).toBeUndefined();
+    const a = await s.client.get(INFO, {}, { ttlSec: 10, priority: 1 });
+    expect(await s.client.peek(INFO, {})).toEqual(a);
+    expect(s.calls).toHaveLength(1);
+    expect(s.governor.spent).toBe(1);
+    s.t.v += 10_001;
+    expect(await s.client.peek(INFO, {})).toBeUndefined();
+    expect(s.calls).toHaveLength(1);
+  });
   it('expires after the TTL', async () => {
     const s = setup([res(200, tokenPrice)]);
     const q = { include_24hr_price_change: true };

@@ -4,13 +4,14 @@ import { createAuth, type AuthDeps } from '../auth/index.js';
 import { incidentRoutes } from '../incidents/routes.js';
 import type { CgClient } from '../cg/client.js';
 import type { DexIds } from '../xray/rules.config.js';
+import { resolveRoutes, type ResolveOpts } from '../resolve/resolve.js';
 import { xrayRoutes } from '../xray/token.js';
 import { rpcRoutes, type RpcUpstream } from '../rpc/routes.js';
 import { fail, installErrorHandlers, within } from './errors.js';
 
 /** Dependencies are probes so the app can be built (and unit-tested) without live services. */
 export type Deps = {
-  pingDb: () => Promise<unknown>; pingRedis: () => Promise<unknown>; rpcUpstream?: RpcUpstream; auth?: AuthDeps; cg?: CgClient; xray?: { dexIds?: DexIds; budgetMs?: number };
+  pingDb: () => Promise<unknown>; pingRedis: () => Promise<unknown>; rpcUpstream?: RpcUpstream; auth?: AuthDeps; cg?: CgClient; resolve?: Pick<ResolveOpts, 'rpc' | 'rpcTimeoutMs' | 'quickDeadlineMs' | 'db'>; xray?: { dexIds?: DexIds; budgetMs?: number };
 };
 
 const denyAll: preHandlerAsyncHookHandler = async (_req, reply) => {
@@ -27,6 +28,7 @@ export function buildApp(deps: Deps, opts: { logger?: boolean | { level: string;
   void app.register(rpcRoutes, { upstream: deps.rpcUpstream, auth: auth ? auth.installAuth : denyAll });
   if (auth && deps.auth) void app.register(incidentRoutes, { db: deps.auth.db, install: auth.installAuth, jwt: auth.jwtAuth });
   void app.register(xrayRoutes, { cg: deps.cg, ...deps.xray, auth: auth ? auth.guard[routes.xrayToken.auth] : denyAll });
+  void app.register(resolveRoutes, { cg: deps.cg, ...deps.resolve, dexIds: deps.xray?.dexIds, budgetMs: deps.xray?.budgetMs, auth: auth ? auth.guard[routes.resolve.auth] : denyAll, quickAuth: auth ? auth.guard[routes.resolveQuick.auth] : denyAll });
   const counts = new Map<string, number>();
 
   app.addHook('onResponse', async (req, reply) => {
