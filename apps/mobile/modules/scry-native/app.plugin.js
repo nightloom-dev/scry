@@ -6,7 +6,7 @@ const fs = require('fs')
 const path = require('path')
 const { withAndroidManifest } = require('expo/config-plugins')
 
-const HOSTS = ['incident', 'drill', 'receipt', 'sign', 'exit']
+const HOSTS = ['incident', 'drill', 'receipt', 'sign', 'exit', 'design', 'sandbox']
 
 const isScry = (d) => d?.$?.['android:scheme'] === 'scry'
 const filterOf = () => ({

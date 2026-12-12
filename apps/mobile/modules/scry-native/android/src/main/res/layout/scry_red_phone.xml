@@ -37,7 +37,7 @@
           android:textAllCaps="true"
           android:letterSpacing="0.08"
           android:textSize="11sp"
-          android:lineHeight="16dp" />
+          android:lineHeight="16sp" />
 
       <TextView
           android:id="@+id/rp_timer"
@@ -45,7 +45,7 @@
           android:layout_height="wrap_content"
           android:letterSpacing="0.08"
           android:textSize="11sp"
-          android:lineHeight="16dp" />
+          android:lineHeight="16sp" />
     </LinearLayout>
 
     <LinearLayout
@@ -88,17 +88,29 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:letterSpacing="-0.01"
-            android:lineHeight="26dp"
+            android:lineHeight="26sp"
             android:textSize="20sp" />
 
         <TextView
             android:id="@+id/rp_mint"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:lineHeight="20dp"
+            android:lineHeight="20sp"
             android:textSize="14sp" />
       </LinearLayout>
     </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="false"
+        android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
 
     <!-- До ответа: заголовок и карточка статуса. -->
     <LinearLayout
@@ -113,7 +125,7 @@
           android:layout_height="wrap_content"
           android:layout_marginTop="24dp"
           android:letterSpacing="-0.03"
-          android:lineHeight="44dp"
+          android:lineHeight="44sp"
           android:textSize="44sp" />
 
       <LinearLayout
@@ -144,7 +156,7 @@
               android:text="@string/scry_rp_status"
               android:textAllCaps="true"
               android:letterSpacing="0.08"
-              android:lineHeight="16dp"
+              android:lineHeight="16sp"
               android:textSize="11sp" />
         </LinearLayout>
 
@@ -154,7 +166,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:letterSpacing="-0.01"
-            android:lineHeight="26dp"
+            android:lineHeight="26sp"
             android:textSize="20sp" />
 
         <TextView
@@ -162,7 +174,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:lineHeight="20dp"
+            android:lineHeight="20sp"
             android:textSize="14sp" />
       </LinearLayout>
     </LinearLayout>
@@ -183,7 +195,7 @@
           android:text="@string/scry_rp_says"
           android:textAllCaps="true"
           android:letterSpacing="0.08"
-          android:lineHeight="16dp"
+          android:lineHeight="16sp"
           android:textSize="11sp" />
 
       <TextView
@@ -192,7 +204,7 @@
           android:layout_height="wrap_content"
           android:layout_marginTop="8dp"
           android:letterSpacing="-0.01"
-          android:lineHeight="32dp"
+          android:lineHeight="32sp"
           android:textSize="24sp" />
 
       <LinearLayout
@@ -206,10 +218,8 @@
           android:visibility="invisible" />
     </LinearLayout>
 
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
+    </LinearLayout>
+    </ScrollView>
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -228,7 +238,7 @@
           android:text="@string/scry_powered_by"
           android:textAllCaps="true"
           android:letterSpacing="0.08"
-          android:lineHeight="16dp"
+          android:lineHeight="16sp"
           android:textSize="11sp" />
 
       <TextView
@@ -238,10 +248,10 @@
           android:layout_marginStart="8dp"
           android:layout_weight="1"
           android:gravity="end"
-          android:text="@string/scry_rp_computed"
+          android:text="@string/scry_computed_by"
           android:textAllCaps="true"
           android:letterSpacing="0.08"
-          android:lineHeight="16dp"
+          android:lineHeight="16sp"
           android:textSize="11sp" />
     </LinearLayout>
 
@@ -252,8 +262,12 @@
         android:layout_marginTop="16dp"
         android:orientation="horizontal">
 
-      <TextView
+      <Button
           android:id="@+id/rp_decline"
+          android:minWidth="0dp"
+          android:minHeight="0dp"
+          android:padding="0dp"
+          android:textAllCaps="false"
           android:layout_width="0dp"
           android:layout_height="match_parent"
           android:layout_marginEnd="4dp"
@@ -264,8 +278,12 @@
           android:text="@string/scry_decline"
           android:textSize="16sp" />
 
-      <TextView
+      <Button
           android:id="@+id/rp_answer"
+          android:minWidth="0dp"
+          android:minHeight="0dp"
+          android:padding="0dp"
+          android:textAllCaps="false"
           android:layout_width="0dp"
           android:layout_height="match_parent"
           android:layout_marginStart="4dp"
@@ -285,8 +303,12 @@
         android:orientation="vertical"
         android:visibility="gone">
 
-      <TextView
+      <Button
           android:id="@+id/rp_exit100"
+          android:minWidth="0dp"
+          android:minHeight="0dp"
+          android:padding="0dp"
+          android:textAllCaps="false"
           android:layout_width="match_parent"
           android:layout_height="56dp"
           android:clickable="true"
@@ -294,8 +316,12 @@
           android:gravity="center"
           android:textSize="16sp" />
 
-      <TextView
+      <Button
           android:id="@+id/rp_exit50"
+          android:minWidth="0dp"
+          android:minHeight="0dp"
+          android:padding="0dp"
+          android:textAllCaps="false"
           android:layout_width="match_parent"
           android:layout_height="56dp"
           android:layout_marginTop="8dp"
@@ -304,8 +330,11 @@
           android:gravity="center"
           android:textSize="16sp" />
 
-      <TextView
+      <Button
           android:id="@+id/rp_dismiss"
+          android:minWidth="0dp"
+          android:minHeight="0dp"
+          android:padding="0dp"
           android:layout_width="match_parent"
           android:layout_height="44dp"
           android:layout_marginTop="8dp"

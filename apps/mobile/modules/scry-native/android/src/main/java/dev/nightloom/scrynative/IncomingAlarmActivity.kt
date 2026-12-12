@@ -6,9 +6,11 @@ import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -17,13 +19,14 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
-import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.LinearInterpolator
+import android.view.animation.PathInterpolator
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -95,7 +98,7 @@ class IncomingAlarmActivity : Activity() {
     }
 
     style(R.id.rp_label, mono, accent).text = getString(R.string.scry_rp_incoming)
-    style(R.id.rp_timer, mono, accent, tabular = true).contentDescription = getString(R.string.scry_rp_timer_trigger)
+    style(R.id.rp_timer, mono, accent, tabular = true)
     style(R.id.rp_avatar_letter, mono, fg).text = avatarLetter(p.symbol)
     style(R.id.rp_ticker, semi, fg).text = tickerLabel(p.symbol)
     style(R.id.rp_mint, mono, fg, tabular = true).text = shortMint(p.mint)
@@ -108,13 +111,16 @@ class IncomingAlarmActivity : Activity() {
     style(R.id.rp_tts, semi, fg)
     style(R.id.rp_powered, mono, fg).background = box(Color.TRANSPARENT, fg, 4f)
     style(R.id.rp_computed, mono, fg)
-    style(R.id.rp_dismiss, mono, fg).setOnClickListener { dismiss() }
+    style(R.id.rp_dismiss, mono, fg).apply {
+      background = RippleDrawable(ColorStateList.valueOf((fg and 0x00FFFFFF) or 0x33000000), null, null)
+      setOnClickListener { dismiss() }
+    }
 
     v<View>(R.id.rp_card).background = box(Color.TRANSPARENT, fg, 8f)
     val diamond = statusGlyph(p) == StatusGlyph.DIAMOND
     v<ImageView>(R.id.rp_glyph).apply {
       setImageResource(if (diamond) R.drawable.scry_rp_glyph_diamond else R.drawable.scry_rp_glyph_triangle)
-      setColorFilter(if (!red && diamond) color(R.color.scry_rp_dark_exec) else accent)
+      setColorFilter(if (!red && diamond) color(R.color.scry_info) else accent)
     }
     v<View>(R.id.rp_blink).setBackgroundColor(accent)
     v<View>(R.id.rp_ring).apply { setBackgroundColor(accent); alpha = 0.5f }
@@ -131,12 +137,12 @@ class IncomingAlarmActivity : Activity() {
 
     fun button(id: Int, label: String?, filled: Boolean, onClick: () -> Unit) {
       style(id, semi, if (filled) bg else fg).apply {
-        background = box(if (filled) fg else Color.TRANSPARENT, fg, 8f)
+        background = RippleDrawable(ColorStateList.valueOf((fg and 0x00FFFFFF) or 0x33000000), box(if (filled) fg else Color.TRANSPARENT, fg, 8f), null)
         if (label != null) text = label
         setOnClickListener { onClick() }
       }
     }
-    button(R.id.rp_decline, null, false) { dismiss() }
+    button(R.id.rp_decline, null, false) { decline() }
     button(R.id.rp_answer, null, true) { answer() }
     button(R.id.rp_exit100, getString(R.string.scry_exit_pct, 100), true) { exit(100) }
     button(R.id.rp_exit50, getString(R.string.scry_exit_pct, 50), false) { exit(50) }
@@ -169,9 +175,13 @@ class IncomingAlarmActivity : Activity() {
     t.text = formatRingTimer(0, call)
     if (!animate) return
     var last = 0
+    val t0 = SystemClock.elapsedRealtime() // аниматор — только источник кадров, время — по часам
     timerAnim = ValueAnimator.ofInt(0, MAX_TIMER_S).apply {
       duration = MAX_TIMER_S * 1000L; interpolator = LinearInterpolator()
-      addUpdateListener { val s = it.animatedValue as Int; if (s != last) { last = s; t.text = formatRingTimer(s, call) } }
+      addUpdateListener {
+        val s = elapsedSeconds(t0, SystemClock.elapsedRealtime())
+        if (s != last) { last = s; t.text = formatRingTimer(s, call) }
+      }
       start()
     }
   }
@@ -196,7 +206,7 @@ class IncomingAlarmActivity : Activity() {
       voiceAnims.add(ObjectAnimator.ofFloat(bars.getChildAt(i), View.SCALE_Y, 0.3f, 1f).apply {
         duration = voiceBarDurationMs(i) / 2 // цикл макета 0.3 → 1 → 0.3 = туда-обратно
         startDelay = voiceBarDelayMs(i)
-        interpolator = AccelerateDecelerateInterpolator()
+        interpolator = PathInterpolator(0.42f, 0f, 0.58f, 1f) // CSS ease-in-out
         repeatMode = ValueAnimator.REVERSE; repeatCount = ValueAnimator.INFINITE
         start()
       })
@@ -206,13 +216,19 @@ class IncomingAlarmActivity : Activity() {
   /** Состояние RedPhoneAnswered: «SCRY says» + текст TTS (без движка TTS текст — единственный канал, §4.10.4), выход 100/50/Dismiss. */
   private fun showAnswered() {
     v<TextView>(R.id.rp_label).text = getString(R.string.scry_rp_on_call)
-    v<TextView>(R.id.rp_timer).contentDescription = getString(R.string.scry_rp_timer_call)
     v<TextView>(R.id.rp_tts).text = p.tts
     v<View>(R.id.rp_incoming_group).visibility = View.GONE
     v<View>(R.id.rp_incoming_buttons).visibility = View.GONE
     v<View>(R.id.rp_answered_group).visibility = View.VISIBLE
     v<View>(R.id.rp_answered_buttons).visibility = View.VISIBLE
     startTimer(call = true)
+  }
+
+  /** Как кнопка «Отклонить» в уведомлении (AlarmActionReceiver): ack decline. */
+  private fun decline() {
+    ack("decline")
+    done()
+    finish()
   }
 
   private fun dismiss() {
@@ -300,6 +316,17 @@ class IncomingAlarmActivity : Activity() {
   /** «Назад» = Dismiss: звонок снят, рингтон остановлен. */
   @Deprecated("Deprecated in Java")
   override fun onBackPressed() = dismiss()
+
+  /** Бесконечные аниматоры — на паузу вне экрана (API 19+ pause; на API 34+ платформа делает это сама). */
+  override fun onStop() {
+    if (Build.VERSION.SDK_INT < 34) (animators + voiceAnims + listOfNotNull(timerAnim)).forEach { if (it.isStarted) it.pause() }
+    super.onStop()
+  }
+
+  override fun onStart() {
+    super.onStart()
+    if (Build.VERSION.SDK_INT < 34) (animators + voiceAnims + listOfNotNull(timerAnim)).forEach { if (it.isPaused) it.resume() }
+  }
 
   override fun onDestroy() {
     releaseAudioRoute()
