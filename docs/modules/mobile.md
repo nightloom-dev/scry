@@ -53,4 +53,5 @@ Seeker Connect — только `wallet`; остальные фичи берут
   при смене installToken/JWT/локали (`lib/api/native-sync.ts`); FCM-токен уходит в `POST /v1/devices` (`ensureDevice`).
 - Ошибки кошелька разбирает `features/wallet/util/wallet-error.ts` (`classifyWalletError`: отмена, отказ, «статус неизвестен» —
   повтор покупки запрещён, too-many; MWA и Seeker Connect, A-60); текст итога — `wallet/ui/sign-error-text.tsx`.
-  Своих проверок `code` в карточках не заводить (остаток — `receipt-screen`, scry-9t0.26).
+  Своих проверок `code` в карточках не заводить: `wallet-error` вне `features/wallet` не импортируется (depcruise `wallet-errors-only-in-wallet`, ADR-0014);
+  `SignErrorText` принимает `failedKey` и `msg` (receipt: `receipt.failed_msg`, WRONG_CLUSTER).

@@ -32,6 +32,13 @@ module.exports = {
       to: { path: '(\\.test\\.tsx?$|^e2e/)' },
     },
     {
+      name: 'wallet-errors-only-in-wallet',
+      comment: 'ADR-0014: classifyWalletError и др. — только внутри features/wallet; итог подписи — SignErrorText',
+      severity: 'error',
+      from: { path: '^apps/mobile/src/', pathNot: ['^apps/mobile/src/features/wallet/', '\\.test\\.tsx?$'] },
+      to: { path: '^apps/mobile/src/features/wallet/util/wallet-error\\.ts$' },
+    },
+    {
       name: 'not-to-unresolvable',
       severity: 'error',
       from: {},
