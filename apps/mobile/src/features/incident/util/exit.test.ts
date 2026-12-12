@@ -26,8 +26,7 @@ describe('exitIncidentBody', () => {
 });
 
 describe('exitLockIds', () => {
-  it('замок на выход и на Guard из refId без дублей', () => {
+  it('один ключ на выход по инциденту', () => {
     expect(exitLockIds('i1')).toEqual(['exit:i1']);
-    expect(exitLockIds('i1', { transactions: [{ refId: 'g1' }, {}, { refId: 'g1' }, { refId: 'g2' }] })).toEqual(['exit:i1', 'guard:g1', 'guard:g2']);
   });
 });

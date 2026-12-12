@@ -1,8 +1,6 @@
 // Deep link Red Phone `scry://exit?incident=<id>&pct=<50|100>` (§4.10 п.5): разбор параметров и тело exit/prepare.
 import type { Cluster } from '@scry/shared';
 
-import { guardLockId } from '../../guard/util/guard';
-
 export const EXIT_PCTS = [50, 100] as const;
 export type ExitPct = (typeof EXIT_PCTS)[number];
 type Param = string | string[] | undefined;
@@ -25,7 +23,6 @@ export const exitIncidentBody = (incidentId: string, pct: ExitPct, cluster: Clus
   wallet,
 });
 
-/** Ключи замка подписи Exit: сам выход по инциденту и Guard из refId транзакций (общие с Щитами — повтор из любого места заблокирован). */
-// ponytail: refId у exit-транзакций в контракте не задан (exitPrepare.json), без него замок только `exit:<incident>`, перекрёстной блокировки со Щитами нет; появится refId — заработает сама.
-export const exitLockIds = (incidentId: string, bundle?: { transactions: { refId?: string }[] }) =>
-  [...new Set([`exit:${incidentId}`, ...(bundle?.transactions ?? []).flatMap((x) => (x.refId ? [guardLockId(x.refId)] : []))])];
+/** Ключ замка подписи Exit: сам выход по инциденту. */
+// ponytail: Exit и Щиты пока друг друга не блокируют — трактовку refId контракт не задаёт; связь (`guard:<refId>`) появится, когда сервер задаст refId (вопрос artem, scry-wisp-5pb).
+export const exitLockIds = (incidentId: string) => [`exit:${incidentId}`];

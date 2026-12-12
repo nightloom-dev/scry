@@ -39,8 +39,8 @@ export function ExitScreen({ incident, pct }: { incident?: string | string[]; pc
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   })
-  // Замок на сам выход и на Guard из bundle: после неясного итога и ухода с экрана повтор запрещён до LOCK_TTL_MS (A-60).
-  const lockIds = parsed ? exitLockIds(parsed.incidentId, prep.data?.bundle) : []
+  // Замок на выход: после неясного итога и ухода с экрана повтор запрещён до LOCK_TTL_MS (A-60).
+  const lockIds = parsed ? exitLockIds(parsed.incidentId) : []
   const { locks, net: lockNet, begin } = useSignLocks(lockIds, sign)
   const lock = Object.values(locks).find(Boolean)
   const done = !!sign.data && outcomeKey(sign.data, 'guard') === 'guard.done'
