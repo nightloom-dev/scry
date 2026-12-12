@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { en } from '../../../lib/i18n/en';
-import { PERMISSION_ORDER, entityHref, initialHref, nextHref, parseStep, permissionUiState, bannerKind } from './onboarding';
+import { PERMISSION_ORDER, entityHref, initialHref, nextHref, parseStep, permissionUiState, bannerKind, assistantLost } from './onboarding';
 
 const MINT = 'So11111111111111111111111111111111111111112';
 
@@ -37,4 +37,11 @@ describe('онбординг §4.12', () => {
     expect(bannerKind({ notifications: 'granted', fullScreenIntent: 'granted' })).toBeNull();
     expect(bannerKind(null)).toBeNull();
   });
+});
+
+describe('assistantLost', () => {
+  it('assigned and not granted -> show', () => expect(assistantLost(true, { assistant: 'denied' })).toBe(true));
+  it('never assigned -> no', () => expect(assistantLost(false, { assistant: 'denied' })).toBe(false));
+  it('granted -> no', () => expect(assistantLost(true, { assistant: 'granted' })).toBe(false));
+  it('status not loaded -> no', () => expect(assistantLost(true, null)).toBe(false));
 });

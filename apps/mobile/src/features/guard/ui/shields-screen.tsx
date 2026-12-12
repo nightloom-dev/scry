@@ -3,7 +3,7 @@ import type { Guard } from '@scry/shared'
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 
 import { useNet } from '@/features/cluster/data-access/use-net'
-import { PermissionBanner } from '@/features/onboarding/ui/permission-banner'
+import { AssistantLostBanner, PermissionBanner } from '@/features/onboarding/ui/permission-banner'
 import { useTheme } from '@/features/shell/data-access/use-theme'
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
@@ -80,6 +80,7 @@ export function ShieldsScreen() {
 
   return (
     <View className="gap-4">
+      <AssistantLostBanner />
       {protectedNow ? <PermissionBanner /> : null}
       {guards.isPending ? <ActivityIndicator accessibilityLabel={t('overlay.loading')} /> : null}
       {guards.isError ? <Text className="text-foreground">{t('guard.error')}</Text> : null}
