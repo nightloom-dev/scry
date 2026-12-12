@@ -36,6 +36,7 @@ function Summary({ q }: { q: TradeQuoteResponse }) {
         {q.deviationBps === null ? t('trade.no_ref') : t(q.lossUsd === null ? 'trade.deviation_pct' : 'trade.deviation', { pct: (q.deviationBps / 100).toFixed(2), usd: formatUsd(q.lossUsd) })}
         {' · '}{t('trade.impact', { pct: formatNum(q.priceImpactPct) })}
       </Text>
+      {q.floorPct !== null ? <Text className="text-foreground">{t('trade.floor_auto', { pct: q.floorPct })}</Text> : null}
       {q.checkReasons.map((r) => <Text className={cv.textClass} key={r.key}>{t(r)}</Text>)}
       {q.check === 'BLOCK' && q.lossUsd !== null ? <Text className="font-semibold text-red-700 dark:text-red-400">{t('trade.loss', { usd: formatUsd(q.lossUsd) })}</Text> : null}
       {q.check === 'WARN' && lv ? <Text className="text-muted">{t('trade.verdict', { level: t(lv.labelKey) })}</Text> : null}
