@@ -1,0 +1,44 @@
+import Svg, { Circle, Path } from 'react-native-svg';
+
+import { color } from './tokens';
+
+export type IconName = 'shields' | 'discover' | 'history' | 'settings' | 'info' | 'back' | 'scan';
+
+/** Иконки макета Components.dc.html: viewBox 20x20, обводка 1.5, round. Цвет — токен. */
+export function Icon({ name, size = 20, tone = 'ink' }: { name: IconName; size?: number; tone?: keyof typeof color }) {
+  const c = color[tone];
+  return (
+    <Svg accessibilityElementsHidden fill="none" height={size} importantForAccessibility="no-hide-descendants" stroke={c} strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} viewBox="0 0 20 20" width={size}>
+      {name === 'shields' ? <Path d="M10 2.5l6 2.2v4.6c0 3.6-2.5 6.6-6 8.2-3.5-1.6-6-4.6-6-8.2V4.7z" /> : null}
+      {name === 'discover' ? (
+        <>
+          <Circle cx={10} cy={10} r={7} />
+          <Circle cx={10} cy={10} fill={c} r={1.25} />
+          <Path d="M10 3v2.5M10 14.5V17M3 10h2.5M14.5 10H17" />
+        </>
+      ) : null}
+      {name === 'history' ? (
+        <>
+          <Circle cx={10} cy={10} r={7.25} />
+          <Path d="M10 5.5V10l3 2" />
+        </>
+      ) : null}
+      {name === 'settings' ? (
+        <>
+          <Path d="M3 6h8M15.5 6H17M3 14h1.5M9 14h8" />
+          <Circle cx={13.25} cy={6} r={2} />
+          <Circle cx={6.75} cy={14} r={2} />
+        </>
+      ) : null}
+      {name === 'info' ? (
+        <>
+          <Circle cx={10} cy={10} r={7.25} />
+          <Path d="M10 9.25v4.5" />
+          <Circle cx={10} cy={6.4} fill={c} r={0.6} />
+        </>
+      ) : null}
+      {name === 'back' ? <Path d="M12 4l-6 6 6 6" /> : null}
+      {name === 'scan' ? <Path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4M1.5 10h17" /> : null}
+    </Svg>
+  );
+}
