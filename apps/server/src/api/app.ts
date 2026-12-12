@@ -35,7 +35,7 @@ export function buildApp(deps: Deps, opts: { logger?: boolean | { level: string;
   void app.register(xrayRoutes, { cg: deps.cg, ...deps.xray, auth: auth ? auth.guard[routes.xrayToken.auth] : denyAll });
   void app.register(discoverRoutes, { cg: deps.cg, ...deps.discover, dexIds: deps.xray?.dexIds, auth: auth ? auth.guard[routes.discover.auth] : denyAll });
   void app.register(radarRoutes, {
-    installAuth: auth ? auth.guard[routes.radarToken.auth] : denyAll, voteAuth: auth ? auth.guard[routes.radarVote.auth] : denyAll,
+    installAuth: auth ? auth.guard[routes.radarToken.auth] : denyAll, voteAuth: auth ? auth.guard[routes.radarVote.auth] : denyAll, resolveSgt: auth ? auth.resolveSgt : async () => ({ ok: false }),
     deps: deps.auth && { db: deps.auth.db, redis: deps.auth.redis, prefix: deps.auth.prefix },
   });
   // like the other jwt routes: without auth deps nothing is served (denyAll)

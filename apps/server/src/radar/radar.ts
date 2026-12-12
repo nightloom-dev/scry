@@ -3,22 +3,26 @@ import { Address, routes } from '@scry/shared';
 import type { z } from 'zod';
 import { and, count, eq, gte, isNotNull, notLike, sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import type { FastifyInstance, FastifyReply, preHandlerAsyncHookHandler } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
 import type { Redis } from 'ioredis';
 import { fail } from '../api/errors.js';
 import { hourlyHit } from '../api/rate-limit.js';
 import { votes, xrayViews } from '../db/schema.js';
-import { CHECKS_LONG_MS, DEV_SGT_PREFIX, VOTES_PER_SGT_HOUR } from './config.js';
+import { CHECKS_LONG_MS, SYNTHETIC_SGT_KEY_LIKE, UNWEIGHTED_PREFIX, VOTES_PER_SGT_HOUR } from './config.js';
 
-const publicVotes = (mint: string) => and(eq(votes.mint, mint), notLike(votes.sgtMint, `${DEV_SGT_PREFIX}%`));
+const publicVotes = (mint: string) => and(eq(votes.mint, mint), notLike(votes.sgtMint, SYNTHETIC_SGT_KEY_LIKE));
 
-/** Public summary of a token: only real SGTs count, development SGTs never do. */
+/**
+ * Public summary of a token: only real SGTs count. Every key containing ':' is excluded: unweighted
+ * votes (UNWEIGHTED_PREFIX) and the old development rows `dev:<wallet>`, which need no migration
+ * (development data only).
+ */
 export async function radarSummary(db: PostgresJsDatabase, mint: string): Promise<z.infer<typeof routes.radarToken.response>> {
   const since = (ms: number) => new Date(Date.now() - ms);
   // hour buckets are truncated: "1h" = the current and the previous bucket (a window of one to two hours),
   // so the counter does not fall to zero at the start of every hour
   const prevBucket = sql`date_trunc('hour', now() - interval '1 hour')`;
-  const views = and(eq(xrayViews.mint, mint), notLike(xrayViews.sgtMint, `${DEV_SGT_PREFIX}%`));
+  const views = and(eq(xrayViews.mint, mint), notLike(xrayViews.sgtMint, SYNTHETIC_SGT_KEY_LIKE));
   const [byLabel, [saving], [h1], [h24]] = await Promise.all([
     db.select({ label: votes.label, n: count() }).from(votes).where(publicVotes(mint)).groupBy(votes.label),
     db.select({ n: count() }).from(votes).where(and(publicVotes(mint), eq(votes.label, 'danger'), isNotNull(votes.confirmedAt))),
@@ -36,6 +40,8 @@ export async function radarSummary(db: PostgresJsDatabase, mint: string): Promis
 export type RadarOpts = {
   installAuth: preHandlerAsyncHookHandler;
   voteAuth: preHandlerAsyncHookHandler;
+  /** Finds the wallet's SGT when the vote guard (auth kind `jwt`) did not put one on the request. */
+  resolveSgt: (wallet: string, log: FastifyRequest['log']) => Promise<{ ok: true; mint: string | null } | { ok: false }>;
   /** Absent = no database wired: both routes refuse everything. */
   deps?: { db: PostgresJsDatabase; redis: Redis; prefix?: string };
 };
@@ -55,12 +61,21 @@ export async function radarRoutes(app: FastifyInstance, opts: RadarOpts) {
       const body = rv.body.safeParse(req.body);
       if (!body.success) return fail(reply, 400, 'bad_request', 'invalid body');
       // identity comes from the verified session, never from the body
-      const { sgt, wallet } = req;
-      if (!sgt || !wallet) return fail(reply, 403, 'forbidden', 'a Seeker Genesis Token is required');
-      const k = `${deps.prefix ?? 'scry:'}rl:vote:${sgt.mint}`;
+      const wallet = req.wallet;
+      if (!wallet) return fail(reply, 401, 'unauthorized', 'invalid or expired token');
+      let sgtMint = req.sgt?.mint ?? null;
+      if (!sgtMint) {
+        const r = await opts.resolveSgt(wallet, req.log);
+        // a failed check is never recorded as an unweighted vote
+        if (!r.ok) return fail(reply, 503, 'rpc_unavailable', 'could not read SGT mints');
+        sgtMint = r.mint;
+      }
+      const weighted = sgtMint !== null;
+      const key = sgtMint ?? `${UNWEIGHTED_PREFIX}${wallet}`;
+      const k = `${deps.prefix ?? 'scry:'}rl:vote:${key}`;
       if (await hourlyHit(deps.redis, k) > VOTES_PER_SGT_HOUR) return fail(reply, 429, 'rate_limited', 'too many votes');
       // one row per (sgt_mint, mint): the primary key plus an upsert, so parallel repeats cannot add rows
-      await deps.db.insert(votes).values({ sgtMint: sgt.mint, mint: body.data.mint, label: body.data.label, wallet })
+      await deps.db.insert(votes).values({ sgtMint: key, mint: body.data.mint, label: body.data.label, wallet })
         .onConflictDoUpdate({
           target: [votes.sgtMint, votes.mint],
           // a changed label is a new vote: an earlier confirmation does not carry over
@@ -69,8 +84,7 @@ export async function radarRoutes(app: FastifyInstance, opts: RadarOpts) {
             label: sql`excluded.label`, wallet: sql`excluded.wallet`, updatedAt: sql`now()`,
           },
         });
-      // a development SGT's vote is stored but weighs nothing in the public radar
-      return reply.send(rv.response.parse({ weighted: !sgt.dev }));
+      return reply.send(rv.response.parse({ weighted }));
     },
   });
 

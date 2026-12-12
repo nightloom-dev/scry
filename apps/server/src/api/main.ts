@@ -33,7 +33,7 @@ const app = buildApp({ cg, discover: { cache: redis, store: pgStore(db) }, xray:
   auth: {
     db, redis, jwtKey,
     sgtMints: async (a) => (await getSeekerGenesisTokens(rpc, address(a))).map((t) => t.mint),
-    devWallets: cfg.SGT_DEV_ALLOWLIST, domain: cfg.SIWS_DOMAIN, uri: cfg.SIWS_URI,
+    domain: cfg.SIWS_DOMAIN, uri: cfg.SIWS_URI,
   },
 }, { logger: true, trustProxy });
 
