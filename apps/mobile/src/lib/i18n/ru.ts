@@ -307,6 +307,7 @@ export const ru: Record<keyof typeof en, string> = {
   'wallet.connect': 'Подключить кошелёк',
   'wallet.connect_failed': 'Не удалось подключить кошелёк',
   'wallet.unknown_error': 'Неизвестная ошибка',
+  'wallet.open_explorer': 'Проверить в Explorer',
   'wallet.connected': 'Подключён: {address}',
   'wallet.disconnect': 'Отключить',
   'pin.pin': 'Закрепить в пузыре',

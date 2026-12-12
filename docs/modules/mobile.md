@@ -33,8 +33,8 @@ SPEC: §4.5–4.9, §4.11–4.14 (285–387), §8.1–8.2 (858–897), §9 UI (9
 `storage` (единственный MMKV `mobile`, `appStorage`), `i18n` (`t()`, `en.ts` + `ru.ts`, язык по локали), `attribution` (`CoinGeckoAttribution`, `ComputedBySCRY`), `format` (+ `ellipsify`), `level-view`, `chart`,
 `ui/` (`LevelBadge`, `chip`, `PriceChart`). Межфичевые импорты разрешены (шторка собирает карточки xray/trade/guard);
 общие форматтеры и хранилища — в `lib/` (scry-0ow.45). Циклов между фичами быть не должно: `cluster` не знает `wallet` (`mainnet-rpc`, `util/net-of` — в `cluster`), `SettingsWallet` живёт в `wallet/ui`;
-остаются guard↔xray и xray→receipt→incident→guard (`explorerTxUrl` в `incident/util`) — scry-9t0.25.
-SDK кошелька: `@wallet-ui/react-native-kit` — только `wallet`, `cluster`, `core` (исключение до scry-9t0.25 — `incident/util/incident.ts`);
+остаются guard↔xray и xray→receipt→incident→guard (`explorerTxUrl` реэкспортируется из `lib/explorer`) — scry-9t0.25.
+SDK кошелька: `@wallet-ui/react-native-kit` — только `wallet`, `cluster`, `core`;
 Seeker Connect — только `wallet`; остальные фичи берут `use-wallet`/`use-sign-bundle`/`use-wallet-session` (ADR-0012).
 `scry-native` импортируется относительным путём `modules/scry-native`; из `util/` — только типы.
 

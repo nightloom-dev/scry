@@ -5,6 +5,7 @@ import { useRef, useState } from 'react'
 
 import { useNet } from '@/features/cluster/data-access/use-net'
 import { useSignBundle } from '@/features/wallet/data-access/use-sign-bundle'
+import { canResetOutcome } from '@/features/wallet/util/sign-bundle'
 import { api } from '@/lib/api/secure-store'
 import { armBody, exitAllBody, lockedIds } from '../util/guard'
 
@@ -44,7 +45,7 @@ export function useGuardActions(list: Guard[] = []) {
   const start = (f: () => Promise<Prep>) => {
     if (preparing.current || prepared || sign.isPending) return
     preparing.current = true
-    sign.reset()
+    if (canResetOutcome(sign.data)) sign.reset() // после «статус неизвестен» итог не стираем (A-60)
     prep.mutate(f)
   }
   const need = () => {
@@ -62,7 +63,7 @@ export function useGuardActions(list: Guard[] = []) {
       snapshot: Object.fromEntries(list.filter((g) => g.status === 'ARMED' || g.status === 'NEEDS_RESIGN').map((g) => [g.id, g.status])),
       ...(await api('exitPrepare', { body: exitAllBody(net, need()) })),
     })),
-    dismiss: () => { if (!sign.isPending) { setPrepared(null); sign.reset() } },
+    dismiss: () => { if (!sign.isPending) { setPrepared(null); if (canResetOutcome(sign.data)) sign.reset() } },
     confirm: () => {
       if (!prepared) return
       const { bundle, snapshot: snap } = prepared

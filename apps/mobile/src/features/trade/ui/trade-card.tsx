@@ -13,7 +13,8 @@ import { t } from '@/lib/i18n'
 import { LEVEL_VIEW } from '@/lib/level-view'
 import { chip, chipText } from '@/lib/ui/chip'
 import { useSignBundle } from '@/features/wallet/data-access/use-sign-bundle'
-import { outcomeKey } from '@/features/wallet/util/sign-bundle'
+import { PendingExplorerLink } from '@/features/wallet/ui/pending-explorer-link'
+import { canResetOutcome, outcomeKey } from '@/features/wallet/util/sign-bundle'
 import { useTradeQuote } from '../data-access/use-trade'
 import { buttonMode, CHECK_VIEW, HOLD_MS, isAmbiguousAmount, parseAmount, PRESETS } from '../util/trade'
 
@@ -77,7 +78,7 @@ export function TradeCard({ mint, guardSupported, onArm, onDone }: { mint: strin
   const q = quote.data
   // Котировка годна только свежая, по текущей сумме и после завершённого запроса (§4.8: цена подписи = цена проверки).
   const fresh = quote.isSuccess && !quote.isFetching && settled
-  const input = (f: () => void) => () => { f(); if (!exec.isPending) exec.reset() }
+  const input = (f: () => void) => () => { f(); if (!exec.isPending && canResetOutcome(exec.data)) exec.reset() }
   const confirm = () => {
     if (q?.bundle) exec.mutate(q.bundle)
   }
@@ -151,6 +152,7 @@ export function TradeCard({ mint, guardSupported, onArm, onDone }: { mint: strin
             <Text className="text-foreground">{t(outcomeKey(exec.data, 'trade'))}</Text>
           </Pressable>
           <ConfirmRetry prefix="trade" sign={exec} />
+          <PendingExplorerLink address={account?.address} sign={exec} />
           {exec.data.partial && !exec.data.confirms.includes('failed') && onArm ? (
             <Pressable accessibilityRole="button" className="items-center rounded-2xl bg-neutral-900 p-4 dark:bg-white" onPress={onArm}>
               <Text className="font-bold text-white dark:text-black">{t('trade.arm_now_btn')}</Text>

@@ -10,6 +10,7 @@ import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
 import { formatError } from '@/features/wallet/util/format-error'
 import { ConfirmRetry } from '@/features/wallet/ui/confirm-retry'
 import { SignErrorText } from '@/features/wallet/ui/sign-error-text'
+import { PendingExplorerLink } from '@/features/wallet/ui/pending-explorer-link'
 import { outcomeKey } from '@/features/wallet/util/sign-bundle'
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
 import { ellipsify, formatUsd } from '@/lib/format'
@@ -109,6 +110,7 @@ export function ShieldsScreen() {
       {sign.isError ? <SignErrorText error={sign.error} /> : null}
       {sign.data ? <Text className="text-foreground">{t(outcomeKey(sign.data, 'guard'))}</Text> : null}
       <ConfirmRetry prefix="guard" sign={sign} />
+      <PendingExplorerLink address={account.address} sign={sign} />
 
       <PositionsSection />
 
