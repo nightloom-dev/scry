@@ -58,4 +58,10 @@ describe('releasesOnError', () => {
     expect(nextLock(l, out(['unknown']), 200)).toEqual({ signatures: ['s1'], at: 100, tag: 'ARMED' });
     expect(beginLock(100)).toEqual({ signatures: [], at: 100 });
   });
+  it('замок с тегом после confirmed остаётся (снимет смена статуса или TTL), после failed снимается', () => {
+    const l = beginLock(100, 'ARMED');
+    expect(nextLock(l, out(['confirmed']), 200)).toBe(l);
+    expect(nextLock(l, out(['confirmed', 'failed']), 200)).toBeUndefined();
+    expect(nextLock({ signatures: ['s1'], at: 100 }, out(['confirmed']), 200)).toBeUndefined();
+  });
 });

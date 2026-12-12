@@ -21,7 +21,10 @@ export const beginLock = (now: number, tag?: string): SignLock => ({ signatures:
 /** Новое значение замка по итогу подписи: нет итога — без изменений; итог можно сбросить (confirmed/failed) — снять; иначе поставить (срок идёт от первой отправки). */
 export function nextLock(prev: SignLock | undefined, outcome: (Outcome & { signatures: string[] }) | undefined, now: number): SignLock | undefined {
   if (!outcome) return prev;
-  if (canResetOutcome(outcome)) return undefined;
+  if (canResetOutcome(outcome)) {
+    // С тегом (Щиты) чистый confirmed не снимает замок: список ещё может показывать старый статус, строку разблокирует его смена или TTL. failed снимает.
+    return prev?.tag && !outcome.confirms.includes('failed') ? prev : undefined;
+  }
   // Срок идёт от первой отправки: от временного замка и при тех же подписях (даже истёкшем) — prev.at.
   const keep = prev && (activeLock(prev, now) || prev.signatures.join() === outcome.signatures.join());
   return { signatures: outcome.signatures, at: keep ? prev.at : now, ...(prev?.tag ? { tag: prev.tag } : {}) };

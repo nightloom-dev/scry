@@ -26,5 +26,6 @@ export const exitIncidentBody = (incidentId: string, pct: ExitPct, cluster: Clus
 });
 
 /** Ключи замка подписи Exit: сам выход по инциденту и Guard из refId транзакций (общие с Щитами — повтор из любого места заблокирован). */
+// ponytail: refId у exit-транзакций в контракте не задан (exitPrepare.json), без него замок только `exit:<incident>`, перекрёстной блокировки со Щитами нет; появится refId — заработает сама.
 export const exitLockIds = (incidentId: string, bundle?: { transactions: { refId?: string }[] }) =>
   [...new Set([`exit:${incidentId}`, ...(bundle?.transactions ?? []).flatMap((x) => (x.refId ? [guardLockId(x.refId)] : []))])];
