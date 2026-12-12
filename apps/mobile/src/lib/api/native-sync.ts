@@ -1,5 +1,6 @@
 import type { SessionInput } from '../../../modules/scry-native';
 import { ACCESS_TOKEN_KEY, INSTALL_TOKEN_KEY, apiBase, apiEnv } from './client';
+import { lang } from '../i18n';
 import type { TokenStore } from './storage';
 
 /** Обёртка TokenStore: после каждой записи токена кладёт актуальную сессию в натив (§4.2, §4.10 п.7), чтобы ack из Red Phone шёл без JS. В моке — сам store. */
@@ -14,8 +15,7 @@ export function syncNativeSession(
     const installToken = await store.get(INSTALL_TOKEN_KEY);
     if (!installToken) return;
     const jwt = (await store.get(ACCESS_TOKEN_KEY)) ?? undefined;
-    // ponytail: локаль пока только EN (RU в M3); при появлении выбора языка — брать из i18n.
-    await setSession({ apiBase: apiBase(env), installToken, jwt, locale: 'en' }).catch(() => {
+    await setSession({ apiBase: apiBase(env), installToken, jwt, locale: lang }).catch(() => {
       if (typeof __DEV__ !== 'undefined' && __DEV__) console.warn('setSession failed'); // без содержимого: там токены
     });
   };

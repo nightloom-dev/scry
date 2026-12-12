@@ -1,4 +1,6 @@
 <resources>
+  <string name="scry_overlay_label">Проверить в SCRY</string>
+  <string name="scry_channel_red_phone">Red Phone</string>
   <string name="scry_channel_missed">Пропущенные звонки SCRY</string>
   <string name="scry_missed_title">Пропущенный звонок SCRY</string>
   <string name="scry_incoming">SCRY · входящая тревога</string>
