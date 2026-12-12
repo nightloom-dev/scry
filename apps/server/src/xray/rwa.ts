@@ -28,6 +28,14 @@ const solanaMint = (t: Obj): string | null => {
   return m && Address.safeParse(m).success ? m : null;
 };
 
+/** The one `rwas/{id}` request (also the cache key), shared by the RWA route and resolve. */
+export const RWA_ASSET_QUERY = { tokens: true, tokenized_market_data: true } as const;
+/** Attributes of a `rwas/{id}` document (JSON:API or flat); null when it is neither. */
+export const rwaAttrsOf = (doc: unknown): Obj | null => attrsOf(doc) ?? (isObj(doc) ? doc : null);
+/** Solana tokens named by a `rwas/{id}` document. */
+export const rwaTokensOf = (aa: Obj): Array<{ mint: string; issuer: string | null; symbol: string | null }> =>
+  (Array.isArray(aa.tokens) ? aa.tokens.filter(isObj) : []).flatMap((t) => { const m = solanaMint(t); return m ? [{ mint: m, issuer: str(t.issuer_name) ?? str(t.issuer) ?? str(t.name), symbol: str(t.symbol) }] : []; });
+
 export async function xrayRwaRoutes(app: FastifyInstance, opts: { cg?: CgClient; auth: preHandlerAsyncHookHandler; rwa?: RwaStore; budgetMs?: number; now?: () => number }) {
   const r = routes.xrayRwa;
   app.get<{ Params: { query: string } }>(r.path, { preHandler: opts.auth }, async (req, reply) => {
@@ -50,14 +58,14 @@ export async function xrayRwaRoutes(app: FastifyInstance, opts: { cg?: CgClient;
     const assetId = id ?? rows[0]?.rwaId;
     if (!assetId) return list ? notFound() : fail(reply, 502, 'upstream_unavailable', 'market data unavailable');
     let asset: Awaited<ReturnType<typeof get>>;
-    try { asset = await get(`/rwas/${encodeURIComponent(assetId)}`, { tokens: true, tokenized_market_data: true }); } catch (e) {
+    try { asset = await get(`/rwas/${encodeURIComponent(assetId)}`, RWA_ASSET_QUERY); } catch (e) {
       if (e instanceof CgError && e.status === 404 && !rows.length) return notFound();
       return fail(reply, 502, 'upstream_unavailable', 'market data unavailable');
     }
-    const aa = attrsOf(asset.data) ?? (isObj(asset.data) ? asset.data : null);
+    const aa = rwaAttrsOf(asset.data);
     if (!aa) return fail(reply, 502, 'upstream_unavailable', 'market data unavailable');
     sources.push(...ref(EP.rwa, asset.fetchedAt));
-    const apiTokens = (Array.isArray(aa.tokens) ? aa.tokens.filter(isObj) : []).flatMap((t) => { const m = solanaMint(t); return m ? [{ mint: m, issuer: str(t.issuer_name) ?? str(t.issuer) ?? str(t.name), symbol: str(t.symbol) }] : []; });
+    const apiTokens = rwaTokensOf(aa);
     const mints = [...new Set([...rows.map((x) => x.mint), ...apiTokens.map((t) => t.mint)])];
     const aggregated = isObj(aa.tokenized_market_data) ? num(aa.tokenized_market_data.current_price) : null;
     const chunks = Array.from({ length: Math.ceil(mints.length / MULTI_BATCH) }, (_, i) => mints.slice(i * MULTI_BATCH, (i + 1) * MULTI_BATCH));

@@ -13,6 +13,9 @@ import { CG_TTL } from '../cg/ttl.js';
 import { tokenIndex } from '../db/schema.js';
 import type { Rpc } from '../rpc/client.js';
 import { FAST_PATH_BUDGET_MS, type DexIds } from '../xray/rules.config.js';
+import { RWA_ASSET_QUERY, rwaAttrsOf, rwaTokensOf } from '../xray/rwa.js';
+import type { RwaStore } from '../xray/rwa.store.js';
+import { rwaIdOf } from '../xray/ticker.js';
 import { buildXray, fastRequests, num, type Src } from '../xray/token.js';
 
 export const RPC_BATCH = 100; // getMultipleAccounts key limit
@@ -64,6 +67,8 @@ export type ResolveOpts = {
   db?: PostgresJsDatabase;
   dexIds?: DexIds;
   budgetMs?: number;
+  /** RWA allow-list: the Solana mints of a tokenized asset (SPEC 5.4.2 p.1). */
+  rwa?: RwaStore;
 };
 
 const chunk = <T>(a: T[], n: number): T[][] => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, (i + 1) * n));
@@ -107,7 +112,7 @@ export async function resolveRoutes(app: FastifyInstance, opts: ResolveOpts) {
     const claim = (multi: boolean) => (multi && reserve > 0 ? (reserve--, true) : left > 0 ? (left--, true) : false);
     const memo = new Map<string, Promise<unknown>>();
     let queue: Promise<unknown> = Promise.resolve();
-    const cgGet = <T>(path: string, query: Record<string, string>, ttlSec: number, o: { multi?: boolean; cacheOnly?: boolean } = {}): Promise<CgResult<T>> => {
+    const cgGet = <T>(path: string, query: Record<string, string | number | boolean>, ttlSec: number, o: { multi?: boolean; cacheOnly?: boolean } = {}): Promise<CgResult<T>> => {
       const cg = opts.cg;
       if (!cg) return Promise.reject(new Error('no cg'));
       const key = `${path}?${JSON.stringify(query)}`;
@@ -215,15 +220,43 @@ export async function resolveRoutes(app: FastifyInstance, opts: ResolveOpts) {
     return { type: 'token', confidence: 'low', candidates: byLiquidity(list), hint: hint('resolve.choose', { count: list.length }) };
   }
 
-  async function ticker(s: Session, symbol: string): Promise<Res> {
-    try {
-      const sym = symbol.toLowerCase();
-      const c = (await searchPools(s, symbol)).filter((x) => x.symbol?.toLowerCase() === sym).slice(0, MAX_CHOICES);
-      if (!c.length) return { type: 'ticker', confidence: 'low', candidates: [], hint: hint('resolve.ticker_not_found') };
-      return { type: 'ticker', confidence: c.length === 1 ? 'high' : 'medium', candidates: c, hint: c.length > 1 ? hint('resolve.choose', { count: c.length }) : undefined };
-    } catch (err) {
-      return err instanceof LimitError ? unknown('resolve.limit_reached') : { type: 'ticker', confidence: 'low', candidates: [], hint: hint('resolve.market_data_unavailable') };
+  /** `matched`: the symbol is an RWA (`mints` may be empty); `none`: `rwas/list` answered and does not have it; `unknown`: the lookup did not complete. */
+  type RwaLookup = { state: 'matched' | 'none'; mints: string[] };
+  /** SPEC 5.4.2 p.1: the Solana mints of the RWA whose symbol equals `symbol` (`rwas/list`, then the allow-list, else `rwas/{id}`). */
+  async function rwaLookup(s: Session, symbol: string): Promise<RwaLookup> {
+    const id = rwaIdOf((await s.cgGet<unknown>('/rwas/list', {}, CG_TTL.rwa)).data, symbol);
+    if (id === undefined) throw new Error('unexpected rwas/list shape');
+    if (!id) return { state: 'none', mints: [] };
+    let mints: string[] = [];
+    try { if (opts.rwa) mints = (await opts.rwa.byAsset(id)).map((r) => r.mint); } catch { /* allow-list unreadable: the asset document names the tokens */ }
+    if (!mints.length) {
+      const aa = rwaAttrsOf((await s.cgGet<unknown>(`/rwas/${encodeURIComponent(id)}`, RWA_ASSET_QUERY, CG_TTL.rwa)).data);
+      mints = aa ? rwaTokensOf(aa).map((t) => t.mint) : [];
     }
+    return { state: 'matched', mints: [...new Set(mints)].slice(0, MAX_CHOICES) };
+  }
+  /** The RWA candidates of a ticker result: they stay in front when `run` sorts the rest by liquidity. */
+  const rwaGroup = new WeakMap<Res, Set<string>>();
+
+  async function ticker(s: Session, symbol: string): Promise<Res> {
+    const sym = symbol.toLowerCase();
+    const [pools, rwa] = await Promise.allSettled([
+      searchPools(s, symbol).then((l) => l.filter((x) => x.symbol?.toLowerCase() === sym)),
+      within(rwaLookup(s, symbol), budget), // one deadline for the whole RWA branch
+    ]);
+    const mints = rwa.status === 'fulfilled' ? rwa.value.mints : [];
+    const c = [...mints.map(blank), ...(pools.status === 'fulfilled' ? pools.value : [])] // the RWA group first
+      .filter((x, i, all) => all.findIndex((y) => y.address === x.address) === i).slice(0, MAX_CHOICES);
+    if (c.length) {
+      // a pool token is `high` only when the server could rule out that the symbol is an RWA, or the token is one of its mints
+      const ruledOut = rwa.status === 'fulfilled' && rwa.value.state === 'none';
+      const high = c.length === 1 && (ruledOut || mints.includes(c[0]!.address));
+      const res: Res = { type: 'ticker', confidence: high ? 'high' : 'medium', candidates: c, hint: c.length > 1 ? hint('resolve.choose', { count: c.length }) : undefined };
+      rwaGroup.set(res, new Set(mints));
+      return res;
+    }
+    if (pools.status === 'fulfilled') return rwa.status === 'rejected' && rwa.reason instanceof LimitError ? unknown('resolve.limit_reached') : { type: 'ticker', confidence: 'low', candidates: [], hint: hint('resolve.ticker_not_found') };
+    return pools.reason instanceof LimitError ? unknown('resolve.limit_reached') : { type: 'ticker', confidence: 'low', candidates: [], hint: hint('resolve.market_data_unavailable') };
   }
 
   /** Mints a transaction touched, from its parsed token balances; empty on any failure (SPEC 5.4.4). */
@@ -300,7 +333,9 @@ export async function resolveRoutes(app: FastifyInstance, opts: ResolveOpts) {
     if (o.enrich) await describe(s, results);
     for (const r of results) {
       r.candidates = r.candidates.filter((c) => Candidate.safeParse(c).success);
-      if (r.hint?.key === 'resolve.choose') r.candidates = byLiquidity(r.candidates);
+      const fixed = rwaGroup.get(r);
+      if (fixed) r.candidates = [...r.candidates.filter((c) => fixed.has(c.address)), ...byLiquidity(r.candidates.filter((c) => !fixed.has(c.address)))].slice(0, MAX_CHOICES);
+      else if (r.hint?.key === 'resolve.choose') r.candidates = byLiquidity(r.candidates);
     }
     return results;
   }

@@ -60,12 +60,12 @@ const res = (status: number, body: unknown = {}) => ({ status, headers: { get: (
 const multi = { data: [{ attributes: { address: GIGA, symbol: 'GIGA', name: 'GIGA', image_url: 'missing.png', total_reserve_in_usd: '43000' } }] };
 const market = { data: { attributes: { symbol: 'GIGA', name: 'GIGA', price_usd: '1' } }, included: [] };
 const defaultCg = (url: string) => (url.includes('/tokens/multi/') ? res(200, multi) : url.includes('/info') ? res(200, { data: { attributes: { ...tokenInfo.data.attributes, freeze_authority: 'yes' } } }) : res(200, market));
-function mk(chain: Record<string, A>, o: { cg?: (u: string) => ReturnType<typeof res>; rpcFail?: boolean; noCg?: boolean; hang?: boolean; tx?: Record<string, string[]>; db?: unknown; cache?: CgCache; hangCg?: boolean; rpcMs?: number } = {}) {
+function mk(chain: Record<string, A>, o: { cg?: (u: string) => ReturnType<typeof res>; rpcFail?: boolean; noCg?: boolean; hang?: boolean; tx?: Record<string, string[]>; db?: unknown; rwa?: unknown; cache?: CgCache; hangCg?: boolean; rpcMs?: number } = {}) {
   const { rpc, calls, txCalls } = fakeRpc({ chain, fail: o.rpcFail, hang: o.hang, tx: o.tx });
   const urls: string[] = [];
   const fetch: CgFetch = async (url) => { urls.push(url); if (o.hangCg) return new Promise<never>(() => {}); return (o.cg ?? defaultCg)(url); };
   const cg = o.noCg ? undefined : new CgClient({ apiKey: 'k', cache: o.cache ?? nocache, governor: new CreditGovernor(1000), fetch, sleep: async () => {} });
-  return { app: buildApp({ pingDb: async () => 1, pingRedis: async () => 1, auth, cg, resolve: { rpc, rpcTimeoutMs: o.rpcMs ?? 50, quickDeadlineMs: 150, db: o.db as never }, xray: { budgetMs: 300 } }), calls, urls, txCalls };
+  return { app: buildApp({ pingDb: async () => 1, pingRedis: async () => 1, auth, cg, resolve: { rpc, rpcTimeoutMs: o.rpcMs ?? 50, quickDeadlineMs: 150, db: o.db as never }, xray: { budgetMs: 300, rwa: o.rwa as never } }), calls, urls, txCalls };
 }
 const post = (app: ReturnType<typeof mk>['app'], path: string, payload: unknown, token: string | null = TOKEN) =>
   app.inject({ method: 'POST', url: path, payload: payload as object, headers: token ? { 'x-install-token': token } : {} });
@@ -156,6 +156,94 @@ describe('POST /v1/resolve', () => {
     const [r] = await resolve(mk({}, { cg: () => res(200, search) }), [{ kind: 'ticker', symbol: 'GIGA' }]);
     expect(r).toMatchObject({ type: 'ticker', confidence: 'medium', hint: { key: 'resolve.choose', params: { count: 2 } } });
     expect(r!.candidates.map((c) => c.address)).toEqual([GIGA, OTHER]);
+  });
+
+  describe('RWA tickers (SPEC 5.4.2 p.1)', () => {
+    const NVDAX = '3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F';
+    const list = { data: [{ id: 'nvidia', attributes: { symbol: 'NVDA' } }] };
+    const asset = { data: { attributes: { tokens: [{ symbol: 'NVDAx', platforms: { solana: NVDAX } }] } } };
+    const nvdaMulti = { data: [{ attributes: { address: NVDAX, symbol: 'NVDAx', name: 'NVIDIA xStock', total_reserve_in_usd: '90000' } }] };
+    const empty = { data: [], included: [] };
+    const cgFor = (o: { search?: unknown; list?: unknown; fail?: (u: string) => boolean } = {}) => (u: string) =>
+      o.fail?.(u) ? res(500) : u.includes('/rwas/list') ? res(200, o.list ?? list) : u.includes('/rwas/nvidia') ? res(200, asset) : u.includes('/tokens/multi/') ? res(200, nvdaMulti) : res(200, o.search ?? empty);
+    it('$NVDA is found through rwas/list: the asset document names the Solana mint, `describe` fills the rest', async () => {
+      const m = mk({}, { cg: cgFor() });
+      const [r] = await resolve(m, [{ kind: 'ticker', symbol: 'NVDA' }]);
+      expect(r).toMatchObject({ type: 'ticker', confidence: 'high', candidates: [{ address: NVDAX, symbol: 'NVDAx', name: 'NVIDIA xStock', logoUrl: null, reserveUsd: 90000 }] });
+      expect(m.urls).toHaveLength(4); // search, rwas/list, rwas/nvidia, tokens/multi
+    });
+    it('uses the allow-list rows when there are any (no asset call)', async () => {
+      const rwa = { byMint: async () => null, byAsset: async () => [{ mint: NVDAX, rwaId: 'nvidia', issuerId: 'x', symbol: 'NVDAx', updatedAt: '2026-12-01T00:00:00.000Z' }] };
+      const m = mk({}, { cg: cgFor(), rwa });
+      const [r] = await resolve(m, [{ kind: 'ticker', symbol: 'nvda' }]);
+      expect(r!.candidates.map((c) => c.address)).toEqual([NVDAX]);
+      expect(m.urls.some((u) => u.includes('/rwas/nvidia'))).toBe(false);
+    });
+    it('a ticker that is both a normal token and an RWA lists the RWA first', async () => {
+      const search = { data: [{ attributes: { reserve_in_usd: '500' }, relationships: { base_token: { data: { id: `solana_${OTHER}` } } } }], included: [{ id: `solana_${OTHER}`, type: 'token', attributes: { address: OTHER, symbol: 'NVDA', name: 'Fake' } }] };
+      const [r] = await resolve(mk({}, { cg: cgFor({ search }) }), [{ kind: 'ticker', symbol: 'NVDA' }]);
+      expect(r).toMatchObject({ type: 'ticker', confidence: 'medium', hint: { key: 'resolve.choose', params: { count: 2 } } });
+      expect(r!.candidates.map((c) => c.address)).toEqual([NVDAX, OTHER]);
+    });
+    const copycats = (n: number, reserve: number) => ({
+      data: Array.from({ length: n }, (_, i) => ({ attributes: { reserve_in_usd: String(reserve) }, relationships: { base_token: { data: { id: `solana_${CATS[i]}` } } } })),
+      included: Array.from({ length: n }, (_, i) => ({ id: `solana_${CATS[i]}`, type: 'token', attributes: { address: CATS[i], symbol: 'NVDA', name: 'Fake' } })),
+    });
+    const CATS = Array.from({ length: 8 }, (_, i) => GIGA.slice(0, 3) + 'abcdefgh'[i]! + GIGA.slice(4));
+    it('the RWA group stays in front when copycats are more liquid, even 8 of them', async () => {
+      for (const n of [1, 8]) {
+        const [r] = await resolve(mk({}, { cg: cgFor({ search: copycats(n, 5_000_000) }) }), [{ kind: 'ticker', symbol: 'NVDA' }]);
+        expect(r!.candidates[0]!.address).toBe(NVDAX);
+        expect(r!.candidates).toHaveLength(Math.min(n + 1, MAX_CHOICES));
+      }
+    });
+    it('a copycat is capped at medium when the RWA has no Solana mint, or the RWA lookup did not complete', async () => {
+      const noMint = (u: string) => (u.includes('/rwas/nvidia') ? res(200, { data: { attributes: { tokens: [] } } }) : cgFor({ search: copycats(1, 100) })(u));
+      const [a] = await resolve(mk({}, { cg: noMint }), [{ kind: 'ticker', symbol: 'NVDA' }]);
+      expect(a).toMatchObject({ type: 'ticker', confidence: 'medium', candidates: [{ address: CATS[0] }] });
+      const [b] = await resolve(mk({}, { cg: cgFor({ search: copycats(1, 100), fail: (u) => u.includes('/rwas/') }) }), [{ kind: 'ticker', symbol: 'NVDA' }]);
+      expect(b).toMatchObject({ type: 'ticker', confidence: 'medium' });
+      const [c] = await resolve(mk({}, { cg: cgFor({ search: copycats(1, 100), list: { data: [] } }) }), [{ kind: 'ticker', symbol: 'NVDA' }]);
+      expect(c).toMatchObject({ confidence: 'high' }); // list answered and does not have the symbol
+    });
+    it('an RWA lookup cut off by the call budget answers limit_reached, not ticker_not_found', async () => {
+      const m = mk({}, { cg: cgFor() });
+      const r = await resolve(m, [...['NVDA', 'TSLA'], ...Array.from({ length: 8 }, (_, i) => `T${i}`)].map((symbol) => ({ kind: 'ticker', symbol })));
+      expect(r[0]).toMatchObject({ type: 'unknown', hint: { key: 'resolve.limit_reached' } }); // NVDA: the asset call lost its slot to the later tickers
+      expect(r.at(-1)!.hint?.key).toBe('resolve.limit_reached');
+    });
+    it('the RWA branch adds at most one budget: a slow allow-list and asset call do not stack', async () => {
+      const rwa = { byMint: async () => null, byAsset: () => new Promise<never>(() => {}) };
+      const t0 = Date.now();
+      const [r] = await resolve(mk({}, { cg: cgFor({ search: copycats(1, 100) }), rwa }), [{ kind: 'ticker', symbol: 'NVDA' }]);
+      expect(r).toMatchObject({ type: 'ticker', confidence: 'medium' });
+      expect(Date.now() - t0).toBeLessThan(450); // budget 300 ms, once
+    });
+    it('a ticker in neither is still ticker_not_found', async () => {
+      const [r] = await resolve(mk({}, { cg: cgFor() }), [{ kind: 'ticker', symbol: 'ZZZ' }]);
+      expect(r).toMatchObject({ type: 'ticker', candidates: [], hint: { key: 'resolve.ticker_not_found' } });
+    });
+    it('rwas/list failing or malformed: the normal path still answers, no 5xx', async () => {
+      const search = { data: [{ attributes: { reserve_in_usd: '500' }, relationships: { base_token: { data: { id: `solana_${OTHER}` } } } }], included: [{ id: `solana_${OTHER}`, type: 'token', attributes: { address: OTHER, symbol: 'NVDA', name: 'Fake' } }] };
+      for (const o of [{ search, fail: (u: string) => u.includes('/rwas/list') }, { search, list: 'not a list' }]) {
+        const [r] = await resolve(mk({}, { cg: cgFor(o) }), [{ kind: 'ticker', symbol: 'NVDA' }]);
+        expect(r).toMatchObject({ type: 'ticker', confidence: 'medium', candidates: [{ address: OTHER }] }); // the server cannot rule out an RWA
+      }
+    });
+    it('rwas/list hanging: the answer comes within the budget', async () => {
+      const t0 = Date.now();
+      const [r] = await resolve(mk({}, { hangCg: true }), [{ kind: 'ticker', symbol: 'NVDA' }]);
+      expect(r).toMatchObject({ type: 'ticker', hint: { key: 'resolve.market_data_unavailable' } });
+      expect(Date.now() - t0).toBeLessThan(1500);
+    });
+    it('resolve/quick never calls rwas/list and stays inside its deadline', async () => {
+      const m = mk({}, { hangCg: true });
+      const t0 = Date.now();
+      const r = await post(m.app, '/v1/resolve/quick', { entities: [{ kind: 'ticker', symbol: 'NVDA' }] });
+      expect(r.statusCode).toBe(200);
+      expect(m.urls).toHaveLength(0);
+      expect(Date.now() - t0).toBeLessThan(600);
+    });
   });
 
   it('truncated address with ticker context is found through CoinGecko search', async () => {
@@ -273,8 +361,8 @@ describe('limits, failures and links', () => {
   it('CoinGecko budget: 8 calls per request (one reserved for metadata), later tickers get limit_reached', async () => {
     const m = mk({}, { cg: () => res(200, { data: [], included: [] }) });
     const r = await resolve(m, Array.from({ length: 10 }, (_, i) => ({ kind: 'ticker', symbol: `T${i}` })));
-    expect(m.urls).toHaveLength(7); // 8 minus the slot reserved for tokens/multi
-    expect(r.map((x) => x.hint?.key)).toEqual([...Array(7).fill('resolve.ticker_not_found'), 'resolve.limit_reached', 'resolve.limit_reached', 'resolve.limit_reached']);
+    expect(m.urls).toHaveLength(7); // 8 minus the slot reserved for tokens/multi: one rwas/list shared by all tickers, six searches
+    expect(r.map((x) => x.hint?.key)).toEqual([...Array(6).fill('resolve.ticker_not_found'), 'resolve.limit_reached', 'resolve.limit_reached', 'resolve.limit_reached', 'resolve.limit_reached']);
   });
 
   it('metadata of many candidates uses tokens/multi, at most 30 per call', async () => {
@@ -351,7 +439,7 @@ describe('limits, failures and links', () => {
     const cache: CgCache = { get: async (k) => store.get(k) ?? null, set: async (k, v) => { store.set(k, v); } };
     const t = mk({}, { cg: () => res(200, { data: [], included: [] }), cache });
     const r = await resolve(t, Array.from({ length: 10 }, () => ({ kind: 'ticker', symbol: 'SAME' })));
-    expect(t.urls).toHaveLength(1);
+    expect(t.urls).toHaveLength(2); // the pool search and rwas/list, once each
     expect(r.every((x) => x.hint?.key === 'resolve.ticker_not_found')).toBe(true);
 
     const L = 'abcdefghijkmnopqrstuvwxyz';
