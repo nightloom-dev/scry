@@ -2,7 +2,7 @@ import { TradeQuoteResponse } from '@scry/shared';
 import ok from '@scry/shared/fixtures/tradeQuote.json';
 import block from '@scry/shared/fixtures/tradeQuote.block.json';
 import { describe, expect, it } from 'vitest';
-import { buttonMode, DEFAULT_ARM, floorView, parseAmount, isAmbiguousAmount } from './trade';
+import { buttonMode, CHECK_TONE, DEFAULT_ARM, deviationText, floorView, paidPriceUsd, parseAmount, isAmbiguousAmount, priceNote } from './trade';
 
 const okQ = TradeQuoteResponse.parse(ok);
 const blockQ = TradeQuoteResponse.parse(block);
@@ -42,5 +42,31 @@ describe('floorView / DEFAULT_ARM', () => {
     expect(floorView(null, undefined)).toEqual({ pct: null, auto: true });
     expect(floorView(null, null)).toEqual({ pct: null, auto: true });
     expect(floorView(35, 27)).toEqual({ pct: 35, auto: false });
+  });
+});
+
+describe('проверка цены: вид OK/WARN/BLOCK', () => {
+  it('тон значений по уровню', () => {
+    expect([CHECK_TONE.OK, CHECK_TONE.WARN, CHECK_TONE.BLOCK]).toEqual(['ink', 'caution', 'danger']);
+  });
+  it('отклонение со знаком, без референса — null', () => {
+    expect(deviationText(380)).toBe('+3.8%');
+    expect(deviationText(7)).toBe('+0.07%');
+    expect(deviationText(-120)).toBe('\u22121.2%');
+    expect(deviationText(null)).toBeNull();
+  });
+  it('пояснение: BLOCK и WARN, OK и WARN без референса — без текста', () => {
+    expect(priceNote(okQ)).toBeNull();
+    expect(priceNote({ check: 'WARN', deviationBps: 380, lossUsd: 0.95 })).toEqual({ key: 'trade.warn_over', params: { pct: '3.8', usd: '$0.95' } });
+    expect(priceNote({ check: 'WARN', deviationBps: 380, lossUsd: null })).toEqual({ key: 'trade.warn_over_pct', params: { pct: '3.8' } });
+    expect(priceNote({ check: 'WARN', deviationBps: -250, lossUsd: null })).toEqual({ key: 'trade.warn_off', params: { pct: '2.5' } });
+    expect(priceNote({ check: 'WARN', deviationBps: null, lossUsd: null })).toBeNull();
+    expect(priceNote({ check: 'BLOCK', deviationBps: 1420, lossUsd: 3.55 })).toEqual({ key: 'trade.block_loss', params: { usd: '$3.55' } });
+    expect(priceNote({ check: 'BLOCK', deviationBps: null, lossUsd: null })).toEqual({ key: 'trade.block' });
+  });
+  it('цена покупки считается только для суммы в USD', () => {
+    expect(paidPriceUsd('USD', 25, 5000)).toBe(0.005);
+    expect(paidPriceUsd('SOL', 1, 5000)).toBeNull();
+    expect(paidPriceUsd('USD', 25, 0)).toBeNull();
   });
 });
