@@ -1,4 +1,4 @@
-import type { ArmParams, Guard, TxBundle } from '@scry/shared'
+import type { ArmRequest, Guard, TxBundle } from '@scry/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useWallet } from '@/features/wallet/data-access/use-wallet'
 import { useRef, useState } from 'react'
@@ -24,7 +24,7 @@ export function useGuards(enabled = true) {
 }
 
 type Snapshot = Record<string, Guard['status']>
-export type Prepared = { bundle: TxBundle; expectedOutUsd?: number | null; kind: 'arm' | 'cancel' | 'update' | 'exit'; snapshot: Snapshot }
+export type Prepared = { bundle: TxBundle; expectedOutUsd?: number | null; floorPct?: number; kind: 'arm' | 'cancel' | 'update' | 'exit'; snapshot: Snapshot }
 type Prep = Omit<Prepared, 'snapshot'> & { snapshot?: Snapshot }
 
 /**
@@ -57,7 +57,7 @@ export function useGuardActions(list: Guard[] = []) {
   const one = (g: Guard): Snapshot => ({ [g.id]: g.status })
   return {
     sign, prepared, prep,
-    arm: (mint: string, params: ArmParams) => start(async () => ({ kind: 'arm', ...(await api('guardPrepare', { body: armBody(mint, net, need(), params) })) })),
+    arm: (mint: string, params: ArmRequest) => start(async () => ({ kind: 'arm', ...(await api('guardPrepare', { body: armBody(mint, net, need(), params) })) })),
     cancel: (g: Guard) => start(async () => ({ kind: 'cancel', snapshot: one(g), ...(await api('guardCancelPrepare', { params: { id: g.id }, body: {} })) })),
     resign: (g: Guard) => start(async () => ({ kind: 'update', snapshot: one(g), ...(await api('guardUpdatePrepare', { params: { id: g.id }, body: { params: g.params } })) })),
     exitAll: () => start(async () => ({

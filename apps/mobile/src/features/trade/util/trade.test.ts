@@ -2,7 +2,7 @@ import { TradeQuoteResponse } from '@scry/shared';
 import ok from '@scry/shared/fixtures/tradeQuote.json';
 import block from '@scry/shared/fixtures/tradeQuote.block.json';
 import { describe, expect, it } from 'vitest';
-import { buttonMode, parseAmount, isAmbiguousAmount } from './trade';
+import { buttonMode, DEFAULT_ARM, floorView, parseAmount, isAmbiguousAmount } from './trade';
 
 const okQ = TradeQuoteResponse.parse(ok);
 const blockQ = TradeQuoteResponse.parse(block);
@@ -32,5 +32,15 @@ describe('parseAmount', () => {
     expect(isAmbiguousAmount('1,000')).toBe(true);
     expect(isAmbiguousAmount('0,500')).toBe(false);
     for (const bad of ['0', '', 'abc', '0x10', '1e3', '1,000', '-1', ' 1', '1.', '1.2.3']) expect(parseAmount(bad), bad).toBeNull();
+  });
+});
+
+describe('floorView / DEFAULT_ARM', () => {
+  it('квота и взвод по умолчанию — Auto (null)', () => {
+    expect(DEFAULT_ARM.floorPct).toBeNull();
+    expect(floorView(null, 27)).toEqual({ pct: 27, auto: true });
+    expect(floorView(null, undefined)).toEqual({ pct: null, auto: true });
+    expect(floorView(null, null)).toEqual({ pct: null, auto: true });
+    expect(floorView(35, 27)).toEqual({ pct: 35, auto: false });
   });
 });
