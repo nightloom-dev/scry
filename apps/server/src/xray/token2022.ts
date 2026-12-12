@@ -1,6 +1,5 @@
 // Token-2022 mint extensions that make a token dangerous (SPEC 5.5.3 R17), read straight from the account data.
-export const TOKEN_PROGRAM = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
-export const TOKEN_2022_PROGRAM = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb';
+import { TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from '../trade/tx.js';
 const MINT_LEN = 82;
 const ACCOUNT_TYPE_AT = 165; // base account padded to the token-account size, then the account-type byte
 const MINT_TYPE = 1;

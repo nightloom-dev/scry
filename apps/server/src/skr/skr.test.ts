@@ -187,7 +187,7 @@ describe.skipIf(!DB || !REDIS)('SKR: status, tip prepare, tip check (Postgres + 
       expect((await confirm(TIPPER, await tipTx(mine), mine)).statusCode).toBe(403);
       const id = await flagFor();
       const r = await call(app, 'POST', routes.txConfirm.path, TIPPER, { signature: await tipTx(id), purpose: 'tip', refId: id, cluster: 'devnet' });
-      expect(r.statusCode).toBe(400);
+      expect([r.statusCode, r.json().error.code]).toEqual([409, 'cluster_mismatch']);
     });
   });
 

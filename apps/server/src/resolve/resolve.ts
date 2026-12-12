@@ -10,6 +10,7 @@ import { apiError, within } from '../api/errors.js';
 import type { CgClient, CgResult } from '../cg/client.js';
 import { bare, includedTokens, parseMulti, type Tok } from '../cg/parse.js';
 import { CG_TTL } from '../cg/ttl.js';
+import { SYSTEM_PROGRAM, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from '../trade/tx.js';
 import { tokenIndex } from '../db/schema.js';
 import type { Rpc } from '../rpc/client.js';
 import { FAST_PATH_BUDGET_MS, type DexIds } from '../xray/rules.config.js';
@@ -34,9 +35,6 @@ export const RESOLVE_BODY_LIMIT = 192 * 1024;
 export const QUICK_BODY_LIMIT = 80 * 1024;
 const SLICE = 166; // enough to see a mint's size (82) and the Token-2022 account type byte at offset 165
 
-const SYSTEM = '11111111111111111111111111111111';
-const TOKEN = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
-const TOKEN_2022 = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb';
 /** AMM programs (SPEC 5.4.1); PumpSwap and DAMM v2 come from @scry/shared. */
 const POOL_PROGRAMS = new Set([
   PUMPSWAP_PROGRAM_ID, DAMM_V2_PROGRAM_ID,
@@ -92,8 +90,8 @@ export function parseLink(url: string): { tx: string | true } | { address: strin
 }
 
 const isMint = (a: NonNullable<Acct>) =>
-  (a.owner === TOKEN && a.data.length === 82) || (a.owner === TOKEN_2022 && (a.data.length === 82 || (a.data.length === SLICE && a.data[165] === 1)));
-const kindOf = (a: Acct): Kind | 'none' => !a ? 'none' : isMint(a) ? 'token' : a.owner === SYSTEM ? 'wallet' : POOL_PROGRAMS.has(a.owner) ? 'pool' : 'unknown';
+  (a.owner === TOKEN_PROGRAM && a.data.length === 82) || (a.owner === TOKEN_2022_PROGRAM && (a.data.length === 82 || (a.data.length === SLICE && a.data[165] === 1)));
+const kindOf = (a: Acct): Kind | 'none' => !a ? 'none' : isMint(a) ? 'token' : a.owner === SYSTEM_PROGRAM ? 'wallet' : POOL_PROGRAMS.has(a.owner) ? 'pool' : 'unknown';
 /** Row of a CoinGecko balances answer counts when some amount field is a non-zero number. Fields unconfirmed (SPEC 5.4.1). */
 const nonZero = (r: Row) => ['balance', 'amount', 'token_amount', 'value_in_usd', 'value_usd'].some((k) => (num(r.attributes?.[k]) ?? 0) > 0);
 
