@@ -18,6 +18,7 @@ import { useLiveStream } from '../data-access/use-live-stream'
 import { FactGroups } from './fact-groups'
 import { LiveBlock } from './live-block'
 import { RadarBlock } from './radar-block'
+import { ShareCardButton } from './share-card'
 
 function Personal({ p }: { p: NonNullable<XrayTokenResponse['personal']> }) {
   return (
@@ -84,6 +85,7 @@ export function XrayTokenCard({ mint, onArm, onOpenToken, onTrade }: { mint: str
           <Button onPress={() => onOpenToken(original)} variant="secondary"><Button.Label>{t('ticker.switch_original')}</Button.Label></Button>
         ) : null}
         {onArm && token.guardSupported && !armed ? <Button onPress={onArm} variant="secondary"><Button.Label>{t('guard.arm')}</Button.Label></Button> : null}
+        <ShareCardButton name={`${token.name} (${token.symbol})`} verdict={verdict} />
         {onTrade ? <Button onPress={() => onTrade(token.guardSupported)}><Button.Label>{t('xray.action.buy_arm')}</Button.Label></Button> : null}
         <SaveReceiptButton key={verdict.id} verdictId={verdict.id} />
       </View>

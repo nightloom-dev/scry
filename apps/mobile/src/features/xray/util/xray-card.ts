@@ -3,7 +3,7 @@ import type { Fact, Verdict } from '@scry/shared';
 
 /** Порядок групп — «Кто на другой стороне», §4.6 п.2. */
 export const GROUP_ORDER: Fact['group'][] = ['creator', 'liquidity', 'smart_money', 'crowd', 'flow', 'context', 'community'];
-const SEVERITY_RANK: Record<Fact['severity'], number> = { critical: 0, warn: 1, info: 2, positive: 3 };
+export const SEVERITY_RANK: Record<Fact['severity'], number> = { critical: 0, warn: 1, info: 2, positive: 3 };
 
 export type FactGroupView = { group: Fact['group']; titleKey: string; facts: Fact[] };
 
@@ -18,4 +18,16 @@ export function groupFacts(facts: Fact[]): FactGroupView[] {
 /** Глубокий вердикт заменяет быстрый целиком и помечается «уточнено»; пока его нет — быстрый. */
 export function pickVerdict(quick?: Verdict, deep?: Verdict): { verdict: Verdict | undefined; refined: boolean } {
   return deep ? { verdict: deep, refined: true } : { verdict: quick, refined: false };
+}
+
+/**
+ * «Главные» факты для share-карточки (§4.11): по серьёзности critical > warn > info > positive;
+ * при равенстве — порядок, в котором их отдал сервер (стабильная сортировка). Дубли по rule отбрасываются.
+ */
+export function topFacts(facts: Fact[], n = 3): Fact[] {
+  const seen = new Set<string>();
+  return facts
+    .filter((f) => !seen.has(f.rule) && !!seen.add(f.rule))
+    .sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity])
+    .slice(0, n);
 }
