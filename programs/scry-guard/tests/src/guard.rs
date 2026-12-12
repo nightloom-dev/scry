@@ -291,3 +291,12 @@ fn cancel_works_when_paused() {
     e.cancel(mint, ta, token::ID).unwrap();
     assert!(e.svm.get_account(&e.guard_pda(&mint)).is_none());
 }
+
+#[test]
+fn arm_succeeds_while_paused() {
+    let mut e = Env::new();
+    e.init_config(true).unwrap();
+    let (mint, ta) = e.token(token::ID, &[]);
+    let (quote, pool) = (e.quote, e.pool);
+    e.arm(mint, ta, token::ID, quote, pool).unwrap();
+}

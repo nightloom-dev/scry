@@ -46,7 +46,6 @@ pub mod scry_guard {
 
     pub fn arm(ctx: Context<Arm>, p: ArmParams) -> Result<()> {
         let a = &ctx.accounts;
-        require!(!a.config.paused, GuardError::Paused);
         require!(
             a.config.allowed_quote_mints.contains(&a.quote_mint.key()),
             GuardError::QuoteMintNotAllowed
@@ -271,7 +270,6 @@ pub struct GuardCancelled {
 pub enum GuardError {
     NotAdmin,
     BadFee,
-    Paused,
     QuoteMintNotAllowed,
     BadDex,
     BadPool,
