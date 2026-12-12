@@ -47,8 +47,7 @@ const hm = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-d
 export function formatPostTime(iso: string, now: Date = new Date()): string {
   const d = new Date(iso)
   const min = Math.floor((now.getTime() - d.getTime()) / 60_000)
-  if (min >= 0 && min < 60) return t('wallet_xray.post_time.min_ago', { n: min })
-  if (min >= 60 && min < 360) return t('wallet_xray.post_time.h_ago', { n: Math.floor(min / 60) })
+  if (min >= 0 && min < 360) return t('wallet_xray.post_time.ago', { ago: min * 60 })
   if (d.toDateString() === now.toDateString()) return t('wallet_xray.post_time.today', { hm: hm(d) })
   return `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${hm(d)}`
 }

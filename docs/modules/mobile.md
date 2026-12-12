@@ -53,7 +53,7 @@ Seeker Connect — только `wallet`; остальные фичи берут
 - Логика — vitest в `src/lib` и `features/*/util`; экраны проверяют Maestro-флоу лида (`e2e/maestro/`).
 - Нативные вызовы без JS (ack Red Phone) работают по сессии из `ScryNative.setSession` — её обновляет JS
   при смене installToken/JWT/локали (`lib/api/native-sync.ts`); FCM-токен уходит в `POST /v1/devices` (`ensureDevice`).
-- Ошибки кошелька разбирает `features/wallet/util/wallet-error.ts` (`classifyWalletError`, единственная точка разбора, отдельных isSignDeclined/isStatusUnknown нет: отмена, отказ, «статус неизвестен» —
+- Ошибки кошелька разбирает `features/wallet/util/wallet-error.ts` (`classifyWalletError`, единственная точка разбора: отмена, отказ, «статус неизвестен» —
   повтор покупки запрещён, too-many; MWA и Seeker Connect, A-60; ошибки MWA после отправки запроса — тоже «статус неизвестен», A-63);
   текст итога — `wallet/ui/sign-error-text.tsx`. Деньги (Buy, Arm, Exit, Щиты) идут через замок подписи `use-sign-lock`:
   своих флагов «уже отправлено» в карточках не заводить.
