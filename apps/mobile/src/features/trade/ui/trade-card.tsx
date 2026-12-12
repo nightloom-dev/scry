@@ -77,7 +77,7 @@ export function TradeCard({ mint, guardSupported, onArm, onDone }: { mint: strin
   const { quote, settled } = useTradeQuote(mint, value === null ? null : { value, unit }, arm && guardSupported)
   const exec = useSignBundle()
   const { lock, begin } = useSignLock(mint, exec) // после «закрыть → открыть» итога нет, а подпись той же покупки ещё может пройти (A-60)
-  const held = lock && exec.isIdle
+  const held = lock && !exec.isPending && !exec.data
   const q = quote.data
   // Котировка годна только свежая, по текущей сумме и после завершённого запроса (§4.8: цена подписи = цена проверки).
   const fresh = quote.isSuccess && !quote.isFetching && settled

@@ -1,6 +1,7 @@
 // Замок подписи (A-60): пока статус первой подписи неясен и blockhash жив, повтор покупки/Arm того же mint запрещён,
 // даже если шторку закрыли и открыли (TradeCard/ArmGuardCard размонтируются и теряют итог).
 import { canResetOutcome, type Outcome } from './sign-bundle';
+import { classifyWalletError } from './wallet-error';
 
 /** После этого срока blockhash подписанных транзакций протух: повтор безопасен, замок снимаем. */
 export const LOCK_TTL_MS = 90_000;
@@ -23,3 +24,6 @@ export function nextLock(prev: SignLock | undefined, outcome: (Outcome & { signa
   const keep = prev && (activeLock(prev, now) || prev.signatures.join() === outcome.signatures.join());
   return { signatures: outcome.signatures, at: keep ? prev.at : now };
 }
+
+/** Замок снимается по ошибке, только если транзакция точно не ушла: отмена, отказ, -5 (кошелёк отказал до подписи). */
+export const releasesOnError = (e: unknown) => { const k = classifyWalletError(e); return k === 'cancelled' || k === 'declined' || k === 'too-many'; };

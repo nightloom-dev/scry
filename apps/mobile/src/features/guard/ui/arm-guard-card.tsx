@@ -98,7 +98,7 @@ export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => vo
           {prep.isPending ? <ActivityIndicator color="#fff" /> : <Text className="text-base font-bold text-white">{t('guard.arm')}</Text>}
         </Pressable>
       )}
-      {lock && sign.isIdle ? (
+      {lock && !sign.isPending && !sign.data ? (
         <View className="gap-2">
           <Text className="text-foreground">{t('guard.pending')}</Text>
           <PendingExplorerLink address={account?.address} lock={lock} />

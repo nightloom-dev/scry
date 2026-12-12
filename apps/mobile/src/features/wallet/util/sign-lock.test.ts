@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { activeLock, beginLock, LOCK_TTL_MS, nextLock, signLockKey } from './sign-lock';
+import { activeLock, beginLock, LOCK_TTL_MS, nextLock, releasesOnError, signLockKey } from './sign-lock';
 
 const out = (confirms: ('confirmed' | 'failed' | 'unknown' | 'unconfirmed')[], unknown = false) => ({ signatures: ['s1'], confirms, partial: false, unknown });
 
@@ -47,4 +47,9 @@ describe('sign-lock (A-60)', () => {
   it('partial без неясных статусов — замка нет', () => {
     expect(nextLock(undefined, { signatures: ['s1'], confirms: ['confirmed'], partial: true, unknown: false }, 100)).toBeUndefined();
   });
+});
+
+describe('releasesOnError', () => {
+  it.each([{ code: -3 }, { code: 'request-declined' }, { code: 'cancelled' }, { code: -5 }])('снимает: %j', (e) => expect(releasesOnError(e)).toBe(true));
+  it.each([{ code: 'Timed out waiting for response' }, { code: 'Failed to end session' }, { code: 'EUNSPECIFIED' }, new Error('too many signatures')])('держит: %j', (e) => expect(releasesOnError(e)).toBe(false));
 });
