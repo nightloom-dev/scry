@@ -12,7 +12,7 @@ object BubbleLogic {
   private const val RED = 0xFFE5484D.toInt()
 
   fun fromMap(m: Map<String, Any?>): BubblePin? {
-    val mint = (m["mint"] as? String)?.takeIf { it.isNotBlank() } ?: return null
+    val mint = (m["mint"] as? String)?.takeIf { LaunchParser.BASE58_ADDR.matches(it) } ?: return null
     return BubblePin(mint, m["level"] as? String, (m["incidentLevel"] as? Number)?.toInt() ?: 0, m["symbol"] as? String)
   }
 

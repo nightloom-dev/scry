@@ -97,6 +97,7 @@ object LaunchStore {
       dataUri = i.dataString,
       text = (i.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT) ?: i.getCharSequenceExtra(Intent.EXTRA_TEXT))?.toString(),
       streams = streams,
+      origin = i.getStringExtra("scry_origin"),
     )
   }
 

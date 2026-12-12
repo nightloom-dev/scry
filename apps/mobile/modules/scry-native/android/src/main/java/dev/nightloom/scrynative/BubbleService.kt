@@ -31,7 +31,7 @@ import kotlin.math.abs
 object BubbleStore {
   @Volatile var pins: List<BubblePin> = emptyList()
   @Volatile var onChange: (() -> Unit)? = null // выставляет живой сервис
-  @Volatile var emitUnpin: ((String) -> Unit)? = null // выставляет модуль: Expo-событие onBubbleUnpin
+  @Volatile var emit: ((Map<String, Any?>) -> Unit)? = null // выставляет модуль: Expo-событие onBubble (ADR-0013)
 }
 
 // §4.3.4: плавающий пузырь закреплённых токенов (TYPE_APPLICATION_OVERLAY), foreground specialUse.
@@ -127,10 +127,12 @@ class BubbleService : Service() {
     val slop = ViewConfiguration.get(this).scaledTouchSlop
     var downX = 0f; var downY = 0f; var winX = 0; var winY = 0
     var moved = false; var longFired = false
-    val long = Runnable {
-      longFired = true
+    val long = Runnable { longFired = true; v.performLongClick() }
+    v.setOnClickListener { if (menuFor != null) { menuFor = null; render() } else openXray(p.mint) }
+    v.setOnLongClickListener {
       menuFor = if (menuFor == p.mint) null else p.mint
       render()
+      true
     }
     v.setOnTouchListener { _, e ->
       val l = lp ?: return@setOnTouchListener false
@@ -153,7 +155,7 @@ class BubbleService : Service() {
         }
         MotionEvent.ACTION_UP -> {
           v.removeCallbacks(long)
-          if (!moved && !longFired) { if (menuFor != null) { menuFor = null; render() } else openXray(p.mint) }
+          if (!moved && !longFired) v.performClick()
         }
         MotionEvent.ACTION_CANCEL -> v.removeCallbacks(long)
       }
@@ -174,19 +176,20 @@ class BubbleService : Service() {
     })
     item(R.string.scry_bubble_unpin) {
       BubbleStore.pins = BubbleStore.pins.filter { it.mint != mint }
-      BubbleStore.emitUnpin?.invoke(mint)
+      BubbleStore.emit?.invoke(mapOf("type" to "unpin", "mint" to mint))
       render()
     }
     item(R.string.scry_bubble_open_shields) {
       packageManager.getLaunchIntentForPackage(packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let(::startActivity)
       render()
     }
-    item(R.string.scry_bubble_hide) { stopSelf() }
+    item(R.string.scry_bubble_hide) { BubbleStore.emit?.invoke(mapOf("type" to "hidden")); stopSelf() }
   }
 
   private fun openXray(mint: String) {
     startActivity(
       Intent(Intent.ACTION_VIEW, Uri.parse(BubbleLogic.xrayLink(mint)), this, OverlayActivity::class.java)
+        .putExtra("scry_origin", "bubble")
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
     )
   }

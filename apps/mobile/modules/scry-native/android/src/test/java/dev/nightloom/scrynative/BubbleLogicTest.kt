@@ -6,16 +6,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BubbleLogicTest {
+  private val base = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1"
+  private fun m(i: Int) = base + i
   private fun pin(mint: String, level: String? = null, inc: Int = 0) = mapOf("mint" to mint, "level" to level, "incidentLevel" to inc)
 
   @Test fun limitsToFiveAndDedupes() {
-    val raw = (1..8).map { pin("m$it") } + pin("m1")
+    val raw = (1..8).map { pin(m(it)) } + pin(m(1))
     val out = BubbleLogic.normalize(raw)
-    assertEquals(listOf("m1", "m2", "m3", "m4", "m5"), out.map { it.mint })
+    assertEquals((1..5).map(::m), out.map { it.mint })
   }
 
   @Test fun dropsInvalid() {
-    val out = BubbleLogic.normalize(listOf(mapOf("level" to "CLEAN"), pin(""), pin("ok", "DANGER", 2)))
+    val out = BubbleLogic.normalize(listOf(mapOf("level" to "CLEAN"), pin(""), pin("short"), pin(m(1), "DANGER", 2)))
     assertEquals(1, out.size)
     assertEquals(2, out[0].incidentLevel)
   }

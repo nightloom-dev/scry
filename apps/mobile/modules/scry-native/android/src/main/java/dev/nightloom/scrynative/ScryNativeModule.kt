@@ -1,5 +1,6 @@
 package dev.nightloom.scrynative
 
+import android.os.Build
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -10,7 +11,7 @@ class ScryNativeModule : Module() {
     Name("ScryNative")
 
     // Тело события Expo — всегда объект: onLaunch = LaunchPayload, onPushToken = { token: String }.
-    Events("onLaunch", "onOverlayBack", "onPushToken", "onBubbleUnpin")
+    Events("onLaunch", "onOverlayBack", "onPushToken", "onBubble")
 
     // Подписчик JS включает перехват «назад» в OverlayActivity (ADR-0009); без него шторка закрывается сама.
     OnStartObserving("onOverlayBack") { OverlayBack.emit = { sendEvent("onOverlayBack", mapOf<String, Any?>()) } }
@@ -19,13 +20,13 @@ class ScryNativeModule : Module() {
     OnCreate {
       LaunchStore.emit = { sendEvent("onLaunch", it) }
       ScryMessagingService.onToken = { sendEvent("onPushToken", mapOf("token" to it)) }
-      BubbleStore.emitUnpin = { sendEvent("onBubbleUnpin", mapOf("mint" to it)) }
+      BubbleStore.emit = { sendEvent("onBubble", it) }
     }
     OnDestroy {
       LaunchStore.emit = null
       OverlayBack.emit = null
       ScryMessagingService.onToken = null
-      BubbleStore.emitUnpin = null
+      BubbleStore.emit = null
     }
 
     // ponytail: awaitPending блокирует очередь AsyncFunction рантайма (в т.ч. SecureStore) до 15 с; апгрейд — AsyncFunction с Promise, resolve из publish.
@@ -40,6 +41,7 @@ class ScryNativeModule : Module() {
     // Пузырь (§4.3.4). show без права overlay отклоняет промис; update на скрытом пузыре молчит.
     AsyncFunction("bubbleShow") { pins: List<Map<String, Any?>> ->
       val c = appContext.reactContext ?: error("no context")
+      check(Build.VERSION.SDK_INT >= 26) { "bubble requires API 26" }
       check(Permissions.isGranted(c, "overlay") == true) { "overlay permission not granted" }
       BubbleStore.pins = BubbleLogic.normalize(pins)
       BubbleService.show(c)

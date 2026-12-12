@@ -14,7 +14,8 @@ export type ScreenText = { text: string; bounds: [l: number, t: number, r: numbe
 
 /** Сущность, выбранная в нативной сессии ассистента (вход резолва из @scry/shared). */
 export type EntityRef = EntityInput;
-/** Закреплённый токен пузыря (§4.3.4), поля как у PinMessage без дискриминатора. */
+/** Закреплённый токен пузыря (§4.3.4): поля PinMessage без дискриминатора + symbol? (подпись из кэша клиента, ADR-0013). */
+export type BubbleEvent = { type: 'unpin'; mint: string } | { type: 'hidden' };
 export type Pin = { mint: string; level: Level | null; incidentLevel: number; symbol?: string };
 /** Тестовая тревога онбординга — подмножество FCM-payload'а тревоги. */
 export type AlarmPayload = Partial<Omit<AlarmPush, 'type'>>;
@@ -59,8 +60,8 @@ export interface ScryNativeApi {
     show(pins: Pin[]): Promise<void>;
     update(pins: Pin[]): Promise<void>;
     hide(): Promise<void>;
-    /** «Открепить» из долгого тапа: mint убран из пузыря, JS снимает закрепление. */
-    addUnpinListener(cb: (mint: string) => void): Subscription;
+    /** Меню пузыря (ADR-0013): unpin — mint убран из пузыря, JS снимает закрепление; hidden — сервис остановлен. */
+    addListener(cb: (e: BubbleEvent) => void): Subscription;
   };
   alarm: { test(payload?: AlarmPayload): Promise<void> };
   push: { getToken(): Promise<string>; addTokenListener(cb: (t: string) => void): Subscription };
