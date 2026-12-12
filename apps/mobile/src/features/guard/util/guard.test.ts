@@ -3,7 +3,8 @@ import guardsFx from '@scry/shared/fixtures/guards.json';
 import cancelFx from '@scry/shared/fixtures/guardCancelPrepare.json';
 import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
-import { armBody, canCancel, clampFloor, exitAllBody, FLOOR_MAX, FLOOR_MIN, hasProtected, LOCK_TTL_MS, lockedIds, refreshGuards, STATUS_VIEW, stepFloor } from './guard';
+import { LOCK_TTL_MS } from '../../wallet/util/sign-lock';
+import { armBody, canCancel, clampFloor, exitAllBody, FLOOR_MAX, FLOOR_MIN, hasProtected, lockedIds, refreshGuards, STATUS_VIEW, stepFloor } from './guard';
 
 const W = '11111111111111111111111111111111';
 const guards = GuardsResponse.parse(guardsFx).guards;
