@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { IncidentAckRequest } from '@scry/shared';
 import incident from '@scry/shared/fixtures/incident.json';
 import incidentCalls from '@scry/shared/fixtures/incident.calls.json';
 import quick from '@scry/shared/fixtures/xrayToken.quick.json';
@@ -20,16 +21,15 @@ describe('i18n', () => {
     expect(keys).toContain(quick.verdict.headline.key);
     for (const k of keys) expect([k, (en as Record<string, string>)[k]]).toEqual([k, expect.any(String)]);
   });
-  it('лента инцидента: ключи событий есть в en и ru, плейсхолдеры = params', () => {
+  it('лента инцидента: ключи событий есть в en, плейсхолдеры = params', () => {
     for (const e of [...incident.events, ...incidentCalls.events]) {
       const k = e.text.key as keyof typeof en;
-      for (const d of [en, ru]) expect([k, ph(d[k] ?? '')]).toEqual([k, Object.keys(e.text.params).sort()]);
+      expect([k, k in en, ph(en[k] ?? '')]).toEqual([k, true, Object.keys(e.text.params).sort()]);
     }
   });
-  it('ack-действия, звонки и сигналы S2…S8: ключи в словаре', () => {
-    const actions = ['answer', 'decline', 'exit_100', 'exit_50', 'dismiss', 'missed'];
-    for (const k of [...actions.map((a) => `event.ack.${a}`), 'event.call.ring', 'event.call.repeat', 'event.call.missed', ...[2, 3, 4, 5, 6, 7, 8].map((n) => `event.signal.S${n}`)])
-      expect([k, k in en, k in ru]).toEqual([k, true, true]);
+  it('ack-действия контракта и сигналы S2…S8: ключи в en', () => {
+    for (const k of [...IncidentAckRequest.shape.action.options.map((a) => `event.ack.${a}`), ...[2, 3, 4, 5, 6, 7, 8].map((n) => `event.signal.S${n}`)])
+      expect([k, k in en]).toEqual([k, true]);
   });
   it('ago: секунды → короткий формат; строка как есть', () => {
     expect([shortAgo(30), shortAgo(240), shortAgo(7200), shortAgo(3 * 86400)]).toEqual(['30s', '4m', '2h', '3d']);

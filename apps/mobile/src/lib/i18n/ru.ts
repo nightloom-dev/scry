@@ -46,7 +46,7 @@ export const ru: Record<keyof typeof en, string> = {
   'event.ack.missed': 'Звонок остался без ответа',
   'event.auto_exit': 'Автовыход за {sec} с',
   'event.call.missed': 'Нет ответа 45 с',
-  'event.call.repeat': 'Повторный звонок (№{n})',
+  'event.call.repeat': 'Повторный звонок №{n}',
   'event.call.ring': 'Звоним вам',
   'event.signal.S1': 'Ликвидность выведена: {pct}%',
   'event.signal.S2': 'Резерв пула упал сильнее, чем объясняет цена',
