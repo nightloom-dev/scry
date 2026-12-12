@@ -11,13 +11,20 @@ export const REFRESH_TOKEN_KEY = 'refreshToken';
 /** Минты SGT из Session.user (JSON-массив): по ним клиент решает, показывать ли голосование Crowd Radar (§9.2). */
 export const SGT_MINTS_KEY = 'sgtMints';
 
-/** Ошибка API: `{error:{code,message}}` от сервера; не-JSON тело — code `http_error`; ответ не по схеме — `invalid_response`, нет фикстуры — `mock_missing` (оба status 0). */
+/** Ошибка API: `{error:{code,message}}` от сервера; не-JSON тело — code `http_error`; ответ не по схеме — `invalid_response`, нет фикстуры — `mock_missing` (оба status 0); сессия сброшена — `session_expired` (401). */
 export class ApiClientError extends Error {
   constructor(readonly code: string, message: string, readonly status: number) {
     super(message);
     this.name = 'ApiClientError';
   }
 }
+
+/** 4xx (включая 401): сервер получил запрос и отказал — не временная сеть. */
+export const isClientError = (e: unknown): e is ApiClientError => e instanceof ApiClientError && e.status >= 400 && e.status < 500;
+
+/** Сессия сброшена: refresh отвергнут (4xx) или токена нет — нужен новый вход (SIWS), повтор бессмыслен. */
+export const SESSION_EXPIRED = 'session_expired';
+export const isSessionExpired = (e: unknown): e is ApiClientError => e instanceof ApiClientError && e.code === SESSION_EXPIRED;
 
 type Opts<N extends RouteName> = { params?: Record<string, string>; query?: RouteQuery<N>; body?: RouteBody<N> };
 
@@ -93,7 +100,10 @@ export function createApi({ baseUrl, store, mock = false, fetch: f = fetch }: Ap
         await refresh();
       } catch (re) {
         // Сессию сбрасываем только если сервер отверг refresh (4xx), не на сеть/5xx.
-        if (re instanceof ApiClientError && re.status >= 400 && re.status < 500) await clearSession(store);
+        if (isClientError(re)) {
+          await clearSession(store);
+          throw new ApiClientError(SESSION_EXPIRED, 'session expired, sign in again', 401);
+        }
         throw e;
       }
       return request(name, opts);

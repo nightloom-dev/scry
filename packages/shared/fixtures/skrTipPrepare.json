@@ -1,0 +1,14 @@
+{
+  "bundle": {
+    "cluster": "devnet",
+    "transactions": [
+      {
+        "purpose": "tip",
+        "tx": "AQAB",
+        "description": { "key": "tx.tip", "params": {} },
+        "refId": "flag_demo_1"
+      }
+    ]
+  },
+  "orderId": null
+}

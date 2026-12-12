@@ -71,7 +71,22 @@
   через Jupiter, Seeker Connect.
 - Сценарии: AC-22 … AC-26, AC-D4.
 - Критерии демо: эпизод AC-D4; ассистент над Chrome на эмуляторе.
-- Как запустить демо: —
+- Как запустить демо (половина naezo, мок-режим — сервер artem ещё на M0):
+  1. Сборка и Fake Wallet — как в M1 (`EXPO_PUBLIC_API_MOCK=1`, assembleRelease, эмулятор API 35).
+  2. Ассистент (AC-22): Настройки Android → Цифровой помощник → SCRY; Chrome с текстом про токен → жест
+     ассистента → чипы сущностей (Kotlin-грамматика, AC-23) → тап → X-Ray в шторке. Цвет чипов и OCR
+     скриншота — после #85 (scry-9t0.9, ждёт CI); без него чипы серые.
+  3. X-Ray → Pin → пузырь поверх приложений (ADR-0013); Radar-голос (AC-24, мок SGT); Share card → PNG
+     (AC-26, `maestro test e2e/maestro/ac-26.yaml`); квитанция → якорение memo → History.
+  4. Пропущенный звонок Drill 45 с → «Голосовая почта» в History (AC-25, `e2e/maestro/ac-25.yaml`).
+  5. Деньги (A-60): Buy с Fake Wallet → итог; «статус неизвестен» держит Buy/Arm и даёт ссылку Explorer,
+     ручная проверка подтверждения; RU-интерфейс при русской локали эмулятора («4 мин назад», ADR-0016).
+  6. Чаевые SKR (AC-D4, ADR-0011): X-Ray токена с флагом → Crowd Radar → «Flag confirmed … ago» → Tip 10/50/100
+     → Fake Wallet → итог; Настройки → баланс SKR + ссылка на стейк. Arm-порог «Auto» → «27% (auto)» (ADR-0008).
+- Оговорки: живой поток, Discover, mainnet-покупка
+  и квитанции на сервере — задачи artem 9t0.1…6; JUnit Kotlin-грамматики (AC-23) и android-сборка не гонялись —
+  GitHub Actions без минут (scry-wisp-4mh), Gradle локально — по разрешению людей; e2e не прогонялись (0ow.32).
+- Новые допущения M2: A-56…A-63.
 
 ## M3: Сабмит — status: active
 
@@ -85,7 +100,13 @@
   форма, пост в X, публичность репо, пакет dApp Store.
 - Сценарии: AC-30 … AC-32.
 - Критерии демо: судья по README ставит APK и проходит connect + sign.
-- Как запустить демо: —
+- Как запустить демо (половина naezo): README «Quick start for judges» — APK из GitHub Release (после секретов
+  подписи, scry-wisp-ivx) или локальная сборка (`pnpm android:build`, мок-режим `EXPO_PUBLIC_API_MOCK=1`);
+  Fake Wallet → Connect → Sign in → X-Ray → Buy (подпись) → итог; RU при русской локали устройства.
+- Оговорки: релиз и CI — секреты подписи, GOOGLE_SERVICES_JSON_BASE64 и минуты Actions от людей
+  (scry-wisp-ivx, scry-wisp-4mh); скриншоты README (AC-30 it.fails) — нужен запуск на эмуляторе (Gradle —
+  по разрешению людей); «Run the server» — artem (ub6.3); видео, форма, пост — люди. Арх-аудит M3 (#109): к демо — да.
+- Новые допущения M3: нет (A-63 уточнён в M2-хвостах).
 
 ## Вне дедлайна
 

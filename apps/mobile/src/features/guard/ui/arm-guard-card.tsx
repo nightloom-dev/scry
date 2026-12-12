@@ -1,18 +1,21 @@
-import type { ArmParams } from '@scry/shared'
+import type { ArmRequest } from '@scry/shared'
 import { useState } from 'react'
 import { ActivityIndicator, Pressable, Switch, Text, View } from 'react-native'
 
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
 import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
-import { formatError } from '@/features/wallet/util/format-error'
-import { isWalletCanceled } from '@/features/wallet/util/is-wallet-canceled'
-import { isSignDeclined, outcomeKey } from '@/features/wallet/util/sign-bundle'
+import { formatError } from '@/lib/format'
+import { ConfirmRetry } from '@/features/wallet/ui/confirm-retry'
+import { SignErrorText } from '@/features/wallet/ui/sign-error-text'
+import { useSignLock } from '@/features/wallet/data-access/use-sign-lock'
+import { PendingExplorerLink } from '@/features/wallet/ui/pending-explorer-link'
+import { outcomeKey } from '@/features/wallet/util/sign-bundle'
 import { t } from '@/lib/i18n'
 import { chip, chipText } from '@/lib/ui/chip'
-import { DEFAULT_ARM } from '../../trade/util/trade'
+import { DEFAULT_ARM, floorView } from '../../trade/util/trade'
 import { useGuardActions } from '../data-access/use-guards'
 import { BundlePreview } from './bundle-preview'
-import { FLOOR_MAX, DEFAULT_FLOOR, FLOOR_MIN, SENSITIVITIES, stepFloor } from '../util/guard'
+import { FLOOR_MAX, FLOOR_MIN, nextFloor, SENSITIVITIES } from '../util/guard'
 
 /** Блок «Что вы разрешаете» (§4.9, модель доверия). */
 export function GuardPermits() {
@@ -27,13 +30,14 @@ export function GuardPermits() {
 /** Кадр ArmGuard §4.9: порог 15–60%, Ступень B, чувствительность, «Что вы разрешаете» -> одна подпись. */
 export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => void }) {
   const { account, busy: connecting, connect } = useWalletSession()
-  const [params, setParams] = useState<ArmParams>(DEFAULT_ARM)
+  const [params, setParams] = useState<ArmRequest>(DEFAULT_ARM)
   const { sign, prep, prepared, arm, confirm, dismiss } = useGuardActions()
-  const off = prep.isPending || !!sign.data
-  const declined = sign.isError && isSignDeclined(sign.error)
-  const failed = sign.isError && !isWalletCanceled(sign.error) && !declined
+  const { lock, begin } = useSignLock(mint, sign) // после «закрыть → открыть» итога нет, а подпись прошлого Arm ещё может пройти (A-60)
+  const off = prep.isPending || !!sign.data || !!lock
   const frozen = prep.isPending || sign.isPending // параметры не меняем, пока prepare/подпись в пути: подписывается ровно то, что на экране
-  const set = (p: Partial<ArmParams>) => {
+  const shown = floorView(params.floorPct, prepared?.floorPct)
+  const step = (dir: 1 | -1) => set({ floorPct: nextFloor(params.floorPct, prepared?.floorPct, dir) })
+  const set = (p: Partial<ArmRequest>) => {
     if (frozen) return
     setParams((v) => ({ ...v, ...p })); if (prepared) dismiss() }
 
@@ -44,16 +48,19 @@ export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => vo
       <View className="gap-2">
         <Text className="font-semibold text-foreground">{t('guard.floor_title')}</Text>
         <View className="flex-row items-center gap-3">
-          <Pressable accessibilityLabel={t('guard.floor_less')} accessibilityRole="button" accessibilityState={{ disabled: frozen || params.floorPct <= FLOOR_MIN }} className={chip(false)} disabled={frozen || params.floorPct <= FLOOR_MIN} onPress={() => set({ floorPct: stepFloor(params.floorPct, -1) })}>
+          <Pressable accessibilityLabel={t('guard.floor_less')} accessibilityRole="button" accessibilityState={{ disabled: frozen || (shown.pct ?? 0) <= FLOOR_MIN && !shown.auto }} className={chip(false)} disabled={frozen || (shown.pct ?? 0) <= FLOOR_MIN && !shown.auto} onPress={() => step(-1)}>
             <Text className={chipText(false)}>-</Text>
           </Pressable>
-          <Text accessibilityLiveRegion="polite" className="min-w-24 text-center text-xl font-extrabold text-foreground">{t('guard.floor_value', { pct: params.floorPct })}</Text>
-          <Pressable accessibilityLabel={t('guard.floor_more')} accessibilityRole="button" accessibilityState={{ disabled: frozen || params.floorPct >= FLOOR_MAX }} className={chip(false)} disabled={frozen || params.floorPct >= FLOOR_MAX} onPress={() => set({ floorPct: stepFloor(params.floorPct, 1) })}>
+          <Text accessibilityLiveRegion="polite" className="min-w-24 text-center text-xl font-extrabold text-foreground">{shown.pct === null ? t('guard.floor_auto') : t(shown.auto ? 'guard.floor_value_auto' : 'guard.floor_value', { pct: shown.pct })}</Text>
+          <Pressable accessibilityLabel={t('guard.floor_more')} accessibilityRole="button" accessibilityState={{ disabled: frozen || (shown.pct ?? 0) >= FLOOR_MAX && !shown.auto }} className={chip(false)} disabled={frozen || (shown.pct ?? 0) >= FLOOR_MAX && !shown.auto} onPress={() => step(1)}>
             <Text className={chipText(false)}>+</Text>
           </Pressable>
         </View>
-        <Text className="text-muted">{t('guard.floor', { pct: params.floorPct })}</Text>
-        <Text className="text-muted">{t('guard.floor_range')} {t('guard.default_floor', { pct: DEFAULT_FLOOR })}</Text>
+        <Pressable accessibilityLabel={t('guard.floor_auto_btn')} accessibilityRole="button" accessibilityState={{ selected: shown.auto, disabled: frozen }} className={chip(shown.auto)} disabled={frozen} onPress={() => set({ floorPct: null })}>
+          <Text className={chipText(shown.auto)}>{t('guard.floor_auto')}</Text>
+        </Pressable>
+        {shown.pct !== null ? <Text className="text-muted">{t('guard.floor', { pct: shown.pct })}</Text> : null}
+        <Text className="text-muted">{t('guard.floor_range')} {t('guard.default_floor')}</Text>
       </View>
 
       <View className="flex-row items-center justify-between gap-3">
@@ -83,7 +90,7 @@ export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => vo
           }
         />
       ) : prepared ? (
-        <BundlePreview armParams={params} busy={sign.isPending} onBack={dismiss} onConfirm={confirm} p={prepared} />
+        <BundlePreview armParams={params} busy={sign.isPending} onBack={dismiss} onConfirm={() => { if (!lock) { begin(); confirm() } }} p={prepared} />
       ) : (
         <Pressable
           accessibilityLabel={t('guard.arm')}
@@ -96,13 +103,20 @@ export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => vo
           {prep.isPending ? <ActivityIndicator color="#fff" /> : <Text className="text-base font-bold text-white">{t('guard.arm')}</Text>}
         </Pressable>
       )}
+      {lock && !sign.isPending && !sign.data ? (
+        <View className="gap-2">
+          <Text className="text-foreground">{t('guard.pending')}</Text>
+          <PendingExplorerLink address={account?.address} lock={lock} />
+        </View>
+      ) : null}
       {sign.isPending ? <Text className="text-muted">{t('trade.signing')}</Text> : null}
       {prep.isError ? <Text className="text-red-700 dark:text-red-400">{t('trade.failed_msg', { msg: formatError(prep.error) })}</Text> : null}
-      {declined ? <Text className="text-muted">{t('trade.declined')}</Text> : null}
-      {failed ? <Text className="text-red-700 dark:text-red-400">{t('trade.failed_msg', { msg: formatError(sign.error) })}</Text> : null}
+      {sign.isError ? <SignErrorText error={sign.error} /> : null}
       {sign.data ? (
         <View className="gap-2">
           <Text className="text-foreground">{t(outcomeKey(sign.data, 'guard'))}</Text>
+          <ConfirmRetry prefix="guard" sign={sign} />
+          <PendingExplorerLink address={account?.address} sign={sign} />
           <Pressable accessibilityRole="button" onPress={onDone}>
             <Text className="font-semibold text-foreground">{t('overlay.back')}</Text>
           </Pressable>

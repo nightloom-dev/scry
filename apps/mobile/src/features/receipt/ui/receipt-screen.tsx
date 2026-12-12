@@ -2,13 +2,13 @@ import Ionicons from '@expo/vector-icons/Ionicons'
 import { Button } from 'heroui-native/button'
 import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native'
 
-import { explorerTxUrl } from '@/features/incident/util/incident'
+import { explorerTxUrl } from '@/lib/explorer'
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
 import { t } from '@/lib/i18n'
 import { LEVEL_VIEW } from '@/lib/level-view'
-import { isWalletCanceled } from '@/features/wallet/util/is-wallet-canceled'
-import { formatError } from '@/features/wallet/util/format-error'
-import { isSignDeclined, outcomeKey } from '@/features/wallet/util/sign-bundle'
+import { ConfirmRetry } from '@/features/wallet/ui/confirm-retry'
+import { SignErrorText } from '@/features/wallet/ui/sign-error-text'
+import { outcomeKey } from '@/features/wallet/util/sign-bundle'
 import { useAnchorReceipt, useReceipts } from '../data-access/use-receipts'
 import { WRONG_CLUSTER } from '../util/receipts'
 
@@ -30,11 +30,10 @@ export function ReceiptScreen({ hash }: { hash: string }) {
   const { payload: p } = r
   const lv = LEVEL_VIEW[p.level]
   const err = prep.error ?? sign.error
-  const declined = !!sign.error && isSignDeclined(sign.error)
   const outcome = sign.data ? outcomeKey(sign.data, 'receipt') : r.memoSignature ? 'receipt.done' : null
   const busy = prep.isPending || sign.isPending
   // «Отправлено, статус неизвестен»: повторная подпись спрятана до перезахода, чтобы не слать memo дважды.
-  const canAnchor = !r.memoSignature && !busy && outcome !== 'receipt.pending'
+  const canAnchor = !r.memoSignature && !busy && outcome !== 'receipt.pending' && outcome !== 'sign.unconfirmed' && outcome !== 'receipt.done'
   return (
     <View className="gap-4" testID="receipt-screen">
       <View accessibilityLabel={t(lv.labelKey)} className={`flex-row items-center gap-2 rounded-2xl p-4 ${lv.bgClass}`}>
@@ -62,9 +61,9 @@ export function ReceiptScreen({ hash }: { hash: string }) {
           <Button onPress={() => anchor(r)} testID="receipt-anchor"><Button.Label>{t('receipt.anchor')}</Button.Label></Button>
         </View>
       ) : null}
+      <ConfirmRetry prefix="receipt" sign={sign} />
       {busy ? <ActivityIndicator /> : null}
-      {declined ? <Text className="text-muted">{t('trade.declined')}</Text> : null}
-      {err && !declined && !isWalletCanceled(err) ? <Text className="text-red-700 dark:text-red-400">{t('receipt.failed_msg', { msg: err.message === WRONG_CLUSTER ? t(WRONG_CLUSTER) : formatError(err) })}</Text> : null}
+      {err ? <SignErrorText error={err} failedKey="receipt.failed_msg" msg={err.message === WRONG_CLUSTER ? t(WRONG_CLUSTER) : undefined} /> : null}
       <View className="flex-row flex-wrap gap-2">
         <ComputedBySCRY />
         <CoinGeckoAttribution variant="badge" />

@@ -1,14 +1,12 @@
+import { appStorage } from '@/lib/storage'
 import { useSyncExternalStore } from 'react'
 import { AppState } from 'react-native'
-import { createMMKV } from 'react-native-mmkv'
 
-import { APP_STORAGE_ID } from '@/features/cluster/data-access/create-cluster-props'
 import { ScryNative, type Pin } from '../../../../modules/scry-native'
 import { MAX_PINS, applyBubbleEvent, bubbleCommand } from '../util/pins'
 
 const PINS_KEY = 'scry:bubble-pins'
 const ON_KEY = 'scry:bubble-enabled'
-const storage = createMMKV({ id: APP_STORAGE_ID })
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((l) => l())
 const subscribe = (l: () => void) => {
@@ -20,7 +18,7 @@ const subscribe = (l: () => void) => {
 let cachedRaw: string | undefined
 let cachedPins: Pin[] = []
 export function getPins(): Pin[] {
-  const raw = storage.getString(PINS_KEY)
+  const raw = appStorage.getString(PINS_KEY)
   if (raw !== cachedRaw) {
     cachedRaw = raw
     try {
@@ -33,17 +31,17 @@ export function getPins(): Pin[] {
   return cachedPins
 }
 export const setPins = (pins: Pin[]) => {
-  storage.set(PINS_KEY, JSON.stringify(pins))
+  appStorage.set(PINS_KEY, JSON.stringify(pins))
   emit()
 }
 const write = (s: { pins: Pin[]; enabled: boolean }) => {
-  storage.set(PINS_KEY, JSON.stringify(s.pins))
-  storage.set(ON_KEY, s.enabled)
+  appStorage.set(PINS_KEY, JSON.stringify(s.pins))
+  appStorage.set(ON_KEY, s.enabled)
   emit()
 }
-export const isBubbleEnabled = () => storage.getBoolean(ON_KEY) === true
+export const isBubbleEnabled = () => appStorage.getBoolean(ON_KEY) === true
 export const setBubbleEnabled = (on: boolean) => {
-  storage.set(ON_KEY, on)
+  appStorage.set(ON_KEY, on)
   emit()
 }
 

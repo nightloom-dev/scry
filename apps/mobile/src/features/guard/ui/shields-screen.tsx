@@ -7,12 +7,12 @@ import { AssistantLostBanner, PermissionBanner } from '@/features/onboarding/ui/
 import { useTheme } from '@/features/shell/data-access/use-theme'
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
 import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
-import { ellipsify } from '@/features/wallet/util/ellipsify'
-import { formatError } from '@/features/wallet/util/format-error'
-import { isWalletCanceled } from '@/features/wallet/util/is-wallet-canceled'
-import { isSignDeclined, outcomeKey } from '@/features/wallet/util/sign-bundle'
+import { ConfirmRetry } from '@/features/wallet/ui/confirm-retry'
+import { SignErrorText } from '@/features/wallet/ui/sign-error-text'
+import { PendingExplorerLink } from '@/features/wallet/ui/pending-explorer-link'
+import { outcomeKey } from '@/features/wallet/util/sign-bundle'
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
-import { formatUsd } from '@/lib/format'
+import { ellipsify, formatError, formatUsd } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { useGuardActions, useGuards } from '../data-access/use-guards'
 import { canCancel, hasProtected, STATUS_VIEW } from '../util/guard'
@@ -61,8 +61,6 @@ export function ShieldsScreen() {
   const guards = useGuards()
   const list = guards.data?.guards ?? []
   const { sign, prep, prepared, locked, cancel, resign, exitAll, confirm, dismiss } = useGuardActions(list)
-  const declined = sign.isError && isSignDeclined(sign.error)
-  const failed = sign.isError && !isWalletCanceled(sign.error) && !declined
   // Пока идёт prepare/подпись или открыт предпросмотр, новые действия закрыты.
   const idle = !prep.isPending && !sign.isPending && !prepared
   const protectedNow = hasProtected(list)
@@ -108,9 +106,10 @@ export function ShieldsScreen() {
       {prepared ? <BundlePreview busy={sign.isPending} onBack={dismiss} onConfirm={confirm} p={prepared} /> : null}
       {sign.isPending ? <Text className="text-muted">{t('trade.signing')}</Text> : null}
       {prep.isError ? <Text className="text-red-700 dark:text-red-400">{t('trade.failed_msg', { msg: formatError(prep.error) })}</Text> : null}
-      {declined ? <Text className="text-muted">{t('trade.declined')}</Text> : null}
-      {failed ? <Text className="text-red-700 dark:text-red-400">{t('trade.failed_msg', { msg: formatError(sign.error) })}</Text> : null}
+      {sign.isError ? <SignErrorText error={sign.error} /> : null}
       {sign.data ? <Text className="text-foreground">{t(outcomeKey(sign.data, 'guard'))}</Text> : null}
+      <ConfirmRetry prefix="guard" sign={sign} />
+      <PendingExplorerLink address={account.address} sign={sign} />
 
       <PositionsSection />
 

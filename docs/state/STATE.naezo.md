@@ -2,23 +2,20 @@
 
 > Перезаписывается лидом после каждой принятой задачи. ≤60 строк. Это «где мы сейчас», не история.
 
-- Обновлено: 2026-12-12T04:10Z
-- Веха: M0 — половина naezo готова к демо. M1 — код naezo смержен (+#67 devices), инструкция демо в
-  MILESTONES; арх-аудит M1 идёт; e2e blocked (память). M2 — финал. M3 — active (гейты scry-9mh/0gt/arb).
-- Последние принятые: 0ow.24 (#67), 9t0.7 (#66), 9t0.15 (#60), 9t0.18 (#62), 9t0.14 (#59).
-  Одобрены, ждут android CI: #61 Radar, #63 квитанции, #65 share card, #68 пузырь, #70 LaunchStore,
-  #72 Seeker Connect, #73 баннер ассистента, #75 ассистент (8 PR).
+- Обновлено: 2026-12-12T07:18Z
+- Веха: M0 — половина naezo готова. M1 — к демо в мок-режиме (scry-wisp-8lq); Done нет: 0ow.32 e2e, 0ow.18 логотип,
+  0ow.4 OCR. M2 — к демо (scry-wisp-hfy), чаевые SKR и порог auto добавлены; #85 чипы ждут CI.
+  M3 — аудит #109 «к демо — да»; релиз ждёт секретов людей.
+- GitHub Actions НЕ запускает джобы (billing, scry-wisp-4mh): гейт — локальный verify; Kotlin без CI не мержить.
+- ADR-0007/0008/0011/0015/0016 accepted (ack artem 06:23); контракт в #120, #123 (packages/shared/src/api — путь лида).
+- Смержено после итога ночи: #121 (9t0.36), #124 (9t0.37 ago), #125 (9t0.38 порог auto), #126, #128 (9t0.17 чаевые).
+- pnpm: `--offline` не ставит новые серверные зависимости — `--prefer-offline` (ERR_PNPM_IGNORED_BUILDS esbuild — норма).
 
 ## Следующий шаг
 
-1. CI → мерж по очереди; конфликты xray-card/en.ts/fixtures/LaunchStore — ребейз силами воркера задачи
-   (`git rebase --onto` при смене базы). Проверка CI — разово `gh pr checks`, без вотчеров.
-2. После #68: перебазировать mobile/scry-9t0.11 Pin (одобрен) → PR. После #75: native/scry-9t0.9 чипы
-   (на ревью) → PR. После #72: 9t0.22 (подтверждение префикса бандла), смержить README (ub6.1, reject 1
-   в работе) + e2e AC-30 (scratchpad ac-30.test.ts → e2e/api/).
-3. После мержа M2-PR: ub6.2 RU-локализация. Заблокировано: 9t0.17/9t0.20 ← ADR-0011 ack artem (wisp-v34).
-4. Арх-аудит M1 → to:human «M1 готова к демо» (с оговорками из MILESTONES).
-5. Ручные проверки на эмуляторе (пузырь, ассистент, чипы) — когда людям/памяти можно.
+1. Работы без людей нет: остались 0ow.4/0ow.32 (эмулятор, Gradle — разрешение людей), 0ow.18 (логотип), #85 (CI).
+2. artem: scry-g9b (ago числом, повтор tx/confirm), refId exit/disarm (0ow.35/.36), floorPct auto (0ow.35).
+3. При ответе людей: Gradle → прогон e2e M1/M2 (0ow.32), приёмка OCR (0ow.4), #85; гейты M0–M3.
 
 ## Ждёт людей / соседа
 
@@ -26,7 +23,7 @@
 - artem: сервер ещё на M0 (2ez.8 скелет); M1/M2 задачи ему заведены (scry-wisp-feh), devices 404 до 0ow.37.
 - artem: ADR-0007 (ack по installToken), ADR-0008 (floorPct nullable), A-37 SIWS-домен, tx.exit
   params.symbol (scry-wisp-658).
-- Люди: ключ подписи APK (scry-wisp-ivx), Firebase google-services.json (0ow.6), VPS+домен (scry-wisp-oq3), CI-минуты (scry-wisp-4mh),
+- Люди: ключ подписи APK + GOOGLE_SERVICES_JSON_BASE64 (scry-wisp-ivx), Firebase google-services.json (0ow.6), VPS+домен (scry-wisp-oq3), CI-минуты (scry-wisp-4mh),
   логотип CoinGecko (0ow.18 blocked, scry-wisp-b4c — brand.coingecko.com за Cloudflare).
 - Seeker: S3 «звонок виден» ≤5 с, TTID шторки, гарнитура/громкость TTS и логотип (A-52, S3.md).
 
@@ -39,7 +36,7 @@
 - Fake Wallet ~/Android/apks/fakewallet-v1-debug.apk; Maestro ~/.maestro/maestro/bin.
 - Время в журнал — только `date -u` (UTC = local − 2 ч).
 - Диск /data: worktree со сборками по 10–20 ГБ; смерженные удалять, в остальных — игнорируемые
-  apps/mobile/android и build. `df -h /data` перед новым воркером (сейчас ~19 ГБ свободно).
+  apps/mobile/android и build. `df -h /data` перед новым воркером (сейчас ~64 ГБ свободно).
 - Сборка, начатая при полном диске, виснет навсегда с замком (01:09Z): проверять лог демона
   ~/.gradle/daemon/*/daemon-<pid>.out.log; kill чужого процесса классификатор не даёт — просить воркера.
 

@@ -1,6 +1,6 @@
 # ADR-0008: порог Arm по умолчанию считает сервер
 
-- Статус: proposed (ждёт artem: меняется контракт)
+- Статус: accepted (ack artem 2026-12-12 06:23)
 - Дата: 2026-12-11
 - Машина/автор: naezo (лид)
 - Задача: scry-a20 (decision), scry-0ow.12 (Guarded Trade), scry-0ow.13 (Escape Hatch UI)

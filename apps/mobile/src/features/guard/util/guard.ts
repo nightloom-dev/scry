@@ -1,17 +1,18 @@
 // Чистая логика Escape Hatch UI §4.9: порог, статусы, сборка запросов.
-import type { ArmParams, Guard, GuardStatus } from '@scry/shared';
-import { DEFAULT_ARM } from '../../trade/util/trade';
+import type { ArmRequest, Guard, GuardStatus } from '@scry/shared';
+import { activeLock, type SignLock } from '../../wallet/util/sign-lock';
 
 export const FLOOR_MIN = 15;
 export const FLOOR_MAX = 60;
 export const FLOOR_STEP = 5;
-/** Порог по умолчанию. */
-// ponytail: контракт требует число (A-45); после ADR-0008 floorPct станет nullable и сервер посчитает по волатильности.
-export const DEFAULT_FLOOR = DEFAULT_ARM.floorPct;
+/** Точка отсчёта кнопок ±5, пока сервер не вернул итоговый порог (по умолчанию порог — Auto, ADR-0008). */
+export const DEFAULT_FLOOR = 30;
 
 /** Порог в границах §6.5 (15–60), целое. NaN -> по умолчанию. */
 export const clampFloor = (n: number) => (Number.isFinite(n) ? Math.min(FLOOR_MAX, Math.max(FLOOR_MIN, Math.round(n))) : DEFAULT_FLOOR);
 export const stepFloor = (v: number, dir: 1 | -1) => clampFloor(v + dir * FLOOR_STEP);
+/** Шаг ±5: в Auto (null) первый шаг идёт от итога сервера, если он есть, иначе от 30; дальше — число. */
+export const nextFloor = (cur: number | null, resolved: number | null | undefined, dir: 1 | -1) => stepFloor(cur ?? resolved ?? DEFAULT_FLOOR, dir);
 
 export const SENSITIVITIES = ['quiet', 'normal', 'combat'] as const;
 
@@ -34,15 +35,15 @@ export const hasProtected = (gs: Pick<Guard, 'status'>[]) => gs.some(canCancel);
 
 type Net = Guard['cluster'];
 
-export const armBody = (mint: string, cluster: Net, wallet: string, params: ArmParams) => ({ mint, cluster, wallet, params: { ...params, floorPct: clampFloor(params.floorPct) } });
+export const armBody = (mint: string, cluster: Net, wallet: string, params: ArmRequest) => ({ mint, cluster, wallet, params: { ...params, floorPct: params.floorPct === null ? null : clampFloor(params.floorPct) } });
 
 /** §4.9: «Выйти из всех защищённых» = exit/prepare kind=all, 100%. */
 export const exitAllBody = (cluster: Net, wallet: string) => ({ target: { kind: 'all' as const }, pct: 100, cluster, wallet });
 
-/** После этого срока blockhash подписанных транзакций протух: повтор безопасен, блок снимаем. */
-export const LOCK_TTL_MS = 90_000;
+/** Id замка подписи (wallet/util/sign-lock) для Guard: пространство имён рядом с mint. */
+export const guardLockId = (id: string) => `guard:${id}`;
 
-/** Guard, по которым подпись уже ушла, а список ещё показывает прежний статус: действия по ним заблокированы до смены статуса или LOCK_TTL_MS. */
-// ponytail: срок проверяется при рендере (список перезапрашивается раз в 30 с), отдельного таймера нет.
-export const lockedIds = (snapshot: Record<string, { status: GuardStatus; at: number }>, list: Pick<Guard, 'id' | 'status'>[], now: number) =>
-  new Set(Object.entries(snapshot).filter(([id, s]) => now - s.at < LOCK_TTL_MS && list.some((g) => g.id === id && g.status === s.status)).map(([id]) => id));
+/** Guard с живым замком, статус в списке которого ещё тот же, что при подписи (тег): действия заблокированы до смены статуса или LOCK_TTL_MS. */
+export const lockedIds = (locks: Record<string, SignLock | undefined>, list: Pick<Guard, 'id' | 'status'>[], now: number) =>
+  new Set(list.filter((g) => { const l = activeLock(locks[guardLockId(g.id)], now); return !!l && (!l.tag || l.tag === g.status); }).map((g) => g.id));
+

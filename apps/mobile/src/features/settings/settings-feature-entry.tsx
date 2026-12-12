@@ -6,7 +6,8 @@ import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 import { ShellUiThemeSwitcher } from '@/features/shell/ui/shell-ui-theme-switcher'
 import { PermissionsList } from '@/features/onboarding/ui/permissions-list'
 import { BubbleToggle } from '@/features/bubble/ui/bubble-toggle'
-import { SettingsWallet } from '@/features/settings/settings-wallet'
+import { SkrStatus } from '@/features/settings/ui/skr-status'
+import { SettingsWallet } from '@/features/wallet/ui/settings-wallet'
 import { t } from '@/lib/i18n'
 import packageJson from '../../../package.json'
 
@@ -19,6 +20,7 @@ export function SettingsFeatureEntry() {
         <Text className="text-lg font-semibold text-neutral-900 dark:text-white">{t('network.label')}</Text>
         <AppClusterSwitcher />
         <SettingsWallet />
+        <SkrStatus />
         <Text className="text-lg font-semibold text-neutral-900 dark:text-white">{t('permissions.title')}</Text>
         <PermissionsList />
         <BubbleToggle />

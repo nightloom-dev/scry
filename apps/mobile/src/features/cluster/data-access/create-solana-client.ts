@@ -2,12 +2,13 @@ import { createClient, createSolanaRpcFromTransport, extendClient, type RpcTrans
 import { solanaRpcConnection } from '@solana/kit-plugin-rpc'
 import type { SolanaCluster } from '@wallet-ui/react-native-kit'
 
+import { netOfClusterId } from '@/features/cluster/util/net-of'
 import { proxyTransport, rpcProxyUrl } from '@/lib/api/rpc'
 import { secureTokenStore } from '@/lib/api/secure-store'
 
 /** RPC через прокси сервера, если задан EXPO_PUBLIC_API_URL; иначе undefined (публичный URL кластера). */
 export function createClusterRpc(cluster: Pick<SolanaCluster, 'id'>) {
-  const proxy = rpcProxyUrl(cluster.id === 'solana:mainnet' ? 'mainnet' : 'devnet')
+  const proxy = rpcProxyUrl(netOfClusterId(cluster.id))
   return proxy ? createSolanaRpcFromTransport(proxyTransport(proxy, secureTokenStore) as RpcTransport) : undefined
 }
 

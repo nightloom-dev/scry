@@ -1,8 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, PanResponder, Pressable, ScrollView, Text, View } from 'react-native'
 
-import { ellipsify } from '@/features/wallet/util/ellipsify'
 import { t } from '@/lib/i18n'
+import { ellipsify } from '@/lib/format'
 import { ScryNative } from '../../../../modules/scry-native'
 import { useLaunchPayload, useOverlayResolve } from '../data-access/use-overlay-resolve'
 import { routeBack, targetKey, type Target } from '../util/overlay-flow'
@@ -17,11 +17,11 @@ const XrayRwaCard = lazy(() => import('@/features/xray/ui/rwa-card').then((m) =>
 const XrayTickerCard = lazy(() => import('@/features/xray/ui/ticker-card').then((m) => ({ default: m.XrayTickerCard })))
 const ArmGuardCard = lazy(() => import('@/features/guard/ui/arm-guard-card').then((m) => ({ default: m.ArmGuardCard })))
 const TradeCard = lazy(() => import('@/features/trade/ui/trade-card').then((m) => ({ default: m.TradeCard })))
-const XrayTokenCard = lazy(() => import('@/features/xray/ui/xray-card').then((m) => ({ default: m.XrayTokenCard })))
+const TokenFrame = lazy(() => import('./token-frame').then((m) => ({ default: m.TokenFrame })))
 const XrayWalletCard = lazy(() => import('@/features/xray/ui/wallet-card').then((m) => ({ default: m.XrayWalletCard })))
 
 function targetLabel(x: Target) {
-  if (x.kind === 'token') return x.symbol ?? x.name ?? x.mint.slice(0, 8)
+  if (x.kind === 'token') return x.symbol ?? x.name ?? ellipsify(x.mint, 4)
   if (x.kind === 'wallet') return ellipsify(x.address, 4)
   if (x.kind === 'rwa') return x.query
   return `$${x.symbol}`
@@ -36,7 +36,7 @@ function FrameView({ frame, push, back }: { frame: Frame; push: (f: Frame) => vo
   const open = (x: Target) => push({ name: 'xray', target: x })
   switch (target.kind) {
     case 'token':
-      return <XrayTokenCard mint={target.mint} onArm={() => push({ name: 'armguard', mint: target.mint })} onOpenToken={(mint) => open(tokenTarget(mint))} onTrade={(guardSupported) => push({ name: 'trade', mint: target.mint, guardSupported })} />
+      return <TokenFrame mint={target.mint} onArm={() => push({ name: 'armguard', mint: target.mint })} onOpenToken={(mint) => open(tokenTarget(mint))} onTrade={(guardSupported) => push({ name: 'trade', mint: target.mint, guardSupported })} />
     case 'wallet': return <XrayWalletCard address={target.address} postTimes={target.postTimes} token={target.token} />
     case 'rwa': return <XrayRwaCard onOpenToken={(mint) => open(tokenTarget(mint))} query={target.query} />
     case 'ticker':

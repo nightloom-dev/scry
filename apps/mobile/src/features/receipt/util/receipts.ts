@@ -1,5 +1,6 @@
 // Локальный список сохранённых квитанций (§9.3): хранилище — MMKV за узким интерфейсом, в тестах — Map.
 import type { RouteResponse } from '@scry/shared'
+import type { Confirm } from '../../wallet/util/sign-bundle'
 
 type ReceiptResponse = RouteResponse<'receipt'>
 
@@ -52,11 +53,17 @@ export async function prepareAnchor(
 }
 
 /** Подпись memo сохраняем только после подтверждённой транзакции; unknown/failed/-4/отказ — нет. */
-export function signatureToStore(res: { signatures: string[]; confirms: ('confirmed' | 'failed' | 'unknown')[]; unknown: boolean } | undefined): string | undefined {
+export function signatureToStore(res: { signatures: string[]; confirms: Confirm[]; unknown: boolean } | undefined): string | undefined {
   return res && !res.unknown && res.confirms[0] === 'confirmed' ? res.signatures[0] : undefined
 }
 
 export const withMemoSignature = (kv: KV, hash: string, memoSignature: string) => {
   const r = readReceipts(kv).find((x) => x.hash === hash)
   if (r) upsertReceipt(kv, { ...r, memoSignature })
+}
+
+/** Подпись memo в список — только для confirmed. */
+export function storeMemoSignature(kv: KV, hash: string, res: Parameters<typeof signatureToStore>[0]): void {
+  const sig = signatureToStore(res)
+  if (sig) withMemoSignature(kv, hash, sig)
 }

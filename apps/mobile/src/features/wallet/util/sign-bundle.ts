@@ -1,7 +1,8 @@
-// Общая логика подписи bundle сервера (Trade, Escape Hatch): батчи, коды ошибок MWA, пары подпись/транзакция.
+// Общая логика подписи bundle сервера (Trade, Escape Hatch): батчи, пары подпись/транзакция, итог подписи.
 import type { TxBundle, TxConfirmResponse } from '@scry/shared';
 import type { WalletPath } from './wallet-path';
-import { isWalletCanceled } from './is-wallet-canceled';
+import { isClientError, isSessionExpired } from '../../../lib/api/client';
+import { isStatusUnknownFor } from './wallet-error';
 
 /** Разбить на батчи не больше `max` (§4.7: max_transactions_per_request). */
 export function planBatches<T>(items: T[], max: number): T[][] {
@@ -11,23 +12,25 @@ export function planBatches<T>(items: T[], max: number): T[][] {
   return out;
 }
 
-// SolanaMobileWalletAdapterProtocolError.code — число (не строка ERROR_*): AUTHORIZATION_FAILED -1, NOT_SIGNED -3, NOT_SUBMITTED -4, TOO_MANY_PAYLOADS -5.
-const code = (e: unknown) => (e as { code?: unknown } | null)?.code;
-
-/** TOO_MANY_PAYLOADS (-5): кошелёк отказал до подписи — можно слать меньшими батчами. */
-export const isTooManyPayloads = (e: unknown) => code(e) === -5;
-
-/** Пользователь отказал в подписи в кошельке (-3 NOT_SIGNED, -1 отказ авторизации): не ошибка, нейтральный текст. */
-export const isSignDeclined = (e: unknown) => code(e) === -3 || code(e) === -1 || code(e) === 'request-declined'; // 'request-declined' — Seeker Connect
-
-/** NOT_SUBMITTED (-4): мост RN не отдаёт data, поэтому что ушло в сеть — неизвестно; повторять покупку нельзя. */
-export const isStatusUnknown = (e: unknown) => code(e) === -4;
-
 /**
- * Исход после signAndSendTransactions неизвестен (повторять покупку нельзя). MWA: только NOT_SUBMITTED (-4).
- * Seeker Connect (A-60): коды строковые, -4/-5 нет — любая ошибка, кроме отказа пользователя, считается «статус неизвестен».
+ * Батчи по порядку: ошибка или ответ не по размеру батча (пустой/короткий без ошибки) останавливает цикл —
+ * иначе подписи следующих батчей встанут на чужие индексы. Ни один батч не отправляется дважды.
  */
-export const isStatusUnknownFor = (path: WalletPath, e: unknown) => (path === 'seeker' ? !isWalletCanceled(e) && !isSignDeclined(e) : isStatusUnknown(e));
+export async function sendBatches<T>(batches: T[][], sendOne: (batch: T[]) => Promise<string[]>): Promise<{ sigs: string[]; error?: unknown }> {
+  const sigs: string[] = [];
+  for (const b of batches) {
+    let got: string[];
+    try {
+      got = await sendOne(b);
+    } catch (e) {
+      return { sigs, error: e ?? new Error('wallet error') };
+    }
+    if (got.length > b.length) throw new Error('too many signatures');
+    sigs.push(...got);
+    if (got.length !== b.length) break;
+  }
+  return { sigs };
+}
 
 /** Для txConfirm: подписи — префикс bundle по индексу (меньше транзакций — частичный успех). */
 export function pairSignatures(bundle: TxBundle, sigs: string[]) {
@@ -35,23 +38,75 @@ export function pairSignatures(bundle: TxBundle, sigs: string[]) {
   return sigs.map((signature, i) => ({ purpose: bundle.transactions[i].purpose, refId: bundle.transactions[i].refId, signature }));
 }
 
-export type Confirm = 'confirmed' | 'failed' | 'unknown';
-type Outcome = { unknown: boolean; partial: boolean; confirms: Confirm[] };
+/** 'unconfirmed' — сервер отверг txConfirm (4xx/401): подпись ему не известна, guard не отслеживается; нужен ручной повтор. */
+export type Confirm = 'confirmed' | 'failed' | 'unknown' | 'unconfirmed';
+export type Outcome = { unknown: boolean; partial: boolean; confirms: Confirm[] };
 
-type ConfirmFn = (p: ReturnType<typeof pairSignatures>[number]) => Promise<Pick<ReturnType<typeof TxConfirmResponse.parse>, 'status'>>;
+/** Отказ txConfirm: 4xx/401 -> 'unconfirmed'; сеть, таймаут, 5xx, неясный ответ -> 'unknown' (pending). */
+export function confirmFailure(e: unknown): Confirm {
+  return isClientError(e) ? 'unconfirmed' : 'unknown';
+}
+
+export type ConfirmFn = (p: ReturnType<typeof pairSignatures>[number]) => Promise<Pick<ReturnType<typeof TxConfirmResponse.parse>, 'status'>>;
+
+async function confirmOne(confirm: ConfirmFn, p: Parameters<ConfirmFn>[0]): Promise<Confirm> {
+  try {
+    const { status } = await confirm(p);
+    return status === 'confirmed' || status === 'failed' ? status : 'unknown';
+  } catch (e) {
+    return confirmFailure(e);
+  }
+}
 
 /** txConfirm только для известных подписей (префикс bundle); без подписей — без вызовов. Сбой/неясный ответ = 'unknown', не 'failed'. */
 export async function confirmKnown(bundle: TxBundle, sigs: string[], confirm: ConfirmFn): Promise<Confirm[]> {
-  const rs = await Promise.allSettled(pairSignatures(bundle, sigs).map(confirm));
-  return rs.map((r) => (r.status === 'fulfilled' && (r.value.status === 'confirmed' || r.value.status === 'failed') ? r.value.status : 'unknown'));
+  return Promise.all(pairSignatures(bundle, sigs).map((p) => confirmOne(confirm, p)));
 }
+
+/** Ручной повтор: только txConfirm по уже известным подписям и только для нефинальных; транзакцию не отправляет. */
+export async function retryConfirm<R extends Outcome & { signatures: string[] }>(bundle: TxBundle, prev: R, confirm: ConfirmFn): Promise<R> {
+  // Финальные confirmed/failed не перезапрашиваем: идемпотентность txConfirm в контракте не описана.
+  const pairs = pairSignatures(bundle, prev.signatures);
+  const confirms = await Promise.all(prev.confirms.map((c, i) => (c === 'confirmed' || c === 'failed' ? c : confirmOne(confirm, pairs[i]))));
+  return { ...prev, confirms };
+}
+
+/** Побочный колбэк (сохранение memo, инвалидация) не должен превращать подтверждённую подпись в ошибку. */
+export function notifySafe<R>(cb: ((res: R) => void) | undefined, res: R): void {
+  try {
+    cb?.(res);
+  } catch {
+    /* итог подписи важнее побочного сохранения */
+  }
+}
+
+/** Повтор + уведомление в одном месте: вызывается из mutationFn, а не из колбэка mutate — тот теряется при размонтировании (memoSignature пропала бы). */
+export async function retryAndNotify<R extends Outcome & { signatures: string[] }>(bundle: TxBundle, prev: R, confirm: ConfirmFn, onRetried?: (res: R) => void): Promise<R> {
+  const res = await retryConfirm(bundle, prev, confirm);
+  notifySafe(onRetried, res);
+  return res;
+}
+
+/** Обёртка confirm: session_expired (refresh отвергнут) -> onExpired, ошибка пробрасывается дальше (итог 'unconfirmed'). */
+export const watchSession = (confirm: ConfirmFn, onExpired: () => void): ConfirmFn => async (p) => {
+  try {
+    return await confirm(p);
+  } catch (e) {
+    if (isSessionExpired(e)) onExpired();
+    throw e;
+  }
+};
+
+/** Нужна кнопка «Retry confirmation»: известного провала нет, часть подписей не принята сервером. */
+export const needsRetry = (r: Outcome) => !r.confirms.includes('failed') && r.confirms.includes('unconfirmed');
 
 /**
  * Итог после signAndSend: `error` — что бросил кошелёк (undefined = без ошибки), `sigs` — полученные подписи.
  * «Статус неизвестен» не прячет известные подписи: подтверждаем префикс. Отказ без подписей — бросаем. Повторов нет.
  */
 export async function settleSign(path: WalletPath, bundle: TxBundle, sigs: string[], error: unknown, confirm: ConfirmFn) {
-  const unknown = error !== undefined && isStatusUnknownFor(path, error);
+  // MWA без ошибки, но подписей меньше, чем транзакций: кошелёк ответил неполно — неизвестный исход (A-63), Buy не разблокируем.
+  const unknown = error !== undefined ? isStatusUnknownFor(path, error) : path === 'mwa' && sigs.length < bundle.transactions.length;
   if (error !== undefined && !unknown && !sigs.length) throw error;
   const confirms = await confirmKnown(bundle, sigs, confirm);
   return {
@@ -66,7 +121,14 @@ export async function settleSign(path: WalletPath, bundle: TxBundle, sigs: strin
 /** Итог подписи -> ключ строки `<prefix>.partial|pending|failed|done` (Trade: `trade`, Escape Hatch: `guard`). */
 export function outcomeKey(r: Outcome, prefix: string) {
   if (r.confirms.includes('failed')) return `${prefix}.failed`; // известный провал важнее неизвестного
+  if (r.confirms.includes('unconfirmed')) return 'sign.unconfirmed';
   if (r.unknown) return `${prefix}.pending`;
   if (r.partial) return `${prefix}.partial`;
   return `${prefix}.${r.confirms.includes('unknown') ? 'pending' : 'done'}`;
 }
+
+/** Итог «отправлено, статус неизвестен»: кошелёк не подтвердил отправку или сервер не подтвердил подпись. Решает по данным, не по тексту. */
+export const isPendingOutcome = (r: Outcome) => r.unknown || r.confirms.some((c) => c === 'unknown' || c === 'unconfirmed');
+
+/** Можно ли сбросить итог при смене ввода: пока статус неясен — нет (иначе Buy разблокируется = двойная покупка, A-60). */
+export const canResetOutcome = (r?: Outcome) => !r || !isPendingOutcome(r);

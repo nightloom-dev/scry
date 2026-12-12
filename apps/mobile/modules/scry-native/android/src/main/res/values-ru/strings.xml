@@ -1,4 +1,6 @@
 <resources>
+  <string name="scry_overlay_label">Проверить в SCRY</string>
+  <string name="scry_channel_red_phone">Red Phone</string>
   <string name="scry_channel_missed">Пропущенные звонки SCRY</string>
   <string name="scry_missed_title">Пропущенный звонок SCRY</string>
   <string name="scry_incoming">SCRY · входящая тревога</string>
@@ -11,10 +13,10 @@
   <string name="scry_chip_danger">SCRY: опасно</string>
   <string name="scry_chip_unknown">SCRY: вердикта пока нет</string>
   <string name="scry_dismiss">Отклонить</string>
-  <string name="scry_exit_pct">Выйти на %d%%</string>
+  <string name="scry_exit_pct">Выйти из %d%%</string>
   <string name="scry_channel_bubble">Пузырь токенов</string>
   <string name="scry_bubble_notification">SCRY следит за закреплёнными токенами</string>
   <string name="scry_bubble_unpin">Открепить</string>
-  <string name="scry_bubble_open_shields">Открыть щиты</string>
+  <string name="scry_bubble_open_shields">Открыть Shields</string>
   <string name="scry_bubble_hide">Скрыть пузырь</string>
 </resources>

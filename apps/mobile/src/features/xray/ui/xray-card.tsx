@@ -1,5 +1,3 @@
-import { useGuards } from '@/features/guard/data-access/use-guards'
-import { canCancel } from '@/features/guard/util/guard'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import type { XrayTokenResponse } from '@scry/shared'
 import { useWallet } from '@/features/wallet/data-access/use-wallet'
@@ -19,6 +17,7 @@ import { useLiveStream } from '../data-access/use-live-stream'
 import { FactGroups } from './fact-groups'
 import { LiveBlock } from './live-block'
 import { RadarBlock } from './radar-block'
+import { SkrTip } from './skr-tip'
 import { ShareCardButton } from './share-card'
 
 function Personal({ p }: { p: NonNullable<XrayTokenResponse['personal']> }) {
@@ -34,9 +33,8 @@ function Personal({ p }: { p: NonNullable<XrayTokenResponse['personal']> }) {
 }
 
 /** Карточка X-Ray токена §4.6: общая для маршрута xray/token/[mint] и шторки overlay. */
-export function XrayTokenCard({ mint, onArm, onOpenToken, onTrade }: { mint: string; onArm?: () => void; onOpenToken?: (mint: string) => void; onTrade?: (guardSupported: boolean) => void }) {
+export function XrayTokenCard({ mint, armed = false, onArm, onOpenToken, onTrade }: { mint: string; armed?: boolean; onArm?: () => void; onOpenToken?: (mint: string) => void; onTrade?: (guardSupported: boolean) => void }) {
   const wallet = useWallet().account?.address
-  const armed = useGuards(!!onArm).data?.guards.some((g) => g.mint === mint && canCancel(g)) ?? false
   const { data, verdict, refined, refining, isLoading } = useXrayToken(mint, wallet)
   // §4.6 п.4: у клона ищем оригинал по тикеру; для остальных запрос не уходит.
   const isClone = verdict?.status === 'CLONE'
@@ -78,6 +76,7 @@ export function XrayTokenCard({ mint, onArm, onOpenToken, onTrade }: { mint: str
       <FactGroups facts={verdict.facts} />
 
       {data.radar ? <RadarBlock mint={mint} radar={data.radar} /> : null}
+      {data.radar ? <SkrTip radar={data.radar} /> : null}
 
       {data.personal ? <Personal p={data.personal} /> : null}
 

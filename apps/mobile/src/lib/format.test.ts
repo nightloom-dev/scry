@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { formatNum, formatPct, formatPrice, formatUsd } from './format';
+import { t } from './i18n';
+import { ellipsify, formatError, formatNum, formatPct, formatPrice, formatUsd } from './format';
 
 describe('форматирование', () => {
   it('цена: 4 значащие цифры', () => {
@@ -20,4 +21,22 @@ describe('formatPct', () => {
 
 describe('formatNum', () => {
   it('до 4 знаков', () => expect([formatNum(1520), formatNum(0.123456)]).toEqual(['1,520', '0.1235']));
+});
+
+describe('ellipsify', () => {
+  it('сокращает длинное, короткое не трогает', () => {
+    expect(ellipsify('ABCDEFGHIJKLMNOP', 4)).toBe('ABCD...MNOP');
+    expect(ellipsify('ABCDEFGH', 4)).toBe('ABCDEFGH');
+    expect(ellipsify('ABCDEFGHIJKLMNOPQ')).toBe('ABCDEF...LMNOPQ');
+  });
+});
+
+describe('formatError', () => {
+  it('Error, объект с message, строка, прочее', () => {
+    expect(formatError(new Error('boom'))).toBe('boom');
+    expect(formatError({ message: 'obj' })).toBe('obj');
+    expect(formatError('text')).toBe('text');
+    expect(formatError(null)).toBe(t('wallet.unknown_error'));
+    expect(formatError('  ')).toBe(t('wallet.unknown_error'));
+  });
 });
