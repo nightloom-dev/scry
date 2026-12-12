@@ -4,6 +4,7 @@ import { Alert, Image, Pressable, Share, Text, View } from 'react-native'
 
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 import { t } from '@/lib/i18n'
+import { assetCacheFileUri } from '../util/asset-file'
 import { type IMAGE_KEYS, sandboxPosts, type SandboxPost } from '../util/sandbox-config'
 
 // Ключи IMAGE_KEYS -> ассеты (Metro: статический require).
@@ -14,8 +15,8 @@ const IMAGES: Record<(typeof IMAGE_KEYS)[number], number> = {
 
 async function shareImage(key: keyof typeof IMAGES) {
   try {
-    const { localUri } = await Asset.fromModule(IMAGES[key]).downloadAsync()
-    if (!localUri) throw new Error('asset has no local uri')
+    const { name, type, hash, uri } = Asset.fromModule(IMAGES[key])
+    const localUri = await assetCacheFileUri({ name, type, hash, uri }, (d) => new Asset(d))
     await Sharing.shareAsync(localUri, { mimeType: 'image/png' })
   } catch {
     Alert.alert(t('sandbox.share_failed'))
