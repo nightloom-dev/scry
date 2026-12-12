@@ -1,9 +1,9 @@
 import { INSTALL_HEADER } from '@scry/shared';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ACCESS_TOKEN_KEY, INSTALL_TOKEN_KEY, REFRESH_TOKEN_KEY, clearSession, createApi } from './client';
 import { fixtures } from './fixtures';
 import { proxyTransport, rpcProxyUrl } from './rpc';
-import { ensureInstall, fromWalletUi, siwsLogin } from './session';
+import { ensureDevice, ensureInstall, fromWalletUi, resetDevice, setDevicePrefs, siwsLogin } from './session';
 import { memoryStore } from './storage';
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
@@ -124,5 +124,46 @@ describe('RPC через прокси', () => {
     const out = await proxyTransport('http://x/v1/rpc/devnet', store, f as unknown as typeof fetch)({ payload: { id: 1 } });
     expect(out).toEqual({ jsonrpc: '2.0', id: 1, result: 5 });
     expect(((f.mock.calls[0] as unknown as [string, RequestInit])[1].headers as Record<string, string>)[INSTALL_HEADER]).toBe('tok');
+  });
+});
+
+describe('ensureDevice (POST /v1/devices)', () => {
+  beforeEach(resetDevice);
+  const setup = (token: string | Error) => {
+    let listener: (t: string) => void = () => {};
+    const push = {
+      getToken: async () => { if (token instanceof Error) throw token; return token; },
+      addTokenListener: (cb: (t: string) => void) => { listener = cb; },
+    };
+    const f = vi.fn(async () => json(200, fixtures.devices));
+    const api = createApi({ baseUrl: 'http://x', store: memoryStore(), fetch: f as unknown as typeof fetch });
+    const bodies = () => (f.mock.calls as unknown as [string, RequestInit][]).map((c) => JSON.parse(c[1].body as string));
+    return { push, api, f, bodies, emit: (t: string) => listener(t) };
+  };
+
+  it('шлёт devices с токеном, повторяет при новом токене и смене prefs; второй вызов — no-op', async () => {
+    const { push, api, f, bodies, emit } = setup('tok1');
+    await ensureDevice(api, push, '1.2');
+    await ensureDevice(api, push, '1.2');
+    expect(bodies()).toEqual([{ fcmToken: 'tok1', locale: 'en', sensitivity: 'normal', appVersion: '1.2' }]);
+    emit('tok2');
+    await vi.waitFor(() => expect(f).toHaveBeenCalledTimes(2));
+    expect(bodies()[1].fcmToken).toBe('tok2');
+    await setDevicePrefs({ sensitivity: 'combat' });
+    expect(bodies()[2]).toMatchObject({ fcmToken: 'tok2', sensitivity: 'combat' });
+  });
+
+  it('пустой токен или отказ getToken (FCM выключен) — запрос не уходит; токен позже — уходит', async () => {
+    for (const token of ['', new Error('FCM disabled')]) {
+      resetDevice();
+      const { push, api, f } = setup(token);
+      await ensureDevice(api, push, '1');
+      expect(f).not.toHaveBeenCalled();
+    }
+    resetDevice();
+    const { push, api, f, emit } = setup('');
+    await ensureDevice(api, push, '1');
+    emit('late');
+    await vi.waitFor(() => expect(f).toHaveBeenCalledTimes(1));
   });
 });

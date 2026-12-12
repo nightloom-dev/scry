@@ -1,5 +1,6 @@
 // Сессия кошелька поверх api (§4.14): installToken при первом старте, SIWS-вход, выход.
-import type { Cluster, Session, SiwsInput } from '@scry/shared';
+import type { Cluster, DeviceRequest, Session, SiwsInput } from '@scry/shared';
+import type { z } from 'zod';
 import { INSTALL_TOKEN_KEY, type createApi } from './client';
 import type { TokenStore } from './storage';
 
@@ -31,6 +32,38 @@ export function ensureInstall(api: Api, store: TokenStore, appVersion: string): 
   })().finally(() => { installing = undefined; });
   return installing;
 }
+
+type Push = { getToken: () => Promise<string>; addTokenListener: (cb: (token: string) => void) => unknown };
+type DevicePrefs = Pick<z.infer<typeof DeviceRequest>, 'locale' | 'sensitivity'>;
+
+let device: { prefs: DevicePrefs; token: string; send: () => Promise<void> } | undefined;
+
+/** Регистрация устройства (POST /v1/devices, §5.2): один раз на рантайм (MainActivity и шторка делят JS), повтор при новом токене.
+ *  Пустой токен или отказ getToken (FCM выключен, A-18) — запрос не уходит, без ошибки. Нужен installToken → вызывать после ensureInstall. */
+export async function ensureDevice(api: Api, push: Push, appVersion: string): Promise<void> {
+  if (device) return;
+  const d = (device = {
+    prefs: { locale: 'en', sensitivity: 'normal' } as DevicePrefs, // ponytail: глобального хранилища локали/чувствительности пока нет; setDevicePrefs при его появлении
+    token: '',
+    send: async () => {
+      if (!d.token) return;
+      await api('devices', { body: { fcmToken: d.token, ...d.prefs, appVersion } }).catch(() => {}); // офлайн — повторится при новом токене/смене prefs
+    },
+  });
+  push.addTokenListener((token) => { d.token = token; void d.send(); });
+  d.token = await push.getToken().catch(() => '');
+  await d.send();
+}
+
+/** Смена локали/чувствительности → повторная регистрация (no-op до ensureDevice или без токена). */
+export async function setDevicePrefs(p: Partial<DevicePrefs>): Promise<void> {
+  if (!device) return;
+  Object.assign(device.prefs, p);
+  await device.send();
+}
+
+/** Только для тестов. */
+export const resetDevice = () => { device = undefined; };
 
 /** challenge → signIn в кошельке → verify; JWT и refresh сохраняет клиент. */
 export async function siwsLogin(api: Api, cluster: Cluster, signIn: (input: SiwsInput) => Promise<WalletSignInResult>): Promise<Session> {
