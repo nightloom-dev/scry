@@ -6,6 +6,8 @@ import { t } from '@/lib/i18n'
 import { TabBar } from '@/lib/ui/tab-bar'
 
 const TABS = ['shields', 'discover', 'history', 'settings']
+// Вкладки с собственной шапкой PageHeader (дизайн v2): нативная шапка скрыта.
+const OWN_HEADER = ['shields', 'discover', 'history', 'settings']
 
 export default function TabsLayout() {
   const { backgroundColor, navigationHeaderOptions } = useTheme()
@@ -20,7 +22,7 @@ export default function TabsLayout() {
       tabBar={(props) => <TabBar {...props} />}
     >
       {TABS.map((name) => (
-        <Tabs.Screen key={name} name={name} options={{ headerShown: name !== 'shields', title: t(`screen.${name}.title`) }} />
+        <Tabs.Screen key={name} name={name} options={{ headerShown: !OWN_HEADER.includes(name), title: t(`screen.${name}.title`) }} />
       ))}
     </Tabs>
   )

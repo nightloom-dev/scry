@@ -2,7 +2,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { color } from './tokens';
 
-export type IconName = 'shields' | 'discover' | 'history' | 'settings' | 'info' | 'back' | 'scan' | 'chevron';
+export type IconName = 'shields' | 'discover' | 'history' | 'settings' | 'info' | 'back' | 'scan' | 'chevron' | 'phone';
 
 /** Иконки макета Components.dc.html: viewBox 20x20, обводка 1.5, round. Цвет — токен. */
 export function Icon({ name, size = 20, tone = 'ink' }: { name: IconName; size?: number; tone?: keyof typeof color }) {
@@ -40,6 +40,7 @@ export function Icon({ name, size = 20, tone = 'ink' }: { name: IconName; size?:
       {name === 'back' ? <Path d="M12 4l-6 6 6 6" /> : null}
       {name === 'chevron' ? <Path d="M8 4l6 6-6 6" /> : null}
       {name === 'scan' ? <Path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4M1.5 10h17" /> : null}
+      {name === 'phone' ? <Path d="M5 3h3l1.5 4-2 1.2a8 8 0 0 0 4.3 4.3l1.2-2 4 1.5v3a1.5 1.5 0 0 1-1.6 1.5A13 13 0 0 1 3.5 4.6 1.5 1.5 0 0 1 5 3z" /> : null}
     </Svg>
   );
 }

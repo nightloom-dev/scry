@@ -1,81 +1,104 @@
 import { useRouter } from 'expo-router'
-import { ActivityIndicator, Pressable, Text, View } from 'react-native'
+import { useState } from 'react'
+import { ActivityIndicator, Pressable, View } from 'react-native'
 
-import { IncidentSummary } from '@/features/incident/ui/incident-screen'
 import { useIncidents } from '@/features/incident/data-access/use-incident'
+import { incidentLevel } from '@/features/incident/util/incident'
 import { useReceipts } from '@/features/receipt/data-access/use-receipts'
+import { ellipsify, formatUsd } from '@/lib/format'
 import { t } from '@/lib/i18n'
-import { ellipsify } from '@/lib/format'
-import { LEVEL_VIEW } from '@/lib/level-view'
-import { missedCalls, sortIncidents } from '../util/history'
+import { Glyph } from '@/lib/ui/badge'
+import { verdictBadge } from '@/lib/ui/badge-view'
+import { FilterChips } from '@/lib/ui/filter-chips'
+import { Icon } from '@/lib/ui/icons'
+import { EmptyState, ErrorState } from '@/lib/ui/states'
+import { TabPage } from '@/lib/ui/tab-page'
+import { Text } from '@/lib/ui/text'
+import { color, font, space } from '@/lib/ui/tokens'
+import { buildEntries, groupByDay, HISTORY_FILTERS, type HistoryEntry, type HistoryFilter } from '../util/history'
 
-function Receipts() {
-  const router = useRouter()
-  const receipts = useReceipts().data ?? []
+const OPTIONS = HISTORY_FILTERS.map((f) => ({ value: f, label: t(`history.filter.${f}`) }))
+
+const hhmm = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', hour12: false, minute: '2-digit' })
+
+function dayLabel(day: string) {
+  if (day === 'today' || day === 'yesterday') return t(`history.${day}`)
+  const [y, m, d] = day.split('-').map(Number)
+  return new Date(y, m - 1, d).toLocaleDateString([], { day: 'numeric', month: 'short' })
+}
+
+/** Заголовок, подпись и иконка строки ленты — из данных контракта (инцидент, звонок, квитанция). */
+function view(e: HistoryEntry) {
+  if (e.kind === 'receipt') {
+    const { level, mint, score } = e.receipt.payload
+    return { title: `${ellipsify(mint, 4)} · ${t('history.receipt_item', { level: t(`xray.level.${level}`), score })}`, meta: t('history.kind.receipt'), level, phone: false }
+  }
+  const i = e.incident
+  const symbol = i.symbol ?? i.mint.slice(0, 6)
+  if (e.kind === 'voicemail') return { title: t('history.missed_call'), meta: `${t('history.kind.voicemail')} · ${symbol}`, level: incidentLevel(i.level), phone: true }
+  const meta = [t('history.kind.incident'), i.drill ? t('incident.drill') : null, i.savedUsd === null ? null : t('history.saved', { usd: formatUsd(i.savedUsd) })]
+  return { title: `${symbol} · ${t(i.headline)}`, meta: meta.filter(Boolean).join(' · '), level: incidentLevel(i.level), phone: false }
+}
+
+function Row({ e, onPress }: { e: HistoryEntry; onPress: () => void }) {
+  const v = view(e)
+  const b = verdictBadge(v.level)
   return (
-    <View className="gap-3">
-      <Text className="text-base font-semibold text-foreground">{t('history.receipts')}</Text>
-      {receipts.length === 0 ? <Text className="text-muted">{t('history.no_receipts')}</Text> : null}
-      {receipts.map((r) => (
-        <Pressable
-          accessibilityRole="button"
-          className="rounded-xl bg-neutral-100 p-3 dark:bg-neutral-900"
-          key={r.hash}
-          onPress={() => router.push({ pathname: '/receipt/[hash]', params: { hash: r.hash } })}
-          testID="history-receipt-item"
-        >
-          <Text className="text-foreground">{t('history.receipt_item', { level: t(LEVEL_VIEW[r.payload.level].labelKey), score: r.payload.score })}</Text>
-          <Text className="text-xs text-muted">{`${ellipsify(r.payload.mint, 4)} · ${new Date(r.payload.issuedAt).toLocaleString()}`}</Text>
-        </Pressable>
-      ))}
-    </View>
+    <Pressable
+      accessibilityLabel={`${v.title}, ${v.meta}, ${hhmm(e.at)}`}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[3], height: 60 }}
+      testID={e.kind === 'voicemail' ? 'history-voicemail-item' : e.kind === 'receipt' ? 'history-receipt-item' : undefined}
+    >
+      <View style={{ alignItems: 'center', width: 20 }}>{v.phone ? <Icon name="phone" size={16} tone="inkMuted" /> : <Glyph shape={b.shape} tone={b.fg} />}</View>
+      <View style={{ flex: 1 }}>
+        <Text numberOfLines={1} style={{ fontFamily: font.semibold }} variant="bodySm">{v.title}</Text>
+        <Text numberOfLines={1} tone="inkFaint" variant="label">{v.meta}</Text>
+      </View>
+      <Text tone="inkMuted" variant="label">{hhmm(e.at)}</Text>
+    </Pressable>
   )
 }
 
-/** History §4.5: сохранённые квитанции (локально), голосовая почта и инциденты; квитанции не зависят от загрузки инцидентов. */
+/** History §4.5 по макету v2: чипы фильтров и лента по дням — инциденты, голосовая почта, квитанции; квитанции не зависят от загрузки инцидентов. */
 export function HistoryScreen() {
   const router = useRouter()
-  const { data, isLoading, isError } = useIncidents()
-  const open = (id: string) => router.push({ pathname: '/incident/[id]', params: { id } })
-  const voicemail = data ? missedCalls(data.incidents) : []
-  const list = data ? sortIncidents(data.incidents.filter((i) => i.call !== 'missed')) : []
+  const [filter, setFilter] = useState<HistoryFilter>('all')
+  const { data, isLoading, isError, refetch } = useIncidents()
+  const receipts = useReceipts().data ?? []
+  const open = (e: HistoryEntry) => router.push(e.kind === 'receipt' ? { pathname: '/receipt/[hash]', params: { hash: e.id } } : { pathname: '/incident/[id]', params: { id: e.id } })
+  const groups = groupByDay(buildEntries(data?.incidents ?? [], receipts, filter), new Date())
+  const needsIncidents = filter !== 'receipts'
+  const failed = needsIncidents && !isLoading && (isError || !data)
   return (
-    <View className="gap-6">
-      <Receipts />
-      {isLoading ? <ActivityIndicator /> : null}
-      {!isLoading && (isError || !data) ? <Text className="text-foreground">{t('history.error')}</Text> : null}
-      {voicemail.length > 0 ? (
-        <View className="gap-3" testID="history-voicemail">
-          <Text className="text-base font-semibold text-foreground">{t('history.voicemail')}</Text>
-          {voicemail.map((i) => (
-            <Pressable
-              accessibilityRole="button"
-              className="rounded-xl bg-neutral-100 p-3 dark:bg-neutral-900"
-              key={i.id}
-              onPress={() => open(i.id)}
-              testID="history-voicemail-item"
-            >
-              <IncidentSummary incident={i} />
-            </Pressable>
-          ))}
+    <TabPage title={t('screen.history.title')}>
+      <View style={{ marginTop: space[2] }}>
+        <FilterChips label={t('screen.history.title')} onChange={setFilter} options={OPTIONS} testID="history-filter" value={filter} />
+      </View>
+      {needsIncidents && isLoading ? <ActivityIndicator accessibilityLabel={t('overlay.loading')} color={color.ink} style={{ marginTop: space[3] }} /> : null}
+      {failed ? (
+        <View style={{ marginTop: space[3] }}>
+          <ErrorState body={t('history.error_body')} onRetry={() => void refetch()} title={t('history.error')} />
         </View>
       ) : null}
-      {data && !(voicemail.length > 0 && list.length === 0) ? (
-        <View className="gap-3">
-          <Text className="text-base font-semibold text-foreground">{t('history.incidents')}</Text>
-          {list.length === 0 ? <Text className="text-muted">{t('history.empty')}</Text> : null}
-          {list.map((i) => (
-            <Pressable
-              accessibilityRole="button"
-              className="rounded-xl bg-neutral-100 p-3 dark:bg-neutral-900"
-              key={i.id}
-              onPress={() => open(i.id)}
-            >
-              <IncidentSummary incident={i} />
-            </Pressable>
-          ))}
+      {!failed && !isLoading && !groups.length ? <EmptyState body={t('history.empty_body')} title={t('history.empty')} /> : null}
+      {groups.map((g, n) => (
+        <View key={g.day}>
+          <Text style={{ marginTop: n === 0 ? space[3] : 20 }} tone="inkFaint" variant="label">{dayLabel(g.day)}</Text>
+          <View style={{ borderBottomColor: color.line, borderBottomWidth: 1, marginTop: space[2] }}>
+            {g.entries.map((e) =>
+              e.kind === 'voicemail' ? (
+                <View key={e.id} testID="history-voicemail">
+                  <Row e={e} onPress={() => open(e)} />
+                </View>
+              ) : (
+                <Row e={e} key={e.id} onPress={() => open(e)} />
+              ),
+            )}
+          </View>
         </View>
-      ) : null}
-    </View>
+      ))}
+    </TabPage>
   )
 }
