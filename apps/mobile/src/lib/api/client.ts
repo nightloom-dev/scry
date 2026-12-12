@@ -10,8 +10,6 @@ export const ACCESS_TOKEN_KEY = 'accessToken';
 export const REFRESH_TOKEN_KEY = 'refreshToken';
 /** Минты SGT из Session.user (JSON-массив): по ним клиент решает, показывать ли голосование Crowd Radar (§9.2). */
 export const SGT_MINTS_KEY = 'sgtMints';
-/** Ключ react-query «есть SGT»; сбрасывается при входе/выходе кошелька. */
-export const SGT_QUERY_KEY = ['sgt'];
 
 /** Ошибка API: `{error:{code,message}}` от сервера; не-JSON тело — code `http_error`; ответ не по схеме — `invalid_response`, нет фикстуры — `mock_missing` (оба status 0). */
 export class ApiClientError extends Error {

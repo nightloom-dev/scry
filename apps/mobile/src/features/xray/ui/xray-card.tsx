@@ -76,7 +76,7 @@ export function XrayTokenCard({ mint, onArm, onOpenToken, onTrade }: { mint: str
 
       {data.radar ? <RadarBlock mint={mint} radar={data.radar} /> : null}
 
-      {data.personal ?<Personal p={data.personal} /> : null}
+      {data.personal ? <Personal p={data.personal} /> : null}
 
       <View className="gap-2">
         {original && onOpenToken ? (

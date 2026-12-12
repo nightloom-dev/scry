@@ -1,19 +1,19 @@
 // Crowd Radar в X-Ray (§9.2): сводка, право голоса, отправка голоса.
-import type { XrayTokenResponse } from '@scry/shared';
-type RadarSummary = NonNullable<XrayTokenResponse['radar']>;
+import { RadarVoteRequest, type XrayTokenResponse } from '@scry/shared';
 import type { createApi } from '../../../lib/api/client';
 import { SGT_MINTS_KEY } from '../../../lib/api/client';
 import type { TokenStore } from '../../../lib/api/storage';
 import { t } from '../../../lib/i18n';
 
-export const RADAR_LABELS = ['danger', 'clone', 'safe'] as const;
+type RadarSummary = NonNullable<XrayTokenResponse['radar']>;
+
+export const RADAR_LABELS = RadarVoteRequest.shape.label.options;
 export type RadarLabel = (typeof RADAR_LABELS)[number];
 
-/** «Checked by 214 Seeker owners · 81% flagged rug risk»: доля — danger среди всех голосов; без голосов только число проверок. */
+/** «Checked by 214 Seeker owners · 81% flagged rug risk»: доля — danger среди всех голосов (0 без голосов). */
 export function radarSummaryText(r: Pick<RadarSummary, 'sgtCheckers24h' | 'votes'>): string {
   const total = r.votes.danger + r.votes.clone + r.votes.safe;
-  const head = t('xray.radar.summary', { n: r.sgtCheckers24h });
-  return total ? head + t('xray.radar.flagged', { pct: Math.floor((r.votes.danger / total) * 100) }) : head;
+  return t('xray.radar.summary', { n: r.sgtCheckers24h, pct: total ? Math.floor((r.votes.danger / total) * 100) : 0 });
 }
 
 /** Голосовать можно только с подтверждённым SGT (jwt_sgt); без него кнопок нет. */
@@ -29,3 +29,6 @@ export async function hasSgt(store: TokenStore): Promise<boolean> {
 /** Один голос на (SGT, mint): повторная отправка с другой меткой перезаписывает на сервере. */
 export const castVote = (api: ReturnType<typeof createApi>, mint: string, label: RadarLabel) =>
   api('radarVote', { body: { mint, label } });
+
+/** Повтор той же метки не отправляем: один голос на (SGT, mint), смена метки перезаписывает. */
+export const shouldSendVote = (label: RadarLabel, voted?: RadarLabel) => label !== voted;
