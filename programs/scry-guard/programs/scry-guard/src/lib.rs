@@ -56,10 +56,14 @@ pub mod scry_guard {
             _ => return err!(GuardError::BadDex),
         };
         require_keys_eq!(*a.pool.owner, dex_program, GuardError::BadPool);
-        // ponytail: scry-2ez.15 (spike) — deserialize the pool state and check base mint == `mint`,
-        // quote mint == `quote_mint`, quote_vault == the pool's vault, and derive base_is_a from it.
+        // ponytail: scry-0ow.40 must deserialize the pool state (layouts from spike scry-2ez.15) and check
+        // base mint == `mint`, quote mint == `quote_mint`, quote_vault == the pool's vault, and derive base_is_a.
         require_keys_eq!(a.quote_vault.mint, a.quote_mint.key(), GuardError::BadPool);
         require!(p.protected_amount > 0, GuardError::ZeroAmount);
+        require!(
+            p.floor_q64 > 0 && (!p.stage_b_enabled || (1..10_000).contains(&p.b_trigger_bps)),
+            GuardError::BadParams
+        );
         check_mint_extensions(&a.mint.to_account_info())?;
         check_mint_extensions(&a.quote_mint.to_account_info())?;
 
@@ -274,5 +278,6 @@ pub enum GuardError {
     BadDex,
     BadPool,
     ZeroAmount,
+    BadParams,
     DangerousExtension,
 }

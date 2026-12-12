@@ -122,7 +122,24 @@ impl Env {
         Pubkey::find_program_address(&[b"guard", self.owner.pubkey().as_ref(), mint.as_ref()], &ID).0
     }
 
+    fn params() -> ArmParams {
+        ArmParams {
+            dex: 2,
+            base_is_a: true,
+            floor_q64: 1 << 64,
+            stage_b_enabled: true,
+            b_trigger_bps: 3000,
+            protected_amount: AMOUNT,
+        }
+    }
+
     fn arm(&mut self, mint: Pubkey, ta: Pubkey, program: Pubkey, quote: Pubkey, pool: Pubkey) -> TransactionResult {
+        let qv = self.quote_vault;
+        self.arm_with(mint, ta, program, quote, pool, qv, Self::params())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn arm_with(&mut self, mint: Pubkey, ta: Pubkey, program: Pubkey, quote: Pubkey, pool: Pubkey, quote_vault: Pubkey, p: ArmParams) -> TransactionResult {
         let ix = anchor_lang::solana_program::instruction::Instruction {
             program_id: ID,
             accounts: accounts::Arm {
@@ -133,32 +150,28 @@ impl Env {
                 token_account: ta,
                 quote_mint: quote,
                 pool,
-                quote_vault: self.quote_vault,
+                quote_vault,
                 token_program: program,
                 system_program: system_program::ID,
             }
             .to_account_metas(None),
-            data: instruction::Arm {
-                p: ArmParams {
-                    dex: 2,
-                    base_is_a: true,
-                    floor_q64: 1 << 64,
-                    stage_b_enabled: true,
-                    b_trigger_bps: 3000,
-                    protected_amount: AMOUNT,
-                },
-            }
-            .data(),
+            data: instruction::Arm { p }.data(),
         };
         let owner = self.owner.insecure_clone();
         self.send(ix, &owner)
     }
 
     fn cancel(&mut self, mint: Pubkey, ta: Pubkey, program: Pubkey) -> TransactionResult {
+        let owner = self.owner.insecure_clone();
+        self.cancel_as(&owner, mint, ta, program)
+    }
+
+    /// `signer` claims to be the owner; the Guard PDA is derived for the real owner.
+    fn cancel_as(&mut self, signer: &Keypair, mint: Pubkey, ta: Pubkey, program: Pubkey) -> TransactionResult {
         let ix = anchor_lang::solana_program::instruction::Instruction {
             program_id: ID,
             accounts: accounts::Cancel {
-                owner: self.owner.pubkey(),
+                owner: signer.pubkey(),
                 guard: self.guard_pda(&mint),
                 token_account: ta,
                 token_program: program,
@@ -166,8 +179,7 @@ impl Env {
             .to_account_metas(None),
             data: instruction::Cancel {}.data(),
         };
-        let owner = self.owner.insecure_clone();
-        self.send(ix, &owner)
+        self.send(ix, signer)
     }
 
     /// (delegate, delegated_amount) of a token account.
@@ -299,4 +311,96 @@ fn arm_succeeds_while_paused() {
     let (mint, ta) = e.token(token::ID, &[]);
     let (quote, pool) = (e.quote, e.pool);
     e.arm(mint, ta, token::ID, quote, pool).unwrap();
+}
+
+fn fee_ext(older_bps: u16, newer_bps: u16) -> Vec<u8> {
+    let mut v = 1u16.to_le_bytes().to_vec(); // TransferFeeConfig
+    v.extend_from_slice(&108u16.to_le_bytes());
+    let mut d = vec![0u8; 108];
+    d[88..90].copy_from_slice(&older_bps.to_le_bytes());
+    d[106..108].copy_from_slice(&newer_bps.to_le_bytes());
+    v.extend(d);
+    v
+}
+
+#[test]
+fn arm_transfer_fee_mint() {
+    let mut e = Env::new();
+    e.init_config(false).unwrap();
+    let (quote, pool) = (e.quote, e.pool);
+    for (older, newer) in [(0, 100), (100, 0), (100, 100)] {
+        let (mint, ta) = e.token(token_2022::ID, &fee_ext(older, newer));
+        rejected(e.arm(mint, ta, token_2022::ID, quote, pool), "DangerousExtension");
+    }
+    let (mint, ta) = e.token(token_2022::ID, &fee_ext(0, 0));
+    e.arm(mint, ta, token_2022::ID, quote, pool).unwrap();
+}
+
+#[test]
+fn cancel_rejects_stranger() {
+    let mut e = Env::new();
+    e.init_config(false).unwrap();
+    let (mint, ta) = e.token(token::ID, &[]);
+    let (quote, pool) = (e.quote, e.pool);
+    e.arm(mint, ta, token::ID, quote, pool).unwrap();
+    let stranger = Keypair::new();
+    e.svm.airdrop(&stranger.pubkey(), 1_000_000_000).unwrap();
+    rejected(e.cancel_as(&stranger, mint, ta, token::ID), "ConstraintSeeds");
+    assert!(e.svm.get_account(&e.guard_pda(&mint)).is_some());
+    assert_eq!(e.delegate(&ta).1, AMOUNT);
+}
+
+#[test]
+fn arm_rejects_foreign_token_account() {
+    let mut e = Env::new();
+    e.init_config(false).unwrap();
+    let (mint, ta) = (Pubkey::new_unique(), Pubkey::new_unique());
+    put(&mut e.svm, mint, token::ID, mint_data(&[]));
+    put(&mut e.svm, ta, token::ID, token_acc_data(&mint, &Pubkey::new_unique(), 10_000));
+    let (quote, pool) = (e.quote, e.pool);
+    rejected(e.arm(mint, ta, token::ID, quote, pool), "ConstraintTokenOwner");
+}
+
+#[test]
+fn arm_twice_fails() {
+    let mut e = Env::new();
+    e.init_config(false).unwrap();
+    let (mint, ta) = e.token(token::ID, &[]);
+    let (quote, pool) = (e.quote, e.pool);
+    e.arm(mint, ta, token::ID, quote, pool).unwrap();
+    rejected(e.arm(mint, ta, token::ID, quote, pool), "already in use");
+}
+
+#[test]
+fn arm_rejects_bad_params() {
+    let mut e = Env::new();
+    e.init_config(false).unwrap();
+    let (mint, ta) = e.token(token::ID, &[]);
+    let (quote, pool, qv) = (e.quote, e.pool, e.quote_vault);
+    let p = Env::params;
+    let cases = [
+        (ArmParams { protected_amount: 0, ..p() }, "ZeroAmount"),
+        (ArmParams { dex: 3, ..p() }, "BadDex"),
+        (ArmParams { dex: 0, ..p() }, "BadDex"),
+        (ArmParams { floor_q64: 0, ..p() }, "BadParams"),
+        (ArmParams { b_trigger_bps: 0, ..p() }, "BadParams"),
+        (ArmParams { b_trigger_bps: 10_000, ..p() }, "BadParams"),
+    ];
+    for (params, code) in cases {
+        rejected(e.arm_with(mint, ta, token::ID, quote, pool, qv, params), code);
+    }
+    // stage B off: trigger value is irrelevant
+    let off = ArmParams { stage_b_enabled: false, b_trigger_bps: 0, ..p() };
+    e.arm_with(mint, ta, token::ID, quote, pool, qv, off).unwrap();
+}
+
+#[test]
+fn arm_rejects_quote_vault_of_other_mint() {
+    let mut e = Env::new();
+    e.init_config(false).unwrap();
+    let (mint, ta) = e.token(token::ID, &[]);
+    let (quote, pool, usdc) = (e.quote, e.pool, e.usdc);
+    let bad_vault = Pubkey::new_unique();
+    put(&mut e.svm, bad_vault, token::ID, token_acc_data(&usdc, &pool, 1));
+    rejected(e.arm_with(mint, ta, token::ID, quote, pool, bad_vault, Env::params()), "BadPool");
 }
