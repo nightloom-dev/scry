@@ -142,6 +142,8 @@ export const en = {
   'onboarding.test_call_failed': 'Could not start the test call',
   'onboarding.test_call': 'Test call',
   'permissions.banner.action': 'Enable',
+  'permissions.banner.assistant_lost': 'SCRY is no longer your assistant.',
+  'permissions.banner.assistant_restore': 'Restore',
   'permissions.banner.fullScreenIntent': 'Full-screen alarms are off. A critical alert may not wake you.',
   'permissions.banner.notifications': 'Notifications are off. SCRY cannot warn you about incidents.',
   'permissions.grant': 'Grant',

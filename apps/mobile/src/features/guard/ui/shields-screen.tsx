@@ -3,7 +3,7 @@ import type { Guard } from '@scry/shared'
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 
 import { useNet } from '@/features/cluster/data-access/use-net'
-import { PermissionBanner } from '@/features/onboarding/ui/permission-banner'
+import { AssistantLostBanner, PermissionBanner } from '@/features/onboarding/ui/permission-banner'
 import { useTheme } from '@/features/shell/data-access/use-theme'
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
@@ -70,6 +70,7 @@ export function ShieldsScreen() {
   if (!account) {
     return (
       <View className="gap-3">
+        <AssistantLostBanner />
         <Text className="text-foreground">{t('guard.connect_first')}</Text>
         <Pressable accessibilityRole="button" className="items-center rounded-2xl bg-neutral-900 p-4 dark:bg-white" disabled={connecting} onPress={() => void connect()}>
           <Text className="font-bold text-white dark:text-black">{t('wallet.connect')}</Text>
@@ -80,6 +81,7 @@ export function ShieldsScreen() {
 
   return (
     <View className="gap-4">
+      <AssistantLostBanner />
       {protectedNow ? <PermissionBanner /> : null}
       {guards.isPending ? <ActivityIndicator accessibilityLabel={t('overlay.loading')} /> : null}
       {guards.isError ? <Text className="text-foreground">{t('guard.error')}</Text> : null}
