@@ -192,8 +192,6 @@ export const en = {
   'permissions.overlay.title': 'Display over other apps',
   'permissions.overlay.desc': 'Floating bubble with your pinned tokens.',
   'overlay.target.rwa': 'Real-world asset',
-  'age.days': '{n}d',
-  'age.hours': '{n}h',
   'rwa.aggregated': 'Tokenized market price: {price}',
   'rwa.chart': 'Tokenized market price',
   'rwa.liquidity': 'pool {usd}',

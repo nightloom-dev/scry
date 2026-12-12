@@ -196,8 +196,6 @@ export const ru: Record<keyof typeof en, string> = {
   'permissions.overlay.title': 'Поверх других приложений',
   'permissions.overlay.desc': 'Плавающий пузырь с закреплёнными токенами.',
   'overlay.target.rwa': 'Реальный актив',
-  'age.days': '{n} д',
-  'age.hours': '{n} ч',
   'rwa.aggregated': 'Цена токенизированного рынка: {price}',
   'rwa.chart': 'Цена токенизированного рынка',
   'rwa.liquidity': 'пул {usd}',

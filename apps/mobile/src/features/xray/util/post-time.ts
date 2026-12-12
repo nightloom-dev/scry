@@ -46,8 +46,8 @@ const hm = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-d
 /** Короткая подпись чипа (§5.6): «2h ago», «12:41 today», иначе дата и время без секунд. */
 export function formatPostTime(iso: string, now: Date = new Date()): string {
   const d = new Date(iso)
-  const min = Math.floor((now.getTime() - d.getTime()) / 60_000)
-  if (min >= 0 && min < 360) return t('wallet_xray.post_time.ago', { ago: min * 60 })
+  const sec = Math.floor((now.getTime() - d.getTime()) / 1000)
+  if (sec >= 0 && sec < 21_600) return t('wallet_xray.post_time.ago', { ago: sec })
   if (d.toDateString() === now.toDateString()) return t('wallet_xray.post_time.today', { hm: hm(d) })
   return `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${hm(d)}`
 }

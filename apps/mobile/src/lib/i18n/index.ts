@@ -25,8 +25,8 @@ const dicts: Record<Lang, Record<string, string>> = { en, ru };
 
 /** ADR-0016: `ago` — целые секунды → «4m»/«4 мин», «2h», «3d»; <1 мин — секунды. Строка (переходный период) — как есть. Без Intl.RelativeTimeFormat (Hermes). */
 export function shortAgo(sec: number): string {
-  const [unit, n] = sec < 60 ? ['s', sec] : sec < 3600 ? ['m', sec / 60] : sec < 86400 ? ['h', sec / 3600] : ['d', sec / 86400];
-  return t(`time.${unit}`, { n: Math.floor(Math.max(0, n as number)) });
+  const [unit, div] = sec < 60 ? ['s', 1] : sec < 3600 ? ['m', 60] : sec < 86400 ? ['h', 3600] : ['d', 86400];
+  return t(`time.${unit}`, { n: Math.floor(Math.max(0, sec) / div) });
 }
 
 /** t({key, params}) или t(key, params): подставляет `{param}`; нет ключа в ru → en; нет и там — ключ как есть (видно в UI). */
