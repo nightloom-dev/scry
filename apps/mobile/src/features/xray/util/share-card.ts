@@ -18,3 +18,6 @@ const FACT_TONE: Record<Fact['severity'], keyof typeof color> = { critical: 'dan
 
 /** Цвет значения строки факта по серьёзности (цвет дублируется текстом самого факта, §11.5). */
 export const factTone = (severity: Fact['severity']) => FACT_TONE[severity];
+
+/** Путь квитанции без origin для картинки («/r/<id>»); в EXTRA_TEXT уходит полный URL. */
+export const receiptPath = (url: string) => url.replace(/^https?:\/\/[^/]+/, '');
