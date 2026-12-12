@@ -1,15 +1,13 @@
-import { View } from 'react-native'
-
-import { PermissionBanner } from '@/features/onboarding/ui/permission-banner'
-import { ShellUiStub } from '@/features/shell/ui/shell-ui-stub'
+import { ShieldsScreen } from '@/features/guard/ui/shields-screen'
+import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
+import { ShellUiPageHeader } from '@/features/shell/ui/shell-ui-page-header'
+import { t } from '@/lib/i18n'
 
 export default function Screen() {
   return (
-    <View className="flex-1">
-      <View className="px-4 pt-2">
-        <PermissionBanner />
-      </View>
-      <ShellUiStub id="shields" />
-    </View>
+    <ShellUiPage contentClassName="pt-4">
+      <ShellUiPageHeader description={t('screen.shields.desc')} title={t('screen.shields.title')} />
+      <ShieldsScreen />
+    </ShellUiPage>
   )
 }

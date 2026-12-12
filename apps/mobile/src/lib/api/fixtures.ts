@@ -7,8 +7,10 @@ import discover from '@scry/shared/fixtures/discover.json';
 import drill from '@scry/shared/fixtures/drill.json';
 import drillSetup from '@scry/shared/fixtures/drillSetup.json';
 import drillStart from '@scry/shared/fixtures/drillStart.json';
+import exitPrepare from '@scry/shared/fixtures/exitPrepare.json';
 import guardCancelPrepare from '@scry/shared/fixtures/guardCancelPrepare.json';
 import guardPrepare from '@scry/shared/fixtures/guardPrepare.json';
+import guardUpdatePrepare from '@scry/shared/fixtures/guardUpdatePrepare.json';
 import guards from '@scry/shared/fixtures/guards.json';
 import incident from '@scry/shared/fixtures/incident.json';
 import incidentAck from '@scry/shared/fixtures/incidentAck.json';
@@ -28,7 +30,7 @@ import xrayTokenDeepDanger from '@scry/shared/fixtures/xrayTokenDeep.danger.json
 import xrayWallet from '@scry/shared/fixtures/xrayWallet.json';
 
 export const fixtures: Partial<Record<RouteName, unknown>> = {
-  authInstall, devices, discover, drill, drillSetup, drillStart, guardCancelPrepare, guardPrepare, guards,
+  authInstall, devices, discover, drill, drillSetup, drillStart, exitPrepare, guardCancelPrepare, guardPrepare, guardUpdatePrepare, guards,
   incident, incidentAck, incidents, radarToken, resolve, resolveQuick, siwsChallenge, siwsVerify, tradeQuote,
   txConfirm, xrayRwa, xrayTicker, xrayWallet,
   xrayToken: xrayTokenClean,
@@ -36,13 +38,22 @@ export const fixtures: Partial<Record<RouteName, unknown>> = {
 };
 
 // Варианты по mint (демо в мок-режиме: чистый токен -> зелёный). Глубокий без своего варианта берёт быстрый с тем же mint.
+// Неизвестный минт (позиции «Щитов» -> спам/неоценённые): без своего варианта он откатился бы на clean.
+export const UNKNOWN_MINT = 'Unk1111111111111111111111111111111111111111';
+const xrayTokenUnknown = { ...xrayTokenClean, token: { ...xrayTokenClean.token, mint: UNKNOWN_MINT, symbol: '???' }, verdict: { ...xrayTokenClean.verdict, status: 'UNKNOWN' } };
 const variants: Partial<Record<RouteName, unknown[]>> = {
-  xrayToken: [xrayTokenClean, xrayTokenDanger],
+  xrayToken: [xrayTokenClean, xrayTokenDanger, xrayTokenUnknown],
   xrayTokenDeep: [xrayTokenDeepDanger],
 };
 const mintOf = (f: unknown) => (f as { token?: { mint?: string } }).token?.mint;
 
+// Мок опроса учебной тревоги (§8.2): running -> triggered -> executed (последовательность живёт только в моке).
+let drillPolls = 0;
+const drillMock = () => [drillStart, { ...drillStart, status: 'triggered' }][drillPolls++] ?? drill;
+
 export function pickFixture(name: RouteName, params?: Record<string, string>): unknown {
+  if (name === 'drillStart') drillPolls = 0;
+  if (name === 'drill') return drillMock();
   const mint = params?.mint;
   if (mint) {
     const hit = [...(variants[name] ?? []), ...(name === 'xrayTokenDeep' ? variants.xrayToken ?? [] : [])].find((f) => mintOf(f) === mint);
@@ -50,3 +61,12 @@ export function pickFixture(name: RouteName, params?: Record<string, string>): u
   }
   return fixtures[name];
 }
+
+// Мок RPC getTokenAccountsByOwner (§4.5 «Щиты»): clean + danger из фикстур X-Ray, один неизвестный минт (-> спам/неоценённые);
+// Token-2022 отдаёт danger и аккаунт с нулём, который фильтруется.
+// Форма ответа kit-RPC (`{value}`).
+const rpcAcc = (mint: string, ui: string) => ({ account: { data: { parsed: { info: { mint, tokenAmount: { uiAmountString: ui } } } } } });
+export const rpcTokenAccountsMock = {
+  spl: { value: [rpcAcc(xrayTokenClean.token.mint, '1250.5'), rpcAcc(UNKNOWN_MINT, '42'), rpcAcc('Zero111111111111111111111111111111111111111', '0')] },
+  token2022: { value: [rpcAcc(xrayTokenDanger.token.mint, '9000')] },
+};

@@ -112,5 +112,8 @@ export const clearSession = async (store: TokenStore) => {
 /** Единственный источник адреса API и режима мока (api и RPC-прокси). */
 export const apiEnv = { baseUrl: process.env.EXPO_PUBLIC_API_URL, mock: process.env.EXPO_PUBLIC_API_MOCK === '1' };
 
+/** Адрес API с запасным значением (эмулятор → хост). */
+export const apiBase = ({ baseUrl }: { baseUrl?: string } = apiEnv) => baseUrl ?? 'http://10.0.2.2:3000';
+
 export const defaultApi = (store: TokenStore) =>
-  createApi({ baseUrl: apiEnv.baseUrl ?? 'http://10.0.2.2:3000', store, mock: apiEnv.mock });
+  createApi({ baseUrl: apiBase(), store, mock: apiEnv.mock });

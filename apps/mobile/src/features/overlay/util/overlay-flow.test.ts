@@ -1,7 +1,7 @@
 import type { ResolveResponse, RouteBody } from '@scry/shared'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { buildResolveRequest, decide, payloadText, targetsOf, type Target } from './overlay-flow'
+import { buildResolve, buildResolveRequest, decide, payloadText, resolvePayload, routeBack, targetsOf, type Target } from './overlay-flow'
 
 const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
 const WSOL = 'So11111111111111111111111111111111111111112'
@@ -86,5 +86,62 @@ describe('targetsOf + decide', () => {
     const hint = { key: 'resolve.unknown', params: {} }
     const r = res([{ index: 0, type: 'unknown', confidence: 'low', candidates: [], hint }])
     expect(decide(targetsOf(req, r), r)).toEqual({ kind: 'empty', hint })
+  })
+  it('wallet несёт mint при единственном токене и кандидатов времени', () => {
+    const t = targetsOf(req, res([
+      { index: 0, type: 'token', confidence: 'high', candidates: [cand(WSOL)] },
+      { index: 1, type: 'wallet', confidence: 'high', candidates: [cand(USDC)] },
+    ]), ['2026-12-11T19:30:00.000Z'])
+    expect(t[1]).toEqual({ kind: 'wallet', address: USDC, token: WSOL, postTimes: ['2026-12-11T19:30:00.000Z'] })
+    const w = res([{ index: 1, type: 'wallet', confidence: 'high', candidates: [cand(USDC)] }])
+    expect(targetsOf(req, w, ['a', 'b'])[0]).toMatchObject({ postTimes: ['a', 'b'] })
+    const two = targetsOf(req, res([
+      { index: 0, type: 'token', confidence: 'low', candidates: [cand(WSOL), cand(USDC)] },
+      { index: 1, type: 'wallet', confidence: 'high', candidates: [cand(USDC)] },
+    ]))
+    expect(two.find((x) => x.kind === 'wallet')).toEqual({ kind: 'wallet', address: USDC })
+  })
+})
+
+describe('buildResolve: кандидаты времени', () => {
+  it('все времена без дублей; postTs не выбирается автоматически', () => {
+    const now = new Date(2026, 11, 11, 15, 0, 0)
+    const b = buildResolve({ text: `${USDC} posted 2h ago, at 12:41, 2h` }, '', now)
+    expect(b?.postTimes).toEqual([new Date(2026, 11, 11, 13, 0, 0).toISOString(), new Date(2026, 11, 11, 12, 41, 0).toISOString()])
+    expect(b).not.toHaveProperty('postTs')
+    expect(buildResolve({ text: USDC }, '', now)).not.toHaveProperty('postTimes')
+  })
+})
+
+describe('routeBack', () => {
+  it('стек не пуст → pop, не закрывает', () => {
+    const pop = vi.fn(), close = vi.fn()
+    routeBack(true, pop, close)
+    expect([pop.mock.calls.length, close.mock.calls.length]).toEqual([1, 0])
+  })
+  it('корень → закрывает шторку', () => {
+    const pop = vi.fn(), close = vi.fn()
+    routeBack(false, pop, close)
+    expect([pop.mock.calls.length, close.mock.calls.length]).toEqual([0, 1])
+  })
+})
+
+describe('resolvePayload', () => {
+  it('сбой resolve после успешного OCR: повтор не зовёт recognizeText второй раз', async () => {
+    const recognize = vi.fn().mockResolvedValue([{ text: `buy ${USDC}` }])
+    const resolve = vi.fn().mockRejectedValueOnce(new Error('network')).mockResolvedValue({ results: [] })
+    const deps = { recognize, ensureInstall: vi.fn().mockResolvedValue(undefined), resolve }
+    const cache = new Map<string, Promise<string>>()
+    const p = { imageUri: 'file:///scry-share-1.png' }
+    await expect(resolvePayload(p, deps, cache)).rejects.toThrow('network')
+    await resolvePayload(p, deps, cache)
+    expect(recognize).toHaveBeenCalledTimes(1)
+    expect(resolve).toHaveBeenCalledTimes(2)
+  })
+
+  it('пустой OCR → empty без сети', async () => {
+    const deps = { recognize: vi.fn().mockResolvedValue([]), ensureInstall: vi.fn(), resolve: vi.fn() }
+    expect(await resolvePayload({ imageUri: 'u' }, deps, new Map())).toEqual({ kind: 'empty' })
+    expect(deps.resolve).not.toHaveBeenCalled()
   })
 })

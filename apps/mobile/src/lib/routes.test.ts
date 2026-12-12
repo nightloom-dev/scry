@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { en } from './i18n/en'
@@ -26,14 +26,12 @@ describe('маршруты §4.5', () => {
     'receipt/[hash]',
   ])('есть %s', (r) => expect(rel).toContain(r))
 
-  it('все screen.*-ключи экранов есть в en', () => {
-    const ids = new Set<string>()
-    for (const f of files) for (const m of readFileSync(f, 'utf8').matchAll(/<ShellUiStub id="(\w+)"/g)) ids.add(m[1]!)
-    ;['shields', 'discover', 'history', 'settings', 'incident', 'sandbox', 'onboarding'].forEach((i) => ids.add(i))
-    expect(ids.size).toBeGreaterThanOrEqual(12)
-    for (const id of ids) {
-      expect(en).toHaveProperty(`screen.${id}.title`)
-      expect(en).toHaveProperty(`screen.${id}.desc`)
-    }
+  // §4.5: 13 экранов, у каждого заголовок и описание в en.
+  it.each([
+    'onboarding', 'shields', 'discover', 'history', 'settings', 'sandbox', 'drill',
+    'xray_token', 'xray_wallet', 'xray_ticker', 'xray_rwa', 'incident', 'receipt',
+  ])('screen.%s: title и desc в en', (id) => {
+    expect(en).toHaveProperty([`screen.${id}.title`])
+    expect(en).toHaveProperty([`screen.${id}.desc`])
   })
 })

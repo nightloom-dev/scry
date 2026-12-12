@@ -7,9 +7,6 @@
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "blockedPermissions": [
-        "android.permission.SYSTEM_ALERT_WINDOW"
-      ],
       "package": "dev.nightloom.scry",
       "predictiveBackGestureEnabled": false
     },
@@ -24,6 +21,7 @@
     "name": "SCRY",
     "orientation": "portrait",
     "plugins": [
+      "./modules/scry-native/app.plugin.js",
       [
         "expo-dev-client",
         {

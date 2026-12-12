@@ -1,36 +1,19 @@
+import { useGuards } from '@/features/guard/data-access/use-guards'
+import { canCancel } from '@/features/guard/util/guard'
 import Ionicons from '@expo/vector-icons/Ionicons'
-import type { Fact, XrayTokenResponse } from '@scry/shared'
+import type { XrayTokenResponse } from '@scry/shared'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { Button } from 'heroui-native/button'
-import { useState } from 'react'
-import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native'
+import { ActivityIndicator, Image, Text, View } from 'react-native'
 
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
-import { formatPrice, formatUsd } from '@/lib/format'
+import { formatPct, formatPrice, formatUsd } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { LEVEL_VIEW } from '@/lib/level-view'
+import { useXrayTicker } from '../data-access/use-xray-extra'
 import { useXrayToken } from '../data-access/use-xray-token'
-import { groupFacts } from '../util/xray-card'
-
-function FactRow({ fact }: { fact: Fact }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <View className="gap-1">
-      <View className="flex-row items-center justify-between gap-2">
-        <Text className="flex-1 text-foreground">{t(fact.title)}</Text>
-        <Pressable accessibilityLabel={t('xray.source.label')} accessibilityRole="button" hitSlop={8} onPress={() => setOpen(!open)}>
-          <Ionicons color="#737373" name="information-circle-outline" size={20} />
-        </Pressable>
-      </View>
-      {fact.detail ? <Text className="text-muted">{t(fact.detail)}</Text> : null}
-      {open ? fact.sources.map((s) => (
-        <Text className="text-xs text-muted" key={s.endpoint + s.fetchedAt}>
-          {t('xray.source.line', { endpoint: s.endpoint, at: s.fetchedAt })}
-        </Text>
-      )) : null}
-    </View>
-  )
-}
+import { originalFor } from '../util/xray-views'
+import { FactGroups } from './fact-groups'
 
 function Personal({ p }: { p: NonNullable<XrayTokenResponse['personal']> }) {
   return (
@@ -45,9 +28,14 @@ function Personal({ p }: { p: NonNullable<XrayTokenResponse['personal']> }) {
 }
 
 /** Карточка X-Ray токена §4.6: общая для маршрута xray/token/[mint] и шторки overlay. */
-export function XrayTokenCard({ mint }: { mint: string }) {
+export function XrayTokenCard({ mint, onArm, onOpenToken, onTrade }: { mint: string; onArm?: () => void; onOpenToken?: (mint: string) => void; onTrade?: (guardSupported: boolean) => void }) {
   const wallet = useMobileWallet().account?.address
+  const armed = useGuards(!!onArm).data?.guards.some((g) => g.mint === mint && canCancel(g)) ?? false
   const { data, verdict, refined, refining, isLoading } = useXrayToken(mint, wallet)
+  // §4.6 п.4: у клона ищем оригинал по тикеру; для остальных запрос не уходит.
+  const isClone = verdict?.status === 'CLONE'
+  const ticker = useXrayTicker(data?.token.symbol ?? '', isClone && !!data)
+  const original = isClone && ticker.data ? originalFor(ticker.data, mint) : null
 
   if (isLoading) return <ActivityIndicator />
   if (!data || !verdict) return <Text className="text-foreground">{t('xray.error')}</Text>
@@ -63,7 +51,7 @@ export function XrayTokenCard({ mint }: { mint: string }) {
         </View>
         <Text className="text-muted">
           {t(`xray.status.${verdict.status}`)} · {formatPrice(token.priceUsd)}
-          {token.change24hPct !== null ? ` · ${token.change24hPct > 0 ? '+' : ''}${token.change24hPct}%` : ''}
+          {token.change24hPct !== null ? ` · ${formatPct(token.change24hPct)}` : ''}
         </Text>
         <View accessibilityLabel={t(lv.labelKey)} className="flex-row items-center gap-2">
           <Ionicons color={lv.color} name={lv.icon} size={28} />
@@ -78,18 +66,16 @@ export function XrayTokenCard({ mint }: { mint: string }) {
         </View>
       </View>
 
-      {groupFacts(verdict.facts).map((g) => (
-        <View className="gap-3" key={g.group}>
-          <Text className="text-base font-semibold text-foreground">{t(g.titleKey)}</Text>
-          {g.facts.map((f) => <FactRow fact={f} key={f.rule} />)}
-        </View>
-      ))}
+      <FactGroups facts={verdict.facts} />
 
       {data.personal ? <Personal p={data.personal} /> : null}
 
-      {/* ponytail: заглушки, реальные действия — позже */}
       <View className="gap-2">
-        <Button isDisabled={!token.guardSupported}><Button.Label>{t('xray.action.buy_arm')}</Button.Label></Button>
+        {original && onOpenToken ? (
+          <Button onPress={() => onOpenToken(original)} variant="secondary"><Button.Label>{t('ticker.switch_original')}</Button.Label></Button>
+        ) : null}
+        {onArm && token.guardSupported && !armed ? <Button onPress={onArm} variant="secondary"><Button.Label>{t('guard.arm')}</Button.Label></Button> : null}
+        {onTrade ? <Button onPress={() => onTrade(token.guardSupported)}><Button.Label>{t('xray.action.buy_arm')}</Button.Label></Button> : null}
       </View>
 
       <CoinGeckoAttribution variant="footer" />
