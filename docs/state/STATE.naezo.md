@@ -2,46 +2,41 @@
 
 > Перезаписывается лидом после каждой принятой задачи. ≤60 строк. Это «где мы сейчас», не история.
 
-- Обновлено: 2026-12-11T23:24Z
-- Веха: M0 — фундамент (срок 12 Dec 08:00 UTC). Половина naezo: задачи закрыты, AC-0.2 maestro зелёный
-  (23:19Z), идёт арх-аудит M0 → затем to:human «M0 готова к демо». M1 идёт параллельно.
-- Последние принятые: scry-0ow.10 шторка (#27), A-41..A-44 (#29), ADR-0008 proposed + A-45..A-47 (#30),
-  0ow.11 кошелёк (#22), 0ow.14 песочница (#23), 0ow.7 разрешения/ack (#25)
+- Обновлено: 2026-12-12T00:41Z
+- Веха: M0 — половина naezo готова к демо (to:human scry-wisp-5x4; AC-0.2 зелёный, арх-аудит пройден с
+  задачами). Ждём гейты людей. M1 — демо-ядро, идёт.
+- Последние принятые (M1): 0ow.9 X-Ray тикер/кошелёк/RWA (#31), 0ow.16 онбординг (#28), 0ow.3 интенты (#34),
+  0ow.23 setSession (#35), 0ow.12 Guarded Trade (#36), 0ow.25 SYSTEM_ALERT_WINDOW (#37), ADR-0009 (#38)
 
 ## Следующий шаг
 
-1. CI android → мерж: #28 scry-0ow.16 онбординг (approved; перебазирован после #27, ждёт CI),
-   #31 scry-0ow.9 X-Ray тикер/кошелёк/RWA (approved). Закрыть в bd после мержа.
-2. После #31: scry-0ow.12 Guarded Trade (approved; ветка стоит на mobile/scry-0ow.9) —
-   `git rebase --onto origin/main origin/mobile/scry-0ow.9 mobile/scry-0ow.12` → verify → PR.
-3. scry-0ow.3 нативные интенты — ждёт вердикт ревьюера → PR.
-4. Арх-аудит M0 (агент) → MILESTONES (итог аудита) → to:human «M0 готова к демо».
-5. Дальше: 0ow.20, 0ow.21 (native, конфликтуют с 0ow.3 — после его мержа), 0ow.6 FCM (код без
-   google-services.json), 0ow.13/.15/.22 — после 0ow.12/0ow.9.
-
-## Активные задачи
-
-- Воркеры: scry-0ow.4 OCR, scry-0ow.18 логотип CG, scry-0ow.19 Red Phone логотип/TTS.
-- Ревью: scry-0ow.3. Арх-аудит M0 (ветка lead/naezo-audit-m0).
-- PR: #28, #31 (CI); #32 лид (AC-0.2, STATE, JOURNAL).
+1. CI → мерж: #39 scry-0ow.22 чипы времени поста (approved), #40 лид (A-52, A-53, STATE).
+2. Воркеры: 0ow.4 OCR (на ветке 0ow.3; хак tmp_img убран по требованию лида), 0ow.19 Red Phone (ревью 1
+   reject: бомба декода, лимит байт, SCO, белый список хостов A-53), 0ow.21 «назад» шторки (ADR-0009),
+   0ow.13 Escape Hatch UI. Сейчас 4 воркера (0ow.19 — доработка) — новых не брать до освобождения.
+3. Дальше: 0ow.26 (смена сети — один эффект), 0ow.15 режим судьи (после 0ow.13), 0ow.20 скелет шторки +
+   копия content:// в фоне, 0ow.27 тест Kotlin-копий контракта, 0ow.6 FCM (код без google-services.json),
+   0ow.24 POST /v1/devices (после 0ow.6).
 
 ## Ждёт людей / соседа
 
-- artem: ADR-0007 (ack по installToken), ADR-0008 (floorPct nullable, scry-wisp-ayd), A-37 SIWS-домен.
-- Люди: Firebase google-services.json (0ow.6), VPS+домен (scry-wisp-oq3), CI-минуты (scry-wisp-4mh).
-- Seeker: перемер S3 «звонок виден» ≤5 с, TTID шторки, гарнитура TTS (0ow.19).
+- Гейты M0: scry-wfb (апрув naezo), scry-1gn (общая демо); artem: scry-8tk, сервер AC-0.4.
+- artem: ADR-0007 (ack по installToken), ADR-0008 (floorPct nullable), A-37 SIWS-домен.
+- Люди: Firebase google-services.json (0ow.6), VPS+домен (scry-wisp-oq3), CI-минуты (scry-wisp-4mh),
+  логотип CoinGecko (0ow.18 blocked, scry-wisp-b4c — brand.coingecko.com за Cloudflare).
+- Seeker: S3 «звонок виден» ≤5 с, TTID шторки, гарнитура/громкость TTS (A-52).
 
 ## Окружение
 
 - ~/Android, ~/.gradle, ~/.android → /data/devcache. AVD scry35, emulator-5554 (-no-window).
-- Fake Wallet ~/Android/apks/fakewallet-v1-debug.apk; Maestro ~/.maestro/maestro/bin; JAVA_HOME java-21.
-- Gradle и эмулятор — под замком `flock /tmp/claude-1000/s/845612124446/scratchpad/gradle.lock`
-  (память 15 ГБ, свободно 1–2). Release-сборка ~30 мин. Ждать: `pgrep -f "[a]ppname=gradlew"`.
-- bd через DERP fra мигает: очередь scratchpad/bd-pending.txt + bd-replay.sh.
+- Gradle/эмулятор — `flock /tmp/claude-1000/s/845612124446/scratchpad/gradle.lock`; очередь доходила до 1,5 ч.
+  Нужны JAVA_HOME=/usr/lib/jvm/java-21-openjdk, ANDROID_HOME=$HOME/Android/Sdk (local.properties).
+- Ожидание процессов: `pgrep -f "[a]ppname=gradlew"`; паттерн без [] матчит сам ожидающий шелл.
+- Fake Wallet ~/Android/apks/fakewallet-v1-debug.apk; Maestro ~/.maestro/maestro/bin.
 - Время в журнал — только `date -u` (UTC = local − 2 ч).
 
 ## Риски
 
-- Стопка веток: 0ow.12 на 0ow.9; squash-мерж базы → `rebase --onto`.
-- TTID шторки 753 мс (0ow.20); BackHandler общий (0ow.21); S3 ≤5 с не подтверждено.
-- Trade: два потребителя useWalletSession — гонка SIWS при смене сети (задача из арх-аудита).
+- Цепочки PR конфликтуют по en.ts/overlay-root.tsx → каждый ребейз = новый android CI (~30 мин).
+- TTID шторки 753 мс (0ow.20); копия content:// в главном потоке (0ow.20); S3 ≤5 с не подтверждено.
+- Безопасность нативного кода: воркеры дважды несли дыры (file:// / tmp_img, декод-бомба) — ревью строго.
