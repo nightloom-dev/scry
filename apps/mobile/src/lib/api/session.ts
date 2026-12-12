@@ -48,7 +48,7 @@ export async function ensureDevice(api: Api, push: Push, appVersion: string, sen
     return;
   }
   const d = (device = {
-    prefs: { locale: lang, sensitivity } satisfies DevicePrefs, // локаль фиксируется на старте (A-27), чувствительность — из Настроек
+    prefs: { locale: lang, sensitivity } satisfies DevicePrefs, // локаль фиксируется на старте (A-14), чувствительность — из Настроек
     token: '',
     ok: false as boolean,
     send: async () => {

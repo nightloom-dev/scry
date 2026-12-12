@@ -2,22 +2,23 @@ import Constants from 'expo-constants'
 import { ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { NetworkBadge } from '@/features/shell/ui/network-badge'
 import { BubbleToggle } from '@/features/bubble/ui/bubble-toggle'
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { netOfClusterId } from '@/features/cluster/util/net-of'
 import { setDevicePrefs } from '@/lib/api/session'
 import { t } from '@/lib/i18n'
 import { useSensitivity, setSensitivity } from '@/lib/sensitivity'
-import { DevnetBadge } from '@/lib/ui/badge'
 import { Segmented } from '@/lib/ui/controls'
 import { Text } from '@/lib/ui/text'
 import { color, space } from '@/lib/ui/tokens'
 import packageJson from '../../../package.json'
 import { DataSection } from './ui/data-section'
 import { PermissionsSection } from './ui/permissions-section'
-import { RowList, Section } from './ui/rows'
+import { Section } from './ui/rows'
+import { FactList } from '@/lib/ui/fact-row'
 import { SkrStatus } from './ui/skr-status'
-import { GeneralSection } from './ui/wallet-section'
+import { GeneralSection } from './ui/general-section'
 
 const SENSITIVITIES = ['quiet', 'normal', 'combat'] as const
 
@@ -37,7 +38,7 @@ export function SettingsFeatureEntry() {
       {/* Своя шапка: PageHeader рисует справа статус с точкой, а в макете справа плашка DEVNET. */}
       <View style={{ alignItems: 'center', flexDirection: 'row', height: 32, justifyContent: 'space-between' }}>
         <Text accessibilityRole="header" variant="title">{t('screen.settings.title')}</Text>
-        {netOfClusterId(cluster.id) === 'devnet' ? <DevnetBadge /> : null}
+        <NetworkBadge style={{}} />
       </View>
 
       <Section title={t('network.label')}>
@@ -64,9 +65,9 @@ export function SettingsFeatureEntry() {
       <PermissionsSection />
 
       <Section title={t('settings.overlay')}>
-        <RowList>
+        <FactList>
           <BubbleToggle />
-        </RowList>
+        </FactList>
       </Section>
 
       <GeneralSection />

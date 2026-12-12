@@ -2,7 +2,9 @@ import { useQuery } from '@tanstack/react-query'
 import { Linking, View } from 'react-native'
 
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
-import { api } from '@/lib/api/secure-store'
+import { SGT_QUERY_KEY } from '@/features/wallet/data-access/sgt-query'
+import { hasSgt } from '@/features/xray/util/radar'
+import { api, secureTokenStore } from '@/lib/api/secure-store'
 import { t } from '@/lib/i18n'
 import { OutlineBadge } from '@/lib/ui/badge'
 import { Button } from '@/lib/ui/button'
@@ -22,10 +24,11 @@ const Stat = ({ label, value, testID }: { label: string; value: string; testID?:
 export function SkrStatus() {
   const { account } = useWalletSession()
   const q = useQuery({ queryKey: ['skr-status', account?.address], queryFn: () => api('skrStatus'), enabled: !!account })
+  const sgt = useQuery({ queryKey: SGT_QUERY_KEY, queryFn: () => hasSgt(secureTokenStore) })
   if (!account) return null
   return (
     <Section
-      right={q.data?.premiumReason === 'sgt' ? <OutlineBadge borderTone="lineStrong"><Text variant="label">{t('settings.sgt_badge')}</Text></OutlineBadge> : null}
+      right={sgt.data ? <OutlineBadge borderTone="lineStrong"><Text variant="label">{t('settings.sgt_badge')}</Text></OutlineBadge> : null}
       testID="skr-status"
       title={t('settings.profile')}
     >
