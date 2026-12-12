@@ -1,0 +1,69 @@
+{
+ "data": {
+  "type": "top_holders",
+  "attributes": {
+   "holders": [
+    {
+     "rank": 1,
+     "address": "xw466QvBptjwLHfEf3ekBUhStoxZQbVZJz3x2QWMRUzy",
+     "label": "Meteora Pool",
+     "amount": "600000000"
+    },
+    {
+     "rank": 2,
+     "address": "Geb9QfXhe5f1vXHcFDnXbvcXShxAFhAxaRp1jr5Bqe3L",
+     "label": null,
+     "amount": "100000000"
+    },
+    {
+     "rank": 3,
+     "address": "d3UXd1EWuYuJitB3aYM5GpQ3Tx9fPRTKukHWCkLjQ9Wr",
+     "label": null,
+     "amount": "20000000"
+    },
+    {
+     "rank": 4,
+     "address": "VxcwrWVZweDCtZXhgsC7VLA6btymh3fSVipgiBg1va54",
+     "label": null,
+     "amount": "19000000"
+    },
+    {
+     "rank": 5,
+     "address": "XJjajPAR1QXJitWmxfFc1jgAVQBNzE4duD5ZkuNkStv6",
+     "label": null,
+     "amount": "18000000"
+    },
+    {
+     "rank": 6,
+     "address": "HKkktwyCiFjAxFioC95bwEpK2U9vkf1JvA6xstytHuVp",
+     "label": null,
+     "amount": "17000000"
+    },
+    {
+     "rank": 7,
+     "address": "7gmqiaGJpHKo5jVLWkxSSr8HFxzMPtHQthhaABcjjJB1",
+     "label": null,
+     "amount": "16000000"
+    },
+    {
+     "rank": 8,
+     "address": "E1ap3BG24ytkAwmQG8NWnPJSHPFwExPtMFLoZTFdWvTY",
+     "label": null,
+     "amount": "15000000"
+    },
+    {
+     "rank": 9,
+     "address": "QXXKTFV1TwjnHGhF1KLuNjApfL2sFfH2zAtfjh2WWfhn",
+     "label": null,
+     "amount": "14000000"
+    },
+    {
+     "rank": 10,
+     "address": "aTtLQKCrnnbjJ82GRupTHxZtMhwkoS9c49usyDAynbct",
+     "label": null,
+     "amount": "13000000"
+    }
+   ]
+  }
+ }
+}

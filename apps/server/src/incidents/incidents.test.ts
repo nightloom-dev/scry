@@ -3,7 +3,7 @@ import { AlarmPush, IncidentDetail, IncidentsResponse, routes } from '@scry/shar
 import { sql } from 'drizzle-orm';
 import { pino } from 'pino';
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { Redis } from 'ioredis';
 import { SignJWT } from 'jose';
@@ -13,7 +13,7 @@ import { buildApp } from '../api/app.js';
 import { createTestDb } from '../testdb.js';
 import { devices, incidents, installs, users, watches } from '../db/schema.js';
 import { fcmTransport } from './notifier.js';
-import { MAX_REPEATS, MISSED_CALL_MS, REPEAT_AFTER_MS, createIncident, sweepMissed, sweepRepeats } from './notifier.js';
+import { MAX_REPEATS, MISSED_CALL_MS, REPEAT_AFTER_MS, openOrJoinIncident, raiseAlarm, sweepMissed, sweepRepeats, type NotifierDeps } from './notifier.js';
 
 const DB = process.env.SCRY_TEST_DATABASE_URL;
 const REDIS = process.env.SCRY_TEST_REDIS_URL;
@@ -55,6 +55,13 @@ describe.skipIf(!DB || !REDIS)('incidents, devices, notifier (Postgres)', () => 
   let n = 0;
   const newWatch = async (wallet: string) => (await db.insert(watches).values({ wallet, mint: mintOf(n++), pool: 'p', dex: 'other', cluster: 'devnet',
     mode: 'auto', sensitivity: 'normal', status: 'ARMED' }).returning({ id: watches.id }))[0]!.id;
+  /** An incident that rings (or not): the detector's two phases, with any open incident of the watch resolved first. */
+  const createIncident = async (d: NotifierDeps, n: ReturnType<typeof inc> & { ring: boolean }) => {
+    await d.db.update(incidents).set({ resolvedAt: d.now?.() ?? new Date() }).where(and(eq(incidents.watchId, n.watchId), isNull(incidents.resolvedAt)));
+    const o = await openOrJoinIncident(d, { watchId: n.watchId, level: n.level, signals: n.signals, symbol: n.symbol, drill: n.drill, headline: n.headline });
+    const r = n.ring ? await raiseAlarm(d, o.id, { level: n.level, symbol: n.symbol, drill: n.drill, reason: n.reason, statusText: n.statusText, tts: n.tts }) : { pushed: 0 };
+    return { id: o.id, pushed: r.pushed };
+  };
   const inc = (watchId: string) => ({ watchId, level: 3 as const, signals: ['S1'], symbol: 'DRILL', drill: true,
     headline: { key: 'headline.lp_removed', params: { pct: 42 } }, ring: true, reason: 'LP -42% in 12 s', statusText: 'Manual exit needed', tts: 'DRILL: liquidity minus forty two percent.' });
 

@@ -11,12 +11,19 @@ const PUBLIC_URL: Record<Cluster, string> = {
   devnet: 'https://api.devnet.solana.com',
 };
 
-/** Server-side RPC per cluster: Helius when keyed, the public endpoint otherwise. */
-export function createClusterRpc(cfg: Pick<Config, 'SOLANA_RPC_URL' | 'HELIUS_API_KEY' | 'HELIUS_MAINNET_URL' | 'HELIUS_DEVNET_URL'>): (cluster: Cluster) => Rpc {
+type UrlCfg = Pick<Config, 'SOLANA_RPC_URL' | 'HELIUS_API_KEY' | 'HELIUS_MAINNET_URL' | 'HELIUS_DEVNET_URL'>;
+
+/** HTTP URL of the server-side RPC of a cluster: Helius when keyed, the public endpoint otherwise (carries the key: never log it). */
+export const clusterUrl = (cfg: UrlCfg, cluster: Cluster): string => (cluster === 'mainnet' ? cfg.SOLANA_RPC_URL : undefined) ?? heliusUrl(cfg, cluster) ?? PUBLIC_URL[cluster];
+/** WebSocket URL of the same endpoint (Solana serves pubsub on the same host and path). */
+export const clusterWsUrl = (cfg: UrlCfg, cluster: Cluster): string => clusterUrl(cfg, cluster).replace(/^http/, 'ws');
+
+/** Server-side RPC per cluster. */
+export function createClusterRpc(cfg: UrlCfg): (cluster: Cluster) => Rpc {
   const cache = new Map<Cluster, Rpc>();
   return (cluster) => {
     let rpc = cache.get(cluster);
-    if (!rpc) cache.set(cluster, (rpc = createSolanaRpc((cluster === 'mainnet' ? cfg.SOLANA_RPC_URL : undefined) ?? heliusUrl(cfg, cluster) ?? PUBLIC_URL[cluster])));
+    if (!rpc) cache.set(cluster, (rpc = createSolanaRpc(clusterUrl(cfg, cluster))));
     return rpc;
   };
 }

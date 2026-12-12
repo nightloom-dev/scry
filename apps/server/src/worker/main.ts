@@ -2,10 +2,19 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
 import postgres from 'postgres';
+import { CgClient, CreditGovernor } from '../cg/client.js';
 import { loadConfig, REDIS_OPTIONS } from '../config.js';
+import { INSIDER_SET_MS, POLL_MS, WATCH_REREAD_MS } from '../detector/detector.config.js';
+import { Detector, type AutoExit } from '../detector/detector.js';
 import { SWEEP_INTERVAL_MS, fcmTransport, sweepMissed, sweepRepeats } from '../incidents/notifier.js';
+import { clusterWsUrl, createClusterRpc } from '../rpc/client.js';
+import { createAttribution, createPricePoller, insiderTargets, loadInsiderSets, refreshInsiderSet } from './cgjobs.js';
+import { Seen } from './seen.js';
+import { leaderLock } from './leader.js';
+import { PoolFeed } from './pool-feed.js';
+import { StreamHub, type WsLike } from './stream-hub.js';
+import { loadWatches } from './watchlist.js';
 
-// Stub: connects to Postgres and Redis and idles. Detector, keeper etc. come in later tasks.
 const cfg = loadConfig();
 const log = pino();
 const pg = postgres(cfg.DATABASE_URL);
@@ -16,13 +25,61 @@ log.info('worker up');
 
 const db = drizzle(pg);
 const send = await fcmTransport(cfg.FCM_SERVICE_ACCOUNT, log);
-const sweep = setInterval(() => {
-  const now = new Date();
-  void sweepMissed(db, now).then(() => sweepRepeats({ db, send, log }, now))
-    .catch((e: Error) => log.warn({ errName: e.name }, 'call sweep failed'));
-}, SWEEP_INTERVAL_MS);
+const cg = new CgClient({ apiKey: cfg.COINGECKO_API_KEY, cache: redis, governor: new CreditGovernor(cfg.CG_DAILY_CREDIT_BUDGET), log: (m, e) => log.warn({ errName: (e as Error)?.name }, m) });
+const rpc = createClusterRpc(cfg);
+// The keeper (scry-0ow.61) exports a function of this shape; the lead wires it here. Without it every auto-exit alarm is manual.
+const autoExit: AutoExit | undefined = undefined;
+const detector = new Detector({ db, send, autoExit, log });
+let solUsd: number | undefined;
+const hub = new StreamHub({ url: (c) => clusterWsUrl(cfg, c), factory: (u) => new WebSocket(u) as unknown as WsLike, onNotify: (...a) => feed.onNotify(...a), onOpen: (c) => feed.onReopen(c) });
+const seen = new Seen(); // transaction signatures ingested by either source
+const feed = new PoolFeed({ detector, hub, rpc, solUsd: () => solUsd, attribute: createAttribution(cg, detector, seen, Date.now, log), seen, log });
+
+// Everything below runs only on the leader (detector, stream hub, jobs and the existing call sweeps).
+let timers: NodeJS.Timeout[] = [];
+const guarded = (name: string, fn: () => Promise<unknown>) => () => void fn().catch((e: Error) => log.warn({ errName: e.name }, `${name} failed`));
+
+async function reread(): Promise<void> {
+  const rows = await loadWatches(db);
+  detector.setWatches(rows);
+  await feed.sync(rows);
+}
+const mainnetMints = (modes: string[]) => [...new Set(detector.objects().filter((o) => o.startsWith('mainnet:')).flatMap((o) => detector.watchesOf(o)).filter((w) => modes.includes(w.mode)).map((w) => w.mint))];
+const refused = new Map<string, number>();
+const poller = createPricePoller({
+  cg, detector, mints: () => mainnetMints(['call_only', 'pin']),
+  needSol: () => detector.objects().some((o) => o.startsWith('mainnet:') && detector.watchesOf(o).some((w) => w.mode === 'auto')),
+});
+
+async function lead(): Promise<void> {
+  log.info('leader: starting detector');
+  await reread();
+  await loadInsiderSets(db, detector, insiderTargets(detector).map((t) => t.mint));
+  const insiders = async () => {
+    for (const t of insiderTargets(detector)) await refreshInsiderSet({ cg, db, detector, mint: t.mint, pool: t.pool, refused, log });
+  };
+  const poll = async () => { solUsd = (await poller()) ?? solUsd; };
+  timers = [
+    setInterval(guarded('watch reread', reread), WATCH_REREAD_MS),
+    setInterval(guarded('insider set', insiders), INSIDER_SET_MS),
+    setInterval(guarded('price poll', poll), POLL_MS),
+    setInterval(guarded('call sweep', async () => { const now = new Date(); await sweepMissed(db, now); await sweepRepeats({ db, send, log }, now); }), SWEEP_INTERVAL_MS),
+  ];
+  guarded('insider set', insiders)();
+  guarded('price poll', poll)();
+}
+function lose(): void {
+  log.info('leader: stopping detector');
+  for (const t of timers) clearInterval(t);
+  timers = [];
+  feed.stop();
+  hub.stop();
+}
+
+const leader = leaderLock(redis, { onLead: lead, onLose: lose });
+await leader.start();
 
 // open connections keep the process alive
-const stop = async () => { clearInterval(sweep); redis.disconnect(); await pg.end(); };
+const stop = async () => { await leader.stop(); redis.disconnect(); await pg.end(); };
 process.once('SIGTERM', () => void stop());
 process.once('SIGINT', () => void stop());

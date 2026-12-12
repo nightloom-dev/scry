@@ -1,0 +1,27 @@
+{
+ "data": {
+  "type": "top_traders",
+  "attributes": {
+   "traders": [
+    {
+     "address": "GL7oSXA652ScKtq4FabQJrCu7HE2vitHtJDBLKhxowwy",
+     "label": null,
+     "realized_pnl_usd": "5200",
+     "token_balance": "9000000"
+    },
+    {
+     "address": "gHpPsmvpia2vWrGi4zB8QXxGRb7dG1oETJCxrRBqt59g",
+     "label": null,
+     "realized_pnl_usd": "2400",
+     "token_balance": "7000000"
+    },
+    {
+     "address": "d3UXd1EWuYuJitB3aYM5GpQ3Tx9fPRTKukHWCkLjQ9Wr",
+     "label": null,
+     "realized_pnl_usd": "12",
+     "token_balance": "1000"
+    }
+   ]
+  }
+ }
+}

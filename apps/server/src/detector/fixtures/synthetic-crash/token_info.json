@@ -1,0 +1,14 @@
+{
+ "data": {
+  "id": "solana_ScrySynth1111111111111111111111111111111111",
+  "type": "token",
+  "attributes": {
+   "address": "ScrySynth1111111111111111111111111111111111",
+   "name": "Synthetic Crash",
+   "symbol": "SYNTH",
+   "developer_address": "Geb9QfXhe5f1vXHcFDnXbvcXShxAFhAxaRp1jr5Bqe3L",
+   "normalized_total_supply": "1000000000",
+   "is_honeypot": "no"
+  }
+ }
+}
