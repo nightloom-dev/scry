@@ -12,5 +12,6 @@ export async function keepSignatures<T>(run: (capture: (sigs: T) => void) => Pro
     if (!got) throw e;
     console.warn('wallet: session close failed after signing', (e as { code?: unknown } | null)?.code); // без текста: адреса/токены
   }
-  return got!.sigs;
+  if (!got) throw new Error('wallet: no signatures');
+  return got.sigs;
 }
