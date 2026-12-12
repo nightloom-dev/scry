@@ -2,7 +2,7 @@
 
 > Перезаписывается лидом после каждой принятой задачи. ≤60 строк. Это «где мы сейчас», не история.
 
-- Обновлено: 2026-12-12T14:47Z
+- Обновлено: 2026-12-12T15:25Z
 - Веха: M0–M3 — апрув naezo получен (гейты закрыты человеком 10:02Z). Гейты artem и «общая демо» — за
   людьми/artem. e2e на main в CI: 7/7 зелёные (run 48985092985) — scry-0ow.32 закрыт.
 - Гейт мержа: CI (verify + android) + ревью; Kotlin мержим по CI android. Сборки и e2e — только в CI
@@ -10,23 +10,21 @@
 - e2e: workflow `e2e` — release x86_64 мок + Fake Wallet + Maestro; `gh workflow run e2e.yml --ref <ветка>`;
   артефакт `maestro` (скриншоты, report.xml, logcat). PR с e2e/maestro/** запускают e2e сами.
 - Шаринг картинок — `scry-native.shareImage` (ADR-0020), expo-sharing удалён; A-58 закрыт.
+- Скриншоты README (AC-30) в docs/screenshots из e2e CI (`e2e/maestro/readme-shots.yaml`, #153).
 - Сообщения artem: `bd list -t message --all --sort updated` регулярно.
 
 ## В работе
 
 - scry-0ow.58 (#152, draft, approve): подсказки resolve тикера/tx на экране. Ждёт scry-0ow.59 artem
   (rwas/list в resolve ticker — иначе $NVDA станет «Тикер не найден», AC-10). Мержить после неё.
-- #153: сценарий e2e readme-shots (AC-30) — PNG xray/discover/red-phone в артефакт; затем коммит в
-  docs/screenshots.
 - ADR-0019 (proposed): ждём ack artem (scry-wisp-5ld) → routes.ts radarVote auth jwt (лид) + mobile-задача
   «голосование без hasSgt, пометка unweighted», закрыть scry-40v.
 
 ## Следующий шаг
 
-1. Скриншоты README из артефакта #153 → docs/screenshots (лид).
-2. После ack ADR-0019 — контракт и mobile-задача.
-3. После 0ow.59 — мерж #152 (снять draft, CI).
-4. artem bx5.1: счётчик тестов не видит describe.skipIf (.longhaul/verify.toml) — не срочно.
+1. После ack ADR-0019 — контракт и mobile-задача.
+2. После 0ow.59 — мерж #152 (снять draft, CI).
+3. artem bx5.1: счётчик тестов не видит describe.skipIf (.longhaul/verify.toml) — не срочно.
 
 ## Ждёт людей / соседа
 

@@ -107,7 +107,7 @@
   подписи, scry-wisp-ivx) или локальная сборка (`pnpm android:build`, мок-режим `EXPO_PUBLIC_API_MOCK=1`);
   Fake Wallet → Connect → Sign in → X-Ray → Buy (подпись) → итог; RU при русской локали устройства.
 - Оговорки: релиз — секреты подписи и GOOGLE_SERVICES_JSON_BASE64 от людей (scry-wisp-ivx); скриншоты README
-  (AC-30 it.fails) — снять на эмуляторе CI (workflow e2e); «Run the server» — artem (ub6.3); видео, форма, пост — люди. Арх-аудит M3 (#109): к демо — да.
+  сняты в CI (#153, readme-shots.yaml, мок; заменить снимками с Seeker — по желанию людей); «Run the server» — artem (ub6.3); видео, форма, пост — люди. Арх-аудит M3 (#109): к демо — да.
 - Новые допущения M3: нет (A-63 уточнён в M2-хвостах).
 
 ## Вне дедлайна
