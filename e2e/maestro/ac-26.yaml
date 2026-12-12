@@ -11,11 +11,20 @@ name: AC-26 share card (mock)
 - tapOn:
     id: "onboarding-sandbox"
 - longPressOn: "Screenshot post, long-press to share"
+# Цель может быть ниже первого ряда приложений листа — прокрутить до неё.
+- scrollUntilVisible:
+    element:
+      text: "(?i)(scan with scry|scry)"
+    direction: DOWN
 - tapOn: "(?i)(scan with scry|scry)"
+# Вердикт загружен — кнопка «Share card» внизу карточки X-Ray, прокрутить до неё.
 - extendedWaitUntil:
-    visible:
-      id: "xray-share-card"
+    visible: "Powered by CoinGecko API"
     timeout: 20000
+- scrollUntilVisible:
+    element:
+      id: "xray-share-card"
+    direction: DOWN
 - tapOn:
     id: "xray-share-card"
 # Чузер Android с заголовком dialogTitle = «Share card»; при ошибке снимка — Alert «Could not share the card».
