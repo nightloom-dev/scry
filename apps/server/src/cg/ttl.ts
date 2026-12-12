@@ -7,11 +7,18 @@ export const CG_TTL = {
   pool: 30,
   searchPools: 300,
   megafilter: 300,
+  // SPEC 5.10 says 5 minutes; to stay near 3.6k credits a day only fresh graduates refreshes that often (lead decision, assumption)
+  discoverFresh: 300,
+  discoverCleanGainers: 900,
+  discoverLpDumps: 900,
+  discoverStocks: 900,
+  discoverRadar: 900,
   trendingPools: 120,
   newPools: 120,
   tokenTrades: 10,
   poolTradesRange: 3600, // completed windows only
   liquidityEvents: 15,
+  discoverLiquidity: 900, // SPEC 5.10: LP-dump lookups for the top-20 trending pools run once in 15 minutes
   ohlcvSecond: 5,
   ohlcvMinute: 60,
   topHolders: 120,
@@ -26,3 +33,9 @@ export const CG_TTL = {
   publicTreasury: 3600,
 } as const;
 export type CgTtlKind = keyof typeof CG_TTL;
+
+/**
+ * Minimum Redis lifetime of every cached entry, whatever TTL its writer asked for. It equals the longest TTL any reader uses on a key that a
+ * shorter-TTL writer may also write (900 s today: the Discover liquidity events). Freshness is decided at read time by the caller's own ttlSec.
+ */
+export const CG_CACHE_KEEP_SEC = 900;

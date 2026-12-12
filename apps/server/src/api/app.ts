@@ -2,7 +2,9 @@ import { routes } from '@scry/shared';
 import Fastify, { type FastifyInstance, type FastifyServerOptions, type preHandlerAsyncHookHandler } from 'fastify';
 import { createAuth, type AuthDeps } from '../auth/index.js';
 import { incidentRoutes } from '../incidents/routes.js';
-import type { CgClient } from '../cg/client.js';
+import type { CgCache, CgClient } from '../cg/client.js';
+import { discoverRoutes } from '../discover/routes.js';
+import type { DiscoverStore } from '../discover/store.js';
 import type { DexIds } from '../xray/rules.config.js';
 import { radarRoutes } from '../radar/radar.js';
 import { resolveRoutes, type ResolveOpts } from '../resolve/resolve.js';
@@ -13,7 +15,7 @@ import { fail, installErrorHandlers, within } from './errors.js';
 
 /** Dependencies are probes so the app can be built (and unit-tested) without live services. */
 export type Deps = {
-  pingDb: () => Promise<unknown>; pingRedis: () => Promise<unknown>; rpcUpstream?: RpcUpstream; auth?: AuthDeps; cg?: CgClient; resolve?: Pick<ResolveOpts, 'rpc' | 'rpcTimeoutMs' | 'quickDeadlineMs' | 'db'>; xray?: { dexIds?: DexIds; budgetMs?: number };
+  pingDb: () => Promise<unknown>; pingRedis: () => Promise<unknown>; rpcUpstream?: RpcUpstream; auth?: AuthDeps; cg?: CgClient; discover?: { cache?: CgCache; store?: DiscoverStore; now?: () => number }; resolve?: Pick<ResolveOpts, 'rpc' | 'rpcTimeoutMs' | 'quickDeadlineMs' | 'db'>; xray?: { dexIds?: DexIds; budgetMs?: number };
   trade?: TradeDeps;
 };
 
@@ -31,6 +33,7 @@ export function buildApp(deps: Deps, opts: { logger?: boolean | { level: string;
   void app.register(rpcRoutes, { upstream: deps.rpcUpstream, auth: auth ? auth.installAuth : denyAll });
   if (auth && deps.auth) void app.register(incidentRoutes, { db: deps.auth.db, install: auth.installAuth, jwt: auth.jwtAuth });
   void app.register(xrayRoutes, { cg: deps.cg, ...deps.xray, auth: auth ? auth.guard[routes.xrayToken.auth] : denyAll });
+  void app.register(discoverRoutes, { cg: deps.cg, ...deps.discover, dexIds: deps.xray?.dexIds, auth: auth ? auth.guard[routes.discover.auth] : denyAll });
   void app.register(radarRoutes, {
     installAuth: auth ? auth.guard[routes.radarToken.auth] : denyAll, voteAuth: auth ? auth.guard[routes.radarVote.auth] : denyAll,
     deps: deps.auth && { db: deps.auth.db, redis: deps.auth.redis, prefix: deps.auth.prefix },

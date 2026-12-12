@@ -1,10 +1,15 @@
 // CoinGecko Pro client (SPEC 5.3): Redis cache, single-flight, retries, 4 s timeout, credit governor.
 // Plain fetch (not the SDK): every HTTP call must pass through our cache key, timeout and credit accounting.
 
+import { within } from '../api/errors.js';
+import { CG_CACHE_KEEP_SEC } from './ttl.js';
+
 export const CG_BASE_URL = 'https://pro-api.coingecko.com/api/v3';
 export const CG_TIMEOUT_MS = 4000;
 export const CG_MAX_RETRIES = 3; // spec 5.3: up to 3 retries on 429/5xx, so 4 attempts in total
 export const DAY_MS = 86_400_000;
+/** A cache read slower than this is a miss: Redis trouble must never stall a request. */
+export const CACHE_READ_TIMEOUT_MS = 500;
 
 /** P0 incident attribution, P1 user X-Ray, P2 live cards, P3 Discover and background jobs. */
 export type Priority = 0 | 1 | 2 | 3;
@@ -152,9 +157,9 @@ export class CgClient {
     return { rel, key: this.prefix + rel };
   }
 
-  /** Cache-only read: no network, no credits, no governor. */
-  peek<T = unknown>(path: string, query: Record<string, string | number | boolean | undefined>): Promise<CgResult<T> | undefined> {
-    return this.cacheGet<T>(this.keyOf(path, query).key);
+  /** Cache-only read: no network, no credits, no governor. An entry older than `ttlSec` is a miss. */
+  peek<T = unknown>(path: string, query: Record<string, string | number | boolean | undefined>, ttlSec: number): Promise<CgResult<T> | undefined> {
+    return this.cacheGet<T>(this.keyOf(path, query).key, ttlSec);
   }
 
   /** GET `path` (starting with `/`) with query params; returns parsed JSON. Key is never part of the cache key. */
@@ -173,18 +178,19 @@ export class CgClient {
 
   /** Governor refused: no flight slot is created; a cached answer is still free, otherwise `budget` error. */
   private async denied<T>(key: string, opts: CgGetOptions): Promise<CgResult<T>> {
-    const hit = opts.ttlSec > 0 ? await this.cacheGet<T>(key) : undefined;
+    const hit = opts.ttlSec > 0 ? await this.cacheGet<T>(key, opts.ttlSec) : undefined;
     if (hit !== undefined) return hit;
     throw new CgError('budget', `credit budget: P${opts.priority} call denied (${this.o.governor.level()})`);
   }
 
-  // A broken cache (Redis down, corrupt entry) is a miss, never a failed request.
-  private async cacheGet<T>(key: string): Promise<CgResult<T> | undefined> {
+  // A broken, slow or foreign cache entry, or one older than this caller's TTL (another caller may have written it with a longer one), is a miss.
+  private async cacheGet<T>(key: string, ttlSec = Infinity): Promise<CgResult<T> | undefined> {
     try {
-      const hit = await this.o.cache.get(key);
+      const hit = await within(this.o.cache.get(key), CACHE_READ_TIMEOUT_MS);
       if (hit === null) return undefined;
       const e = JSON.parse(hit) as { d?: T; t?: string };
-      return e.d !== undefined && typeof e.t === 'string' ? { data: e.d, fetchedAt: e.t } : undefined; // old or foreign format = miss
+      const at = typeof e.t === 'string' ? Date.parse(e.t) : NaN;
+      return e.d !== undefined && Number.isFinite(at) && this.now() - at <= ttlSec * 1000 ? { data: e.d, fetchedAt: e.t! } : undefined;
     } catch {
       return undefined;
     }
@@ -192,7 +198,7 @@ export class CgClient {
 
   private async load<T>(key: string, rel: string, opts: CgGetOptions): Promise<CgResult<T>> {
     if (opts.ttlSec > 0) {
-      const hit = await this.cacheGet<T>(key);
+      const hit = await this.cacheGet<T>(key, opts.ttlSec);
       if (hit !== undefined) return hit;
     }
     const body = await this.fetchWithRetry(rel, opts.priority);
@@ -200,7 +206,7 @@ export class CgClient {
     if (opts.ttlSec > 0) {
       // Not awaited: a slow or dead Redis must not delay an answer we already paid for.
       void Promise.resolve()
-        .then(() => this.o.cache.set(key, JSON.stringify({ d: body, t: fetchedAt }), 'PX', opts.ttlSec * 1000))
+        .then(() => this.o.cache.set(key, JSON.stringify({ d: body, t: fetchedAt }), 'PX', Math.max(opts.ttlSec, CG_CACHE_KEEP_SEC) * 1000))
         .catch((e: unknown) => this.log('cg cache write failed', e));
     }
     return { data: body as T, fetchedAt };

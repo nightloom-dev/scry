@@ -64,3 +64,8 @@ export const parseTrustProxy = (v: string | undefined): false | string => {
   }
   return tokens.join(',');
 };
+
+/** ioredis options for every connection: a Redis command that stalls fails after 500 ms and is retried once, so cache reads and rate limits stay bounded. */
+export const REDIS_COMMAND_TIMEOUT_MS = 500;
+export const REDIS_MAX_RETRIES_PER_REQUEST = 1;
+export const REDIS_OPTIONS = { commandTimeout: REDIS_COMMAND_TIMEOUT_MS, maxRetriesPerRequest: REDIS_MAX_RETRIES_PER_REQUEST } as const;
