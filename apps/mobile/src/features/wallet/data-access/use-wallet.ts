@@ -53,12 +53,12 @@ export function useWallet() {
       signIn: async (input: SiwsInput) => {
         await configureSeeker(input.chainId)
         const r = await SeekerConnect.signIn(input)
-        await syncSeekerAuth().catch(() => {}) // адрес и лимит батча из свежей авторизации; сбой не отменяет вход
+        await syncSeekerAuth(r.address) // лимит батча из авторизации; адрес — из signIn, если restore пуст
         return seekerSignInToWallet(r)
       },
       // wallet-ui делает Number(minContextSlot) — тот же контракт и здесь.
       signAndSendTransactions: (txs: Transaction[], minContextSlot: bigint) =>
         SeekerConnect.signAndSendTransactions(encodeTransactions(txs), { minContextSlot: Number(minContextSlot) }),
     }
-  }, [s, mwa.account, mwa.disconnect, mwa.signIn, mwa.signAndSendTransactions, chain])
+  }, [s, mwa.account, mwa.disconnect, mwa.signIn, mwa.signAndSendTransactions])
 }

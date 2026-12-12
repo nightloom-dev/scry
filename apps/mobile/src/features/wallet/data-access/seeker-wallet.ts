@@ -29,9 +29,9 @@ export async function configureSeeker(next: string) {
 }
 
 /** Адрес и лимит батча (capabilities) из кэшированной авторизации; кошелёк не запускается. */
-export async function syncSeekerAuth() {
-  const auth = await SeekerConnect.restore()
-  set({ address: auth?.accounts[0]?.address, maxTransactionsPerRequest: auth?.capabilities.maxTransactionsPerRequest })
+export async function syncSeekerAuth(fallbackAddress?: string) {
+  const auth = await SeekerConnect.restore().catch(() => null) // сбой restore не должен терять аккаунт после signIn
+  set({ address: auth?.accounts[0]?.address ?? fallbackAddress, maxTransactionsPerRequest: auth?.capabilities.maxTransactionsPerRequest })
 }
 
 export const clearSeekerAuth = () => set({ address: undefined, maxTransactionsPerRequest: undefined })
