@@ -1,9 +1,10 @@
 package dev.nightloom.scrynative
 
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
-// §4.2: реализованы getLaunchPayload, finishOverlay, recognizeText, alarmTest, permissions, setSession; остальное — заглушки.
+// §4.2: реализованы getLaunchPayload, finishOverlay, recognizeText, alarmTest, permissions, setSession, pushGetToken; остальное — заглушки.
 class ScryNativeModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("ScryNative")
@@ -15,8 +16,15 @@ class ScryNativeModule : Module() {
     OnStartObserving("onOverlayBack") { OverlayBack.emit = { sendEvent("onOverlayBack", mapOf<String, Any?>()) } }
     OnStopObserving("onOverlayBack") { OverlayBack.emit = null }
 
-    OnCreate { LaunchStore.emit = { sendEvent("onLaunch", it) } }
-    OnDestroy { LaunchStore.emit = null; OverlayBack.emit = null }
+    OnCreate {
+      LaunchStore.emit = { sendEvent("onLaunch", it) }
+      ScryMessagingService.onToken = { sendEvent("onPushToken", mapOf("token" to it)) }
+    }
+    OnDestroy {
+      LaunchStore.emit = null
+      OverlayBack.emit = null
+      ScryMessagingService.onToken = null
+    }
 
     AsyncFunction("getLaunchPayload") { LaunchStore.payload }
     // Закрывает шторку; фокус возвращается в исходное приложение (возврат в вызывающее приложение).
@@ -32,7 +40,11 @@ class ScryNativeModule : Module() {
     AsyncFunction("alarmTest") { payload: Map<String, Any?>? ->
       AlarmController.ring(appContext.reactContext ?: error("no context"), AlarmPayload.fromMap(payload))
     }
-    AsyncFunction("pushGetToken") { "" }
+    AsyncFunction("pushGetToken") { promise: Promise ->
+      ScryMessagingService.token(appContext.reactContext ?: error("no context"), promise::resolve) {
+        promise.reject("ERR_PUSH", it.message, it)
+      }
+    }
     AsyncFunction("setSession") { s: Map<String, Any?> ->
       SessionStore.save(
         appContext.reactContext ?: error("no context"),

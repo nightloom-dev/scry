@@ -24,6 +24,12 @@ data class AlarmPayload(
   )
 
   companion object {
+    private val PUSH_KEYS = listOf("incidentId", "level", "mint", "symbol", "reason", "status", "statusText", "tts", "drill")
+
+    /** FCM data (`AlarmPush`): только `type=alarm` с полным набором полей; иначе null (без дефолтов тестовой тревоги). */
+    fun fromPush(data: Map<String, String>): AlarmPayload? =
+      if (data["type"] == "alarm" && PUSH_KEYS.all { !data[it].isNullOrEmpty() }) fromMap(data) else null
+
     /** Недостающие поля берутся из значений тестовой тревоги (alarm.test принимает частичный payload). */
     fun fromMap(m: Map<String, Any?>?, nowMs: Long = System.currentTimeMillis()): AlarmPayload {
       fun s(k: String, d: String) = m?.get(k)?.toString()?.takeIf { it.isNotEmpty() } ?: d
