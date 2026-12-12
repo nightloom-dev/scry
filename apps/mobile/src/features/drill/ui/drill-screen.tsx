@@ -93,6 +93,7 @@ function Result({ setup, data }: { setup: DrillSetupResponse; data: DrillRespons
           <FactRow label={t('drill.fact.pack')} value={setup.pack.title} />
         </FactList>
       </View>
+      <Note testID="drill-banner">{t('drill.banner', { date: setup.pack.incidentDate.slice(0, 10) })}</Note>
     </>
   )
 }
@@ -111,7 +112,6 @@ function Running({ setup, onAgain }: { setup: DrillSetupResponse; onAgain: () =>
   if (isDone(data)) {
     return (
       <Frame
-        date={date}
         footer={
           <View style={{ flexDirection: 'row', gap: space[2] }}>
             <View style={{ flex: 1 }}><Button label={t('drill.again')} onPress={onAgain} variant="secondary" /></View>
