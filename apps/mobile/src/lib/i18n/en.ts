@@ -295,6 +295,7 @@ export const en = {
   'xray.personal.pnl': 'Result: {usd}',
   'xray.personal.portfolio': 'Portfolio value: {usd}',
   'xray.personal.title': 'You already hold this',
+  'xray.radar.checked': 'Checked by {n} Seeker owners',
   'xray.radar.summary': 'Checked by {n} Seeker owners · {pct}% flagged rug risk',
   'xray.radar.vote.danger': 'Vote danger',
   'xray.radar.vote.clone': 'Vote clone',

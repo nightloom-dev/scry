@@ -23,6 +23,9 @@ describe('сводка Crowd Radar', () => {
   it('фикстура: 214 проверок, 31 из 38 голосов danger -> 81%', () => {
     expect(radarSummaryText(radarToken)).toBe('Checked by 214 Seeker owners · 81% flagged rug risk');
   });
+  it('без голосов — только число проверок, без процента', () => {
+    expect(radarSummaryText({ sgtCheckers24h: 3, votes: { danger: 0, clone: 0, safe: 0 } })).toBe('Checked by 3 Seeker owners');
+  });
   it('повтор той же метки не уходит, другая — уходит', () => {
     expect([shouldSendVote('danger'), shouldSendVote('danger', 'danger'), shouldSendVote('safe', 'danger')]).toEqual([true, false, true]);
   });
