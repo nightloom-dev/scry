@@ -17,6 +17,7 @@ import { useLiveStream } from '../data-access/use-live-stream'
 import { FactGroups } from './fact-groups'
 import { LiveBlock } from './live-block'
 import { RadarBlock } from './radar-block'
+import { SkrTip } from './skr-tip'
 import { ShareCardButton } from './share-card'
 
 function Personal({ p }: { p: NonNullable<XrayTokenResponse['personal']> }) {
@@ -75,6 +76,7 @@ export function XrayTokenCard({ mint, armed = false, onArm, onOpenToken, onTrade
       <FactGroups facts={verdict.facts} />
 
       {data.radar ? <RadarBlock mint={mint} radar={data.radar} /> : null}
+      {data.radar ? <SkrTip radar={data.radar} /> : null}
 
       {data.personal ? <Personal p={data.personal} /> : null}
 
