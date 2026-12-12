@@ -2,6 +2,7 @@
 import type { Cluster, DeviceRequest, Session, SiwsInput } from '@scry/shared';
 import type { z } from 'zod';
 import { INSTALL_TOKEN_KEY, type createApi } from './client';
+import { lang } from '../i18n';
 import type { TokenStore } from './storage';
 
 type Api = ReturnType<typeof createApi>;
@@ -47,7 +48,7 @@ export async function ensureDevice(api: Api, push: Push, appVersion: string): Pr
     return;
   }
   const d = (device = {
-    prefs: { locale: 'en', sensitivity: 'normal' } satisfies DevicePrefs, // ponytail: глобального хранилища локали/чувствительности пока нет; setDevicePrefs при его появлении
+    prefs: { locale: lang, sensitivity: 'normal' } satisfies DevicePrefs, // ponytail: глобального хранилища локали/чувствительности пока нет; setDevicePrefs при его появлении
     token: '',
     ok: false as boolean,
     send: async () => {
