@@ -23,6 +23,9 @@ export interface CgCache {
   set(key: string, value: string, mode: 'PX', ttlMs: number): Promise<unknown>;
 }
 
+/** A response plus the time it was really fetched from CoinGecko (not the time of a cache hit). */
+export interface CgResult<T> { data: T; fetchedAt: string }
+
 export class CgError extends Error {
   retryAfterMs?: number;
   constructor(
@@ -103,6 +106,8 @@ export interface CgClientOptions {
   baseUrl?: string;
   timeoutMs?: number;
   keyPrefix?: string;
+  now?: () => number; // wall clock for `fetchedAt`
+  log?: (msg: string, err: unknown) => void; // default no-op
 }
 
 export interface CgGetOptions {
@@ -121,6 +126,8 @@ export class CgClient {
   private readonly baseUrl: string;
   private readonly timeoutMs: number;
   private readonly prefix: string;
+  private readonly now: () => number;
+  private readonly log: (msg: string, err: unknown) => void;
 
   constructor(private readonly o: CgClientOptions) {
     this.fetchFn = o.fetch ?? realFetch;
@@ -129,10 +136,12 @@ export class CgClient {
     this.baseUrl = o.baseUrl ?? CG_BASE_URL;
     this.timeoutMs = o.timeoutMs ?? CG_TIMEOUT_MS;
     this.prefix = o.keyPrefix ?? 'cg:';
+    this.now = o.now ?? Date.now;
+    this.log = o.log ?? (() => {});
   }
 
   /** GET `path` (starting with `/`) with query params; returns parsed JSON. Key is never part of the cache key. */
-  get<T = unknown>(path: string, query: Record<string, string | number | boolean | undefined>, opts: CgGetOptions): Promise<T> {
+  get<T = unknown>(path: string, query: Record<string, string | number | boolean | undefined>, opts: CgGetOptions): Promise<CgResult<T>> {
     const qs = Object.entries(query)
       .filter(([, v]) => v !== undefined)
       .map(([k, v]) => [k, String(v)] as const)
@@ -146,43 +155,45 @@ export class CgClient {
     }
     if (!this.o.governor.allows(opts.priority)) return this.denied<T>(key, opts);
     const running = this.inflight.get(key);
-    if (running) return running as Promise<T>;
+    if (running) return running as Promise<CgResult<T>>;
     const p = this.load<T>(key, rel, opts).finally(() => this.inflight.delete(key));
     this.inflight.set(key, p);
     return p;
   }
 
   /** Governor refused: no flight slot is created; a cached answer is still free, otherwise `budget` error. */
-  private async denied<T>(key: string, opts: CgGetOptions): Promise<T> {
+  private async denied<T>(key: string, opts: CgGetOptions): Promise<CgResult<T>> {
     const hit = opts.ttlSec > 0 ? await this.cacheGet<T>(key) : undefined;
     if (hit !== undefined) return hit;
     throw new CgError('budget', `credit budget: P${opts.priority} call denied (${this.o.governor.level()})`);
   }
 
   // A broken cache (Redis down, corrupt entry) is a miss, never a failed request.
-  private async cacheGet<T>(key: string): Promise<T | undefined> {
+  private async cacheGet<T>(key: string): Promise<CgResult<T> | undefined> {
     try {
       const hit = await this.o.cache.get(key);
-      return hit === null ? undefined : (JSON.parse(hit) as T);
+      if (hit === null) return undefined;
+      const e = JSON.parse(hit) as { d?: T; t?: string };
+      return e.d !== undefined && typeof e.t === 'string' ? { data: e.d, fetchedAt: e.t } : undefined; // old or foreign format = miss
     } catch {
       return undefined;
     }
   }
 
-  private async load<T>(key: string, rel: string, opts: CgGetOptions): Promise<T> {
+  private async load<T>(key: string, rel: string, opts: CgGetOptions): Promise<CgResult<T>> {
     if (opts.ttlSec > 0) {
       const hit = await this.cacheGet<T>(key);
       if (hit !== undefined) return hit;
     }
     const body = await this.fetchWithRetry(rel, opts.priority);
+    const fetchedAt = new Date(this.now()).toISOString();
     if (opts.ttlSec > 0) {
-      try {
-        await this.o.cache.set(key, JSON.stringify(body), 'PX', opts.ttlSec * 1000);
-      } catch {
-        // paid for: still return it
-      }
+      // Not awaited: a slow or dead Redis must not delay an answer we already paid for.
+      void Promise.resolve()
+        .then(() => this.o.cache.set(key, JSON.stringify({ d: body, t: fetchedAt }), 'PX', opts.ttlSec * 1000))
+        .catch((e: unknown) => this.log('cg cache write failed', e));
     }
-    return body as T;
+    return { data: body as T, fetchedAt };
   }
 
   private async fetchWithRetry(rel: string, priority: Priority): Promise<unknown> {

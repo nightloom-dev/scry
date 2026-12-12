@@ -5,6 +5,7 @@ import { getSeekerGenesisTokens } from '@solana-mobile/skr-genesis-token';
 import { address, createSolanaRpc } from '@solana/kit';
 import { Redis } from 'ioredis';
 import postgres from 'postgres';
+import { CgClient, CreditGovernor } from '../cg/client.js';
 import { loadConfig } from '../config.js';
 import { parseTrustProxy } from '../config.js';
 import { heliusUpstream, heliusUrl } from '../rpc/routes.js';
@@ -21,7 +22,8 @@ const jwtKey = createPrivateKey(cfg.JWT_PRIVATE_KEY.replaceAll('\\n', '\n'));
 if (jwtKey.asymmetricKeyType !== 'ed25519') throw new Error('invalid config: JWT_PRIVATE_KEY must be an Ed25519 key');
 const rpc = createSolanaRpc(cfg.SOLANA_RPC_URL ?? heliusUrl(cfg, 'mainnet') ?? 'https://api.mainnet-beta.solana.com');
 const trustProxy = parseTrustProxy(cfg.TRUST_PROXY);
-const app = buildApp({
+const cg = new CgClient({ apiKey: cfg.COINGECKO_API_KEY, cache: redis, governor: new CreditGovernor(cfg.CG_DAILY_CREDIT_BUDGET), log: (m, e) => app.log.warn({ errName: (e as Error)?.name }, m) });
+const app = buildApp({ cg, xray: { dexIds: cfg.CG_DEX_IDS },
   pingDb: () => db.execute(sql`select 1`), pingRedis: () => redis.ping(), rpcUpstream: heliusUpstream(cfg),
   auth: {
     db, redis, jwtKey,

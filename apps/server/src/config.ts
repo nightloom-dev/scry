@@ -11,6 +11,10 @@ const schema = z.object({
   TRUST_PROXY: z.string().optional(), // Fastify trustProxy: hop count or CIDR list; unset = never trust forwarded headers
   COINGECKO_API_KEY: z.string().optional(),
   CG_DAILY_CREDIT_BUDGET: z.coerce.number().int().positive().default(15000),
+  // JSON object {"pumpswap":"<id>","damm_v2":"<id>"} overriding the default CoinGecko DEX ids (SPEC 5.3)
+  CG_DEX_IDS: z.string().transform((v, ctx) => {
+    try { return JSON.parse(v) as unknown; } catch { ctx.addIssue({ code: 'custom', message: 'not JSON' }); return z.NEVER; }
+  }).pipe(z.object({ pumpswap: z.string().min(1).optional(), damm_v2: z.string().min(1).optional() }).strict()).optional(),
   HOST: z.string().default('0.0.0.0'),
   HELIUS_API_KEY: z.string().optional(),
   HELIUS_MAINNET_URL: z.string().default('https://mainnet.helius-rpc.com'),
