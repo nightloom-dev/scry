@@ -1,6 +1,6 @@
 # Архитектура scry
 
-> Текущее состояние (после M2). Расхождение с кодом разбирает `arch-auditor`; изменение — через ADR.
+> Текущее состояние (половина naezo — после аудита M3; половина artem — после M2). Расхождение с кодом разбирает `arch-auditor`; изменение — через ADR.
 > Источник: SPEC §3 (80–172), §4.1–4.5, §5.1–5.2, §13.3; решения — ADR-0003.
 
 ## Стек
@@ -9,7 +9,11 @@ pnpm-монорепо (`node-linker=hoisted`), TypeScript strict, Node 24 для
 `expo-kit-wallet` (Expo ~58, RN 0.88, `@solana/kit`, `@wallet-ui/react-native-kit`; на Seeker — `@solana-mobile/seeker-connect-react-native`, ADR-0012; react-query) + Expo
 Module `scry-native` (Kotlin). Сервер — Fastify 5, zod, Drizzle, Postgres 16, Redis 7, CoinGecko SDK,
 Helius RPC, Jupiter v2, FCM. On-chain — Anchor + LiteSVM. Тесты — Vitest, anchor test, JUnit, Maestro.
-Детали и список зависимостей — ADR-0003, `deps.allow`.
+Детали и список зависимостей — ADR-0003, `deps.allow`. Языки UI — EN и RU (§11.5): JS — `t()` из `lib/i18n`
+(язык по локали устройства через `Intl`, без новой зависимости), натив — `res/values` + `values-ru`.
+Релиз — `.github/workflows/release.yml` (AC-31): тег `v*` → подписанные `scry-universal` (arm64-v8a + x86_64) и
+`scry-arm64-v8a` APK в GitHub Release; ключ — секреты репо (люди, scry-wisp-ivx); без переменной `SCRY_API_URL` —
+мок-сборка `*-mock.apk`. GitHub Actions сейчас без минут (scry-wisp-4mh): гейт Done — локальный `scripts/verify`.
 
 ## Компоненты и границы
 
@@ -34,8 +38,13 @@ Android / Seeker                                   SCRY backend (VPS, docker com
 - Мобильное не собирает транзакции программы: сервер отдаёт неподписанные v0-транзакции
   (`/prepare`-эндпоинты), приложение подписывает `signAndSendTransactions` и подтверждает `POST /v1/tx/confirm`.
 - Кошелёк в `mobile` — только через `features/wallet/data-access/use-wallet.ts` (MWA или Seeker Connect, ADR-0012);
-  подпись бандла — `use-sign-bundle` (батчи, «статус неизвестен» A-60). `@wallet-ui/react-native-kit` импортируют только
-  `wallet`, `cluster` (кластеры) и `core` (провайдер), Seeker Connect — только `wallet`.
+  подпись бандла — `use-sign-bundle` (батчи, «статус неизвестен» A-60/A-63); на пути MWA `signAndSendTransactions`
+  собран через `connectAnd` + `keepSignatures` (подписи переживают сбой закрытия сессии, A-63). Замок подписи —
+  `use-sign-lock` (A-60): запись в общем QueryClient по (кластер, id: mint | `guard:<id>` | `exit:<incident>`), TTL 90 с
+  (срок blockhash), переживает закрытие шторки; снимают его только отмена, отказ и -5. `use-sign-bundle` о замке не знает.
+  Ошибки кошелька классифицирует только `wallet/util/wallet-error` (depcruise `wallet-errors-only-in-wallet`, ADR-0014),
+  итог подписи показывает `SignErrorText`. `@wallet-ui/react-native-kit` импортируют только
+  `wallet`, `cluster` (кластеры) и `core` (провайдер), Seeker Connect — только `wallet` (depcruise `wallet-sdk-only-in-wallet`).
 - `@scry/shared` — лист: не зависит ни от одного приложения (`depcruise:shared-is-leaf`).
 - IDL `scry_guard` — внутренний контракт `server` ↔ `guard` (обе — artem); в `@scry/shared` только
   Program ID и статусы Guard.
@@ -72,8 +81,10 @@ Android / Seeker                                   SCRY backend (VPS, docker com
    `AssistScreen` (обход `AssistStructure`, только память) → шторка `source: 'assist'`; чипы с цветом из нативного
    `POST /v1/resolve/quick` и OCR скриншота в памяти (A-62) — scry-9t0.9.
 2. **Сделка + взвод.** `POST /v1/trade/quote` (порог Arm: ADR-0008, proposed; до accept — 30%, A-45)
-   → проверка цены, `[buyTx, armTx]` → `use-sign-bundle` → кошелёк `signAndSendTransactions` →
-   `POST /v1/tx/confirm` (только известные подписи; «статус неизвестен» — без повтора, A-60) → Guard в `GET /v1/guards`.
+   → проверка цены, `[buyTx, armTx]` → замок подписи mint (`use-sign-lock`) → `use-sign-bundle` → кошелёк
+   `signAndSendTransactions` → `POST /v1/tx/confirm` (только известные подписи; «статус неизвестен» — без повтора, A-60;
+   4xx — `unconfirmed` и ручной «Retry confirmation», повтор по ADR-0015, proposed) → Guard в `GET /v1/guards`
+   (инвалидация guards/positions — `lib/refresh-guards` через `onSigned`/`onRetried` в guard, trade, exit).
 3. **Тревога.** Helius `accountSubscribe` на vault пула → detector (S1–S8) → keeper `execute`
    (`scry_guard` → CPI DAMM v2/PumpSwap → SOL владельцу) → FCM `type=alarm` → `ScryMessagingService` →
    `IncomingAlarmActivity` поверх блокировки → TTS → `POST /v1/incidents/{id}/ack` (нативный HTTP по сессии

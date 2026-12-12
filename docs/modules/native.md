@@ -48,8 +48,13 @@ Foreground `specialUse`, subtype `floating_token_monitor`. ponytail: стату�
 ## Заметки для воркера
 
 - Сборка: `pnpm --filter @scry/mobile exec expo prebuild -p android` и `./gradlew assembleDebug`
-  в `apps/mobile/android` (локально — `~/Android/Sdk`, JDK 21). В CI — джоб `android`.
+  в `apps/mobile/android` (локально — `~/Android/Sdk`, JDK 21). В CI — джоб `android` (Actions сейчас без минут,
+  scry-wisp-4mh); release APK — `.github/workflows/release.yml` (корень). Без `google-services.json` prebuild
+  собирает APK без FCM: Red Phone только по `alarm.test` (release — scry-ub6.4).
 - Скриншоты, буфер и текст не покидают устройство и не логируются (§11.3).
+- Видимые строки — только `res/values/strings.xml` + `values-ru/strings.xml` (одинаковый набор `<string>`; машинной
+  проверки паритета нет). Текст TTS Red Phone приходит в FCM (`tts`, язык — `prefs.locale` из `POST /v1/devices`),
+  голос — `Locale.getDefault()`; `Session.locale` хранится, но нативом пока не читается.
 - Kotlin дублирует контракт (без JS в рантайме). INV-11 (`contract.test.ts`), список копий = список кейсов:
   `IncidentAck.kt` (заголовки, действия ack ← `auth.ts`, `incidents.ts`; путь ← `routes.incidentAck`), `AlarmPayload.kt`
   (поля, `fromMap`, `PUSH_KEYS` ← `AlarmPush`; `"alarm"`, `"auto_executed"`), `BubbleLogic.kt` (строки `Level`, ключи `Pin`),
@@ -60,4 +65,5 @@ Foreground `specialUse`, subtype `floating_token_monitor`. ponytail: стату�
   исключений теста с причиной. `EntityGrammar.kt` (← `packages/shared/src/entities.ts`) — паритет через
   `test-vectors/entities.json`.
   Меняешь одну сторону — меняй другую в той же ветке; новая копия — сразу кейс в `contract.test.ts`.
-- Порядок вех: M0 скелет; M1 overlay + PROCESS_TEXT/share + OCR + Red Phone; M2 ассистент, пузырь.
+- Порядок вех: M0 скелет; M1 overlay + PROCESS_TEXT/share + OCR + Red Phone; M2 ассистент, пузырь; M3 RU (`values-ru`),
+  release APK. Чипы ассистента (`resolve/quick`, scry-9t0.9) — в работе.
