@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { z } from 'zod';
 
 const schema = z.object({
@@ -8,9 +9,13 @@ const schema = z.object({
   SIWS_DOMAIN: z.string().default('scry.nightloom.dev'),
   SIWS_URI: z.string().default('https://scry.nightloom.dev'),
   SOLANA_RPC_URL: z.string().optional(), // explicit override for the SGT lookup; else Helius if keyed, else the public endpoint
-  TRUST_PROXY: z.string().optional(), // Fastify trustProxy: hop count or CIDR list; unset = never trust forwarded headers
+  TRUST_PROXY: z.string().optional(), // Fastify trustProxy: comma-separated IPs, CIDRs or loopback/linklocal/uniquelocal; unset = never trust forwarded headers
   COINGECKO_API_KEY: z.string().optional(),
   CG_DAILY_CREDIT_BUDGET: z.coerce.number().int().positive().default(15000),
+  // JSON object {"pumpswap":"<id>","damm_v2":"<id>"} overriding the default CoinGecko DEX ids (SPEC 5.3)
+  CG_DEX_IDS: z.string().transform((v, ctx) => {
+    try { return JSON.parse(v) as unknown; } catch { ctx.addIssue({ code: 'custom', message: 'not JSON' }); return z.NEVER; }
+  }).pipe(z.object({ pumpswap: z.string().min(1).optional(), damm_v2: z.string().min(1).optional() }).strict()).optional(),
   HOST: z.string().default('0.0.0.0'),
   HELIUS_API_KEY: z.string().optional(),
   HELIUS_MAINNET_URL: z.string().default('https://mainnet.helius-rpc.com'),
@@ -29,6 +34,24 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return r.data;
 }
 
-/** TRUST_PROXY: unset = off; digits = hop count; otherwise a CIDR list for Fastify. */
-export const parseTrustProxy = (v: string | undefined): boolean | number | string =>
-  v === undefined ? false : /^\d+$/.test(v) ? Number(v) : v;
+const RANGE_NAMES = new Set(['loopback', 'linklocal', 'uniquelocal']);
+const validTrustToken = (t: string): boolean => {
+  if (RANGE_NAMES.has(t) || isIP(t)) return true;
+  const [ip, bits, ...rest] = t.split('/');
+  const max = isIP(ip ?? '') === 4 ? 32 : isIP(ip ?? '') === 6 ? 128 : -1;
+  return rest.length === 0 && bits !== undefined && /^\d+$/.test(bits) && Number(bits) <= max;
+};
+
+/**
+ * TRUST_PROXY: unset = off; otherwise a comma-separated list of IPs, CIDRs or range names
+ * (loopback, linklocal, uniquelocal). Hop counts are not accepted: Fastify 5.12+ ignores a numeric
+ * trustProxy (fails closed), so a digits-only value is a config error instead of a silent "off".
+ */
+export const parseTrustProxy = (v: string | undefined): false | string => {
+  if (v === undefined) return false;
+  const tokens = v.split(',').map((t) => t.trim());
+  if (!tokens.every(validTrustToken)) {
+    throw new Error('invalid config: TRUST_PROXY must be IPs, CIDRs or loopback/linklocal/uniquelocal (hop counts are ignored by Fastify)');
+  }
+  return tokens.join(',');
+};

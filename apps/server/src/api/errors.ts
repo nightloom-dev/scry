@@ -1,18 +1,26 @@
 import type { ApiError } from '@scry/shared';
 import type { FastifyError, FastifyInstance } from 'fastify';
 
+/** The one place that builds the `{ error: { code, message } }` body. */
+export const apiError = (code: string, message: string): ApiError => ({ error: { code, message } });
+
+/** Race `p` against a timer; rejects with `err` (default: Error('timeout')) when `ms` pass first. */
+export function within<T>(p: Promise<T>, ms: number, err: () => Error = () => new Error('timeout')): Promise<T> {
+  let t: NodeJS.Timeout;
+  const late = new Promise<never>((_, rej) => { t = setTimeout(() => rej(err()), ms); });
+  return Promise.race([p, late]).finally(() => clearTimeout(t));
+}
+
 export function installErrorHandlers(app: FastifyInstance): void {
   app.setNotFoundHandler((_req, reply) =>
-    reply.code(404).send({ error: { code: 'not_found', message: 'route not found' } } satisfies ApiError));
+    reply.code(404).send(apiError('not_found', 'route not found')));
   app.setErrorHandler((err: FastifyError, req, reply) => {
     const status = err.statusCode && err.statusCode >= 400 ? err.statusCode : 500;
     if (status >= 500) req.log.error({ err }, 'unhandled error');
     // 5xx messages are hidden: they may leak internals
-    const body: ApiError = {
-      error: status >= 500
-        ? { code: 'internal', message: 'internal error' }
-        : { code: err.code?.toLowerCase() ?? 'bad_request', message: err.message },
-    };
+    const body = status >= 500
+      ? apiError('internal', 'internal error')
+      : apiError(err.code?.toLowerCase() ?? 'bad_request', err.message);
     return reply.code(status).send(body);
   });
 }
