@@ -5,7 +5,7 @@ import { useWallet } from '@/features/wallet/data-access/use-wallet'
 import { useNet } from '@/features/cluster/data-access/use-net'
 import { useSignBundle } from '@/features/wallet/data-access/use-sign-bundle'
 import { api } from '@/lib/api/secure-store'
-import { prepareAnchor, readReceipts, saveReceipt, signatureToStore, type StoredReceipt, withMemoSignature } from '../util/receipts'
+import { prepareAnchor, readReceipts, saveReceipt, storeMemoSignature, type StoredReceipt } from '../util/receipts'
 
 const KEY = ['receipts']
 
@@ -29,13 +29,12 @@ export function useAnchorReceipt() {
   const prep = useMutation({
     mutationFn: (r: StoredReceipt) => prepareAnchor({ account, net, request: (id) => api('receipt', { body: { verdictId: id } }), kv: appStorage }, r),
     onSuccess: (fresh) => {
-      // Тот же обработчик для первого результата и для ручного повтора txConfirm (A-60): memo не шлётся второй раз.
-      const store = (res: Parameters<typeof signatureToStore>[0]) => {
-        const sig = signatureToStore(res)
-        if (sig) withMemoSignature(appStorage, fresh.hash, sig)
+      // Тот же обработчик для первого итога и ручного повтора txConfirm (A-60); оба зовутся из mutationFn — переживают закрытие экрана.
+      const store = (res: Parameters<typeof storeMemoSignature>[2]) => {
+        storeMemoSignature(appStorage, fresh.hash, res)
         void qc.invalidateQueries({ queryKey: KEY })
       }
-      sign.mutate(fresh.memo, { onSuccess: store, onRetried: store })
+      sign.mutate(fresh.memo, { onSigned: store, onRetried: store })
     },
   })
   return { anchor: prep.mutate, prep, sign }

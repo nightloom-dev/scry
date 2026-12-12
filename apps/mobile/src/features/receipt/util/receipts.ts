@@ -61,3 +61,10 @@ export const withMemoSignature = (kv: KV, hash: string, memoSignature: string) =
   const r = readReceipts(kv).find((x) => x.hash === hash)
   if (r) upsertReceipt(kv, { ...r, memoSignature })
 }
+
+/** Подпись memo в список — только для confirmed; true, если сохранили. */
+export function storeMemoSignature(kv: KV, hash: string, res: Parameters<typeof signatureToStore>[0]): boolean {
+  const sig = signatureToStore(res)
+  if (sig) withMemoSignature(kv, hash, sig)
+  return !!sig
+}

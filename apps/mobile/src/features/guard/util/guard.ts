@@ -1,5 +1,4 @@
 // Чистая логика Escape Hatch UI §4.9: порог, статусы, сборка запросов.
-import type { QueryClient } from '@tanstack/react-query';
 import type { ArmParams, Guard, GuardStatus } from '@scry/shared';
 import { DEFAULT_ARM } from '../../trade/util/trade';
 import { activeLock, type SignLock } from '../../wallet/util/sign-lock';
@@ -48,8 +47,4 @@ export const guardLockId = (id: string) => `guard:${id}`;
 export const lockedIds = (locks: Record<string, SignLock | undefined>, list: Pick<Guard, 'id' | 'status'>[], now: number) =>
   new Set(list.filter((g) => { const l = activeLock(locks[guardLockId(g.id)], now); return !!l && (!l.tag || l.tag === g.status); }).map((g) => g.id));
 
-/** После подписи и после успешного повтора txConfirm: список Guard и позиции устарели. */
-export const refreshGuards = (qc: QueryClient) => {
-  void qc.invalidateQueries({ queryKey: ['guards'] });
-  void qc.invalidateQueries({ queryKey: ['positions'] });
-};
+export { refreshGuards } from '../../../lib/refresh-guards';

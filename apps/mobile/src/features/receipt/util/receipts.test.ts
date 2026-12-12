@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ApiClientError } from '../../../lib/api/client'
 import { retryConfirm, settleSign } from '../../wallet/util/sign-bundle'
 import { pickFixture } from '../../../lib/api/fixtures'
-import { type KV, NEEDS_WALLET, prepareAnchor, readReceipts, saveReceipt, signatureToStore, WRONG_CLUSTER, withMemoSignature } from './receipts'
+import { type KV, NEEDS_WALLET, prepareAnchor, readReceipts, saveReceipt, signatureToStore, storeMemoSignature, WRONG_CLUSTER, withMemoSignature } from './receipts'
 
 describe('signatureToStore', () => {
   const base = { signatures: ['S'], confirms: ['confirmed' as const], unknown: false }
@@ -15,6 +15,20 @@ describe('signatureToStore', () => {
     ['-4 (статус неизвестен)', { signatures: [], confirms: [], unknown: true }],
     ['отказ (нет данных)', undefined],
   ])('%s — не сохраняется', (_n, res) => expect(signatureToStore(res)).toBeUndefined())
+})
+
+describe('storeMemoSignature', () => {
+  it('confirmed — сохраняет подпись; unconfirmed — ничего, потом повтор сохраняет ровно раз', async () => {
+    const store = kv()
+    const r = await saveReceipt({ account: 'W', request: async () => fx, kv: store }, 'v_1')
+    const set = vi.spyOn(store, 'set')
+    const base = { signatures: ['S'], unknown: false }
+    expect(storeMemoSignature(store, r.hash, { ...base, confirms: ['unconfirmed'] })).toBe(false)
+    expect(set).toHaveBeenCalledTimes(0)
+    expect(storeMemoSignature(store, r.hash, { ...base, confirms: ['confirmed'] })).toBe(true)
+    expect(set).toHaveBeenCalledTimes(1)
+    expect(readReceipts(store)[0].memoSignature).toBe('S')
+  })
 })
 
 describe('prepareAnchor', () => {

@@ -52,7 +52,9 @@ export function useSignBundle() {
       } catch (e) {
         error = e ?? new Error('wallet error')
       }
-      return settleSign(path, bundle, sigs, error, watchSession(confirmFn(bundle.cluster), () => setSessionLost(true)))
+      const res = await settleSign(path, bundle, sigs, error, watchSession(confirmFn(bundle.cluster), () => setSessionLost(true)))
+      onSigned.current?.(res) // как onRetried: из mutationFn, а не из mutate-колбэка — тот теряется при закрытии экрана
+      return res
     },
   })
   // Повтор подтверждения (A-60): ручной, только txConfirm по известным подписям; результат заменяет итог подписи.
@@ -65,15 +67,18 @@ export function useSignBundle() {
     onSettled: () => { retrying.current = false },
   })
   const retrying = useRef(false)
-  // `onRetried` — результат успешного ручного повтора (первый результат идёт в обычные onSuccess/onSettled).
-  const onRetried = useRef<(res: NonNullable<typeof m.data>) => void>(undefined)
-  const mutate = (bundle: TxBundle, options?: Parameters<typeof m.mutate>[1] & { onRetried?: (res: NonNullable<typeof m.data>) => void }) => {
+  // `onSigned` — первый итог подписи, `onRetried` — итог успешного ручного повтора; оба вызываются внутри mutationFn.
+  type Res = NonNullable<typeof m.data>
+  const onRetried = useRef<(res: Res) => void>(undefined)
+  const onSigned = useRef<(res: Res) => void>(undefined)
+  const mutate = (bundle: TxBundle, options?: Parameters<typeof m.mutate>[1] & { onRetried?: (res: Res) => void; onSigned?: (res: Res) => void }) => {
     if (sending.current) return
     sending.current = true
     retry.reset()
     setSessionLost(false)
-    const { onRetried: cb, ...opts } = options ?? {}
+    const { onRetried: cb, onSigned: first, ...opts } = options ?? {}
     onRetried.current = cb
+    onSigned.current = first
     m.mutate(bundle, opts)
   }
   const retryConfirmNow = () => {

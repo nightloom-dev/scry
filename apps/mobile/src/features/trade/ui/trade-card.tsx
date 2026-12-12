@@ -1,6 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import type { TradeQuoteResponse } from '@scry/shared'
 import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { refreshGuards } from '@/lib/refresh-guards'
 import { ActivityIndicator, Pressable, Switch, Text, TextInput, View } from 'react-native'
 
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
@@ -76,6 +78,8 @@ export function TradeCard({ mint, guardSupported, onArm, onDone }: { mint: strin
   const value = parseAmount(text)
   const { quote, settled } = useTradeQuote(mint, value === null ? null : { value, unit }, arm && guardSupported)
   const exec = useSignBundle()
+  const qc = useQueryClient()
+  const refresh = () => refreshGuards(qc) // Buy(+Arm) меняет позиции и список Guard; зовётся из mutationFn — переживает закрытие шторки
   const { lock, begin } = useSignLock(mint, exec) // после «закрыть → открыть» итога нет, а подпись той же покупки ещё может пройти (A-60)
   const held = lock && !exec.isPending && !exec.data
   const q = quote.data
@@ -83,7 +87,7 @@ export function TradeCard({ mint, guardSupported, onArm, onDone }: { mint: strin
   const fresh = quote.isSuccess && !quote.isFetching && settled
   const input = (f: () => void) => () => { f(); if (!exec.isPending && canResetOutcome(exec.data)) exec.reset() }
   const confirm = () => {
-    if (q?.bundle && !lock) { begin(); exec.mutate(q.bundle) }
+    if (q?.bundle && !lock) { begin(); exec.mutate(q.bundle, { onSigned: refresh, onRetried: refresh }) }
   }
   const txs = q?.bundle?.transactions ?? []
 
