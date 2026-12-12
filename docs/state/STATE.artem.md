@@ -2,37 +2,37 @@
 
 > Перезаписывается лидом после каждой принятой задачи. ≤60 строк. Это «где мы сейчас», не история.
 
-- Обновлено: 2026-12-12T22:48Z
+- Обновлено: 2026-12-12T23:39Z
 - Веха: M1, срок 14 Dec 06:00 UTC. Параллельно идёт M2.
-- Последние принятые: #189 scry-9t0.4, #187 scry-0ow.61, #164 scry-0ow.59 + g9b, #163 scry-0ow.36, #162 scry-0ow.34
+- Последние принятые: #195 scry-0ow.38 (детектор), #189 scry-9t0.4, #187 scry-0ow.61, #164 scry-0ow.59 + g9b, #163 scry-0ow.36
 - Лид работает из основной сессии Claude (без хуков проекта): после компакта — `python3 scripts/hydrate lead`
   и заметки `~/docs/scry/lead-notes.md` (вне репо); бриф воркеров и ревьюеров — `~/docs/scry/worker-brief.md`.
 - Гейт мержа: approve ревьюера + verify на актуальном main + зелёный CI; пуш одним squash-коммитом.
 
 ## Следующий шаг
 
-Принять детектор (scry-0ow.38, 4-й круг: тревогу решает сработавший сигнал, миграция `0004`), затем scry-0ow.64
-(связка в `worker/main.ts`, heartbeat) → scry-0ow.65 (закрытие инцидентов) → scry-0ow.39 (drill) → scry-0ow.49 + .60.
-Параллельно: scry-9t0.48 (`DELETE /v1/me`, на ревью), scry-0ow.62 (хвосты Guard), scry-0ow.57 (хвосты trade).
+Принять связку scry-0ow.64 (keeper + детектор + confirmFlags в воркере, heartbeat), затем scry-0ow.39 (drill) — путь
+к режиму судьи. Рядом: scry-0ow.65 (закрытие инцидентов), scry-0ow.60 (порядок ленты, миграция `0005`), scry-0ow.49.
+M2: scry-9t0.3 (квитанции) → scry-9t0.51 (X-Ray сохраняет вердикты), scry-9t0.40, scry-9t0.48, scry-9t0.49 после ADR-0022.
 
 ## Активные задачи
 
-- scry-0ow.38 детектор — reject 3 (действие бралось от максимума инцидента, а не от нового сигнала), правки у воркера
-- scry-9t0.48 `DELETE /v1/me` — воркер сдал, идёт ревью
-- scry-0ow.62 хвосты программы Guard (п. 1–4 и 6) и scry-0ow.57 хвосты trade — у воркеров
-- scry-9t0.47 тесты radar — approve, ветка `server/scry-9t0.47` отдана naezo для PR #165; scry-0ow.60 ждёт детектор
+- scry-0ow.64 связка в воркере — у воркера
+- scry-0ow.57 хвосты trade — approve, мелкие правки до слияния; scry-0ow.62 хвосты Guard — 2-й круг на ревью
+- scry-9t0.48 `DELETE /v1/me` — reject 2, задача у лида, 3-й круг у воркера
+- scry-9t0.3 квитанции — reject 1, 2-й круг после scry-0ow.57; scry-9t0.40 Crowd Radar в X-Ray — на ревью
 
 ## Блокеры
 
 1. Ключ CoinGecko (кладёт человек artem): без него стоят scry-2ez.16 (S4) и `it.todo` в `e2e/api/ac-0.4.test.ts`, формы
    ответов CoinGecko написаны по ТЗ, а не с живого API, и нет настоящего drill pack (§8.3) — детектор на синтетике.
-2. Program ID scry_guard (keypair), devnet-деплой, ключ keeper (`KEEPER_KEYPAIR`), VPS и домен — люди (scry-wisp-oq3).
+2. Program ID scry_guard, devnet-деплой, ключи keeper и квитанций (`KEEPER_KEYPAIR`, `RECEIPT_SIGNING_KEY`), VPS, домен — люди.
 
 ## Договорённости с лидом naezo (треды bd)
 
 SIWS domain/uri `scry.nightloom.dev` (A-37); ADR-0007, -0008, -0011, -0015, -0016, -0019 приняты; `refId` = guard id.
 ADR-0022 (scry-wisp-wqj): ack дан — `NoticePush` для L1/L2, повторный `alarm` без второго звонка; сервер — scry-9t0.49.
-19 ключей X-Ray/выхода и коды exit переданы (scry-wisp-npu); ключи детектора — после ревью. Чаевые: A-93.
+19 ключей X-Ray/выхода и коды exit переданы (scry-wisp-npu); тексты и поведение детектора — scry-wisp-5fe. Чаевые: A-93.
 Запросы naezo в работе: heartbeat в `GET /v1/guards` (scry-0ow.64), `DELETE /v1/me` (scry-9t0.48), WidgetPush (scry-9t0.50).
 
 ## Решения лида
@@ -47,11 +47,11 @@ ADR-0022 (scry-wisp-wqj): ack дан — `NoticePush` для L1/L2, повтор
 
 ## Хвосты из ревью (не потерять)
 
-- scry-0ow.57: дедлайн RPC в `tx/confirm` и `exit/prepare`, код `cluster_mismatch`, хвосты выхода (mint, пыль).
-- scry-0ow.62: замороженный ATA блокирует `cancel`; ошибки DEX через CPI имеют те же номера, что наши (6002, 6004).
+- scry-9t0.51: X-Ray не пишет `xray_verdicts` — до неё квитанцию по настоящему вердикту получить нельзя.
+- gitleaks читает все ветки и всю историю: в данных тестов только явно фиктивные адреса; allowlist решают люди.
 - scry-0ow.63: общий CreditGovernor через Redis (сейчас счётчик на процесс, A-65). scry-9t0.44: источники S6 и S8.
 - scry-9t0.40: радар и R19 в вердикте X-Ray. scry-9t0.42: хвосты Discover и resolve. scry-9t0.43: тексты по локали.
-- Миграции: `0003` — флаги (в main); детектор берёт `0004`; порядок ленты (scry-0ow.60, столбец `seq`) — `0005`.
+- Миграции: `0004` — детектор (в main); порядок ленты (scry-0ow.60, столбец `seq`) — `0005`.
 - `rwa_mints` не заполняется — scry-0ow.54. test-count не видит тесты внутри `describe.skipIf` (наборы с БД).
 
 ## Машина artem

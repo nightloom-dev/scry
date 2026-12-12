@@ -1,9 +1,6 @@
 // Чистая логика Guarded Trade §4.8: вердикт цены -> кнопка, батчи подписи, разбор bundle.
 import type { ArmRequest, TradeQuoteResponse } from '@scry/shared';
-import { LEVEL_VIEW } from '../../../lib/level-view';
-import { HOLD_MS } from '../../../lib/ui/controls-logic';
-
-export { HOLD_MS };
+import { formatPct, formatUsd } from '../../../lib/format';
 
 type Check = TradeQuoteResponse['check'];
 
@@ -17,9 +14,7 @@ export const armDefaults = (sensitivity: ArmRequest['sensitivity']): ArmRequest 
 export const floorView = (requested: number | null, resolved?: number | null) =>
   ({ pct: requested ?? resolved ?? null, auto: requested === null });
 
-/** WARN — подтверждение удержанием (§4.8 п.3). */
-
-export const PRESETS = { SOL: [0.1, 0.5, 1], USD: [10, 50, 100] } as const;
+export const PRESETS = { SOL: [0.1, 0.5, 1], USD: [10, 25, 50] } as const;
 
 export type ButtonMode = 'disabled' | 'hold' | 'press';
 
@@ -29,12 +24,24 @@ export function buttonMode(q: Pick<TradeQuoteResponse, 'check' | 'bundle' | 'exp
   return q.check === 'WARN' ? 'hold' : 'press';
 }
 
-/** §11.5: цвет + текст + иконка; стили уровней берём у X-Ray, чтобы не дублировать. */
-export const CHECK_VIEW: Record<Check, typeof LEVEL_VIEW.CLEAN> = {
-  OK: { ...LEVEL_VIEW.CLEAN, labelKey: 'trade.check.OK' },
-  WARN: { ...LEVEL_VIEW.DANGER, labelKey: 'trade.check.WARN' },
-  BLOCK: { ...LEVEL_VIEW.DANGER, labelKey: 'trade.check.BLOCK' },
-};
+/** Тон значений проверки цены (§11.5: цвет дублируется бейджем и текстом). */
+export const CHECK_TONE: Record<Check, 'ink' | 'caution' | 'danger'> = { OK: 'ink', WARN: 'caution', BLOCK: 'danger' };
+
+/** Знаковый процент отклонения: `+3.8%`, `+0.07%`; null — нет референсной цены. */
+export const deviationText = (bps: number | null) => (bps === null ? null : formatPct(Number((bps / 100).toFixed(2))));
+
+/** Пояснение под проверкой цены (BuyWarn/BuyBlocked): ключ i18n и параметры; OK и WARN без референса — null (причины даёт сервер). */
+export function priceNote(q: Pick<TradeQuoteResponse, 'check' | 'deviationBps' | 'lossUsd' | 'checkReasons'>): { key: string; params?: Record<string, string> } | null {
+  if (q.check === 'OK' || !q.checkReasons.some((r) => r.key === 'check.deviation')) return null; // пояснение — только если причина в отклонении
+  if (q.check === 'BLOCK') return q.lossUsd === null ? { key: 'trade.block' } : { key: 'trade.block_loss', params: { usd: formatUsd(q.lossUsd) } };
+  if (q.deviationBps === null) return null;
+  const pct = String(Math.abs(Number((q.deviationBps / 100).toFixed(2))));
+  if (q.deviationBps <= 0) return { key: 'trade.warn_off', params: { pct } };
+  return q.lossUsd === null ? { key: 'trade.warn_over_pct', params: { pct } } : { key: 'trade.warn_over', params: { pct, usd: formatUsd(q.lossUsd) } };
+}
+
+/** Цена за токен по сумме в USD и полученному количеству; в SOL курса нет — null. */
+export const paidPriceUsd = (unit: 'USD' | 'SOL', value: number, out: number) => (unit === 'USD' && out > 0 ? value / out : null);
 
 /** `1,000`: тысячи или дробь — не гадаем, просим ввести точкой. */
 export const isAmbiguousAmount = (s: string) => /^[1-9]\d{0,2},\d{3}$/.test(s);

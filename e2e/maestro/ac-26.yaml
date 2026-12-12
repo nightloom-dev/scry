@@ -17,10 +17,15 @@ name: AC-26 share card (mock)
       text: "(?i)(scan with scry|scry)"
     direction: DOWN
 - tapOn: "(?i)(scan with scry|scry)"
-# Вердикт загружен — кнопка «Share card» внизу карточки X-Ray, прокрутить до неё.
+# Вердикт загружен (кнопка Buy); атрибуция — в футере компактной карточки, на 320×640 ниже края.
 - extendedWaitUntil:
-    visible: "Powered by CoinGecko API"
+    visible:
+      id: "xray-buy"
     timeout: 20000
+- scrollUntilVisible:
+    element: "Powered by CoinGecko API"
+    direction: DOWN
+# Кнопка «Share card» внизу карточки X-Ray — прокрутить до неё.
 - scrollUntilVisible:
     element:
       id: "xray-share-card"
