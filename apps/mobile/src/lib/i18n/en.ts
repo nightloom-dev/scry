@@ -561,7 +561,7 @@ export const en = {
   'settings.disconnect': 'Disconnect wallet',
   'xray.action.buy_arm': 'Buy + Arm Escape Hatch',
   'xray.share.button': 'Share card',
-  'xray.share.computed_by': 'Computed by SCRY',
+  'xray.share.computed_by': 'Verdict computed by SCRY',
   'xray.share.failed': 'Could not share the card',
   'xray.share.receipt': 'Receipt: {url}',
   'xray.share.receipt_label': 'Receipt',
