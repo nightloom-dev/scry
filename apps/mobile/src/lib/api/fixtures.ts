@@ -30,9 +30,22 @@ import xrayTokenDanger from '@scry/shared/fixtures/xrayToken.danger.json';
 import xrayTokenDeepDanger from '@scry/shared/fixtures/xrayTokenDeep.danger.json';
 import xrayWallet from '@scry/shared/fixtures/xrayWallet.json';
 
+// Квитанция (§9.3) из вердикта clean-фикстуры; memo — транзакция из guardPrepare с purpose receipt_memo.
+const receipt = {
+  hash: 'rc_BPSNNGDx92',
+  url: 'https://scry.example/r/rc_BPSNNGDx92',
+  payload: {
+    v: 1, mint: xrayTokenClean.verdict.mint, level: xrayTokenClean.verdict.level, score: xrayTokenClean.verdict.score,
+    headlineKey: xrayTokenClean.verdict.headline.key, factsDigest: 'f4c1a9d2', verdictHash: 'b7e03c5a91d4',
+    dataAsOf: xrayTokenClean.verdict.dataAsOf, issuedAt: '2026-12-11T19:31:00.000Z',
+  },
+  signature: '5VERvXa1mockSignatureBase58',
+  memo: { cluster: 'devnet', transactions: [{ ...guardPrepare.bundle.transactions[0], purpose: 'receipt_memo', description: { key: 'tx.receipt_memo', params: {} } }] },
+};
+
 export const fixtures: Partial<Record<RouteName, unknown>> = {
   authInstall, devices, discover, drill, drillSetup, drillStart, exitPrepare, guardCancelPrepare, guardPrepare, guardUpdatePrepare, guards,
-  incident, incidentAck, radarToken, radarVote, resolve, resolveQuick, siwsChallenge, siwsVerify, tradeQuote,
+  incident, incidentAck, radarToken, radarVote, receipt, resolve, resolveQuick, siwsChallenge, siwsVerify, tradeQuote,
   txConfirm, xrayRwa, xrayTicker, xrayWallet,
   // Мок: к shared-фикстуре добавлен пропущенный звонок (голосовая почта History, AC-25).
   incidents: { incidents: [...incidents.incidents, { ...incidents.incidents[0], id: 'inc_2', call: 'missed', createdAt: '2026-12-12T08:00:00.000Z' }] },
