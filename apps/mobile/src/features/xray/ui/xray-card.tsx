@@ -6,6 +6,7 @@ import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { Button } from 'heroui-native/button'
 import { ActivityIndicator, Image, Text, View } from 'react-native'
 
+import { SaveReceiptButton } from '@/features/receipt/ui/save-receipt-button'
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
 import { formatPct, formatPrice, formatUsd } from '@/lib/format'
 import { t } from '@/lib/i18n'
@@ -84,6 +85,7 @@ export function XrayTokenCard({ mint, onArm, onOpenToken, onTrade }: { mint: str
         ) : null}
         {onArm && token.guardSupported && !armed ? <Button onPress={onArm} variant="secondary"><Button.Label>{t('guard.arm')}</Button.Label></Button> : null}
         {onTrade ? <Button onPress={() => onTrade(token.guardSupported)}><Button.Label>{t('xray.action.buy_arm')}</Button.Label></Button> : null}
+        <SaveReceiptButton key={verdict.id} verdictId={verdict.id} />
       </View>
 
       <CoinGeckoAttribution variant="footer" />
