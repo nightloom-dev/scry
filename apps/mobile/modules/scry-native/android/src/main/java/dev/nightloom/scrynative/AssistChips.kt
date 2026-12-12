@@ -1,12 +1,6 @@
 package dev.nightloom.scrynative
 
 import android.content.Context
-import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
-import android.view.Gravity
-import android.view.View
-import android.widget.FrameLayout
-import android.widget.TextView
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -18,30 +12,12 @@ object AssistChips {
   const val PATH = "/v1/resolve/quick" // routes.ts resolveQuick
   val LEVELS = listOf("CLEAN", "CAUTION", "DANGER") // Level (common.ts)
 
-  fun color(level: String?): Int = when (level) {
-    "CLEAN" -> 0xFF2E7D32.toInt()
-    "CAUTION" -> 0xFFF9A825.toInt()
-    "DANGER" -> 0xFFC62828.toInt()
-    else -> 0xFF757575.toInt() // нет ответа / mint не найден
-  }
-
-  /** Знак дублирует цвет (не только цветом). */
-  fun glyph(level: String?): String = when (level) {
-    "CLEAN" -> "✓"
-    "CAUTION" -> "!"
-    "DANGER" -> "✕"
-    else -> "?"
-  }
-
-  /**
-   * Левый верхний угол чипа в координатах окна: над текстом, у верхнего края — под ним; внутри области.
-   * [bounds] — экранные [l, t, r, b]; [offX]/[offY] — позиция окна на экране.
-   */
-  fun place(bounds: List<Int>, w: Int, h: Int, areaW: Int, areaH: Int, offX: Int, offY: Int): Pair<Int, Int> {
-    var y = bounds[1] - offY - h
-    if (y < 0) y = bounds[3] - offY
-    val x = bounds[0] - offX
-    return x.coerceIn(0, maxOf(0, areaW - w)) to y.coerceIn(0, maxOf(0, areaH - h))
+  /** Подпись чипа (макет AssistChips): адрес `9hTw…kL3b`, усечённый `prefix…suffix`, тикер `$QUILL`, ссылка — хост. */
+  fun label(ref: Map<String, Any?>): String = when (ref["kind"]) {
+    "address" -> (ref["value"] as String).let { if (it.length > 9) it.take(4) + "…" + it.takeLast(4) else it }
+    "truncated" -> "${ref["prefix"]}…${ref["suffix"]}"
+    "ticker" -> tickerLabel(ref["symbol"] as String)
+    else -> (ref["url"] as String).substringAfter("://").substringBefore('/')
   }
 
   private fun esc(s: String) = buildString {
@@ -119,59 +95,3 @@ object AssistChips {
   }
 }
 
-/** Слой чипов поверх экрана: чип стоит у bounds своей сущности ([AssistChips.place]). Тап по пустому месту — [onDismiss]. */
-class ChipLayer(ctx: Context, onDismiss: () -> Unit) : FrameLayout(ctx) {
-  private class Chip(val view: TextView, val bounds: List<Int>)
-
-  private val chips = ArrayList<Chip>()
-  private val dp = ctx.resources.displayMetrics.density
-
-  init {
-    setBackgroundColor(0x66000000)
-    setOnClickListener { onDismiss() }
-  }
-
-  fun setChips(items: List<AssistScreen.Located>, onTap: (Int) -> Unit) {
-    removeAllViews()
-    chips.clear()
-    items.forEachIndexed { i, it ->
-      val v = TextView(context).apply {
-        gravity = Gravity.CENTER
-        setTextColor(Color.WHITE)
-        textSize = 16f
-        minWidth = (48 * dp).toInt()
-        minHeight = (40 * dp).toInt() // цель касания ≥ 40dp
-        setOnClickListener { onTap(i) }
-      }
-      chips.add(Chip(v, it.bounds))
-      addView(v)
-      setLevel(i, null)
-    }
-  }
-
-  fun setLevel(i: Int, level: String?) {
-    val v = chips.getOrNull(i)?.view ?: return
-    v.text = AssistChips.glyph(level)
-    v.contentDescription = context.getString(
-      when (level) {
-        "CLEAN" -> R.string.scry_chip_clean
-        "CAUTION" -> R.string.scry_chip_caution
-        "DANGER" -> R.string.scry_chip_danger
-        else -> R.string.scry_chip_unknown
-      },
-    )
-    v.background = GradientDrawable().apply { cornerRadius = 20 * dp; setColor(AssistChips.color(level)) }
-  }
-
-  override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-    val loc = IntArray(2)
-    getLocationOnScreen(loc)
-    for (c in chips) {
-      c.view.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-      val w = c.view.measuredWidth
-      val h = c.view.measuredHeight
-      val (x, y) = AssistChips.place(c.bounds, w, h, r - l, b - t, loc[0], loc[1])
-      c.view.layout(x, y, x + w, y + h)
-    }
-  }
-}

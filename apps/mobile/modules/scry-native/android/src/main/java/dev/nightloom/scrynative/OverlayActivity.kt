@@ -2,8 +2,10 @@ package dev.nightloom.scrynative
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.view.animation.PathInterpolator
 import androidx.activity.OnBackPressedCallback
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
@@ -12,6 +14,16 @@ import com.facebook.react.defaults.DefaultReactActivityDelegate
 // «Назад» шторки: событие в JS, пока есть подписчик, иначе finish() (ADR-0009).
 object OverlayBack {
   @Volatile var emit: (() -> Unit)? = null
+}
+
+// Въезд шторки из макета SheetLoading: s-sheet 360 мс, cubic-bezier(0.2, 0.8, 0.2, 1), снизу.
+object SheetMotion {
+  const val DURATION_MS = 360L
+  const val X1 = 0.2f
+  const val Y1 = 0.8f
+  const val X2 = 0.2f
+  const val Y2 = 1f
+  const val SKELETON_DP = 240 // высота листа скелета в scry_overlay_skeleton.xml: путь въезда = 100% листа
 }
 
 // Второй вход в тот же ReactHost, что и MainActivity (§4.5). Компонент ScryOverlay регистрирует JS.
@@ -49,11 +61,27 @@ class OverlayActivity : ReactActivity() {
       override fun run() { sk.removeCallbacks(this); content.removeView(sk) }
     }
     sk.postDelayed(drop, 10_000)
+    // Въезд шторки (макет SheetLoading, s-sheet) делает скелет: JS-лист стоит на месте с первого кадра (scry-edi.11).
+    // Reduced motion / анимации выключены → сразу конечное состояние. Скелет не снимаем, пока въезд не закончился.
+    var sliding = false
+    var rnReady = false
+    fun tryDrop() { if (rnReady && !sliding) sk.post(drop) }
+    if (ScryUi.motionOk()) {
+      val sheet = sk.findViewById<View>(R.id.scry_skeleton_sheet)
+      sheet.translationY = SheetMotion.SKELETON_DP * resources.displayMetrics.density
+      sliding = true
+      sheet.animate().translationY(0f)
+        .setDuration(SheetMotion.DURATION_MS)
+        .setInterpolator(PathInterpolator(SheetMotion.X1, SheetMotion.Y1, SheetMotion.X2, SheetMotion.Y2))
+        .withEndAction { sliding = false; tryDrop() }
+        .start()
+    }
     sk.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
       override fun onPreDraw(): Boolean {
         if (rn is ViewGroup && rn.childCount > 0) {
           sk.viewTreeObserver.removeOnPreDrawListener(this)
-          sk.post(drop) // после отрисовки кадра RN: скелет уходит на следующем
+          rnReady = true // после отрисовки кадра RN: скелет уходит на следующем (и после въезда)
+          tryDrop()
         }
         return true
       }

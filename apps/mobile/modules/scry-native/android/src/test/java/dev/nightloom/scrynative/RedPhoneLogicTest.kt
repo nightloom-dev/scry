@@ -27,6 +27,9 @@ class RedPhoneLogicTest {
   @Test fun labels() {
     assertEquals("\$TARN", tickerLabel("TARN"))
     assertEquals("\$TARN", tickerLabel("\$TARN"))
+    assertEquals("\$TARN · Liquidity was pulled", notificationText(AlarmPayload.fromMap(mapOf("incidentId" to "i", "symbol" to "TARN", "reason" to "Liquidity was pulled"))))
+    val missed = AlarmPayload.fromMap(mapOf("symbol" to "TARN", "statusText" to "Auto-exit executed in 1.4 s · saved \$16"))
+    assertEquals("\$TARN · Auto-exit executed in 1.4 s, saved \$16", missedText(missed))
     assertEquals("T", avatarLetter("\$tarn"))
     assertEquals("?", avatarLetter(""))
     assertEquals("4mQd…t2Ze", shortMint("4mQdAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAt2Ze"))

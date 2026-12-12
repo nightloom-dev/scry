@@ -22,11 +22,21 @@ class BubbleLogicTest {
     assertEquals(2, out[0].incidentLevel)
   }
 
-  @Test fun ringColorByLevel() {
-    val set = listOf("CLEAN", "CAUTION", "DANGER").map(BubbleLogic::ringColor).toSet()
+  @Test fun toneByLevel() {
+    val set = listOf("CLEAN", "CAUTION", "DANGER").map(::levelTone).toSet()
     assertEquals(3, set.size)
-    assertEquals(BubbleLogic.GREY, BubbleLogic.ringColor(null))
-    assertFalse(set.contains(BubbleLogic.GREY))
+    assertEquals(LevelTone.NONE, levelTone(null))
+    assertEquals(LevelTone.NONE, levelTone("garbage"))
+    assertFalse(set.contains(LevelTone.NONE))
+  }
+
+  @Test fun initialAndTokenName() {
+    assertEquals("Q", BubbleLogic.initial(BubblePin("x", null, 0, "quill")))
+    assertEquals("Q", BubbleLogic.initial(BubblePin("x", null, 0, "\$quill")))
+    assertEquals("A", BubbleLogic.initial(BubblePin("abcdef", null, 0)))
+    assertEquals("\$QUILL", BubbleLogic.tokenName(BubblePin("x", null, 0, "quill")))
+    assertEquals("\$QUILL", BubbleLogic.tokenName(BubblePin("x", null, 0, "\$QUILL")))
+    assertEquals("ABCD", BubbleLogic.tokenName(BubblePin("abcdef", null, 0, " ")))
   }
 
   @Test fun pulseFromIncidentLevel() {

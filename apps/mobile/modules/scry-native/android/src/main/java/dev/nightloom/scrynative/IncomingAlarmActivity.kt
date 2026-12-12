@@ -62,9 +62,6 @@ class IncomingAlarmActivity : Activity() {
     if (intent.getBooleanExtra(AlarmController.EXTRA_ANSWER, false)) answer()
   }
 
-  private fun font(file: String, fallback: Typeface): Typeface =
-    try { Typeface.createFromAsset(assets, "fonts/$file") } catch (e: Exception) { fallback } // шрифтов нет → системный
-
   private fun box(fill: Int, stroke: Int? = null, radius: Float = 0f, oval: Boolean = false) = GradientDrawable().apply {
     shape = if (oval) GradientDrawable.OVAL else GradientDrawable.RECTANGLE
     setColor(fill)
@@ -81,8 +78,8 @@ class IncomingAlarmActivity : Activity() {
     bg = color(if (red) R.color.scry_danger else R.color.scry_bg_000)
     fg = color(if (red) R.color.scry_ink_inverse else R.color.scry_ink)
     val accent = if (red) fg else color(R.color.scry_danger) // метка, счётчик, мигающий квадрат, линия
-    val semi = font("Geist-SemiBold.ttf", Typeface.create(Typeface.DEFAULT, Typeface.BOLD))
-    val mono = font("GeistMono-Medium.ttf", Typeface.MONOSPACE)
+    val semi = ScryUi.semi(this)
+    val mono = ScryUi.mono(this)
 
     window.statusBarColor = bg
     window.navigationBarColor = bg

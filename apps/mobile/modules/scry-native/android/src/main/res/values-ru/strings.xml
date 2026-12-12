@@ -5,7 +5,10 @@
   <string name="scry_missed_title">Пропущенный звонок SCRY</string>
   <string name="scry_powered_by">Powered by CoinGecko API</string>
   <string name="scry_computed_by">Computed by SCRY</string>
-  <string name="scry_data_source">Data: CoinGecko</string>
+  <string name="scry_notif_red_phone">SCRY Red Phone</string>
+  <string name="scry_assist_title">Ассистент SCRY</string>
+  <string name="scry_assist_count">%1$d на экране</string>
+  <string name="scry_assist_hint">Нажми на один — откроется X-Ray.</string>
   <string name="scry_rp_incoming">Red Phone · входящий</string>
   <string name="scry_rp_on_call">Red Phone · на связи</string>
   <string name="scry_rp_status">Статус</string>
@@ -22,9 +25,9 @@
   <string name="scry_exit_pct">Выйти из %d%%</string>
   <string name="scry_channel_bubble">Пузырь токенов</string>
   <string name="scry_bubble_notification">SCRY следит за закреплёнными токенами</string>
-  <string name="scry_bubble_unpin">Открепить</string>
+  <string name="scry_bubble_unpin">Открепить %1$s</string>
   <string name="scry_bubble_open_shields">Открыть Shields</string>
-  <string name="scry_bubble_hide">Скрыть пузырь</string>
+  <string name="scry_bubble_hide">Скрыть пузыри</string>
   <!-- Виджет щитов (ADR-0023, SPEC §4.11) -->
   <string name="scry_widget_brand">SCRY</string>
   <string name="scry_widget_desc">Активные щиты, связь с мониторингом и последнее критическое событие</string>
