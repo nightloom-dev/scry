@@ -1,14 +1,16 @@
 import type { AlarmPush, EntityInput, Level } from '@scry/shared';
 
-export type LaunchSource =
-  | 'process_text'
-  | 'share_text'
-  | 'share_image'
-  | 'assist'
-  | 'clipboard'
-  | 'tile'
-  | 'bubble'
-  | 'deeplink';
+export const LAUNCH_SOURCES = [
+  'process_text',
+  'share_text',
+  'share_image',
+  'assist',
+  'clipboard',
+  'tile',
+  'bubble',
+  'deeplink',
+] as const;
+export type LaunchSource = (typeof LAUNCH_SOURCES)[number];
 
 export type ScreenText = { text: string; bounds: [l: number, t: number, r: number, b: number] };
 
@@ -37,7 +39,8 @@ export const PERMISSION_KINDS = [
   'assistant',
 ] as const;
 export type PermissionKind = (typeof PERMISSION_KINDS)[number];
-export type PermissionStatus = 'granted' | 'denied' | 'unavailable';
+export const PERMISSION_STATUSES = ['granted', 'denied', 'unavailable'] as const;
+export type PermissionStatus = (typeof PERMISSION_STATUSES)[number];
 
 /** Данные для нативных HTTP-вызовов (ack из Red Phone без JS, §4.10 п.7). */
 export type SessionInput = { apiBase: string; installToken: string; jwt?: string; locale: string };

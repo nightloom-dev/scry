@@ -49,11 +49,14 @@ Foreground `specialUse`, subtype `floating_token_monitor`. ponytail: стату�
 - Сборка: `pnpm --filter @scry/mobile exec expo prebuild -p android` и `./gradlew assembleDebug`
   в `apps/mobile/android` (локально — `~/Android/Sdk`, JDK 21). В CI — джоб `android`.
 - Скриншоты, буфер и текст не покидают устройство и не логируются (§11.3).
-- Kotlin дублирует контракт (без JS в рантайме). INV-11 (`contract.test.ts`) сверяет `IncidentAck.kt` (заголовки,
-  действия ack ← `auth.ts`, `incidents.ts`), `AlarmPayload.kt` (поля, `fromMap`, `PUSH_KEYS` ← `AlarmPush`),
-  `Permissions.KINDS` (← `PERMISSION_KINDS`), `BubbleLogic.kt` (строки `Level`, ключи `Pin`). `EntityGrammar.kt`
-  (← `packages/shared/src/entities.ts`) — паритет через `test-vectors/entities.json`. Ещё не сверяются
-  (scry-0ow.43): имена событий `Events(...)`, ключи `setSession`, источники и ключи `LaunchParser`, статусы прав,
-  путь ack, имя компонента `ScryOverlay`.
+- Kotlin дублирует контракт (без JS в рантайме). INV-11 (`contract.test.ts`), список копий = список кейсов:
+  `IncidentAck.kt` (заголовки, действия ack ← `auth.ts`, `incidents.ts`; путь ← `routes.incidentAck`), `AlarmPayload.kt`
+  (поля, `fromMap`, `PUSH_KEYS` ← `AlarmPush`; `"alarm"`, `"auto_executed"`), `BubbleLogic.kt` (строки `Level`, ключи `Pin`),
+  `Permissions.kt` (`KINDS` ← `PERMISSION_KINDS`, статусы ← `PERMISSION_STATUSES`), `Events(...)`, `sendEvent`/`OnStartObserving` и payload событий (`onPushToken`, `onBubble` ← `BubbleEvent`, `BubbleService.kt`) ↔ `addListener` в
+  `index.ts`/`native.ts`, ключи `setSession` (`ScryNativeModule.kt`, `Session.kt`) ← `SessionInput`, `LaunchParser.kt`
+  (source ⊂ `LAUNCH_SOURCES`, ключи ⊂ `LaunchPayload`, entity ⊂ `EntityInput`), `"ScryOverlay"` ↔ `overlay-entry.tsx`.
+  Мета-кейс: каждый `.kt` с `sendEvent(`/`Events(`/`fromMap`/`getString("…")` читается через `kt('<Имя>')` либо в списке
+  исключений теста с причиной. `EntityGrammar.kt` (← `packages/shared/src/entities.ts`) — паритет через
+  `test-vectors/entities.json`.
   Меняешь одну сторону — меняй другую в той же ветке; новая копия — сразу кейс в `contract.test.ts`.
 - Порядок вех: M0 скелет; M1 overlay + PROCESS_TEXT/share + OCR + Red Phone; M2 ассистент, пузырь.
