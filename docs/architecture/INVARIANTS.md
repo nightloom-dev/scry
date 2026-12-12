@@ -15,4 +15,4 @@
 - **INV-8** Нет циклических зависимостей. check: depcruise:no-circular
 - **INV-9** Прод-код не импортирует тесты. check: depcruise:no-test-imports-in-src
 - **INV-10** DTO-контракт packages/shared/src/api/ воркер не меняет (только лид через ADR). check: verify:protected-paths
-- **INV-11** Kotlin-копии контракта (IncidentAck, AlarmPayload.fromMap, Permissions.KINDS) совпадают с @scry/shared и types.ts (ADR-0010). check: test:apps/mobile/modules/scry-native/contract.test.ts
+- **INV-11** Kotlin-копии контракта (IncidentAck, AlarmPayload.fromMap, Permissions.KINDS, BubbleLogic: ключи Pin и строки Level) совпадают с @scry/shared и types.ts (ADR-0010, ADR-0013). check: test:apps/mobile/modules/scry-native/contract.test.ts

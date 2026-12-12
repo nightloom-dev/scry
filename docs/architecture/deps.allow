@@ -47,6 +47,7 @@ litesvm ADR-0003
 @solana/kit-plugin-rpc ADR-0003
 @tanstack/react-query ADR-0003
 @wallet-ui/react-native-kit ADR-0003
+@solana-mobile/seeker-connect-react-native ADR-0012
 expo ADR-0003
 expo-constants ADR-0003
 expo-dev-client ADR-0003
