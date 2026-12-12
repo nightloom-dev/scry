@@ -1,0 +1,8 @@
+{
+  "balance": "250000000",
+  "decimals": 6,
+  "staked": null,
+  "tier": "free",
+  "premiumReason": null,
+  "limits": { "deepXrayPerDay": 3, "guards": 3, "watches": 5 }
+}
