@@ -16,6 +16,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
@@ -54,11 +55,15 @@ class IncomingAlarmActivity : Activity() {
       setBackgroundColor(Color.parseColor("#7A0010"))
       layoutParams = ViewGroup.LayoutParams(-1, -1)
       addView(text(getString(R.string.scry_incoming), 14f))
+      val logoPx = (160 * resources.displayMetrics.density).toInt()
       val logo = ImageView(this@IncomingAlarmActivity).apply {
-        layoutParams = LinearLayout.LayoutParams(160, 160); visibility = View.GONE
+        layoutParams = LinearLayout.LayoutParams(logoPx, logoPx); visibility = View.GONE
       }
       addView(logo)
-      LogoLoader.load(p.logoUrl) { logo.setImageBitmap(it); logo.visibility = View.VISIBLE }
+      val ref = java.lang.ref.WeakReference(logo)
+      LogoLoader.load(p.logoUrl, logoPx) { bmp ->
+        if (!isDestroyed) ref.get()?.let { it.setImageBitmap(bmp); it.visibility = View.VISIBLE }
+      }
       addView(text(p.symbol, 40f, bold = true))
       addView(text(p.reason, 18f))
       addView(text(p.statusText, 16f, bold = true, color = if (p.autoExecuted) Color.GREEN else Color.YELLOW))
@@ -90,6 +95,12 @@ class IncomingAlarmActivity : Activity() {
       if (status != TextToSpeech.SUCCESS) return@TextToSpeech
       t.setAudioAttributes(routeAudio())
       t.setLanguage(Locale.getDefault())
+      // Гарнитуру (SCO) освобождаем сразу после речи, не ждём onDestroy.
+      t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+        override fun onStart(id: String?) {}
+        override fun onDone(id: String?) = releaseAudioRoute()
+        @Deprecated("Deprecated in Java") override fun onError(id: String?) = releaseAudioRoute()
+      })
       t.speak(p.tts, TextToSpeech.QUEUE_FLUSH, null, p.incidentId)
     }
   }
@@ -105,17 +116,22 @@ class IncomingAlarmActivity : Activity() {
     return AudioAttributes.Builder().setUsage(usage).build()
   }
 
+  @android.annotation.SuppressLint("InlinedApi")
   private val headsetTypes = setOf(
     AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_USB_HEADSET,
-    AudioDeviceInfo.TYPE_BLUETOOTH_SCO, 26 /* TYPE_BLE_HEADSET, API 31 */,
+    AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_HEARING_AID, AudioDeviceInfo.TYPE_BLE_HEADSET,
   )
 
-  @android.annotation.SuppressLint("NewApi")
+  @androidx.annotation.RequiresApi(31)
   private fun routeToHeadset(): Boolean = runCatching {
     val am = getSystemService(AudioManager::class.java)
     val d = am.availableCommunicationDevices.firstOrNull { it.type in headsetTypes } ?: return false
     am.setCommunicationDevice(d)
   }.getOrDefault(false)
+
+  private fun releaseAudioRoute() {
+    if (Build.VERSION.SDK_INT >= 31) runCatching { getSystemService(AudioManager::class.java).clearCommunicationDevice() }
+  }
 
   private fun done() {
     handler.removeCallbacksAndMessages(null)
@@ -148,7 +164,7 @@ class IncomingAlarmActivity : Activity() {
   override fun onBackPressed() = dismiss()
 
   override fun onDestroy() {
-    if (Build.VERSION.SDK_INT >= 31) getSystemService(AudioManager::class.java).clearCommunicationDevice()
+    releaseAudioRoute()
     tts?.shutdown()
     handler.removeCallbacksAndMessages(null)
     super.onDestroy()

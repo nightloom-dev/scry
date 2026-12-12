@@ -47,5 +47,20 @@ data class AlarmPayload(
 fun exitDeepLink(incidentId: String, pct: Int) =
   "scry://exit?incident=${URLEncoder.encode(incidentId, "UTF-8")}&pct=$pct"
 
-/** Логотип грузим только по https (§4.10.3): http и прочие схемы отбрасываются. */
-fun isLogoUrlAllowed(url: String?) = url != null && url.startsWith("https://", ignoreCase = true) && url.length > 8
+/** Логотип — только https с CDN CoinGecko/GeckoTerminal (A-53): без трекинг-пикселей и запросов в LAN. */
+fun isLogoUrlAllowed(url: String?): Boolean {
+  val u = runCatching { java.net.URI(url ?: return false) }.getOrNull() ?: return false
+  val host = u.host?.lowercase() ?: return false
+  if (!u.scheme.equals("https", ignoreCase = true)) return false
+  return listOf("coingecko.com", "geckoterminal.com").any { host == it || host.endsWith(".$it") }
+}
+
+const val LOGO_MAX_DIM = 4096
+
+/** inSampleSize (степень двойки) под сторону targetPx; null — размеры невалидны или > LOGO_MAX_DIM. */
+fun logoSampleSize(w: Int, h: Int, targetPx: Int): Int? {
+  if (w <= 0 || h <= 0 || w > LOGO_MAX_DIM || h > LOGO_MAX_DIM) return null
+  var s = 1
+  while (minOf(w, h) / (s * 2) >= targetPx) s *= 2
+  return s
+}
