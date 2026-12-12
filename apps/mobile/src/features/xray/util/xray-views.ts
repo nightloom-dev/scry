@@ -23,7 +23,7 @@ export const sortRwaTokens = (tokens: XrayRwaResponse['tokens']) =>
 
 /** Возраст пула для t(): < 48 ч — часы, иначе дни. */
 export const ageOf = (hours: number | null) =>
-  hours === null ? null : hours < 48 ? { key: 'age.hours', n: Math.round(hours) } : { key: 'age.days', n: Math.round(hours / 24) };
+  hours === null ? null : hours < 48 ? { key: 'time.h', n: Math.round(hours) } : { key: 'time.d', n: Math.round(hours / 24) };
 
 /** §4.6 п.4: оригинал для клона; null, если оригинала нет, он неоднозначен или это сам этот токен. */
 export const originalFor = (ticker: Pick<XrayTickerResponse, 'canonical' | 'ambiguous'>, mint: string): string | null => {

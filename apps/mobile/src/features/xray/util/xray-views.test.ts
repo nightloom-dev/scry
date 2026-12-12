@@ -29,8 +29,8 @@ describe('xray-views', () => {
     expect(sortRwaTokens(tk).map((x) => x.topPoolReserveUsd)).toEqual([5, null]);
   });
   it('возраст: единицы как ключи', () => {
-    expect(ageOf(3)).toEqual({ key: 'age.hours', n: 3 });
-    expect(ageOf(2000)).toEqual({ key: 'age.days', n: 83 });
+    expect(ageOf(3)).toEqual({ key: 'time.h', n: 3 });
+    expect(ageOf(2000)).toEqual({ key: 'time.d', n: 83 });
     expect(ageOf(null)).toBeNull();
   });
   it('клон из фикстуры -> оригинал из фикстуры тикера; сам оригинал -> null', () => {
