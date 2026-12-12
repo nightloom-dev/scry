@@ -42,8 +42,11 @@ export const fixtures: Partial<Record<RouteName, unknown>> = {
 };
 
 // Варианты по mint (демо в мок-режиме: чистый токен -> зелёный). Глубокий без своего варианта берёт быстрый с тем же mint.
+// Неизвестный минт (позиции «Щитов» -> спам/неоценённые): без своего варианта он откатился бы на clean.
+export const UNKNOWN_MINT = 'Unk1111111111111111111111111111111111111111';
+const xrayTokenUnknown = { ...xrayTokenClean, token: { ...xrayTokenClean.token, mint: UNKNOWN_MINT, symbol: '???' }, verdict: { ...xrayTokenClean.verdict, status: 'UNKNOWN' } };
 const variants: Partial<Record<RouteName, unknown[]>> = {
-  xrayToken: [xrayTokenClean, xrayTokenDanger],
+  xrayToken: [xrayTokenClean, xrayTokenDanger, xrayTokenUnknown],
   xrayTokenDeep: [xrayTokenDeepDanger],
 };
 const mintOf = (f: unknown) => (f as { token?: { mint?: string } }).token?.mint;
@@ -59,8 +62,9 @@ export function pickFixture(name: RouteName, params?: Record<string, string>): u
 
 // Мок RPC getTokenAccountsByOwner (§4.5 «Щиты»): clean + danger из фикстур X-Ray, один неизвестный минт (-> спам/неоценённые);
 // Token-2022 отдаёт danger и аккаунт с нулём, который фильтруется.
-const rpcAcc = (mint: string, ui: string, decimals = 6) => ({ account: { data: { parsed: { info: { mint, tokenAmount: { uiAmountString: ui, decimals } } } } } });
+// Форма ответа kit-RPC (`{value}`).
+const rpcAcc = (mint: string, ui: string) => ({ account: { data: { parsed: { info: { mint, tokenAmount: { uiAmountString: ui } } } } } });
 export const rpcTokenAccountsMock = {
-  spl: { result: { value: [rpcAcc(xrayTokenClean.token.mint, '1250.5'), rpcAcc('Unk1111111111111111111111111111111111111111', '42'), rpcAcc('Zero111111111111111111111111111111111111111', '0')] } },
-  token2022: { result: { value: [rpcAcc(xrayTokenDanger.token.mint, '9000')] } },
+  spl: { value: [rpcAcc(xrayTokenClean.token.mint, '1250.5'), rpcAcc(UNKNOWN_MINT, '42'), rpcAcc('Zero111111111111111111111111111111111111111', '0')] },
+  token2022: { value: [rpcAcc(xrayTokenDanger.token.mint, '9000')] },
 };

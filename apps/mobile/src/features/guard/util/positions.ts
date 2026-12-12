@@ -3,31 +3,32 @@ import type { Verdict } from '@scry/shared';
 
 export const TOKEN_PROGRAM = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
 export const TOKEN_2022_PROGRAM = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb';
-// ponytail: потолок 20 минтов на вердикты (по одному запросу X-Ray на минт); пагинация/батч — когда появится серверный эндпоинт позиций.
-export const MAX_POSITIONS = 20;
+// ponytail: вердикты запрашиваем только у первых 20 минтов (по запросу X-Ray на минт); остальные — «неоценённые». Батч — когда появится серверный эндпоинт позиций.
+export const MAX_VERDICTS = 20;
 
-export type Position = { mint: string; amount: number; decimals: number };
+export type Position = { mint: string; amount: number };
 
-type ParsedAccount = { account?: { data?: { parsed?: { info?: { mint?: string; tokenAmount?: { uiAmount?: number | null; uiAmountString?: string; decimals?: number } } } } } };
+type ParsedAccount = { account?: { data?: { parsed?: { info?: { mint?: string; tokenAmount?: { uiAmountString?: string } } } } } };
 
-/** Ответы RPC (по одному на программу) → позиции с amount > 0; один минт на нескольких аккаунтах суммируется, порядок — по убыванию количества, не больше MAX_POSITIONS. */
+/** Ответы kit-RPC (`{value}`, по одному на программу) → позиции с amount > 0, минт на нескольких аккаунтах суммируется, порядок — по убыванию количества. Нет `value` — ошибка. */
 export function parseTokenAccounts(responses: unknown[]): Position[] {
   const byMint = new Map<string, Position>();
   for (const r of responses) {
-    for (const a of (r as { result?: { value?: ParsedAccount[] } } | null)?.result?.value ?? []) {
+    const value = (r as { value?: ParsedAccount[] } | null)?.value;
+    if (!Array.isArray(value)) throw new Error('bad getTokenAccountsByOwner response');
+    for (const a of value) {
       const info = a.account?.data?.parsed?.info;
-      const amount = Number(info?.tokenAmount?.uiAmountString ?? info?.tokenAmount?.uiAmount ?? 0);
+      const amount = Number(info?.tokenAmount?.uiAmountString ?? 0);
       if (!info?.mint || !(amount > 0)) continue;
-      const prev = byMint.get(info.mint);
-      byMint.set(info.mint, { mint: info.mint, amount: (prev?.amount ?? 0) + amount, decimals: info.tokenAmount?.decimals ?? 0 });
+      byMint.set(info.mint, { mint: info.mint, amount: (byMint.get(info.mint)?.amount ?? 0) + amount });
     }
   }
-  return [...byMint.values()].sort((x, y) => y.amount - x.amount).slice(0, MAX_POSITIONS);
+  return [...byMint.values()].sort((x, y) => y.amount - x.amount);
 }
 
 export type Rated<P> = P & { verdict: Verdict };
 
-/** Оценённые — есть вердикт и он не UNKNOWN; остальное (ошибка/нет данных/UNKNOWN) — спам/неоценённые. */
+/** Оценённые — есть вердикт и он не UNKNOWN; остальное (ошибка/нет данных/UNKNOWN/вне лимита) — спам/неоценённые. */
 export function splitPositions<P extends { mint: string }>(positions: P[], verdicts: Record<string, Verdict | undefined>) {
   const rated: Rated<P>[] = [];
   const spam: P[] = [];
