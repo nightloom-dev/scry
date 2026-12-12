@@ -41,5 +41,4 @@ scry-0ow.4 / scry-0ow.6. Сервер — только нативный HTTP к
 - Kotlin дублирует контракт (без JS в рантайме): `IncidentAck.kt` (заголовки, действия ack ← `@scry/shared`
   `auth.ts`, `incidents.ts`), `AlarmPayload.kt` (← `AlarmPush`), `Permissions.KINDS` (← `PERMISSION_KINDS`).
   Меняешь одну сторону — меняй другую; машинная сверка — scry-0ow.27.
-- Право `SYSTEM_ALERT_WINDOW` сейчас вырезается `blockedPermissions` в `apps/mobile/app.json` в release (scry-0ow.25).
 - Порядок вех: M0 скелет; M1 overlay + PROCESS_TEXT/share + OCR + Red Phone; M2 ассистент, пузырь.
