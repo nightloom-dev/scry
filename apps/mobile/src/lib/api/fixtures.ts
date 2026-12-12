@@ -31,8 +31,10 @@ import xrayWallet from '@scry/shared/fixtures/xrayWallet.json';
 
 export const fixtures: Partial<Record<RouteName, unknown>> = {
   authInstall, devices, discover, drill, drillSetup, drillStart, exitPrepare, guardCancelPrepare, guardPrepare, guardUpdatePrepare, guards,
-  incident, incidentAck, incidents, radarToken, resolve, resolveQuick, siwsChallenge, siwsVerify, tradeQuote,
+  incident, incidentAck, radarToken, resolve, resolveQuick, siwsChallenge, siwsVerify, tradeQuote,
   txConfirm, xrayRwa, xrayTicker, xrayWallet,
+  // Мок: к shared-фикстуре добавлен пропущенный звонок (голосовая почта History, AC-25).
+  incidents: { incidents: [...incidents.incidents, { ...incidents.incidents[0], id: 'inc_2', call: 'missed', createdAt: '2026-12-12T08:00:00.000Z' }] },
   xrayToken: xrayTokenClean,
   xrayTokenDeep: xrayTokenDeepDanger,
 };

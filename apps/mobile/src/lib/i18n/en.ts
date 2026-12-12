@@ -85,6 +85,7 @@ export const en = {
   'history.empty': 'No incidents yet',
   'history.error': 'Could not load history',
   'history.incidents': 'Incidents',
+  'history.voicemail': 'Voicemail · missed SCRY calls',
   'history.checks_soon': 'Checks and receipts will appear here.',
   'incident.call.answered': 'Call answered',
   'incident.call.declined': 'Call declined',
