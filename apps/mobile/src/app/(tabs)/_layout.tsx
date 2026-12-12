@@ -20,7 +20,7 @@ export default function TabsLayout() {
       tabBar={(props) => <TabBar {...props} />}
     >
       {TABS.map((name) => (
-        <Tabs.Screen key={name} name={name} options={{ title: t(`screen.${name}.title`) }} />
+        <Tabs.Screen key={name} name={name} options={{ headerShown: name !== 'shields', title: t(`screen.${name}.title`) }} />
       ))}
     </Tabs>
   )
