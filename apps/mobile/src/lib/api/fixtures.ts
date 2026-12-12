@@ -7,8 +7,10 @@ import discover from '@scry/shared/fixtures/discover.json';
 import drill from '@scry/shared/fixtures/drill.json';
 import drillSetup from '@scry/shared/fixtures/drillSetup.json';
 import drillStart from '@scry/shared/fixtures/drillStart.json';
+import exitPrepare from '@scry/shared/fixtures/exitPrepare.json';
 import guardCancelPrepare from '@scry/shared/fixtures/guardCancelPrepare.json';
 import guardPrepare from '@scry/shared/fixtures/guardPrepare.json';
+import guardUpdatePrepare from '@scry/shared/fixtures/guardUpdatePrepare.json';
 import guards from '@scry/shared/fixtures/guards.json';
 import incident from '@scry/shared/fixtures/incident.json';
 import incidentAck from '@scry/shared/fixtures/incidentAck.json';
@@ -27,14 +29,8 @@ import xrayTokenDanger from '@scry/shared/fixtures/xrayToken.danger.json';
 import xrayTokenDeepDanger from '@scry/shared/fixtures/xrayTokenDeep.danger.json';
 import xrayWallet from '@scry/shared/fixtures/xrayWallet.json';
 
-// Фикстуры exitPrepare нет в контракте: собираем из guardCancelPrepare (purpose=exit), пока лид не добавит свою.
-const exitPrepare = {
-  bundle: { ...guardCancelPrepare.bundle, transactions: guardCancelPrepare.bundle.transactions.map((x) => ({ ...x, purpose: 'exit', description: { key: 'tx.exit', params: {} } })) },
-  expectedOutUsd: 42.5,
-};
-
 export const fixtures: Partial<Record<RouteName, unknown>> = {
-  authInstall, devices, discover, drill, drillSetup, drillStart, exitPrepare, guardCancelPrepare, guardPrepare, guardUpdatePrepare: guardPrepare, guards,
+  authInstall, devices, discover, drill, drillSetup, drillStart, exitPrepare, guardCancelPrepare, guardPrepare, guardUpdatePrepare, guards,
   incident, incidentAck, incidents, radarToken, resolve, resolveQuick, siwsChallenge, siwsVerify, tradeQuote,
   txConfirm, xrayRwa, xrayTicker, xrayWallet,
   xrayToken: xrayTokenClean,
