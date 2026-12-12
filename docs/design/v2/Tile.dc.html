@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Quick Settings tile</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#f2f5f7;text-decoration:none}a:hover{color:#f2f5f7}
+@keyframes k-blink{0%,49%{opacity:1}50%,100%{opacity:0.25}}
+@keyframes k-scan{0%{top:0}100%{top:100%}}
+.amt::placeholder{color:#f2f5f7;opacity:1}
+.ph::placeholder{color:#7d8892;opacity:1}
+input{outline:none}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #f2f5f7;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{animation:none !important}}
+</style>
+</helmet>
+<div style="width: 390px; height: 320px; box-sizing: border-box; position: relative; overflow: hidden; background: #15181b; color: #e6e8ea; font-family: system-ui, sans-serif; -webkit-font-smoothing: antialiased"><h1 style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0">SCRY Quick Settings tile</h1><div style="padding: 56px 16px 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px"><div style="height: 72px; box-sizing: border-box; padding: 0 16px; border-radius: 24px; display: flex; align-items: center; gap: 12px; background: #f2f5f7; color: #07090b"><span style="width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid currentColor; box-sizing: border-box"></span><div style="min-width: 0"><div style="font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap">Internet</div><div style="font-size: 12px; line-height: 16px; opacity: 0.72; white-space: nowrap">Home Wi-Fi</div></div></div><div style="height: 72px; box-sizing: border-box; padding: 0 16px; border-radius: 24px; display: flex; align-items: center; gap: 12px; background: #23272c; color: #e6e8ea"><span style="width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid currentColor; box-sizing: border-box"></span><div style="min-width: 0"><div style="font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap">Bluetooth</div><div style="font-size: 12px; line-height: 16px; opacity: 0.72; white-space: nowrap">Off</div></div></div><div style="height: 72px; box-sizing: border-box; padding: 0 16px; border-radius: 24px; display: flex; align-items: center; gap: 12px; background: #f2f5f7; color: #07090b"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M3 7V3h4"></path><path d="M13 3h4v4"></path><path d="M17 13v4h-4"></path><path d="M7 17H3v-4"></path><path d="M1.5 10h17"></path></svg><div style="min-width: 0"><div style="font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap">X-Ray screen</div><div style="font-size: 12px; line-height: 16px; opacity: 0.72; white-space: nowrap">SCRY · tap to scan</div></div></div><div style="height: 72px; box-sizing: border-box; padding: 0 16px; border-radius: 24px; display: flex; align-items: center; gap: 12px; background: #23272c; color: #e6e8ea"><span style="width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid currentColor; box-sizing: border-box"></span><div style="min-width: 0"><div style="font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap">Do Not Disturb</div><div style="font-size: 12px; line-height: 16px; opacity: 0.72; white-space: nowrap">Off</div></div></div></div><div style="margin: 24px 16px 0; height: 4px; border-radius: 2px; background: #23272c"><div style="width: 62%; height: 4px; border-radius: 2px; background: #e6e8ea"></div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":320}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

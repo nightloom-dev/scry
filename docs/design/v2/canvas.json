@@ -1,0 +1,608 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "ArmGuard.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "ArmGuard",
+      "w": 390,
+      "x": 1880,
+      "y": 8865
+    },
+    "AssistChips.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Assistant · chips",
+      "w": 390,
+      "x": 470,
+      "y": 11393
+    },
+    "Bubble.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Bubble · pinned tokens and menu",
+      "w": 390,
+      "x": 0,
+      "y": 11393
+    },
+    "BuyBlocked.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Trade · BLOCK",
+      "w": 390,
+      "x": 940,
+      "y": 8865
+    },
+    "BuyDone.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Trade · done",
+      "w": 390,
+      "x": 1410,
+      "y": 8865
+    },
+    "BuyReview.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Trade · price check OK",
+      "w": 390,
+      "x": 0,
+      "y": 8865
+    },
+    "BuyWarn.dc.html": {
+      "h": 844,
+      "title": "Trade · WARN, hold to confirm",
+      "w": 390,
+      "x": 470,
+      "y": 8865
+    },
+    "Components.dc.html": {
+      "h": 1270,
+      "title": "Shared components",
+      "w": 1314,
+      "x": 0,
+      "y": 13163
+    },
+    "ConnectDeclined.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Onboarding 2 · declined",
+      "w": 390,
+      "x": 1410,
+      "y": 0
+    },
+    "ConnectSigning.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Onboarding 2 · signing in",
+      "w": 390,
+      "x": 940,
+      "y": 0
+    },
+    "Discover.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Discover · Fresh graduates",
+      "w": 390,
+      "x": 470,
+      "y": 1264
+    },
+    "DiscoverStocks.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Discover · Stocks",
+      "w": 390,
+      "x": 940,
+      "y": 1264
+    },
+    "DrillResult.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Drill · result",
+      "w": 390,
+      "x": 1880,
+      "y": 3028
+    },
+    "DrillSetup.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Drill · setup",
+      "w": 390,
+      "x": 940,
+      "y": 3028
+    },
+    "Exit.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Exit · 100% or 50%",
+      "w": 390,
+      "x": 2350,
+      "y": 4292
+    },
+    "History.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "History",
+      "w": 390,
+      "x": 1410,
+      "y": 1264
+    },
+    "Incident.dc.html": {
+      "h": 1101,
+      "is_interactive": true,
+      "title": "Incident",
+      "w": 390,
+      "x": 1880,
+      "y": 4292
+    },
+    "Judge.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Judge mode · 60 s",
+      "w": 390,
+      "x": 0,
+      "y": 3028
+    },
+    "Notifications.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Notifications",
+      "w": 390,
+      "x": 1880,
+      "y": 10129
+    },
+    "Onboard2.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Onboarding 2 · wallet",
+      "w": 390,
+      "x": 470,
+      "y": 0
+    },
+    "Permissions.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Onboarding 3 · permissions",
+      "w": 390,
+      "x": 1880,
+      "y": 0
+    },
+    "PublicReceipt.dc.html": {
+      "h": 720,
+      "is_interactive": true,
+      "title": "Public receipt · web page",
+      "w": 1280,
+      "x": 3510,
+      "y": 11393
+    },
+    "Receipt.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Verdict receipt",
+      "w": 390,
+      "x": 2820,
+      "y": 4292
+    },
+    "RedPhoneAnswered.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Red Phone · after answer",
+      "w": 390,
+      "x": 940,
+      "y": 10129
+    },
+    "RedPhoneDark.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Red Phone · dark variant",
+      "w": 390,
+      "x": 1410,
+      "y": 10129
+    },
+    "RedPhoneFull.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Red Phone · auto-exit executed",
+      "w": 390,
+      "x": 0,
+      "y": 10129
+    },
+    "RedPhoneManual.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Red Phone · manual exit needed",
+      "w": 390,
+      "x": 470,
+      "y": 10129
+    },
+    "RugDrill.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Drill · running",
+      "w": 390,
+      "x": 1410,
+      "y": 3028
+    },
+    "SandboxChat.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Sandbox · 4 posts",
+      "w": 390,
+      "x": 470,
+      "y": 3028
+    },
+    "SelectionMenu.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Selection menu · Scan with SCRY",
+      "w": 390,
+      "x": 940,
+      "y": 11393
+    },
+    "Settings.dc.html": {
+      "h": 1344,
+      "is_interactive": true,
+      "title": "Settings",
+      "w": 390,
+      "x": 1880,
+      "y": 1264
+    },
+    "ShareImage.dc.html": {
+      "h": 1350,
+      "title": "Share image · 1080 × 1350",
+      "w": 1080,
+      "x": 2350,
+      "y": 11393
+    },
+    "SheetCaution.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Sheet · Caution",
+      "w": 390,
+      "x": 470,
+      "y": 7601
+    },
+    "SheetClean.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Sheet · Clean",
+      "w": 390,
+      "x": 0,
+      "y": 7601
+    },
+    "SheetEmpty.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Recognition · nothing found",
+      "w": 390,
+      "x": 2350,
+      "y": 6337
+    },
+    "SheetFound.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Recognition · several found",
+      "w": 390,
+      "x": 1410,
+      "y": 6337
+    },
+    "SheetLoading.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Sheet · skeleton",
+      "w": 390,
+      "x": 470,
+      "y": 6337
+    },
+    "SheetNotFound.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Error · not found, retry",
+      "w": 390,
+      "x": 2820,
+      "y": 6337
+    },
+    "SheetOcr.dc.html": {
+      "h": 844,
+      "title": "Recognition · reading a picture",
+      "w": 390,
+      "x": 940,
+      "y": 6337
+    },
+    "SheetOffline.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Error · offline, retry",
+      "w": 390,
+      "x": 3290,
+      "y": 6337
+    },
+    "SheetOverChat.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Sheet over a chat · scanner loading",
+      "w": 390,
+      "x": 0,
+      "y": 6337
+    },
+    "SheetRu.dc.html": {
+      "h": 844,
+      "title": "Sheet · Russian",
+      "w": 390,
+      "x": 2350,
+      "y": 7601
+    },
+    "SheetShiller.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Sheet · Shiller wallet",
+      "w": 390,
+      "x": 1880,
+      "y": 7601
+    },
+    "SheetTicker.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Sheet · ticker with several tokens",
+      "w": 390,
+      "x": 940,
+      "y": 7601
+    },
+    "SheetTx.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Recognition · transaction link",
+      "w": 390,
+      "x": 1880,
+      "y": 6337
+    },
+    "SheetWallet.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Sheet · Trader wallet",
+      "w": 390,
+      "x": 1410,
+      "y": 7601
+    },
+    "Shields.dc.html": {
+      "h": 1129,
+      "is_interactive": true,
+      "title": "Shields",
+      "w": 390,
+      "x": 0,
+      "y": 1264
+    },
+    "SignStates.dc.html": {
+      "h": 520,
+      "title": "Signing states",
+      "w": 1918,
+      "x": 2350,
+      "y": 8865
+    },
+    "Tile.dc.html": {
+      "h": 320,
+      "title": "Quick Settings tile",
+      "w": 390,
+      "x": 1880,
+      "y": 11393
+    },
+    "TokenCard.dc.html": {
+      "h": 1625,
+      "is_interactive": true,
+      "title": "X-Ray · token",
+      "w": 390,
+      "x": 0,
+      "y": 4292
+    },
+    "Widget.dc.html": {
+      "h": 480,
+      "is_interactive": true,
+      "title": "Home-screen widget",
+      "w": 390,
+      "x": 1410,
+      "y": 11393
+    },
+    "Wordmark.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Onboarding 1 · value",
+      "w": 390,
+      "x": 0,
+      "y": 0
+    },
+    "XRayRwa.dc.html": {
+      "h": 1202,
+      "is_interactive": true,
+      "title": "X-Ray · RWA stock",
+      "w": 390,
+      "x": 1410,
+      "y": 4292
+    },
+    "XRayTicker.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "X-Ray · ticker",
+      "w": 390,
+      "x": 940,
+      "y": 4292
+    },
+    "XRayWallet.dc.html": {
+      "h": 1334,
+      "is_interactive": true,
+      "title": "X-Ray · trader wallet",
+      "w": 390,
+      "x": 470,
+      "y": 4292
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-12T14:12:49Z",
+    "v": 1
+  },
+  "designSystems": [
+    {
+      "artifact": "https://claude.ai/artifact/BhY9HxTSh7dnafyDbp6Uxe",
+      "copiedAt": "2026-12-12T14:12:49Z",
+      "namespace": "scry",
+      "title": "SCRY",
+      "version": "1797082914-de85"
+    }
+  ],
+  "launch": {
+    "view": "canvas"
+  },
+  "noteOrder": [
+    "red-phone",
+    "buy-hatch",
+    "app",
+    "judge",
+    "components",
+    "onboarding",
+    "screens",
+    "sheet-card",
+    "sheet-recognition",
+    "system"
+  ],
+  "notes": {
+    "app": {
+      "kind": "title1",
+      "maxW": 2270,
+      "text": "Tabs · Shields, Discover, History, Settings",
+      "w": 240,
+      "x": 0,
+      "y": 964
+    },
+    "buy-hatch": {
+      "kind": "title1",
+      "maxW": 4268,
+      "text": "Trade, ArmGuard, signing",
+      "w": 240,
+      "x": 0,
+      "y": 8565
+    },
+    "components": {
+      "kind": "title1",
+      "maxW": 1330,
+      "text": "Shared components",
+      "w": 240,
+      "x": 0,
+      "y": 12863
+    },
+    "judge": {
+      "kind": "title1",
+      "maxW": 2270,
+      "text": "Judge mode, Sandbox, Drill",
+      "w": 240,
+      "x": 0,
+      "y": 2728
+    },
+    "onboarding": {
+      "kind": "title1",
+      "maxW": 2270,
+      "text": "Onboarding · 3 steps",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "red-phone": {
+      "kind": "title1",
+      "maxW": 2270,
+      "text": "Red Phone and notifications",
+      "w": 240,
+      "x": 0,
+      "y": 9829
+    },
+    "screens": {
+      "kind": "title1",
+      "maxW": 3210,
+      "text": "Screens · X-Ray, incident, exit, receipt",
+      "w": 240,
+      "x": 0,
+      "y": 3992
+    },
+    "sheet-card": {
+      "kind": "title1",
+      "maxW": 2740,
+      "text": "Sheet · X-Ray card",
+      "w": 240,
+      "x": 0,
+      "y": 7301
+    },
+    "sheet-recognition": {
+      "kind": "title1",
+      "maxW": 3680,
+      "text": "Sheet · loading and recognition",
+      "w": 240,
+      "x": 0,
+      "y": 6037
+    },
+    "system": {
+      "kind": "title1",
+      "maxW": 4790,
+      "text": "System surfaces",
+      "w": 240,
+      "x": 0,
+      "y": 11093
+    }
+  },
+  "order": [
+    "Wordmark.dc.html",
+    "Onboard2.dc.html",
+    "ConnectSigning.dc.html",
+    "ConnectDeclined.dc.html",
+    "Permissions.dc.html",
+    "Shields.dc.html",
+    "Discover.dc.html",
+    "DiscoverStocks.dc.html",
+    "History.dc.html",
+    "Settings.dc.html",
+    "Judge.dc.html",
+    "SandboxChat.dc.html",
+    "DrillSetup.dc.html",
+    "RugDrill.dc.html",
+    "DrillResult.dc.html",
+    "TokenCard.dc.html",
+    "XRayWallet.dc.html",
+    "XRayTicker.dc.html",
+    "XRayRwa.dc.html",
+    "Incident.dc.html",
+    "Exit.dc.html",
+    "Receipt.dc.html",
+    "SheetOverChat.dc.html",
+    "SheetLoading.dc.html",
+    "SheetOcr.dc.html",
+    "SheetFound.dc.html",
+    "SheetTx.dc.html",
+    "SheetEmpty.dc.html",
+    "SheetNotFound.dc.html",
+    "SheetOffline.dc.html",
+    "SheetClean.dc.html",
+    "SheetCaution.dc.html",
+    "SheetTicker.dc.html",
+    "SheetWallet.dc.html",
+    "SheetShiller.dc.html",
+    "SheetRu.dc.html",
+    "BuyReview.dc.html",
+    "BuyWarn.dc.html",
+    "BuyBlocked.dc.html",
+    "BuyDone.dc.html",
+    "ArmGuard.dc.html",
+    "SignStates.dc.html",
+    "RedPhoneFull.dc.html",
+    "RedPhoneManual.dc.html",
+    "RedPhoneAnswered.dc.html",
+    "RedPhoneDark.dc.html",
+    "Notifications.dc.html",
+    "Bubble.dc.html",
+    "AssistChips.dc.html",
+    "SelectionMenu.dc.html",
+    "Widget.dc.html",
+    "Tile.dc.html",
+    "ShareImage.dc.html",
+    "PublicReceipt.dc.html",
+    "Components.dc.html"
+  ],
+  "pages": [],
+  "title": "SCRY key screens v2"
+}
