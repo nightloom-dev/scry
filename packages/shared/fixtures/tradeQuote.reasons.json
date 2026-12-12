@@ -1,0 +1,41 @@
+{
+  "quoteId": "q_1",
+  "mint": "BPSNNGDxoCyzDn29YgroS3MV4dqku18a2gAkKciiWyNL",
+  "inLamports": "100000000",
+  "outAmount": "1520000000",
+  "outDecimals": 6,
+  "expectedOutUi": 1531.2,
+  "quotedOutUi": 1520,
+  "deviationBps": 0,
+  "priceImpactPct": 0.8,
+  "refPriceUsd": null,
+  "check": "BLOCK",
+  "checkReasons": [
+    {
+      "key": "check.no_reference",
+      "params": {}
+    },
+    {
+      "key": "check.impact",
+      "params": {
+        "pct": 12.5
+      }
+    },
+    {
+      "key": "check.pool_share",
+      "params": {
+        "pct": 3.2
+      }
+    },
+    {
+      "key": "check.verdict_danger",
+      "params": {}
+    }
+  ],
+  "lossUsd": 1.62,
+  "verdictLevel": "DANGER",
+  "guardSupported": true,
+  "floorPct": 30,
+  "bundle": null,
+  "expiresAt": "2026-12-11T19:31:00.000Z"
+}
