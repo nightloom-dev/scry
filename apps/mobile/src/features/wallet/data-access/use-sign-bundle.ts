@@ -54,13 +54,21 @@ export function useSignBundle() {
   })
   // Повтор подтверждения (A-60): ручной, только txConfirm по известным подписям; результат заменяет итог подписи.
   const retry = useMutation({
-    mutationFn: async () => retryConfirm(m.variables!, m.data!, confirmFn(m.variables!.cluster)),
+    mutationFn: async (): Promise<NonNullable<typeof m.data>> => retryConfirm(m.variables!, (retry.data ?? m.data)!, confirmFn(m.variables!.cluster)),
+    onSettled: () => { retrying.current = false },
   })
+  const retrying = useRef(false)
   const mutate: typeof m.mutate = (bundle, options) => {
     if (sending.current) return
     sending.current = true
     retry.reset()
     m.mutate(bundle, options)
   }
-  return { ...m, data: retry.data ?? m.data, mutate, retryConfirm: () => retry.mutate(), retrying: retry.isPending }
+  const retryConfirmNow = () => {
+    if (retrying.current || !m.data) return
+    retrying.current = true
+    retry.mutate()
+  }
+  const reset = () => { retry.reset(); m.reset() }
+  return { ...m, data: retry.data ?? m.data, mutate, reset, retryConfirm: retryConfirmNow, retrying: retry.isPending }
 }

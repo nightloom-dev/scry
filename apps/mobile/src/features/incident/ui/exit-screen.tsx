@@ -75,7 +75,7 @@ export function ExitScreen({ incident, pct }: { incident?: string | string[]; pc
       {sign.data ? (
         <View className="gap-2">
           <Text className="text-foreground">{t(outcomeKey(sign.data, 'guard'))}</Text>
-          <ConfirmRetry sign={sign} />
+          <ConfirmRetry prefix="guard" sign={sign} />
           <Pressable accessibilityRole="button" onPress={() => router.replace({ pathname: '/incident/[id]', params: { id: parsed.incidentId } })}>
             <Text className="text-foreground">{t('exit.open_incident')}</Text>
           </Pressable>

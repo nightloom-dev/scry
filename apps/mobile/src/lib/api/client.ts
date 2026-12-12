@@ -19,6 +19,9 @@ export class ApiClientError extends Error {
   }
 }
 
+/** 4xx (включая 401): сервер получил запрос и отказал — не временная сеть. */
+export const isClientError = (e: unknown): e is ApiClientError => e instanceof ApiClientError && e.status >= 400 && e.status < 500;
+
 type Opts<N extends RouteName> = { params?: Record<string, string>; query?: RouteQuery<N>; body?: RouteBody<N> };
 
 export type ApiConfig = {

@@ -101,7 +101,7 @@ export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => vo
       {sign.data ? (
         <View className="gap-2">
           <Text className="text-foreground">{t(outcomeKey(sign.data, 'guard'))}</Text>
-          <ConfirmRetry sign={sign} />
+          <ConfirmRetry prefix="guard" sign={sign} />
           <Pressable accessibilityRole="button" onPress={onDone}>
             <Text className="font-semibold text-foreground">{t('overlay.back')}</Text>
           </Pressable>

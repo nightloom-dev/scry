@@ -2,7 +2,7 @@ import { TradeQuoteResponse } from '@scry/shared';
 import ok from '@scry/shared/fixtures/tradeQuote.json';
 import { describe, expect, it } from 'vitest';
 import { ApiClientError } from '../../../lib/api/client';
-import { confirmKnown, retryConfirm, needsRetry, settleSign, outcomeKey, pairSignatures, planBatches } from './sign-bundle';
+import { type Confirm, confirmKnown, retryConfirm, needsRetry, settleSign, outcomeKey, pairSignatures, planBatches } from './sign-bundle';
 import { isSignDeclined, isStatusUnknown, isStatusUnknownFor, isTooManyPayloads } from './wallet-error';
 
 const okQ = TradeQuoteResponse.parse(ok);
@@ -100,11 +100,20 @@ describe('unconfirmed и повтор', () => {
   });
   it('повтор не трогает уже confirmed; снова 401 -> unconfirmed', async () => {
     const c = spy();
-    const r = await retryConfirm(b, { signatures: ['s1', 's2'], unknown: false, partial: false, confirms: ['confirmed', 'unconfirmed'] as const as never }, async (p) => {
+    const confirms: Confirm[] = ['confirmed', 'unconfirmed'];
+    const r = await retryConfirm(b, { signatures: ['s1', 's2'], unknown: false, partial: false, confirms }, async (p) => {
       c.seen.push(p.signature);
       return rej();
     });
+    expect(c.seen).toEqual(['s2']);
     expect(r.confirms).toEqual(['confirmed', 'unconfirmed']);
+  });
+  it('второй повтор от показанного итога не откатывает confirmed и не зовёт confirmed/failed', async () => {
+    const c = spy();
+    const r1 = await retryConfirm(b, { signatures: ['s1', 's2'], unknown: false, partial: false, confirms: ['failed', 'unknown'] as Confirm[] }, c.fn);
+    expect(c.seen).toEqual(['s2:arm']);
+    const r2 = await retryConfirm(b, r1, rej);
+    expect(r2.confirms).toEqual(['failed', 'confirmed']);
   });
 });
 

@@ -108,7 +108,7 @@ export function ShieldsScreen() {
       {prep.isError ? <Text className="text-red-700 dark:text-red-400">{t('trade.failed_msg', { msg: formatError(prep.error) })}</Text> : null}
       {sign.isError ? <SignErrorText error={sign.error} /> : null}
       {sign.data ? <Text className="text-foreground">{t(outcomeKey(sign.data, 'guard'))}</Text> : null}
-      <ConfirmRetry sign={sign} />
+      <ConfirmRetry prefix="guard" sign={sign} />
 
       <PositionsSection />
 

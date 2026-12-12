@@ -1,7 +1,7 @@
 // Общая логика подписи bundle сервера (Trade, Escape Hatch): батчи, пары подпись/транзакция, итог подписи.
 import type { TxBundle, TxConfirmResponse } from '@scry/shared';
 import type { WalletPath } from './wallet-path';
-import { ApiClientError } from '../../../lib/api/client';
+import { isClientError } from '../../../lib/api/client';
 import { isStatusUnknownFor } from './wallet-error';
 
 /** Разбить на батчи не больше `max` (§4.7: max_transactions_per_request). */
@@ -24,21 +24,31 @@ type Outcome = { unknown: boolean; partial: boolean; confirms: Confirm[] };
 
 /** Отказ txConfirm: 4xx/401 -> 'unconfirmed'; сеть, таймаут, 5xx, неясный ответ -> 'unknown' (pending). */
 export function confirmFailure(e: unknown): Confirm {
-  return e instanceof ApiClientError && e.status >= 400 && e.status < 500 ? 'unconfirmed' : 'unknown';
+  return isClientError(e) ? 'unconfirmed' : 'unknown';
 }
 
 type ConfirmFn = (p: ReturnType<typeof pairSignatures>[number]) => Promise<Pick<ReturnType<typeof TxConfirmResponse.parse>, 'status'>>;
 
+async function confirmOne(confirm: ConfirmFn, p: Parameters<ConfirmFn>[0]): Promise<Confirm> {
+  try {
+    const { status } = await confirm(p);
+    return status === 'confirmed' || status === 'failed' ? status : 'unknown';
+  } catch (e) {
+    return confirmFailure(e);
+  }
+}
+
 /** txConfirm только для известных подписей (префикс bundle); без подписей — без вызовов. Сбой/неясный ответ = 'unknown', не 'failed'. */
 export async function confirmKnown(bundle: TxBundle, sigs: string[], confirm: ConfirmFn): Promise<Confirm[]> {
-  const rs = await Promise.allSettled(pairSignatures(bundle, sigs).map(confirm));
-  return rs.map((r) => (r.status === 'rejected' ? confirmFailure(r.reason) : r.value.status === 'confirmed' || r.value.status === 'failed' ? r.value.status : 'unknown'));
+  return Promise.all(pairSignatures(bundle, sigs).map((p) => confirmOne(confirm, p)));
 }
 
 /** Ручной повтор: только txConfirm по уже известным подписям и только для нефинальных; транзакцию не отправляет. */
 export async function retryConfirm<R extends Outcome & { signatures: string[] }>(bundle: TxBundle, prev: R, confirm: ConfirmFn): Promise<R> {
-  const fresh = await confirmKnown(bundle, prev.signatures, confirm);
-  return { ...prev, confirms: prev.confirms.map((c, i) => (c === 'confirmed' || c === 'failed' ? c : fresh[i])) };
+  // Финальные confirmed/failed не перезапрашиваем: идемпотентность txConfirm в контракте не описана.
+  const pairs = pairSignatures(bundle, prev.signatures);
+  const confirms = await Promise.all(prev.confirms.map((c, i) => (c === 'confirmed' || c === 'failed' ? c : confirmOne(confirm, pairs[i]))));
+  return { ...prev, confirms };
 }
 
 /** Нужна кнопка «Retry confirmation»: известного провала нет, часть подписей не принята сервером. */
