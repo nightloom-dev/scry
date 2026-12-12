@@ -9,7 +9,7 @@ export function pickLang(locale: string | undefined | null): Lang {
   return /^ru(?:[-_]|$)/i.test(locale ?? '') ? 'ru' : 'en';
 }
 
-// Локаль устройства через Intl (Hermes, Android): expo-localization нет в зависимостях, новая = ADR.
+// Локаль через Intl: expo-localization разрешён ADR-0003, но не установлен; Intl выбран, чтобы не пересобирать натив.
 // ponytail: язык фиксируется на старте; смена языка системы подхватится после перезапуска приложения.
 function deviceLocale(): string | undefined {
   try {

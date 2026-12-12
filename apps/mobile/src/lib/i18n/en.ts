@@ -1,4 +1,4 @@
-// Словарь EN (A-14: RU — в M3). Ключи приходят с сервера как I18n.key (§5.5.4).
+// Словарь EN. Ключи приходят с сервера как I18n.key (§5.5.4).
 export const en = {
   'alignment.bought_before_post': 'Bought {pct}% of supply {min} min before the post',
   'attribution.coingecko': 'Powered by CoinGecko API',

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { en } from './en';
 import { pickLang } from './index';
 import { ru } from './ru';
@@ -19,5 +19,21 @@ describe('i18n', () => {
     expect(pickLang('de-DE')).toBe('en');
     expect(pickLang('en-US')).toBe('en');
     expect(pickLang(undefined)).toBe('en');
+  });
+  it('t() берёт язык из локали устройства', async () => {
+    const orig = Intl.DateTimeFormat.prototype.resolvedOptions;
+    const load = async (locale: string) => {
+      Intl.DateTimeFormat.prototype.resolvedOptions = function (this: Intl.DateTimeFormat) {
+        return { ...orig.call(this), locale };
+      };
+      vi.resetModules();
+      return (await import('./index')).t;
+    };
+    try {
+      expect((await load('ru-RU'))('trade.buy')).toBe('Купить');
+      expect((await load('de-DE'))('trade.buy')).toBe('Buy');
+    } finally {
+      Intl.DateTimeFormat.prototype.resolvedOptions = orig;
+    }
   });
 });
