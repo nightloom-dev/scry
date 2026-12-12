@@ -6,6 +6,7 @@ import type { Config } from '../config.js';
 export type RpcUpstream = (cluster: Cluster, payload: string) => Promise<{ status: number; body: string }>;
 
 const MAX_BODY = 64 * 1024;
+const MAX_RESPONSE = 8 * 1024 * 1024; // enough for getMultipleAccounts
 const Req = z.object({
   jsonrpc: z.literal('2.0'),
   id: z.union([z.string(), z.number(), z.null()]).optional(),
@@ -24,7 +25,14 @@ export function heliusUpstream(cfg: Pick<Config, 'HELIUS_API_KEY' | 'HELIUS_MAIN
     const res = await fetch(`${base}/?api-key=${encodeURIComponent(key)}`, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: payload, signal: AbortSignal.timeout(10_000),
     });
-    return { status: res.status, body: await res.text() };
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for await (const c of res.body ?? []) {
+      size += c.length;
+      if (size > MAX_RESPONSE) { throw Object.assign(new Error('too large'), { name: 'ResponseTooLarge' }); }
+      chunks.push(c);
+    }
+    return { status: res.status, body: Buffer.concat(chunks).toString('utf8') };
   };
 }
 
@@ -32,11 +40,10 @@ export function heliusUpstream(cfg: Pick<Config, 'HELIUS_API_KEY' | 'HELIUS_MAIN
  * POST /v1/rpc/:cluster. Single JSON-RPC calls only, method allowlist from @scry/shared.
  * `auth` is the hook point for the install-token check (route auth is `install`, task scry-2ez.10).
  */
-export async function rpcRoutes(app: FastifyInstance, opts: { upstream?: RpcUpstream; auth?: preHandlerAsyncHookHandler }) {
+export async function rpcRoutes(app: FastifyInstance, opts: { upstream?: RpcUpstream; auth: preHandlerAsyncHookHandler }) {
   app.post<{ Params: { cluster: string } }>(
     RPC_PATH,
-    // TODO(scry-2ez.10): pass the install-token middleware as `opts.auth`; until then the route is open.
-    { bodyLimit: MAX_BODY, ...(opts.auth && { preHandler: opts.auth }) },
+    { bodyLimit: MAX_BODY, preHandler: opts.auth },
     async (req, reply) => {
       const cluster = Cluster.safeParse(req.params.cluster);
       if (!cluster.success) return reply.code(404).send(fail('unknown_cluster', 'unknown cluster'));
@@ -51,9 +58,15 @@ export async function rpcRoutes(app: FastifyInstance, opts: { upstream?: RpcUpst
       if (!opts.upstream) return reply.code(503).send(fail('rpc_unavailable', 'rpc upstream not configured'));
       try {
         const up = await opts.upstream(cluster.data, JSON.stringify(body.data));
+        if (up.status < 200 || up.status > 299) {
+          req.log.warn({ upstreamStatus: up.status }, 'rpc upstream non-2xx');
+          return reply.code(502).send(fail('rpc_upstream', 'rpc upstream failed'));
+        }
         return reply.code(up.status).type('application/json').send(up.body);
-      } catch {
-        // never echo the error: its message may contain the upstream URL with the key
+      } catch (err) {
+        // log only name/cause code: err.message may contain the upstream URL with the key
+        const e = err as { name?: string; cause?: { code?: string } };
+        req.log.warn({ errName: e.name, causeCode: e.cause?.code }, 'rpc upstream error');
         return reply.code(502).send(fail('rpc_upstream', 'rpc upstream failed'));
       }
     },

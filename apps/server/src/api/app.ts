@@ -12,7 +12,11 @@ const within = <T>(p: Promise<T>) => // probes must not hang /health
 export function buildApp(deps: Deps, opts: { logger?: boolean } = {}): FastifyInstance {
   const app = Fastify({ logger: opts.logger ?? false });
   installErrorHandlers(app);
-  void app.register(rpcRoutes, { upstream: deps.rpcUpstream });
+  void app.register(rpcRoutes, {
+    upstream: deps.rpcUpstream,
+    // TODO(scry-2ez.10): replace this no-op with the install-token preHandler; until then the route is open.
+    auth: async () => {},
+  });
   const counts = new Map<string, number>();
 
   app.addHook('onResponse', async (req, reply) => {
