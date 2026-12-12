@@ -1,0 +1,16 @@
+{
+  "bundle": {
+    "cluster": "devnet",
+    "transactions": [
+      {
+        "purpose": "exit",
+        "tx": "AQAB",
+        "description": {
+          "key": "tx.exit",
+          "params": {}
+        }
+      }
+    ]
+  },
+  "expectedOutUsd": 42.5
+}
