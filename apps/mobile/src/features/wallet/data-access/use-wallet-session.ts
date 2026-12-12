@@ -2,7 +2,7 @@ import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { useToast } from 'heroui-native/toast'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
+import { useNet } from '@/features/cluster/data-access/use-net'
 import { isWalletCanceled } from '@/features/wallet/util/is-wallet-canceled'
 import { formatError } from '@/features/wallet/util/format-error'
 import { clearSession } from '@/lib/api/client'
@@ -13,10 +13,9 @@ import { t } from '@/lib/i18n'
 /** Connect = MWA authorize с sign_in (SIWS) → siwsVerify → JWT в SecureStore. Отмена выбора кошелька — молча. */
 export function useWalletSession() {
   const { account, disconnect, signIn } = useMobileWallet()
-  const { cluster } = useAppCluster()
   const { toast } = useToast()
   const [busy, setBusy] = useState(false)
-  const net = cluster.id === 'solana:mainnet' ? 'mainnet' : 'devnet'
+  const net = useNet()
 
   const leave = useCallback(async () => {
     await disconnect().catch(() => {})

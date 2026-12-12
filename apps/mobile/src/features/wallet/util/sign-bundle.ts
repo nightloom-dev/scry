@@ -1,0 +1,38 @@
+// Общая логика подписи bundle сервера (Trade, Escape Hatch): батчи, коды ошибок MWA, пары подпись/транзакция.
+import type { TxBundle } from '@scry/shared';
+
+/** Разбить на батчи не больше `max` (§4.7: max_transactions_per_request). */
+export function planBatches<T>(items: T[], max: number): T[][] {
+  const n = Math.max(1, Math.floor(max));
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += n) out.push(items.slice(i, i + n));
+  return out;
+}
+
+// SolanaMobileWalletAdapterProtocolError.code — число (не строка ERROR_*): AUTHORIZATION_FAILED -1, NOT_SIGNED -3, NOT_SUBMITTED -4, TOO_MANY_PAYLOADS -5.
+const code = (e: unknown) => (e as { code?: unknown } | null)?.code;
+
+/** TOO_MANY_PAYLOADS (-5): кошелёк отказал до подписи — можно слать меньшими батчами. */
+export const isTooManyPayloads = (e: unknown) => code(e) === -5;
+
+/** Пользователь отказал в подписи в кошельке (-3 NOT_SIGNED, -1 отказ авторизации): не ошибка, нейтральный текст. */
+export const isSignDeclined = (e: unknown) => code(e) === -3 || code(e) === -1;
+
+/** NOT_SUBMITTED (-4): мост RN не отдаёт data, поэтому что ушло в сеть — неизвестно; повторять покупку нельзя. */
+export const isStatusUnknown = (e: unknown) => code(e) === -4;
+
+/** Для txConfirm: подписи — префикс bundle по индексу (меньше транзакций — частичный успех). */
+export function pairSignatures(bundle: TxBundle, sigs: string[]) {
+  if (sigs.length > bundle.transactions.length) throw new Error('too many signatures');
+  return sigs.map((signature, i) => ({ purpose: bundle.transactions[i].purpose, refId: bundle.transactions[i].refId, signature }));
+}
+
+type Outcome = { unknown: boolean; partial: boolean; confirms: ('confirmed' | 'failed' | 'unknown')[] };
+
+/** Итог подписи -> ключ строки `<prefix>.partial|pending|failed|done` (Trade: `trade`, Escape Hatch: `guard`). */
+export function outcomeKey(r: Outcome, prefix: string) {
+  if (r.unknown) return `${prefix}.pending`;
+  if (r.partial) return `${prefix}.partial`;
+  if (r.confirms.includes('failed')) return `${prefix}.failed`;
+  return `${prefix}.${r.confirms.includes('unknown') ? 'pending' : 'done'}`;
+}

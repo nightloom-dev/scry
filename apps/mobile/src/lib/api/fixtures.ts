@@ -27,8 +27,14 @@ import xrayTokenDanger from '@scry/shared/fixtures/xrayToken.danger.json';
 import xrayTokenDeepDanger from '@scry/shared/fixtures/xrayTokenDeep.danger.json';
 import xrayWallet from '@scry/shared/fixtures/xrayWallet.json';
 
+// Фикстуры exitPrepare нет в контракте: собираем из guardCancelPrepare (purpose=exit), пока лид не добавит свою.
+const exitPrepare = {
+  bundle: { ...guardCancelPrepare.bundle, transactions: guardCancelPrepare.bundle.transactions.map((x) => ({ ...x, purpose: 'exit', description: { key: 'tx.exit', params: {} } })) },
+  expectedOutUsd: 42.5,
+};
+
 export const fixtures: Partial<Record<RouteName, unknown>> = {
-  authInstall, devices, discover, drill, drillSetup, drillStart, guardCancelPrepare, guardPrepare, guards,
+  authInstall, devices, discover, drill, drillSetup, drillStart, exitPrepare, guardCancelPrepare, guardPrepare, guardUpdatePrepare: guardPrepare, guards,
   incident, incidentAck, incidents, radarToken, resolve, resolveQuick, siwsChallenge, siwsVerify, tradeQuote,
   txConfirm, xrayRwa, xrayTicker, xrayWallet,
   xrayToken: xrayTokenClean,

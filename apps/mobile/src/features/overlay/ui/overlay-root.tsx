@@ -4,6 +4,7 @@ import { ActivityIndicator, BackHandler, PanResponder, Pressable, ScrollView, Te
 import { ellipsify } from '@/features/wallet/util/ellipsify'
 import { XrayRwaCard } from '@/features/xray/ui/rwa-card'
 import { XrayTickerCard } from '@/features/xray/ui/ticker-card'
+import { ArmGuardCard } from '@/features/guard/ui/arm-guard-card'
 import { TradeCard } from '@/features/trade/ui/trade-card'
 import { XrayTokenCard } from '@/features/xray/ui/xray-card'
 import { XrayWalletCard } from '@/features/xray/ui/wallet-card'
@@ -12,8 +13,8 @@ import { ScryNative } from '../../../../modules/scry-native'
 import { useLaunchPayload, useOverlayResolve } from '../data-access/use-overlay-resolve'
 import { targetKey, type Target } from '../util/overlay-flow'
 
-/** Стек шторки §4.5: Resolve → XRay (→ Trade, ArmGuard — scry-0ow.12). Resolve — корень, не кадр. */
-type Frame = { name: 'xray'; target: Target } | { name: 'trade'; mint: string; guardSupported: boolean }
+/** Стек шторки §4.5: Resolve → XRay (→ Trade | ArmGuard). Resolve — корень, не кадр. */
+type Frame = { name: 'xray'; target: Target } | { name: 'trade'; mint: string; guardSupported: boolean } | { name: 'armguard'; mint: string }
 
 const SWIPE_CLOSE_DY = 80
 
@@ -27,12 +28,13 @@ function targetLabel(x: Target) {
 const tokenTarget = (mint: string): Target => ({ kind: 'token', mint, symbol: null, name: null })
 
 function FrameView({ frame, push, back }: { frame: Frame; push: (f: Frame) => void; back: () => void }) {
-  if (frame.name === 'trade') return <TradeCard guardSupported={frame.guardSupported} mint={frame.mint} onDone={back} />
+  if (frame.name === 'armguard') return <ArmGuardCard mint={frame.mint} onDone={back} />
+  if (frame.name === 'trade') return <TradeCard guardSupported={frame.guardSupported} mint={frame.mint} onArm={() => push({ name: 'armguard', mint: frame.mint })} onDone={back} />
   const { target } = frame
   const open = (x: Target) => push({ name: 'xray', target: x })
   switch (target.kind) {
     case 'token':
-      return <XrayTokenCard mint={target.mint} onOpenToken={(mint) => open(tokenTarget(mint))} onTrade={(guardSupported) => push({ name: 'trade', mint: target.mint, guardSupported })} />
+      return <XrayTokenCard mint={target.mint} onArm={() => push({ name: 'armguard', mint: target.mint })} onOpenToken={(mint) => open(tokenTarget(mint))} onTrade={(guardSupported) => push({ name: 'trade', mint: target.mint, guardSupported })} />
     case 'wallet': return <XrayWalletCard address={target.address} postTimes={target.postTimes} token={target.token} />
     case 'rwa': return <XrayRwaCard onOpenToken={(mint) => open(tokenTarget(mint))} query={target.query} />
     case 'ticker':
