@@ -16,7 +16,7 @@ RN-точка входа `ScryOverlay`), точки входа (PROCESS_TEXT, SE
 
 ## Публичный API
 
-`ScryNative` (§4.2): `getLaunchPayload`, `addLaunchListener`, `finishOverlay`, `recognizeText`,
+`ScryNative` (§4.2): `getLaunchPayload`, `addLaunchListener`, `finishOverlay`, `addOverlayBackListener` (ADR-0009: «назад» шторки, без подписчика Activity закрывается сама), `recognizeText`,
 `permissions.status/request`, `bubble.show/update/hide`, `alarm.test`, `push.getToken/addTokenListener`,
 `setSession`. Плоский нативный модуль `ScryNative` (`src/native.ts`) собирается во вложенный API в `index.ts`;
 типы `LaunchPayload`, `LaunchSource`, `PermissionKind`, `EntityRef`, `Pin`, `AlarmPayload` — `src/types.ts` (A-33).

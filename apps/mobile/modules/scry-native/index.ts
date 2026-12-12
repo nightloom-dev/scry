@@ -7,6 +7,7 @@ export const ScryNative: ScryNativeApi = {
   getLaunchPayload: () => native.getLaunchPayload(),
   addLaunchListener: (cb) => native.addListener('onLaunch', cb),
   finishOverlay: () => native.finishOverlay(),
+  addOverlayBackListener: (cb) => native.addListener('onOverlayBack', () => cb()),
   recognizeText: (uri) => native.recognizeText(uri),
   permissions: {
     status: () => native.permissionsStatus(),

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, BackHandler, PanResponder, Pressable, ScrollView, Text, View } from 'react-native'
+import { ActivityIndicator, PanResponder, Pressable, ScrollView, Text, View } from 'react-native'
 
 import { ellipsify } from '@/features/wallet/util/ellipsify'
 import { XrayRwaCard } from '@/features/xray/ui/rwa-card'
@@ -11,7 +11,7 @@ import { XrayWalletCard } from '@/features/xray/ui/wallet-card'
 import { t } from '@/lib/i18n'
 import { ScryNative } from '../../../../modules/scry-native'
 import { useLaunchPayload, useOverlayResolve } from '../data-access/use-overlay-resolve'
-import { targetKey, type Target } from '../util/overlay-flow'
+import { routeBack, targetKey, type Target } from '../util/overlay-flow'
 
 /** Стек шторки §4.5: Resolve → XRay (→ Trade | ArmGuard). Resolve — корень, не кадр. */
 type Frame = { name: 'xray'; target: Target } | { name: 'trade'; mint: string; guardSupported: boolean } | { name: 'armguard'; mint: string }
@@ -78,17 +78,12 @@ export function OverlayRoot() {
   // Кадр поверх текущего (clone → original): без стека корневая цель открывалась бы заново.
   const push = useCallback((f: Frame) => setStack((s) => [...(s.length ? s : top ? [top] : []), f]), [top])
 
-  const back = useCallback(() => {
-    if (canPop) setStack((s) => s.slice(0, -1))
-    else close()
-  }, [canPop, close])
+  const back = useCallback(() => routeBack(canPop, () => setStack((s) => s.slice(0, -1)), close), [canPop, close])
   const backRef = useRef(back)
   backRef.current = back
-  // ponytail: один JS-рантайм на обе Activity, хендлер «назад» общий. Риск: (1) шторка в фоне + MainActivity на экране →
-  // «назад» проглатывается этим хендлером; (2) MainActivity смонтирована после шторки → «назад» листает стек приложения.
-  // Исправление — нативная маршрутизация «назад» (отдельная задача native).
+  // «Назад» шторки приходит нативно из OverlayActivity (ADR-0009), не через общий на рантайм хендлер RN.
   useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => (backRef.current(), true))
+    const sub = ScryNative.addOverlayBackListener(() => backRef.current())
     return () => sub.remove()
   }, [])
 

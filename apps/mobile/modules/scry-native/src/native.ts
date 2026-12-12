@@ -16,6 +16,7 @@ export type RawScryNative = {
   pushGetToken(): Promise<string>;
   setSession(s: SessionInput): Promise<void>;
   addListener(event: 'onLaunch', cb: (e: LaunchPayload) => void): { remove(): void };
+  addListener(event: 'onOverlayBack', cb: () => void): { remove(): void };
   addListener(event: 'onPushToken', cb: (e: { token: string }) => void): { remove(): void };
 };
 
