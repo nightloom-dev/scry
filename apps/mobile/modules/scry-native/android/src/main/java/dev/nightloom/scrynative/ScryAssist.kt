@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.annotation.RequiresApi
 import android.service.voice.VoiceInteractionService
 import android.service.voice.VoiceInteractionSession
@@ -31,7 +32,7 @@ class ScryRecognitionService : RecognitionService() {
 }
 
 // Порядок прихода structure/screenshot не гарантирован; всё на главном потоке (колбэки + Handler), без блокировок.
-// Решаем один раз: как только в структуре есть сущности, либо пришли оба, либо вышел таймаут WAIT_MS от onShow.
+// Решаем один раз: как только в структуре есть сущности, либо пришли оба, либо вышел таймаут (WAIT_MS от структуры, потолок MAX_WAIT_MS от onShow).
 class ScrySession(private val service: ScrySessionService) : VoiceInteractionSession(service) {
   private val main = Handler(Looper.getMainLooper())
   private val layer by lazy { ChipLayer(context) { hide() } }
@@ -41,19 +42,23 @@ class ScrySession(private val service: ScrySessionService) : VoiceInteractionSes
   private var pkg: String? = null
   private var shot: Bitmap? = null
   private var shotSeen = false
+  private var showAt = 0L
   private val timeout = Runnable { decide() }
 
   override fun onCreateContentView(): View = layer
 
   override fun onShow(args: Bundle?, showFlags: Int) {
     gen++
+    layer.setChips(emptyList()) {} // чипы прошлого жеста не живут
     done = false; texts = null; pkg = null; shot = null; shotSeen = false
     main.removeCallbacks(timeout)
-    main.postDelayed(timeout, WAIT_MS)
+    showAt = SystemClock.uptimeMillis()
+    main.postDelayed(timeout, MAX_WAIT_MS)
   }
 
   override fun onHide() {
     gen++
+    layer.setChips(emptyList()) {}
     done = true
     shot = null
     main.removeCallbacks(timeout)
@@ -87,7 +92,10 @@ class ScrySession(private val service: ScrySessionService) : VoiceInteractionSes
 
   private fun advance() {
     // Сущности из структуры — сразу; иначе ждём скриншот для OCR (до таймаута).
-    if (AssistScreen.located(texts ?: return).isNotEmpty() || shotSeen) decide()
+    if (AssistScreen.located(texts ?: return).isNotEmpty() || shotSeen) return decide()
+    // скриншот ждём WAIT_MS от прихода структуры, но не позже MAX_WAIT_MS от onShow (система ждёт assist data ~2 с)
+    main.removeCallbacks(timeout)
+    main.postDelayed(timeout, minOf(WAIT_MS, showAt + MAX_WAIT_MS - SystemClock.uptimeMillis()).coerceAtLeast(0))
   }
 
   private fun decide() {
@@ -141,6 +149,7 @@ class ScrySession(private val service: ScrySessionService) : VoiceInteractionSes
 
   companion object {
     const val WAIT_MS = 1000L
+    const val MAX_WAIT_MS = 2500L
   }
 
   private fun roots(s: AssistStructure?): List<AssistNode> =

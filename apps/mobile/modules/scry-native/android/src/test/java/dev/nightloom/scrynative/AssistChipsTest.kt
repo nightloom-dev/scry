@@ -3,6 +3,8 @@ package dev.nightloom.scrynative
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.sun.net.httpserver.HttpServer
+import java.net.InetSocketAddress
 
 class AssistChipsTest {
   private val mint = "So11111111111111111111111111111111111111112"
@@ -53,5 +55,56 @@ class AssistChipsTest {
     val json = """{"results":[{"index":1,"mint":"$mint","level":"DANGER"},{"index":0,"mint":null,"level":null},{"index":2,"mint":"x","level":"WEIRD"},{"index":9,"level":"CLEAN"}]}"""
     assertEquals(listOf(null, "DANGER", null), AssistChips.parseLevels(json, 3))
     assertEquals(listOf<String?>(null, null), AssistChips.parseLevels("not json", 2))
+  }
+
+  @Test fun parserHandlesPrettyPrintKeyOrderAndNesting() {
+    val pretty = """
+      {
+        "results": [
+          { "level": "CAUTION", "mint": "$mint",
+            "index": 1 },
+          { "index": 0, "mint": null, "meta": { "level": "CLEAN" }, "level": null }
+        ]
+      }
+    """
+    assertEquals(listOf<String?>(null, "CAUTION"), AssistChips.parseLevels(pretty, 2))
+  }
+
+  // Настоящий HTTP: JDK HttpServer на loopback. Поведение таймаута/ошибки/успеха проверяем без моков.
+  private fun withServer(status: Int, body: String, delayMs: Long = 0, check: (String, String?, String) -> Unit = { _, _, _ -> }, f: (String) -> Unit) {
+    val srv = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    srv.createContext("/") { ex ->
+      val req = ex.requestBody.readBytes().toString(Charsets.UTF_8)
+      check(ex.requestURI.path, ex.requestHeaders.getFirst(IncidentAck.INSTALL_HEADER), req)
+      if (delayMs > 0) Thread.sleep(delayMs)
+      val b = body.toByteArray()
+      try {
+        ex.sendResponseHeaders(status, b.size.toLong())
+        ex.responseBody.use { it.write(b) }
+      } catch (_: java.io.IOException) { // клиент уже ушёл по таймауту
+      }
+    }
+    srv.start()
+    try { f("http://127.0.0.1:${srv.address.port}/") } finally { srv.stop(0) }
+  }
+
+  private val two = listOf(mapOf<String, Any?>("kind" to "ticker", "symbol" to "A"), mapOf<String, Any?>("kind" to "ticker", "symbol" to "B"))
+
+  @Test fun fetchGivesLevelsAndSendsTokenToResolveQuick() {
+    var path = ""; var token: String? = null; var req = ""
+    withServer(200, """{"results":[{"index":1,"mint":null,"level":"DANGER"}]}""", check = { p, t, r -> path = p; token = t; req = r }) { base ->
+      assertEquals(listOf(null, "DANGER"), AssistChips.fetchLevels(base, "tok", two))
+    }
+    assertEquals(AssistChips.PATH, path)
+    assertEquals("tok", token)
+    assertEquals(AssistChips.requestBody(two), req)
+  }
+
+  @Test fun fetchServerErrorGivesAllGrey() = withServer(500, "{}") { base ->
+    assertEquals(listOf<String?>(null, null), AssistChips.fetchLevels(base, "t", two))
+  }
+
+  @Test fun fetchTimeoutGivesAllGrey() = withServer(200, """{"results":[{"index":0,"mint":null,"level":"CLEAN"}]}""", delayMs = 1500) { base ->
+    assertEquals(listOf<String?>(null, null), AssistChips.fetchLevels(base, "t", two))
   }
 }

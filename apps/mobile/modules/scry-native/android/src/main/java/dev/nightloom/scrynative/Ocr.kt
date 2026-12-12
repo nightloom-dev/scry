@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -41,7 +42,7 @@ object Ocr {
    */
   fun recognizeBitmap(src: Bitmap, w: Int = src.width, h: Int = src.height): List<Map<String, Any?>> {
     val (tw, th) = targetSize(w, h)
-    val soft = if (src.config == Bitmap.Config.HARDWARE) src.copy(Bitmap.Config.ARGB_8888, false) else src
+    val soft = if (Build.VERSION.SDK_INT >= 26 && src.config == Bitmap.Config.HARDWARE) src.copy(Bitmap.Config.ARGB_8888, false) else src
     val bmp = if (soft.width == tw && soft.height == th) soft else Bitmap.createScaledBitmap(soft, tw, th, true)
     val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
     try {

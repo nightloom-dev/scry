@@ -15,6 +15,8 @@ import java.net.URL
 object AssistChips {
   const val MAX_ENTITIES = 20 // ResolveQuickRequest.entities.max (packages/shared/src/api/xray.ts)
   const val TIMEOUT_MS = 1000
+  const val PATH = "/v1/resolve/quick" // routes.ts resolveQuick
+  val LEVELS = listOf("CLEAN", "CAUTION", "DANGER") // Level (common.ts)
 
   fun color(level: String?): Int = when (level) {
     "CLEAN" -> 0xFF2E7D32.toInt()
@@ -69,7 +71,7 @@ object AssistChips {
 
   private val OBJ = Regex("""\{[^{}]*\}""")
   private val INDEX = Regex(""""index"\s*:\s*(\d+)""")
-  private val LEVEL = Regex(""""level"\s*:\s*"(CLEAN|CAUTION|DANGER)"""")
+  private val LEVEL = Regex("\"level\"\\s*:\\s*\"(${LEVELS.joinToString("|")})\"")
 
   /**
    * Уровни по индексу запроса из ResolveQuickResponse (`results[{index, mint, level}]`, все объекты плоские).
@@ -84,22 +86,27 @@ object AssistChips {
     return out.toList()
   }
 
-  /** Блокирующий вызов, только с фонового потока. Любая ошибка/таймаут/не-2xx → все серые. */
+  /** Контекстная обёртка: сессия из SessionStore (нет сессии → все серые). Только с фонового потока. */
   fun fetchLevels(c: Context, refs: List<Map<String, Any?>>): List<String?> {
+    val s = runCatching { SessionStore.load(c) }.getOrNull() ?: return List(refs.size) { null }
+    return fetchLevels(s.apiBase, s.installToken, refs)
+  }
+
+  /** Блокирующий вызов, только с фонового потока. Любая ошибка/таймаут/не-2xx → все серые. */
+  fun fetchLevels(apiBase: String, installToken: String, refs: List<Map<String, Any?>>): List<String?> {
     val sent = refs.take(MAX_ENTITIES)
     val none = List(refs.size) { null }
     if (sent.isEmpty()) return none
     return runCatching {
-      val s = SessionStore.load(c) ?: return none
       val t0 = System.nanoTime()
-      val conn = URL("${s.apiBase.trimEnd('/')}/v1/resolve/quick").openConnection() as HttpURLConnection
+      val conn = URL("${apiBase.trimEnd('/')}$PATH").openConnection() as HttpURLConnection
       try {
         conn.requestMethod = "POST"
         conn.connectTimeout = TIMEOUT_MS
         conn.readTimeout = TIMEOUT_MS
         conn.doOutput = true
         conn.setRequestProperty("content-type", "application/json")
-        conn.setRequestProperty(IncidentAck.INSTALL_HEADER, s.installToken)
+        conn.setRequestProperty(IncidentAck.INSTALL_HEADER, installToken)
         conn.outputStream.use { it.write(requestBody(sent).toByteArray()) }
         if (conn.responseCode !in 200..299) return none
         val body = conn.inputStream.use { it.readBytes() }.toString(Charsets.UTF_8)

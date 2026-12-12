@@ -72,12 +72,7 @@ object AssistScreen {
     return out
   }
 
-  /** Ровно одна сущность на экране → она же в `entity` (сразу X-Ray); иначе решает JS по `screen.texts` (выбор/подсказка). */
-  fun payload(roots: List<AssistNode>, packageName: String?, nowMs: Long): Map<String, Any?> {
-    val texts = collect(roots)
-    return payloadOf(texts, packageName, nowMs, located(texts).singleOrNull()?.ref)
-  }
-
+  /** Одна сущность на экране → она же в `entity` (сразу X-Ray); иначе решает JS по `screen.texts` (выбор/подсказка). */
   fun payloadOf(texts: List<Map<String, Any?>>, packageName: String?, nowMs: Long, entity: Map<String, Any?>?): Map<String, Any?> =
     buildMap {
       put("source", "assist")
