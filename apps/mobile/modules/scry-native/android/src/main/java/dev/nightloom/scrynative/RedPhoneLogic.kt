@@ -35,9 +35,12 @@ fun shortMint(mint: String) = if (mint.length <= 9) mint else mint.take(4) + "�
 /** Счётчик: до ответа `T+MM:SS` («время с триггера»), после — `MM:SS` («время звонка»); минуты ограничены 99. */
 fun formatRingTimer(seconds: Int, call: Boolean = false): String {
   val s = seconds.coerceIn(0, 99 * 60 + 59)
-  val t = "%02d:%02d".format(s / 60, s % 60)
+  val t = String.format(java.util.Locale.ROOT, "%02d:%02d", s / 60, s % 60)
   return if (call) t else "T+$t"
 }
+
+/** Целые секунды от t0 по реальным часам (не зависит от «Animator duration scale»). */
+fun elapsedSeconds(t0Ms: Long, nowMs: Long): Int = ((nowMs - t0Ms).coerceAtLeast(0) / 1000).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 
 /** r-v: 5 длительностей полосы по кругу, мс. */
 private val VOICE_DURATIONS_MS = longArrayOf(600, 840, 1080, 720, 960)
@@ -52,4 +55,4 @@ fun blinkFraction(t: Float): Float = if (t < 0.5f) 0f else 1f
 
 const val RING_PERIOD_MS = 1600L
 const val BLINK_PERIOD_MS = 1000L
-const val VOICE_BAR_COUNT = 43
+const val VOICE_BAR_COUNT = 40

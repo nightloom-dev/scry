@@ -3,16 +3,14 @@
   <string name="scry_channel_red_phone">Red Phone</string>
   <string name="scry_channel_missed">Пропущенные звонки SCRY</string>
   <string name="scry_missed_title">Пропущенный звонок SCRY</string>
-  <string name="scry_incoming">SCRY · входящая тревога</string>
   <string name="scry_powered_by">Powered by CoinGecko API</string>
-  <string name="scry_computed_by">Computed by SCRY, not a CoinGecko field</string>
+  <string name="scry_computed_by">Computed by SCRY</string>
   <string name="scry_data_source">Data: CoinGecko</string>
   <string name="scry_rp_incoming">Red Phone · входящий</string>
   <string name="scry_rp_on_call">Red Phone · на связи</string>
   <string name="scry_rp_status">Статус</string>
   <string name="scry_rp_says">SCRY говорит</string>
   <string name="scry_decline">Отклонить</string>
-  <string name="scry_rp_computed">Computed by SCRY</string>
   <string name="scry_rp_timer_trigger">Время с момента срабатывания</string>
   <string name="scry_rp_timer_call">Время звонка</string>
   <string name="scry_answer">Ответить</string>

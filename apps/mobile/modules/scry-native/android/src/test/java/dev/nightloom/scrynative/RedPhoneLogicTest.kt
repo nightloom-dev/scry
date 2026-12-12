@@ -52,4 +52,15 @@ class RedPhoneLogicTest {
     assertEquals(1f, blinkFraction(0.5f), 0f)
     assertEquals(1f, blinkFraction(1f), 0f)
   }
+
+  @Test fun elapsedFromWallClock() {
+    assertEquals(0, elapsedSeconds(1_000, 1_999))
+    assertEquals(1, elapsedSeconds(1_000, 2_000))
+    assertEquals(65, elapsedSeconds(0, 65_500))
+    assertEquals(0, elapsedSeconds(5_000, 1_000)) // часы назад — не отрицательное
+  }
+
+  @Test fun fortyVoiceBars() {
+    assertEquals(40, VOICE_BAR_COUNT)
+  }
 }
