@@ -9,6 +9,19 @@ import com.google.firebase.messaging.RemoteMessage
 /** §4.10: FCM без JS. data `type=alarm` → Red Phone; логируется только класс исключения (§11.3). */
 class ScryMessagingService : FirebaseMessagingService() {
   override fun onMessageReceived(message: RemoteMessage) {
+    if (message.data["type"] == WidgetLogic.PUSH_TYPE) {
+      val d = WidgetLogic.fromPush(message.data, System.currentTimeMillis())
+      if (d == null) {
+        android.util.Log.w("ScryFcm", "widget push rejected")
+      } else {
+        try {
+          ScryWidgetProvider.push(applicationContext, d)
+        } catch (e: Exception) {
+          android.util.Log.w("ScryFcm", "widget update failed: ${e.javaClass.name}")
+        }
+      }
+      return
+    }
     val p = AlarmPayload.fromPush(message.data)
     if (p == null) {
       if (message.data["type"] == "alarm") android.util.Log.w("ScryFcm", "alarm push rejected")
