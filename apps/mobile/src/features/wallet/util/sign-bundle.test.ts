@@ -2,7 +2,7 @@ import { TradeQuoteResponse } from '@scry/shared';
 import ok from '@scry/shared/fixtures/tradeQuote.json';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiClientError, SESSION_EXPIRED } from '../../../lib/api/client';
-import { canResetOutcome, isPendingOutcome, type Confirm, confirmKnown, retryConfirm, needsRetry, settleSign, outcomeKey, pairSignatures, planBatches, notifySafe, retryAndNotify, watchSession } from './sign-bundle';
+import { canResetOutcome, isPendingOutcome, type Confirm, confirmKnown, retryConfirm, needsRetry, settleSign, outcomeKey, pairSignatures, planBatches, sendBatches, notifySafe, retryAndNotify, watchSession } from './sign-bundle';
 import { isSignDeclined, isStatusUnknown, isStatusUnknownFor, isTooManyPayloads } from './wallet-error';
 
 const okQ = TradeQuoteResponse.parse(ok);
@@ -115,6 +115,34 @@ describe('unconfirmed и повтор', () => {
     expect(c.seen).toEqual(['s2:arm']);
     const r2 = await retryConfirm(b, r1, rej);
     expect(r2.confirms).toEqual(['failed', 'confirmed']);
+  });
+});
+
+describe('sendBatches', () => {
+  const batches = [['a'], ['b'], ['c']];
+  it('нормальный путь: подписи по порядку, каждый батч один раз', async () => {
+    const sent: string[][] = [];
+    const r = await sendBatches(batches, async (x) => (sent.push(x), x.map((t) => `s-${t}`)));
+    expect(r).toEqual({ sigs: ['s-a', 's-b', 's-c'] });
+    expect(sent).toEqual(batches);
+  });
+  it('пустой ответ без ошибки во 2-м батче: 1 подпись, третий не отправляется, повторов нет', async () => {
+    const sent: string[][] = [];
+    const r = await sendBatches(batches, async (x) => (sent.push(x), x[0] === 'a' ? ['s-a'] : []));
+    expect(r).toEqual({ sigs: ['s-a'] });
+    expect(sent).toEqual([['a'], ['b']]);
+  });
+  it('ошибка во 2-м батче: подписи первого и ошибка', async () => {
+    const err = { code: -4 };
+    const sent: string[][] = [];
+    const r = await sendBatches(batches, async (x) => { sent.push(x); if (x[0] === 'b') throw err; return ['s-a']; });
+    expect(r).toEqual({ sigs: ['s-a'], error: err });
+    expect(sent).toEqual([['a'], ['b']]);
+  });
+  it('ответ длиннее батча: бросает too many signatures, следующий батч не отправлен', async () => {
+    const sent: string[][] = [];
+    await expect(sendBatches(batches, async (x) => (sent.push(x), ['s1', 's2']))).rejects.toThrow('too many signatures');
+    expect(sent).toEqual([['a']]);
   });
 });
 
