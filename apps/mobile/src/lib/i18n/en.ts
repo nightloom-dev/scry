@@ -259,7 +259,6 @@ export const en = {
   'incident.explorer': 'View on Explorer',
   'incident.exit_tx': 'Exit tx',
   'incident.saved_label': 'Saved · estimate',
-  'incident.level': 'Alert level {n}',
   'incident.status.auto_executed': 'Auto-exit executed',
   'incident.status.manual_needed': 'Manual exit needed',
   'incident.status.open': 'Open',

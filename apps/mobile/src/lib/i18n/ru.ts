@@ -263,7 +263,6 @@ export const ru: Record<keyof typeof en, string> = {
   'incident.explorer': 'Открыть в Explorer',
   'incident.exit_tx': 'Tx выхода',
   'incident.saved_label': 'Спасено · оценка',
-  'incident.level': 'Уровень тревоги {n}',
   'incident.status.auto_executed': 'Автовыход выполнен',
   'incident.status.manual_needed': 'Нужен ручной выход',
   'incident.status.open': 'Открыт',
