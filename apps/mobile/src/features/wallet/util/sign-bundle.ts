@@ -35,7 +35,18 @@ export function pairSignatures(bundle: TxBundle, sigs: string[]) {
   return sigs.map((signature, i) => ({ purpose: bundle.transactions[i].purpose, refId: bundle.transactions[i].refId, signature }));
 }
 
-type Outcome = { unknown: boolean; partial: boolean; confirms: ('confirmed' | 'failed' | 'unknown')[] };
+export type Confirm = 'confirmed' | 'failed' | 'unknown';
+type Outcome = { unknown: boolean; partial: boolean; confirms: Confirm[] };
+
+/** txConfirm только для известных подписей (префикс bundle); без подписей — без вызовов. Сбой/неясный ответ = 'unknown', не 'failed'. */
+export async function confirmKnown(
+  bundle: TxBundle,
+  sigs: string[],
+  confirm: (p: ReturnType<typeof pairSignatures>[number]) => Promise<{ status: string }>,
+): Promise<Confirm[]> {
+  const rs = await Promise.allSettled(pairSignatures(bundle, sigs).map(confirm));
+  return rs.map((r) => (r.status === 'fulfilled' && (r.value.status === 'confirmed' || r.value.status === 'failed') ? r.value.status : 'unknown'));
+}
 
 /** Итог подписи -> ключ строки `<prefix>.partial|pending|failed|done` (Trade: `trade`, Escape Hatch: `guard`). */
 export function outcomeKey(r: Outcome, prefix: string) {

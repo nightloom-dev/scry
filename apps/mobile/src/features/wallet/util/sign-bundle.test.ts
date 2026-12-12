@@ -1,7 +1,7 @@
 import { TradeQuoteResponse } from '@scry/shared';
 import ok from '@scry/shared/fixtures/tradeQuote.json';
 import { describe, expect, it } from 'vitest';
-import { isSignDeclined, outcomeKey, isStatusUnknown, isStatusUnknownFor, isTooManyPayloads, pairSignatures, planBatches } from './sign-bundle';
+import { confirmKnown, isSignDeclined, outcomeKey, isStatusUnknown, isStatusUnknownFor, isTooManyPayloads, pairSignatures, planBatches } from './sign-bundle';
 
 const okQ = TradeQuoteResponse.parse(ok);
 
@@ -57,5 +57,29 @@ describe('outcomeKey', () => {
     expect(outcomeKey({ unknown: false, partial: false, confirms: ['failed'] }, 'guard')).toBe('guard.failed');
     expect(outcomeKey({ unknown: false, partial: false, confirms: ['confirmed', 'unknown'] }, 'guard')).toBe('guard.pending');
     expect(outcomeKey({ unknown: false, partial: false, confirms: ['confirmed'] }, 'trade')).toBe('trade.done');
+  });
+});
+
+describe('confirmKnown (A-60)', () => {
+  const b = okQ.bundle!;
+  const ok = async () => ({ status: 'confirmed' });
+  it('частичный бандл: txConfirm только для известных подписей, итог pending', async () => {
+    const seen: string[] = [];
+    const confirms = await confirmKnown(b, ['s1'], async (p) => (seen.push(p.signature + ':' + p.purpose), { status: 'confirmed' }));
+    expect(seen).toEqual(['s1:buy']);
+    expect(confirms).toEqual(['confirmed']);
+    expect(outcomeKey({ unknown: true, partial: false, confirms }, 'trade')).toBe('trade.pending');
+  });
+  it('ошибка txConfirm — unknown, не failed', async () => {
+    expect(await confirmKnown(b, ['s1'], async () => { throw new Error('net'); })).toEqual(['unknown']);
+  });
+  it('полный отказ (ноль подписей): txConfirm не вызывается', async () => {
+    let n = 0;
+    expect(await confirmKnown(b, [], async () => (n++, { status: 'confirmed' }))).toEqual([]);
+    expect(n).toBe(0);
+  });
+  it('полный успех: confirm на каждую', async () => {
+    expect(await confirmKnown(b, ['s1', 's2'], ok)).toEqual(['confirmed', 'confirmed']);
+    expect(outcomeKey({ unknown: false, partial: false, confirms: ['confirmed', 'confirmed'] }, 'trade')).toBe('trade.done');
   });
 });
