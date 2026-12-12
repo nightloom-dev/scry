@@ -99,6 +99,16 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+      - name: Зеркало Maven Central первым (Central отвечает раннерам 429)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/scry-maven-mirror.gradle <<'EOF'
+          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          allprojects {
+            buildscript { repositories { maven { url mirror } } }
+            repositories { maven { url mirror } }
+          }
+          EOF
       - run: pnpm install --frozen-lockfile
       - name: Prebuild + assemble + JUnit
         if: hashFiles('apps/mobile/app.json', 'apps/mobile/app.config.ts', 'apps/mobile/app.config.js') != ''
@@ -107,10 +117,12 @@ jobs:
           pnpm exec expo prebuild -p android --no-install
           # PR — только x86_64 (эмулятор), быстрее в ~4 раза; main — плюс arm64-v8a (Seeker).
           abis=x86_64; [ "${{ github.event_name }}" = pull_request ] || abis=x86_64,arm64-v8a
-          cd android && ./gradlew assembleDebug testDebugUnitTest --no-daemon -PreactNativeArchitectures=$abis
+          # JUnit только своего модуля: тесты сторонних модулей (expo, view-shot) тянут Robolectric из сети и флакают.
+          cd android && ./gradlew assembleDebug :scry-native:testDebugUnitTest --no-daemon -PreactNativeArchitectures=$abis
       - uses: actions/upload-artifact@v4
-        if: hashFiles('apps/mobile/android/app/build/outputs/apk/debug/*.apk') != ''
+        # hashFiles обходит весь workspace (node_modules) и падает по таймауту 120 с — без него.
         with:
           name: scry-debug-apk
           path: apps/mobile/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: ignore
           retention-days: 3
