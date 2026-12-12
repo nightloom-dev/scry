@@ -110,6 +110,15 @@ describe('targetsOf + decide', () => {
       expect(targets).toHaveLength(2)
       expect(decide(targets, one)).toEqual({ kind: 'choose', targets, hint: one.results[0]!.hint })
     })
+    it('токен + tx без кандидатов → open токена, без заголовка tx', () => {
+      const { one } = only('tx', 'resolve.transaction')
+      const rq: RouteBody<'resolve'> = { entities: [{ kind: 'address', value: USDC }, { kind: 'link', url: 'x' } as never] }
+      const r = res([
+        { index: 0, type: 'token', confidence: 'high', candidates: [cand(USDC, 'USDC')] },
+        { ...one.results[0]!, index: 1, candidates: [] },
+      ])
+      expect(decide(targetsOf(rq, r), r)).toEqual({ kind: 'open', target: { kind: 'token', mint: USDC, symbol: 'USDC', name: null } })
+    })
     it('tx с одним минтом → choose с одной целью и hint', () => {
       const { rq, one } = only('tx', 'resolve.transaction')
       const single = { results: [{ ...one.results[0]!, candidates: one.results[0]!.candidates.slice(0, 1) }] }
