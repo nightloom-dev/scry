@@ -17,6 +17,7 @@ import incidentAck from '@scry/shared/fixtures/incidentAck.json';
 import incidents from '@scry/shared/fixtures/incidents.json';
 import radarToken from '@scry/shared/fixtures/radarToken.json';
 import radarVote from '@scry/shared/fixtures/radarVote.json';
+import receipt from '@scry/shared/fixtures/receipt.json';
 import resolve from '@scry/shared/fixtures/resolve.json';
 import resolveQuick from '@scry/shared/fixtures/resolveQuick.json';
 import siwsChallenge from '@scry/shared/fixtures/siwsChallenge.json';
@@ -29,19 +30,6 @@ import xrayTokenClean from '@scry/shared/fixtures/xrayToken.clean.json';
 import xrayTokenDanger from '@scry/shared/fixtures/xrayToken.danger.json';
 import xrayTokenDeepDanger from '@scry/shared/fixtures/xrayTokenDeep.danger.json';
 import xrayWallet from '@scry/shared/fixtures/xrayWallet.json';
-
-// Квитанция (§9.3) из вердикта clean-фикстуры; memo — транзакция из guardPrepare с purpose receipt_memo.
-const receipt = {
-  hash: 'rc_BPSNNGDx92',
-  url: 'https://scry.example/r/rc_BPSNNGDx92',
-  payload: {
-    v: 1, mint: xrayTokenClean.verdict.mint, level: xrayTokenClean.verdict.level, score: xrayTokenClean.verdict.score,
-    headlineKey: xrayTokenClean.verdict.headline.key, factsDigest: 'f4c1a9d2', verdictHash: 'b7e03c5a91d4',
-    dataAsOf: xrayTokenClean.verdict.dataAsOf, issuedAt: '2026-12-11T19:31:00.000Z',
-  },
-  signature: '5VERvXa1mockSignatureBase58',
-  memo: { cluster: 'devnet', transactions: [{ ...guardPrepare.bundle.transactions[0], purpose: 'receipt_memo', description: { key: 'tx.receipt_memo', params: {} } }] },
-};
 
 export const fixtures: Partial<Record<RouteName, unknown>> = {
   authInstall, devices, discover, drill, drillSetup, drillStart, exitPrepare, guardCancelPrepare, guardPrepare, guardUpdatePrepare, guards,
