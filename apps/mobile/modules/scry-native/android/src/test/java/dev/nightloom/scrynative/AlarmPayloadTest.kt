@@ -27,6 +27,14 @@ class AlarmPayloadTest {
     assertEquals(p, AlarmPayload.fromMap(p.toExtras()))
   }
 
+  @Test fun logoUrlHttpsOnly() {
+    assertTrue(isLogoUrlAllowed("https://x.io/a.png"))
+    assertTrue(!isLogoUrlAllowed("http://x.io/a.png"))
+    assertTrue(!isLogoUrlAllowed("file:///etc/passwd"))
+    assertTrue(!isLogoUrlAllowed(null))
+    assertTrue(!isLogoUrlAllowed("https://"))
+  }
+
   @Test fun deepLink() {
     assertEquals("scry://exit?incident=abc&pct=50", exitDeepLink("abc", 50))
     assertEquals("scry://exit?incident=a%26b%3D1&pct=100", exitDeepLink("a&b=1", 100))

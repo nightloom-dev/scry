@@ -6,6 +6,10 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.view.View
+import android.widget.ImageView
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -50,6 +54,11 @@ class IncomingAlarmActivity : Activity() {
       setBackgroundColor(Color.parseColor("#7A0010"))
       layoutParams = ViewGroup.LayoutParams(-1, -1)
       addView(text(getString(R.string.scry_incoming), 14f))
+      val logo = ImageView(this@IncomingAlarmActivity).apply {
+        layoutParams = LinearLayout.LayoutParams(160, 160); visibility = View.GONE
+      }
+      addView(logo)
+      LogoLoader.load(p.logoUrl) { logo.setImageBitmap(it); logo.visibility = View.VISIBLE }
       addView(text(p.symbol, 40f, bold = true))
       addView(text(p.reason, 18f))
       addView(text(p.statusText, 16f, bold = true, color = if (p.autoExecuted) Color.GREEN else Color.YELLOW))
@@ -79,11 +88,34 @@ class IncomingAlarmActivity : Activity() {
     tts = TextToSpeech(this) { status ->
       val t = tts ?: return@TextToSpeech
       if (status != TextToSpeech.SUCCESS) return@TextToSpeech
-      t.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).build())
+      t.setAudioAttributes(routeAudio())
       t.setLanguage(Locale.getDefault())
       t.speak(p.tts, TextToSpeech.QUEUE_FLUSH, null, p.incidentId)
     }
   }
+
+  /**
+   * §4.10.4: с гарнитурой — VOICE_COMMUNICATION + setCommunicationDevice (API 31+);
+   * иначе USAGE_ALARM (громкий динамик, слышно у лежащего телефона). До API 31 — всегда ALARM.
+   * Проверить на Seeker с гарнитурой.
+   */
+  private fun routeAudio(): AudioAttributes {
+    val usage = if (Build.VERSION.SDK_INT >= 31 && routeToHeadset()) AudioAttributes.USAGE_VOICE_COMMUNICATION
+      else AudioAttributes.USAGE_ALARM
+    return AudioAttributes.Builder().setUsage(usage).build()
+  }
+
+  private val headsetTypes = setOf(
+    AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_USB_HEADSET,
+    AudioDeviceInfo.TYPE_BLUETOOTH_SCO, 26 /* TYPE_BLE_HEADSET, API 31 */,
+  )
+
+  @android.annotation.SuppressLint("NewApi")
+  private fun routeToHeadset(): Boolean = runCatching {
+    val am = getSystemService(AudioManager::class.java)
+    val d = am.availableCommunicationDevices.firstOrNull { it.type in headsetTypes } ?: return false
+    am.setCommunicationDevice(d)
+  }.getOrDefault(false)
 
   private fun done() {
     handler.removeCallbacksAndMessages(null)
@@ -116,6 +148,7 @@ class IncomingAlarmActivity : Activity() {
   override fun onBackPressed() = dismiss()
 
   override fun onDestroy() {
+    if (Build.VERSION.SDK_INT >= 31) getSystemService(AudioManager::class.java).clearCommunicationDevice()
     tts?.shutdown()
     handler.removeCallbacksAndMessages(null)
     super.onDestroy()

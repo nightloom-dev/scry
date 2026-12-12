@@ -46,3 +46,6 @@ data class AlarmPayload(
 /** `scry://exit?incident=<id>&pct=<n>` — открывает подпись выхода в приложении. */
 fun exitDeepLink(incidentId: String, pct: Int) =
   "scry://exit?incident=${URLEncoder.encode(incidentId, "UTF-8")}&pct=$pct"
+
+/** Логотип грузим только по https (§4.10.3): http и прочие схемы отбрасываются. */
+fun isLogoUrlAllowed(url: String?) = url != null && url.startsWith("https://", ignoreCase = true) && url.length > 8
