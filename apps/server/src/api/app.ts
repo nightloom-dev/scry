@@ -1,4 +1,4 @@
-import Fastify, { type FastifyInstance, type preHandlerAsyncHookHandler } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyServerOptions, type preHandlerAsyncHookHandler } from 'fastify';
 import { createAuth, type AuthDeps } from '../auth/index.js';
 import { rpcRoutes, type RpcUpstream } from '../rpc/routes.js';
 import { installErrorHandlers } from './errors.js';
@@ -17,7 +17,7 @@ const denyAll: preHandlerAsyncHookHandler = async (_req, reply) => {
 
 // ponytail: hand-written Prometheus text; switch to prom-client (needs an ADR) when we need histograms
 export function buildApp(deps: Deps, opts: { logger?: boolean | { level: string; stream: { write(msg: string): void } }; trustProxy?: boolean | number | string } = {}): FastifyInstance {
-  const app = Fastify({ logger: opts.logger ?? false, trustProxy: opts.trustProxy ?? false });
+  const app = Fastify({ logger: opts.logger ?? false, trustProxy: opts.trustProxy ?? false } as FastifyServerOptions);
   installErrorHandlers(app);
   const auth = deps.auth && createAuth(deps.auth);
   if (auth) void app.register(auth.plugin);
