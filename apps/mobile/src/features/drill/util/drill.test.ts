@@ -3,7 +3,7 @@ import drill from '@scry/shared/fixtures/drill.json'
 import drillSetup from '@scry/shared/fixtures/drillSetup.json'
 import drillStart from '@scry/shared/fixtures/drillStart.json'
 import { describe, expect, it } from 'vitest'
-import { alarmPayload, isDone, isPollTimeout, POLL_MS, POLL_TIMEOUT_MSG, pollInterval, savedLine } from './drill'
+import { alarmPayload, runSteps, isDone, isPollTimeout, POLL_MS, POLL_TIMEOUT_MSG, pollInterval, savedLine } from './drill'
 
 const done = DrillResponse.parse(drill)
 const running = DrillResponse.parse(drillStart)
@@ -45,5 +45,12 @@ describe('учебная тревога: переходы по статусам'
     // обычная ошибка опрос не останавливает, таймаут — останавливает
     expect(pollInterval(running, isPollTimeout(new Error('500')))).toBe(POLL_MS)
     expect(pollInterval(running, isPollTimeout(new Error(POLL_TIMEOUT_MSG)))).toBe(false)
+  })
+
+  it('шаги Drill running по статусу', () => {
+    expect(runSteps('running')).toEqual(['active', 'todo', 'todo', 'todo'])
+    expect(runSteps('ready')).toEqual(runSteps('running'))
+    expect(runSteps('triggered')).toEqual(['done', 'done', 'active', 'todo'])
+    expect(runSteps('failed')).toEqual(['done', 'done', 'failed', 'todo'])
   })
 })
