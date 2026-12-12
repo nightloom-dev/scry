@@ -6,7 +6,7 @@ import type { en } from './en';
 export const ru: Record<keyof typeof en, string> = {
   'alignment.bought_after_post': 'Купил {pct}% предложения через {min} мин после поста',
   'alignment.no_buy': 'За период этот токен не покупался',
-  'alignment.bought_before_post': 'Купили {pct}% эмиссии за {min} мин до поста',
+  'alignment.bought_before_post': 'Купил {pct}% предложения за {min} мин до поста',
   'attribution.coingecko': 'Powered by CoinGecko API', // обязательная формулировка CoinGecko, не переводим
   'attribution.computed_by_scry': 'Computed by SCRY, not a CoinGecko field',
   'chart.empty': 'Нет данных о цене',
@@ -154,7 +154,7 @@ export const ru: Record<keyof typeof en, string> = {
   'guard.on': 'вкл',
   'guard.off': 'выкл',
   'headline.bundled_launch': 'Бандл на запуске: {pct}% предложения куплено в первые слоты, кошельков: {wallets}',
-  'headline.clone': 'Токенов с именем {symbol}: {count}, возможна копия',
+  'headline.clone': 'Клон: 1 из {count} токенов с именем {symbol}',
   'headline.creator_holds': 'Создатель держит {pct}% предложения',
   'headline.creator_sold': 'Создатель продал {pct}% своих токенов (${usd}) {ago} назад',
   'headline.gt_score_low': 'Оценка GeckoTerminal низкая: {score}',

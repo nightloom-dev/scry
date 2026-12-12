@@ -53,7 +53,7 @@ describe('i18n', () => {
     };
     for (const [k, v] of Object.entries(spec)) expectText(k, p(...v));
   });
-  it('headline главного факта: для каждого critical/warn факта сервера есть headline.<суффикс> плейсхолдеры headline входят в params факта', () => {
+  it('headline главного факта: для каждого critical/warn факта сервера есть headline.<суффикс>, плейсхолдеры headline входят в params факта', () => {
     // Суффиксы critical/warn из apps/server/src/xray: rules.core.ts, rules.pool.ts, rules.smart.ts, clones.ts (R12 + создатель = headline.insiders_exiting).
     const suffixes = [
       'mint_authority_active', 'freeze_authority_active', 'honeypot', 'creator_holds', 'gt_score_low', 'token_extension_risk',
@@ -66,12 +66,15 @@ describe('i18n', () => {
       expect([h, h in en, h in ru]).toEqual([h, true, true]);
       if (f in d) expect([h, ph(d[h]!).filter((x) => !ph(d[f]!).includes(x))]).toEqual([h, []]);
     }
-    for (const k of ['alignment.bought_before_post', 'alignment.bought_after_post', 'alignment.no_buy']) expect([k, k in en, k in ru]).toEqual([k, true, true]);
+    expectText('alignment.bought_after_post', { pct: 1, min: 1 });
+    expectText('alignment.bought_before_post', { pct: 1, min: 1 });
+    expectText('alignment.no_buy');
   });
   it('ago: секунды → короткий формат; строка как есть', () => {
     expect([shortAgo(30), shortAgo(240), shortAgo(7200), shortAgo(3 * 86400)]).toEqual(['30s', '4m', '2h', '3d']);
     expect(t('fact.lp_removed', { usd: 1, pct: 2, ago: 240 })).toBe('$1 liquidity (2%) removed 4m ago');
     expect(t('fact.lp_removed', { usd: 1, pct: 2, ago: '4m' })).toBe('$1 liquidity (2%) removed 4m ago');
+    expect(t('fact.pool_young', { age: 1800 })).toBe('Pool is only 30m old');
   });
   it('ago по-русски', async () => {
     const orig = Intl.DateTimeFormat.prototype.resolvedOptions;

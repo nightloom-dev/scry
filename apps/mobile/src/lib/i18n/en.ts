@@ -150,7 +150,7 @@ export const en = {
   'guard.on': 'on',
   'guard.off': 'off',
   'headline.bundled_launch': 'Bundled launch: {pct}% of supply bought in the first slots, wallets: {wallets}',
-  'headline.clone': '{count} tokens named {symbol}: this may be a copy',
+  'headline.clone': 'Clone: 1 of {count} tokens named {symbol}',
   'headline.creator_holds': 'Creator still holds {pct}% of supply',
   'headline.creator_sold': 'Creator sold {pct}% of their tokens (${usd}) {ago} ago',
   'headline.gt_score_low': 'GeckoTerminal score is low: {score}',

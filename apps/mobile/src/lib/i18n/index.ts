@@ -37,6 +37,6 @@ export function t(a: string | { key: string; params?: I18n['params'] }, p?: I18n
   return (dicts[lang][key] ?? dicts.en[key] ?? key).replace(/\{(\w+)\}/g, (m, k: string) => {
     if (!(k in params)) return m;
     const v = params[k];
-    return k === 'ago' && typeof v === 'number' ? shortAgo(v) : String(v);
+    return (k === 'ago' || k === 'age') && typeof v === 'number' ? shortAgo(v) : String(v);
   });
 }
