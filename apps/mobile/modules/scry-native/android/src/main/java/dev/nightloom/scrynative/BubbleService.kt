@@ -55,7 +55,7 @@ class BubbleService : Service() {
     )
     val n: Notification = NotificationCompat.Builder(this, CHANNEL)
       .setSmallIcon(R.drawable.scry_ic_notification)
-      .setColor(color(R.color.scry_danger))
+      .setColor(color(R.color.scry_ink_muted)) // нейтральный: тревоги в служебном уведомлении нет
       .setContentTitle(getString(R.string.scry_bubble_notification))
       .setOngoing(true)
       .build()
@@ -98,25 +98,33 @@ class BubbleService : Service() {
     if (pins.isEmpty()) { stopSelf(); return }
     val m = menuFor
     val at = pins.indexOfFirst { it.mint == m }
-    // Макет Bubble: кружки справа колонкой, меню слева от кружка своего токена (на его высоте).
+    // Макет Bubble: кружки колонкой, меню сбоку от кружка своего токена (на его высоте): у правого края — слева, у левого — справа.
     val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     pins.forEach { column.addView(circle(it, it.mint == m)) }
+    val l = lp
+    val base = (l?.x ?: 0) + menuShift // позиция колонки кружков
     var shift = 0
-    if (at >= 0) {
-      val menu = menu(pins[at])
-      r.addView(menu, LinearLayout.LayoutParams(dp(MENU_W), LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-        topMargin = at * dp(PITCH) + dp(2); marginEnd = dp(10)
-      })
-      shift = dp(MENU_W + 10)
-    } else {
+    if (at < 0) {
       menuFor = null
+      r.addView(column)
+    } else {
+      val menuLeft = base + dp(CIRCLE + 4) / 2 > resources.displayMetrics.widthPixels / 2
+      val menu = menu(pins[at])
+      val mlp = LinearLayout.LayoutParams(dp(MENU_W), LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = at * dp(PITCH) + dp(2) }
+      if (menuLeft) {
+        mlp.marginEnd = dp(10)
+        r.addView(menu, mlp)
+        r.addView(column)
+        shift = minOf(dp(MENU_W + 10), base) // кружки остаются на месте: окно сдвигается влево на ширину меню
+      } else {
+        mlp.marginStart = dp(10)
+        r.addView(column)
+        r.addView(menu, mlp)
+      }
     }
-    r.addView(column)
-    // Кружки остаются на месте: окно сдвигается влево на ширину меню (но не за край экрана).
-    lp?.let { l ->
-      val base = l.x + menuShift
-      menuShift = minOf(shift, base)
-      l.x = base - menuShift
+    if (l != null) {
+      menuShift = shift
+      l.x = base - shift
       runCatching { wm.updateViewLayout(r, l) }
     }
   }
@@ -125,8 +133,10 @@ class BubbleService : Service() {
   private fun circle(p: BubblePin, open: Boolean): View {
     val frame = FrameLayout(this).apply {
       layoutParams = LinearLayout.LayoutParams(dp(CIRCLE + 4), dp(CIRCLE + 4)).apply { bottomMargin = dp(PITCH - CIRCLE - 4) }
-      contentDescription = "${BubbleLogic.tokenName(p)} · ${getString(chipLabel(levelTone(p.level)))}"
+      contentDescription = "${BubbleLogic.tokenName(p)} · ${getString(levelTone(p.level).labelRes())}"
     }
+    val fill = color(R.color.scry_bg_100)
+    val stroke = color(if (open) R.color.scry_ink else R.color.scry_line_strong)
     val t = TextView(this).apply {
       text = BubbleLogic.initial(p)
       setTextColor(color(R.color.scry_ink))
@@ -135,14 +145,15 @@ class BubbleService : Service() {
       gravity = Gravity.CENTER
       background = GradientDrawable().apply {
         shape = GradientDrawable.OVAL
-        setColor(color(R.color.scry_bg_100))
-        setStroke(dp(1).coerceAtLeast(1), color(if (open) R.color.scry_ink else R.color.scry_line_strong))
+        setColor(fill)
+        setStroke(dp(1).coerceAtLeast(1), stroke)
       }
     }
     frame.addView(t, FrameLayout.LayoutParams(dp(CIRCLE), dp(CIRCLE)).apply { setMargins(dp(2), dp(2), 0, 0) })
     val tone = levelTone(p.level)
+    val badgeBg = color(R.color.scry_bg_000)
     val badge = FrameLayout(this).apply {
-      background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color(R.color.scry_bg_000)) }
+      background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(badgeBg) }
     }
     badge.addView(
       View(this).apply { background = ToneBadge(tone, color(tone.colorRes())) },
@@ -159,13 +170,6 @@ class BubbleService : Service() {
     }
     touch(frame, p)
     return frame
-  }
-
-  private fun chipLabel(t: LevelTone) = when (t) {
-    LevelTone.CLEAN -> R.string.scry_chip_clean
-    LevelTone.CAUTION -> R.string.scry_chip_caution
-    LevelTone.DANGER -> R.string.scry_chip_danger
-    LevelTone.NONE -> R.string.scry_chip_unknown
   }
 
   // Перетаскивание всего окна; тап — X-Ray (или закрыть меню); долгий тап — меню этого токена.
@@ -214,9 +218,11 @@ class BubbleService : Service() {
   private fun menu(p: BubblePin): View = LinearLayout(this).apply {
     val mint = p.mint
     orientation = LinearLayout.VERTICAL
+    val fill = color(R.color.scry_bg_100)
+    val stroke = color(R.color.scry_line_strong)
     background = GradientDrawable().apply {
-      setColor(color(R.color.scry_bg_100))
-      setStroke(dp(1).coerceAtLeast(1), color(R.color.scry_line_strong))
+      setColor(fill)
+      setStroke(dp(1).coerceAtLeast(1), stroke)
       cornerRadius = dp(8).toFloat()
     }
     clipToOutline = true // скругление не режется о подсветку пунктов

@@ -55,7 +55,7 @@ class IncomingAlarmActivity : Activity() {
     super.onCreate(savedInstanceState)
     val ex = intent.extras
     p = AlarmPayload.fromMap(ex?.keySet()?.associateWith { ex.get(it) })
-    animate = Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled() // reduced motion → конечное состояние
+    animate = ScryUi.motionOk() // reduced motion → конечное состояние
     setContentView(R.layout.scry_red_phone)
     bindView()
     handler.postDelayed({ AlarmController.miss(this, p); finish() }, AlarmController.TIMEOUT_MS)

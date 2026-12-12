@@ -14,7 +14,7 @@ object AssistChips {
 
   /** Подпись чипа (макет AssistChips): адрес `9hTw…kL3b`, усечённый `prefix…suffix`, тикер `$QUILL`, ссылка — хост. */
   fun label(ref: Map<String, Any?>): String = when (ref["kind"]) {
-    "address" -> (ref["value"] as String).let { if (it.length > 9) it.take(4) + "…" + it.takeLast(4) else it }
+    "address" -> shortMint(ref["value"] as String)
     "truncated" -> "${ref["prefix"]}…${ref["suffix"]}"
     "ticker" -> tickerLabel(ref["symbol"] as String)
     else -> (ref["url"] as String).substringAfter("://").substringBefore('/')

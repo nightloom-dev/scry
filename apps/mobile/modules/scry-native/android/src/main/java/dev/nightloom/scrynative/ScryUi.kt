@@ -26,6 +26,13 @@ fun LevelTone.colorRes(): Int = when (this) {
   LevelTone.NONE -> R.color.scry_ink_muted
 }
 
+fun LevelTone.labelRes(): Int = when (this) {
+  LevelTone.CLEAN -> R.string.scry_chip_clean
+  LevelTone.CAUTION -> R.string.scry_chip_caution
+  LevelTone.DANGER -> R.string.scry_chip_danger
+  LevelTone.NONE -> R.string.scry_chip_unknown
+}
+
 // Общие помощники дизайна v2 для нативных экранов (шрифты Geist из assets).
 object ScryUi {
   /** Reduced motion (системные аниматоры выключены) → анимации макета не играем, сразу конечное состояние. */

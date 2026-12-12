@@ -54,19 +54,18 @@ object AssistScreen {
     return out
   }
 
-  /** Сущность экрана с ограничивающим прямоугольником текста, где она найдена (координаты экрана). */
-  data class Located(val ref: Map<String, Any?>, val bounds: List<Int>)
+  /** Сущность экрана (чипы стоят в карточке снизу, позиция в тексте не нужна). */
+  data class Located(val ref: Map<String, Any?>)
 
-  /** Сущности по текстам (каждый узел отдельно), одинаковые схлопнуты: первая позиция. Без PostTime. */
+  /** Сущности по текстам (каждый узел отдельно), одинаковые схлопнуты (первая остаётся). Без PostTime. */
   fun located(texts: List<Map<String, Any?>>): List<Located> {
     val seen = HashSet<Map<String, Any?>>()
     val out = ArrayList<Located>()
     for (t in texts) {
-      @Suppress("UNCHECKED_CAST") val b = t["bounds"] as List<Int>
       for (e in EntityGrammar.extractEntities(t["text"] as String)) {
         if (e is ExtractedEntity.PostTime) continue
         val ref = entityRef(e)
-        if (seen.add(ref)) out.add(Located(ref, b))
+        if (seen.add(ref)) out.add(Located(ref))
       }
     }
     return out

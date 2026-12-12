@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -53,7 +54,7 @@ object AlarmController {
       .setSmallIcon(R.drawable.scry_ic_notification)
       .setColor(ContextCompat.getColor(ctx, R.color.scry_danger))
       .setContentTitle(title)
-      .setContentText(notificationText(p))
+      .setContentText(notificationText(p, ctx.getString(R.string.scry_data_source)))
       .setCategory(NotificationCompat.CATEGORY_CALL)
       .setPriority(NotificationCompat.PRIORITY_MAX)
       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -94,9 +95,20 @@ object AlarmController {
       .setSmallIcon(R.drawable.scry_ic_notification)
       .setColor(ContextCompat.getColor(ctx, R.color.scry_danger))
       .setContentTitle(ctx.getString(R.string.scry_missed_title))
-      .setContentText(missedText(p))
+      .setContentText(missedText(p, ctx.getString(R.string.scry_data_source)))
       .setCategory(NotificationCompat.CATEGORY_MISSED_CALL)
       .setAutoCancel(true)
+      .apply {
+        if (!isLocalTest(p.incidentId)) { // тап и «Open incident» — экран инцидента (§4.10.5, как exit-ссылка)
+          val open = PendingIntent.getActivity(
+            ctx, notificationId(p.incidentId) + MISSED_OFFSET,
+            Intent(Intent.ACTION_VIEW, Uri.parse(incidentDeepLink(p.incidentId))).setPackage(ctx.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            FLAGS,
+          )
+          setContentIntent(open)
+          addAction(0, ctx.getString(R.string.scry_open_incident), open)
+        }
+      }
       .build()
     nm.notify(notificationId(p.incidentId) + MISSED_OFFSET, n)
   }

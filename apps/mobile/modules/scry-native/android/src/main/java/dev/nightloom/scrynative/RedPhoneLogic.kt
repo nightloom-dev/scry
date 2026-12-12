@@ -25,12 +25,12 @@ fun splitStatus(text: String): Pair<String, String?> {
 /** `$SYM` без двойного «$». */
 fun tickerLabel(symbol: String) = if (symbol.startsWith("$")) symbol else "$$symbol"
 
-/** Текст уведомления звонка и «пропущенного» (макет Notifications): «$TARN · причина». */
-fun notificationText(p: AlarmPayload) = "${tickerLabel(p.symbol)} · ${p.reason}"
+/** Текст push звонка (макет Notifications + SPEC §4.13, суффикс источника): «$TARN · причина · Data: CoinGecko». */
+fun notificationText(p: AlarmPayload, source: String) = "${tickerLabel(p.symbol)} · ${p.reason} · $source"
 
-/** «Пропущенный»: итог вместо причины, «$TARN · Auto-exit executed in 1.4 s, saved $16»; итога нет — как у звонка. */
-fun missedText(p: AlarmPayload) =
-  if (p.statusText.isBlank()) notificationText(p) else "${tickerLabel(p.symbol)} · ${p.statusText.replace(" · ", ", ")}"
+/** «Пропущенный»: итог вместо причины, «$TARN · Auto-exit executed in 1.4 s, saved $16 · Data: CoinGecko»; итога нет — как у звонка. */
+fun missedText(p: AlarmPayload, source: String) =
+  if (p.statusText.isBlank()) notificationText(p, source) else "${tickerLabel(p.symbol)} · ${p.statusText.replace(" · ", ", ")} · $source"
 
 /** Буква в кружке без логотипа: первая значащая буква тикера. */
 fun avatarLetter(symbol: String): String =

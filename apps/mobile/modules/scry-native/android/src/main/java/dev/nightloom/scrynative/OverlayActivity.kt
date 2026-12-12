@@ -23,7 +23,6 @@ object SheetMotion {
   const val Y1 = 0.8f
   const val X2 = 0.2f
   const val Y2 = 1f
-  const val SKELETON_DP = 240 // высота листа скелета в scry_overlay_skeleton.xml: путь въезда = 100% листа
 }
 
 // Второй вход в тот же ReactHost, что и MainActivity (§4.5). Компонент ScryOverlay регистрирует JS.
@@ -58,7 +57,7 @@ class OverlayActivity : ReactActivity() {
     val sk = layoutInflater.inflate(R.layout.scry_overlay_skeleton, content, false)
     content.addView(sk)
     val drop = object : Runnable {
-      override fun run() { sk.removeCallbacks(this); content.removeView(sk) }
+      override fun run() { sk.removeCallbacks(this); content.removeView(sk); rn?.alpha = 1f }
     }
     sk.postDelayed(drop, 10_000)
     // Въезд шторки (макет SheetLoading, s-sheet) делает скелет: JS-лист стоит на месте с первого кадра (scry-edi.11).
@@ -68,7 +67,8 @@ class OverlayActivity : ReactActivity() {
     fun tryDrop() { if (rnReady && !sliding) sk.post(drop) }
     if (ScryUi.motionOk()) {
       val sheet = sk.findViewById<View>(R.id.scry_skeleton_sheet)
-      sheet.translationY = SheetMotion.SKELETON_DP * resources.displayMetrics.density
+      sheet.translationY = sheet.layoutParams.height.toFloat() // 100% листа (высота из scry_overlay_skeleton.xml)
+      rn?.alpha = 0f // тёплый старт: RN-кадр раньше конца въезда не показывает JS-лист под скелетом
       sliding = true
       sheet.animate().translationY(0f)
         .setDuration(SheetMotion.DURATION_MS)

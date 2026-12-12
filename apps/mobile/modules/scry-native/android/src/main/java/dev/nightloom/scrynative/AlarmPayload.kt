@@ -53,6 +53,12 @@ data class AlarmPayload(
 fun exitDeepLink(incidentId: String, pct: Int) =
   "scry://exit?incident=${URLEncoder.encode(incidentId, "UTF-8")}&pct=$pct"
 
+/** `scry://incident/<id>` — экран инцидента («Open incident» в пропущенном звонке). */
+fun incidentDeepLink(incidentId: String) = "scry://incident/" + URLEncoder.encode(incidentId, "UTF-8").replace("+", "%20")
+
+/** Локальный тест (`alarm.test`): инцидента на сервере нет, открывать нечего. */
+fun isLocalTest(incidentId: String) = incidentId.startsWith("test-")
+
 /** Логотип — только https с CDN CoinGecko/GeckoTerminal (A-53): без трекинг-пикселей и запросов в LAN. */
 fun isLogoUrlAllowed(url: String?): Boolean {
   val u = runCatching { java.net.URI(url ?: return false) }.getOrNull() ?: return false

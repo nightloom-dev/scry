@@ -27,13 +27,12 @@ class AssistChipsTest {
     assertEquals("dexscreener.com", AssistChips.label(mapOf("kind" to "link", "url" to "https://dexscreener.com/solana/abc")))
   }
 
-  @Test fun locatedKeepsBoundsPerNodeAndDedupes() {
+  @Test fun locatedDedupesPerNode() {
     val a = listOf(10, 20, 400, 60)
     val b = listOf(10, 300, 400, 340)
     val texts = AssistScreen.collect(listOf(AssistNode(children = listOf(leaf("mint $mint", a), leaf("\$BONK", b), leaf("again $mint", b)))))
     val loc = AssistScreen.located(texts)
     assertEquals(listOf(mapOf("kind" to "address", "value" to mint), mapOf("kind" to "ticker", "symbol" to "BONK")), loc.map { it.ref })
-    assertEquals(listOf(a, b), loc.map { it.bounds })
   }
 
   @Test fun requestCarriesOnlyEntitiesAndIsCapped() {

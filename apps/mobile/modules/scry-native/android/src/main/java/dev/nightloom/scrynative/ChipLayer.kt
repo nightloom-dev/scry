@@ -13,7 +13,7 @@ import androidx.core.content.ContextCompat
 
 /**
  * Слой чипов ассистента (макет AssistChips): карточка снизу «SCRY assistant · N on this screen» и ряд чипов-сущностей.
- * Первый чип — залитый, остальные — контурные; значок вердикта (форма + цвет) появляется, когда пришёл ответ resolve/quick.
+ * Первый чип — залитый, остальные — контурные; значок вердикта (форма + цвет): сразу кольцо «нет вердикта», меняется, когда пришёл ответ resolve/quick.
  * Тап по пустому месту — [onDismiss].
  */
 class ChipLayer(ctx: Context, onDismiss: () -> Unit) : FrameLayout(ctx) {
@@ -91,10 +91,12 @@ class ChipLayer(ctx: Context, onDismiss: () -> Unit) : FrameLayout(ctx) {
         compoundDrawablePadding = px(8)
         setTextColor(color(if (primary) R.color.scry_ink_inverse else R.color.scry_ink))
         setPadding(px(16), 0, px(16), 0)
+        val fill = if (primary) color(R.color.scry_ink) else 0 // 0 = прозрачный
+        val stroke = color(if (primary) R.color.scry_ink else R.color.scry_line_strong)
         background = GradientDrawable().apply {
           cornerRadius = px(22).toFloat()
-          setColor(if (primary) color(R.color.scry_ink) else 0) // transparent
-          setStroke(px(1).coerceAtLeast(1), color(if (primary) R.color.scry_ink else R.color.scry_line_strong))
+          setColor(fill)
+          setStroke(px(1).coerceAtLeast(1), stroke)
         }
         setOnClickListener { onTap(i) }
       }
@@ -107,14 +109,7 @@ class ChipLayer(ctx: Context, onDismiss: () -> Unit) : FrameLayout(ctx) {
   fun setLevel(i: Int, level: String?) {
     val v = chips.getOrNull(i) ?: return
     val tone = levelTone(level)
-    v.contentDescription = context.getString(
-      when (tone) {
-        LevelTone.CLEAN -> R.string.scry_chip_clean
-        LevelTone.CAUTION -> R.string.scry_chip_caution
-        LevelTone.DANGER -> R.string.scry_chip_danger
-        LevelTone.NONE -> R.string.scry_chip_unknown
-      },
-    ) + ", " + v.text
+    v.contentDescription = context.getString(tone.labelRes()) + ", " + v.text
     // На залитом первом чипе «нет вердикта» рисуем inverse: ink_muted на ink почти не виден.
     val c = if (i == 0 && tone == LevelTone.NONE) color(R.color.scry_ink_inverse) else color(tone.colorRes())
     val badge = ToneBadge(tone, c).apply { setBounds(0, 0, px(10), px(10)) }
