@@ -3,8 +3,12 @@ package dev.nightloom.scrynative
 import android.app.assist.AssistContent
 import android.app.assist.AssistStructure
 import android.content.Intent
+import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import androidx.annotation.RequiresApi
 import android.service.voice.VoiceInteractionService
 import android.service.voice.VoiceInteractionSession
@@ -27,21 +31,110 @@ class ScryRecognitionService : RecognitionService() {
   override fun onStopListening(listener: Callback?) {}
 }
 
+// Порядок прихода structure/screenshot не гарантирован; всё на главном потоке (колбэки + Handler), без блокировок.
+// Решаем один раз: как только в структуре есть сущности, либо пришли оба, либо вышел таймаут (WAIT_MS от структуры, потолок MAX_WAIT_MS от onShow).
 class ScrySession(private val service: ScrySessionService) : VoiceInteractionSession(service) {
-  // API 29+: AssistState; 24–28: старая трёхаргументная сигнатура. Обе → handle.
-  // structure == null или пустая (FLAG_SECURE) → payload с пустым screen.texts → шторка покажет подсказку.
+  private val main = Handler(Looper.getMainLooper())
+  private val layer by lazy { ChipLayer(context) { hide() } }
+  private var gen = 0 // отсекает поздние ответы потоков после hide/нового показа
+  private var done = false
+  private var texts: List<Map<String, Any?>>? = null // null — структура ещё не пришла
+  private var pkg: String? = null
+  private var shot: Bitmap? = null
+  private var shotSeen = false
+  private var showAt = 0L
+  private val timeout = Runnable { decide() }
+
+  override fun onCreateContentView(): View = layer
+
+  override fun onShow(args: Bundle?, showFlags: Int) {
+    gen++
+    layer.setChips(emptyList()) {} // чипы прошлого жеста не живут
+    done = false; texts = null; pkg = null; shot = null; shotSeen = false
+    main.removeCallbacks(timeout)
+    showAt = SystemClock.uptimeMillis()
+    main.postDelayed(timeout, MAX_WAIT_MS)
+  }
+
+  override fun onHide() {
+    gen++
+    layer.setChips(emptyList()) {}
+    done = true
+    shot = null
+    main.removeCallbacks(timeout)
+  }
+
+  // API 29+: AssistState; 24–28: старая трёхаргументная сигнатура. Обе → onStructure.
+  // structure == null или пустая (FLAG_SECURE) → пустые texts → OCR/подсказка.
   @RequiresApi(29)
   override fun onHandleAssist(state: AssistState) {
-    if (state.isFocused) handle(state.assistStructure)
+    if (state.isFocused) onStructure(state.assistStructure)
   }
 
   @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
   override fun onHandleAssist(data: Bundle?, structure: AssistStructure?, content: AssistContent?) {
-    if (Build.VERSION.SDK_INT < 29) handle(structure)
+    if (Build.VERSION.SDK_INT < 29) onStructure(structure)
   }
 
-  private fun handle(structure: AssistStructure?) {
-    LaunchStore.pendingAssist = AssistScreen.payload(roots(structure), structure?.activityComponent?.packageName, System.currentTimeMillis())
+  override fun onHandleScreenshot(screenshot: Bitmap?) {
+    if (done) return
+    shot = screenshot
+    shotSeen = true
+    if (texts != null) advance()
+  }
+
+  private fun onStructure(structure: AssistStructure?) {
+    if (done) return
+    texts = AssistScreen.collect(roots(structure))
+    pkg = structure?.activityComponent?.packageName
+    advance()
+  }
+
+  private fun advance() {
+    // Сущности из структуры — сразу; иначе ждём скриншот для OCR (до таймаута).
+    if (AssistScreen.located(texts ?: return).isNotEmpty() || shotSeen) return decide()
+    // скриншот ждём WAIT_MS от прихода структуры, но не позже MAX_WAIT_MS от onShow (система ждёт assist data ~2 с)
+    main.removeCallbacks(timeout)
+    main.postDelayed(timeout, minOf(WAIT_MS, showAt + MAX_WAIT_MS - SystemClock.uptimeMillis()).coerceAtLeast(0))
+  }
+
+  private fun decide() {
+    if (done) return
+    done = true
+    main.removeCallbacks(timeout)
+    val t = texts ?: emptyList()
+    val loc = AssistScreen.located(t)
+    val bmp = shot
+    shot = null
+    if (loc.isNotEmpty() || bmp == null) return present(t, loc)
+    val g = gen
+    Thread {
+      // Скриншот только в память: Ocr.recognizeBitmap, файла на диске нет (§4.3.1 п.7); текст не логируем (§11.3).
+      val ocr = try {
+        Ocr.recognizeBitmap(bmp)
+      } catch (e: Exception) {
+        android.util.Log.w("ScryAssist", "ocr failed: ${e.javaClass.simpleName}")
+        emptyList()
+      }
+      main.post { if (g == gen) present(ocr, AssistScreen.located(ocr)) }
+    }.start()
+  }
+
+  private fun present(texts: List<Map<String, Any?>>, loc: List<AssistScreen.Located>) {
+    if (loc.size <= 1) return open(texts, loc.singleOrNull()?.ref)
+    val chips = loc.take(AssistChips.MAX_ENTITIES)
+    layer.setChips(chips) { i -> open(texts, chips[i].ref) }
+    val g = gen
+    val ctx = service.applicationContext
+    Thread {
+      val levels = AssistChips.fetchLevels(ctx, chips.map { it.ref })
+      main.post { if (g == gen) levels.forEachIndexed { i, l -> layer.setLevel(i, l) } }
+    }.start()
+  }
+
+  // Один X-Ray: entity == null — подсказка/выбор в шторке (JS).
+  private fun open(texts: List<Map<String, Any?>>, entity: Map<String, Any?>?) {
+    LaunchStore.pendingAssist = AssistScreen.payloadOf(texts, pkg, System.currentTimeMillis(), entity)
     val i = Intent(LaunchStore.ACTION_ASSIST).setClassName(service, OverlayActivity::class.java.name)
     try {
       // startAssistantActivity — API 26; NoSuchMethodError это Error, catch(Exception) его не ловит.
@@ -52,6 +145,11 @@ class ScrySession(private val service: ScrySessionService) : VoiceInteractionSes
     } finally {
       finish()
     }
+  }
+
+  companion object {
+    const val WAIT_MS = 1000L
+    const val MAX_WAIT_MS = 2500L
   }
 
   private fun roots(s: AssistStructure?): List<AssistNode> =

@@ -8,6 +8,10 @@
   <string name="scry_computed_by">Computed by SCRY, not a CoinGecko field</string>
   <string name="scry_data_source">Data: CoinGecko</string>
   <string name="scry_answer">Answer</string>
+  <string name="scry_chip_clean">SCRY: looks clean</string>
+  <string name="scry_chip_caution">SCRY: caution</string>
+  <string name="scry_chip_danger">SCRY: danger</string>
+  <string name="scry_chip_unknown">SCRY: no verdict yet</string>
   <string name="scry_dismiss">Dismiss</string>
   <string name="scry_exit_pct">Exit %d%%</string>
   <string name="scry_channel_bubble">Token bubble</string>

@@ -32,6 +32,20 @@ module.exports = {
       to: { path: '(\\.test\\.tsx?$|^e2e/)' },
     },
     {
+      name: 'wallet-errors-only-in-wallet',
+      comment: 'ADR-0014: классификатор ошибок кошелька — только внутри features/wallet; итог подписи — SignErrorText',
+      severity: 'error',
+      from: { path: '^apps/mobile/src/', pathNot: ['^apps/mobile/src/features/wallet/', '\\.test\\.tsx?$'] },
+      to: { path: '^apps/mobile/src/features/wallet/util/wallet-error\\.ts$' },
+    },
+    {
+      name: 'wallet-sdk-only-in-wallet',
+      comment: 'ADR-0012/ADR-0014: SDK кошелька (Seeker Connect, wallet-ui) — только из features/wallet, core, cluster',
+      severity: 'error',
+      from: { path: '^apps/mobile/src/', pathNot: ['^apps/mobile/src/features/(wallet|core|cluster)/', '\\.test\\.tsx?$'] },
+      to: { path: 'node_modules/(@solana-mobile/seeker-connect-react-native|@wallet-ui/react-native-kit)/' },
+    },
+    {
       name: 'not-to-unresolvable',
       severity: 'error',
       from: {},
@@ -40,7 +54,7 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
-    exclude: { path: '(node_modules|/android/|/ios/|/\\.expo/|/target/)' },
+    exclude: { path: '(/android/|/ios/|/\\.expo/|/target/)' },
     tsPreCompilationDeps: true,
     tsConfig: { fileName: 'tsconfig.depcruise.json' },
     enhancedResolveOptions: { exportsFields: ['exports'], conditionNames: ['import', 'require', 'node', 'default', 'react-native'] },

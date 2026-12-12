@@ -1,13 +1,13 @@
 import { Text } from 'react-native'
 
-import { formatError } from '@/features/wallet/util/format-error'
-import { classifyWalletError } from '@/features/wallet/util/wallet-error'
+import type { WalletPath } from '@/features/wallet/util/wallet-path'
+import { signErrorView } from '@/features/wallet/util/sign-error-view'
 import { t } from '@/lib/i18n'
 
-/** Итог неудачной подписи: отказ — нейтральный текст, ошибка — красный; отмена выбора кошелька — тишина. */
-export function SignErrorText({ error }: { error: unknown }) {
-  const kind = classifyWalletError(error)
-  if (kind === 'declined') return <Text className="text-muted">{t('trade.declined')}</Text>
-  if (kind === 'cancelled') return null
-  return <Text className="text-red-700 dark:text-red-400">{t('trade.failed_msg', { msg: formatError(error) })}</Text>
+/** Итог неудачной подписи (выбор текста — `signErrorView`). `failedKey` — свой ключ строки ошибки,
+ * `msg` — готовый текст вместо `formatError` (receipt: WRONG_CLUSTER). */
+export function SignErrorText({ error, failedKey, msg, path }: { error: unknown; failedKey?: string; msg?: string; path?: WalletPath }) {
+  const v = signErrorView(error, failedKey, msg, path)
+  if (!v) return null
+  return <Text className={v.tone === 'muted' ? 'text-muted' : 'text-red-700 dark:text-red-400'}>{t(v.key, v.params)}</Text>
 }

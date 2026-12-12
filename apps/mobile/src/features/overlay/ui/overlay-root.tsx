@@ -17,7 +17,7 @@ const XrayRwaCard = lazy(() => import('@/features/xray/ui/rwa-card').then((m) =>
 const XrayTickerCard = lazy(() => import('@/features/xray/ui/ticker-card').then((m) => ({ default: m.XrayTickerCard })))
 const ArmGuardCard = lazy(() => import('@/features/guard/ui/arm-guard-card').then((m) => ({ default: m.ArmGuardCard })))
 const TradeCard = lazy(() => import('@/features/trade/ui/trade-card').then((m) => ({ default: m.TradeCard })))
-const XrayTokenCard = lazy(() => import('@/features/xray/ui/xray-card').then((m) => ({ default: m.XrayTokenCard })))
+const TokenFrame = lazy(() => import('./token-frame').then((m) => ({ default: m.TokenFrame })))
 const XrayWalletCard = lazy(() => import('@/features/xray/ui/wallet-card').then((m) => ({ default: m.XrayWalletCard })))
 
 function targetLabel(x: Target) {
@@ -36,7 +36,7 @@ function FrameView({ frame, push, back }: { frame: Frame; push: (f: Frame) => vo
   const open = (x: Target) => push({ name: 'xray', target: x })
   switch (target.kind) {
     case 'token':
-      return <XrayTokenCard mint={target.mint} onArm={() => push({ name: 'armguard', mint: target.mint })} onOpenToken={(mint) => open(tokenTarget(mint))} onTrade={(guardSupported) => push({ name: 'trade', mint: target.mint, guardSupported })} />
+      return <TokenFrame mint={target.mint} onArm={() => push({ name: 'armguard', mint: target.mint })} onOpenToken={(mint) => open(tokenTarget(mint))} onTrade={(guardSupported) => push({ name: 'trade', mint: target.mint, guardSupported })} />
     case 'wallet': return <XrayWalletCard address={target.address} postTimes={target.postTimes} token={target.token} />
     case 'rwa': return <XrayRwaCard onOpenToken={(mint) => open(tokenTarget(mint))} query={target.query} />
     case 'ticker':
@@ -117,7 +117,7 @@ export function OverlayRoot() {
         <View {...swipe.panHandlers} className="items-center py-3">
           <View className="h-1.5 w-10 rounded-full bg-neutral-400" />
         </View>
-        <ScrollView contentContainerClassName="gap-4 px-4 pb-6">
+        <ScrollView contentContainerClassName="gap-4 px-4 pb-6" keyboardShouldPersistTaps="handled">
           {canPop ? (
             <Pressable accessibilityRole="button" onPress={back}>
               <Text className="text-muted">{t('overlay.back')}</Text>

@@ -14,6 +14,7 @@
   "lossUsd": 0.15,
   "verdictLevel": "CLEAN",
   "guardSupported": true,
+  "floorPct": 30,
   "bundle": {
     "cluster": "devnet",
     "transactions": [

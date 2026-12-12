@@ -1,6 +1,6 @@
 import { INSTALL_HEADER } from '@scry/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ACCESS_TOKEN_KEY, INSTALL_TOKEN_KEY, REFRESH_TOKEN_KEY, clearSession, createApi } from './client';
+import { ACCESS_TOKEN_KEY, INSTALL_TOKEN_KEY, REFRESH_TOKEN_KEY, ApiClientError, clearSession, createApi, isSessionExpired } from './client';
 import { fixtures } from './fixtures';
 import { proxyTransport, rpcProxyUrl } from './rpc';
 import { ensureDevice, ensureInstall, fromWalletUi, resetDevice, setDevicePrefs, siwsLogin } from './session';
@@ -94,6 +94,16 @@ describe('refresh по 401', () => {
     expect(f).toHaveBeenCalledTimes(2);
     expect(await store.get(ACCESS_TOKEN_KEY)).toBeNull();
     expect(await store.get(REFRESH_TOKEN_KEY)).toBeNull();
+  });
+
+  it('refresh отвергнут 4xx → session_expired (распознаётся isSessionExpired), 5xx — нет', async () => {
+    const { api } = await setup(() => json(401, err('x')));
+    const e = await api('guards', { query: { cluster: 'devnet' } as never }).catch((x: unknown) => x);
+    expect(isSessionExpired(e)).toBe(true);
+    expect(isSessionExpired(new ApiClientError('unauthorized', 'x', 401))).toBe(false);
+    expect(isSessionExpired(new Error('x'))).toBe(false);
+    const { api: api5 } = await setup((url) => json(url.endsWith('/auth/refresh') ? 503 : 401, err('x')));
+    expect(isSessionExpired(await api5('guards', { query: { cluster: 'devnet' } as never }).catch((x: unknown) => x))).toBe(false);
   });
 
   it('refresh упал на 5xx → сессия сохранена', async () => {

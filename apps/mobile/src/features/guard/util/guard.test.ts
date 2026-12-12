@@ -2,7 +2,10 @@ import { ArmParams, GuardPrepareResponse, GuardsResponse, routes } from '@scry/s
 import guardsFx from '@scry/shared/fixtures/guards.json';
 import cancelFx from '@scry/shared/fixtures/guardCancelPrepare.json';
 import { describe, expect, it } from 'vitest';
-import { armBody, canCancel, clampFloor, exitAllBody, FLOOR_MAX, FLOOR_MIN, hasProtected, LOCK_TTL_MS, lockedIds, STATUS_VIEW, stepFloor } from './guard';
+import { LOCK_TTL_MS } from '../../wallet/util/sign-lock';
+import { signLockKey } from '../../wallet/util/sign-lock';
+import { DEFAULT_ARM } from '../../trade/util/trade';
+import { armBody, canCancel, clampFloor, nextFloor, exitAllBody, FLOOR_MAX, FLOOR_MIN, guardLockId, hasProtected, lockedIds, STATUS_VIEW, stepFloor } from './guard';
 
 const W = '11111111111111111111111111111111';
 const guards = GuardsResponse.parse(guardsFx).guards;
@@ -65,13 +68,37 @@ describe('доступность', () => {
 
 describe('lockedIds', () => {
   const at = 1000;
-  const snap = { a: { status: 'ARMED', at }, b: { status: 'ARMED', at } } as const;
-  it('блок, пока статус в списке не сменился', () => {
-    expect([...lockedIds(snap, [{ id: 'a', status: 'ARMED' }, { id: 'b', status: 'EXECUTED' }], at + 1)]).toEqual(['a']);
-    expect(lockedIds(snap, [{ id: 'a', status: 'CANCELLED' }], at + 1).size).toBe(0);
+  const locks = { [guardLockId('a')]: { signatures: [], at, tag: 'ARMED' }, [guardLockId('b')]: { signatures: [], at, tag: 'ARMED' } };
+  it('ключ Guard — отдельное пространство имён рядом с mint', () => {
+    expect(guardLockId('a')).toBe('guard:a');
+    expect(signLockKey('devnet', guardLockId('a'))).toEqual(['sign-lock', 'devnet', 'guard:a']);
   });
-  it('по истечении TTL блок снимается', () => {
-    expect(lockedIds(snap, [{ id: 'a', status: 'ARMED' }], at + LOCK_TTL_MS - 1).size).toBe(1);
-    expect(lockedIds(snap, [{ id: 'a', status: 'ARMED' }], at + LOCK_TTL_MS).size).toBe(0);
+  it('блок, пока статус в списке не сменился', () => {
+    expect([...lockedIds(locks, [{ id: 'a', status: 'ARMED' }, { id: 'b', status: 'EXECUTED' }], at + 1)]).toEqual(['a']);
+    expect(lockedIds(locks, [{ id: 'a', status: 'CANCELLED' }], at + 1).size).toBe(0);
+  });
+  it('по истечении TTL блок снимается; без замка и чужие Guard свободны', () => {
+    expect(lockedIds(locks, [{ id: 'a', status: 'ARMED' }], at + LOCK_TTL_MS - 1).size).toBe(1);
+    expect(lockedIds(locks, [{ id: 'a', status: 'ARMED' }], at + LOCK_TTL_MS).size).toBe(0);
+    expect(lockedIds(locks, [{ id: 'z', status: 'ARMED' }], at + 1).size).toBe(0);
+  });
+  it('замок без тега держит при любом статусе', () => {
+    expect(lockedIds({ [guardLockId('a')]: { signatures: ['s'], at } }, [{ id: 'a', status: 'CANCELLED' }], at + 1).size).toBe(1);
+  });
+});
+
+describe('floor Auto (ADR-0008)', () => {
+  it('тело prepare: null по умолчанию, число после ручного выбора, снова null после Auto', () => {
+    expect(armBody('m', 'devnet', W, DEFAULT_ARM).params.floorPct).toBeNull();
+    const manual = { ...DEFAULT_ARM, floorPct: nextFloor(DEFAULT_ARM.floorPct, 27, -1) };
+    expect(armBody('m', 'devnet', W, manual).params.floorPct).toBe(22);
+    expect(armBody('m', 'devnet', W, { ...manual, floorPct: null }).params.floorPct).toBeNull();
+  });
+  it('первый шаг от итога сервера, иначе от 30; дальше от числа', () => {
+    expect(nextFloor(null, 27, 1)).toBe(32);
+    expect(nextFloor(null, undefined, 1)).toBe(35);
+    expect(nextFloor(null, undefined, -1)).toBe(25);
+    expect(nextFloor(25, 27, -1)).toBe(20);
+    expect(nextFloor(60, null, 1)).toBe(60);
   });
 });

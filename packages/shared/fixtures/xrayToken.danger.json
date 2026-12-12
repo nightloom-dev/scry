@@ -26,7 +26,7 @@
       "key": "headline.insiders_exiting",
       "params": {
         "usd": 18000,
-        "ago": "4m",
+        "ago": 240,
         "k": 3,
         "n": 5
       }
@@ -41,7 +41,7 @@
           "params": {
             "usd": 18000,
             "pct": 42,
-            "ago": "4m"
+            "ago": 240
           }
         },
         "sources": [
@@ -91,7 +91,8 @@
       "clone": 5,
       "safe": 2
     },
-    "savingFlags": 1
+    "savingFlags": 1,
+    "savingFlagIds": [{ "id": "flag_demo_1", "confirmedAt": "2026-12-11T18:30:00Z" }]
   },
   "personal": null
 }

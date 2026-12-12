@@ -16,22 +16,32 @@ const CANCEL_CODES = new Set([
 // SolanaMobileWalletAdapterProtocolError.code — число (не строка ERROR_*): AUTHORIZATION_FAILED -1, NOT_SIGNED -3, NOT_SUBMITTED -4, TOO_MANY_PAYLOADS -5.
 const DECLINED_CODES = new Set<unknown>([-3, -1, 'request-declined']); // 'request-declined' — Seeker Connect
 
+// MWA после invoke (A-63): запрос подписи мог уйти в кошелёк — исход неизвестен. Строки лежат в `code` (RN: reject(code, e)),
+// SolanaMobileWalletAdapterError.code = эта строка (lib/esm/index.native.js:284). Источник — SolanaMobileWalletAdapterModule.kt:
+const AFTER_INVOKE_CODES = new Set<unknown>([
+  'Timed out waiting for response', // kt:190, CLIENT_TIMEOUT_MS без ответа кошелька
+  'EUNSPECIFIED', // kt:196 reject(Throwable) — обрыв сессии; RN PromiseImpl ERROR_DEFAULT_CODE. Тот же код у startSession (kt:159/164/169, ДО отправки) — без метки `sent` по code не различить, берём status-unknown
+  'Failed to end session', // kt:216/220; finally в transact (index.native.js:303-305) затирает успешный return
+]);
+
 /**
  * cancelled — закрыл выбор кошелька; declined — отказал в подписи (нейтральный текст);
  * too-many (-5) — кошелёк отказал до подписи, можно меньшими батчами; status-unknown — исход неизвестен, повторять покупку нельзя:
- * MWA только NOT_SUBMITTED (-4); Seeker Connect (A-60): кодов -4/-5 нет — любая ошибка, кроме отмены/отказа. Остальное — error.
+ * MWA: NOT_SUBMITTED (-4) и ошибки после invoke (`AFTER_INVOKE_CODES`, A-63); Seeker Connect (A-60): кодов -4/-5 нет — любая ошибка, кроме отмены/отказа. Остальное — error.
+ * Метка `sent` на ошибке (keepSignatures, A-63) важнее кода: false — запрос подписи не уходил → error; true — ушёл → status-unknown (кроме -5).
  */
 export function classifyWalletError(e: unknown, path: WalletPath = 'mwa'): WalletErrorKind {
   const code = (e as { code?: unknown } | null)?.code;
   if (CANCEL_CODES.has(String(code ?? ''))) return 'cancelled';
   if (DECLINED_CODES.has(code)) return 'declined';
   if (path === 'seeker') return 'status-unknown';
-  if (code === -4) return 'status-unknown';
+  // `sent` ставит keepSignatures (A-63): false — ошибка до запроса подписи; true — после (любая неизвестная ошибка). Без метки — по кодам.
+  const sent = (e as { sent?: unknown } | null)?.sent;
+  if (sent === false) return 'error';
+  if (code === -4 || AFTER_INVOKE_CODES.has(code) || (sent === true && code !== -5)) return 'status-unknown';
   return code === -5 ? 'too-many' : 'error';
 }
 
 export const isWalletCanceled = (e: unknown) => classifyWalletError(e) === 'cancelled';
-export const isSignDeclined = (e: unknown) => classifyWalletError(e) === 'declined';
-export const isStatusUnknown = (e: unknown) => classifyWalletError(e) === 'status-unknown';
 export const isTooManyPayloads = (e: unknown) => classifyWalletError(e) === 'too-many';
 export const isStatusUnknownFor = (path: WalletPath, e: unknown) => classifyWalletError(e, path) === 'status-unknown';

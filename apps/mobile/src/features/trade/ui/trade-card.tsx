@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import type { TradeQuoteResponse } from '@scry/shared'
 import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { ActivityIndicator, Pressable, Switch, Text, TextInput, View } from 'react-native'
 
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
@@ -10,10 +11,13 @@ import { SignErrorText } from '@/features/wallet/ui/sign-error-text'
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
 import { formatNum, formatUsd } from '@/lib/format'
 import { t } from '@/lib/i18n'
+import { refreshGuards } from '@/lib/refresh-guards'
 import { LEVEL_VIEW } from '@/lib/level-view'
 import { chip, chipText } from '@/lib/ui/chip'
 import { useSignBundle } from '@/features/wallet/data-access/use-sign-bundle'
-import { outcomeKey } from '@/features/wallet/util/sign-bundle'
+import { useSignLock } from '@/features/wallet/data-access/use-sign-lock'
+import { PendingExplorerLink } from '@/features/wallet/ui/pending-explorer-link'
+import { canResetOutcome, outcomeKey } from '@/features/wallet/util/sign-bundle'
 import { useTradeQuote } from '../data-access/use-trade'
 import { buttonMode, CHECK_VIEW, HOLD_MS, isAmbiguousAmount, parseAmount, PRESETS } from '../util/trade'
 
@@ -32,6 +36,7 @@ function Summary({ q }: { q: TradeQuoteResponse }) {
         {q.deviationBps === null ? t('trade.no_ref') : t(q.lossUsd === null ? 'trade.deviation_pct' : 'trade.deviation', { pct: (q.deviationBps / 100).toFixed(2), usd: formatUsd(q.lossUsd) })}
         {' · '}{t('trade.impact', { pct: formatNum(q.priceImpactPct) })}
       </Text>
+      {q.floorPct !== null ? <Text className="text-foreground">{t('trade.floor_auto', { pct: q.floorPct })}</Text> : null}
       {q.checkReasons.map((r) => <Text className={cv.textClass} key={r.key}>{t(r)}</Text>)}
       {q.check === 'BLOCK' && q.lossUsd !== null ? <Text className="font-semibold text-red-700 dark:text-red-400">{t('trade.loss', { usd: formatUsd(q.lossUsd) })}</Text> : null}
       {q.check === 'WARN' && lv ? <Text className="text-muted">{t('trade.verdict', { level: t(lv.labelKey) })}</Text> : null}
@@ -74,12 +79,16 @@ export function TradeCard({ mint, guardSupported, onArm, onDone }: { mint: strin
   const value = parseAmount(text)
   const { quote, settled } = useTradeQuote(mint, value === null ? null : { value, unit }, arm && guardSupported)
   const exec = useSignBundle()
+  const qc = useQueryClient()
+  const refresh = () => refreshGuards(qc) // Buy(+Arm) меняет позиции и список Guard; зовётся из mutationFn — переживает закрытие шторки
+  const { lock, begin } = useSignLock(mint, exec) // после «закрыть → открыть» итога нет, а подпись той же покупки ещё может пройти (A-60)
+  const held = lock && !exec.isPending && !exec.data
   const q = quote.data
   // Котировка годна только свежая, по текущей сумме и после завершённого запроса (§4.8: цена подписи = цена проверки).
   const fresh = quote.isSuccess && !quote.isFetching && settled
-  const input = (f: () => void) => () => { f(); if (!exec.isPending) exec.reset() }
+  const input = (f: () => void) => () => { f(); if (!exec.isPending && canResetOutcome(exec.data)) exec.reset() }
   const confirm = () => {
-    if (q?.bundle) exec.mutate(q.bundle)
+    if (q?.bundle && !lock) { begin(); exec.mutate(q.bundle, { onSigned: refresh, onRetried: refresh }) }
   }
   const txs = q?.bundle?.transactions ?? []
 
@@ -138,9 +147,17 @@ export function TradeCard({ mint, guardSupported, onArm, onDone }: { mint: strin
           busy={exec.isPending}
           label={t(txs.some((x) => x.purpose === 'arm') ? 'xray.action.buy_arm' : 'trade.buy')}
           mode={buttonMode(fresh ? q : undefined, Date.now())}
-          off={exec.isPending || !!exec.data}
+          off={exec.isPending || !!exec.data || !!lock}
           onConfirm={confirm}
         />
+      ) : null}
+      {held ? (
+        <View className="gap-2">
+          <Pressable accessibilityRole="button" onPress={onDone}>
+            <Text className="text-foreground">{t('trade.pending')}</Text>
+          </Pressable>
+          <PendingExplorerLink address={account?.address} lock={lock} />
+        </View>
       ) : null}
       {exec.isPending ? <Text className="text-muted">{t('trade.signing')}</Text> : null}
       {exec.isError ? <SignErrorText error={exec.error} /> : null}
@@ -151,7 +168,8 @@ export function TradeCard({ mint, guardSupported, onArm, onDone }: { mint: strin
             <Text className="text-foreground">{t(outcomeKey(exec.data, 'trade'))}</Text>
           </Pressable>
           <ConfirmRetry prefix="trade" sign={exec} />
-          {exec.data.partial && !exec.data.confirms.includes('failed') && onArm ? (
+          <PendingExplorerLink address={account?.address} sign={exec} />
+          {exec.data.partial && !exec.data.confirms.includes('failed') && onArm && !lock ? (
             <Pressable accessibilityRole="button" className="items-center rounded-2xl bg-neutral-900 p-4 dark:bg-white" onPress={onArm}>
               <Text className="font-bold text-white dark:text-black">{t('trade.arm_now_btn')}</Text>
             </Pressable>

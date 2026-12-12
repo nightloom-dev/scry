@@ -1,6 +1,6 @@
 import { ExitPrepareRequest } from '@scry/shared';
 import { describe, expect, it } from 'vitest';
-import { exitIncidentBody, parseExitParams } from './exit';
+import { exitIncidentBody, exitLockIds, parseExitParams } from './exit';
 
 const W = '11111111111111111111111111111111';
 
@@ -22,5 +22,11 @@ describe('exitIncidentBody', () => {
   it('проходит схему контракта', () => {
     const b = exitIncidentBody('inc-1', 50, 'devnet', W);
     expect(ExitPrepareRequest.parse(b)).toEqual(b);
+  });
+});
+
+describe('exitLockIds', () => {
+  it('один ключ на выход по инциденту', () => {
+    expect(exitLockIds('i1')).toEqual(['exit:i1']);
   });
 });
