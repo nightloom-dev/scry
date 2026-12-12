@@ -163,6 +163,7 @@ describe('Kotlin ↔ контракт', () => {
     // Исключения: файл, причина. Новая копия контракта = новый кейс выше, а не запись сюда.
     const exempt: Record<string, string> = {
       IncomingAlarmActivity: 'только вызывает AlarmPayload.fromMap, своих литералов контракта нет',
+      ScryWidgetProvider: 'getString("…") — внутренние prefs виджета, не контракт; провод разбирает WidgetLogic',
     };
     const self = text('./contract.test.ts');
     const read = new Set([...self.replace(/\/\/.*$/gm, '').matchAll(/\bkt\('(\w+)'\)/g)].map((m) => m[1]));
@@ -187,10 +188,8 @@ describe('Kotlin ↔ контракт', () => {
     expect(must(logic, /const val GUARDS_PATH = "([^"]*)"/)).toBe(routes.guards.path);
     expect(listOf(logic, /val CLUSTERS = listOf\(([^)]*)\)/)).toEqual([...Cluster.options]);
     // GuardsResponse: поля, которые парсит Kotlin, и статус ARMED
-    expect(Object.keys(GuardsResponse.shape).sort()).toEqual(['guards', 'heartbeatAt']);
+    expect([must(logic, /val GUARDS = Regex\("{4}(\w+)"/), must(logic, /val HEARTBEAT = Regex\("{4}(\w+)"/)].sort()).toEqual(Object.keys(GuardsResponse.shape).sort());
     expect(GuardStatus.options).toContain(must(logic, /"status"\\s\*:\\s\*"(\w+)"/));
-    // prefs провайдера (getString/putString) — внутренний формат, наружу не уходит
-    expect(kt('ScryWidgetProvider')).toContain('SessionStore.load');
   });
 
   it('AssistChips: resolve/quick — путь, лимит сущностей, уровни', () => {
