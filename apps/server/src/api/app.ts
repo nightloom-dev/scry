@@ -1,8 +1,9 @@
 import Fastify, { type FastifyInstance } from 'fastify';
+import { createAuth, type AuthDeps } from '../auth/index.js';
 import { installErrorHandlers } from './errors.js';
 
 /** Dependencies are probes so the app can be built (and unit-tested) without live services. */
-export type Deps = { pingDb: () => Promise<unknown>; pingRedis: () => Promise<unknown> };
+export type Deps = { pingDb: () => Promise<unknown>; pingRedis: () => Promise<unknown>; auth?: AuthDeps };
 
 const within = <T>(p: Promise<T>) => // probes must not hang /health
   Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error('timeout')), 2000).unref())]);
@@ -11,6 +12,8 @@ const within = <T>(p: Promise<T>) => // probes must not hang /health
 export function buildApp(deps: Deps, opts: { logger?: boolean } = {}): FastifyInstance {
   const app = Fastify({ logger: opts.logger ?? false });
   installErrorHandlers(app);
+  const auth = deps.auth && createAuth(deps.auth);
+  if (auth) app.register(auth.plugin);
   const counts = new Map<string, number>();
 
   app.addHook('onResponse', async (req, reply) => {
