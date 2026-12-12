@@ -7,8 +7,12 @@ const schema = z.object({
   JWT_PRIVATE_KEY: z.string().min(1).optional(), // Ed25519 PKCS8 PEM ("\n" escapes allowed); required by the api process
   SIWS_DOMAIN: z.string().default('scry.nightloom.dev'),
   SIWS_URI: z.string().default('https://scry.nightloom.dev'),
-  SOLANA_RPC_URL: z.string().default('https://api.mainnet-beta.solana.com'),
+  SOLANA_RPC_URL: z.string().optional(), // explicit override for the SGT lookup; else Helius if keyed, else the public endpoint
+  TRUST_PROXY: z.string().optional(), // Fastify trustProxy: hop count or CIDR list; unset = never trust forwarded headers
   HOST: z.string().default('0.0.0.0'),
+  HELIUS_API_KEY: z.string().optional().transform((v) => v || undefined), // empty (as in .env.example) = unset
+  HELIUS_MAINNET_URL: z.string().default('https://mainnet.helius-rpc.com'),
+  HELIUS_DEVNET_URL: z.string().default('https://devnet.helius-rpc.com'),
 });
 
 export type Config = z.infer<typeof schema>;

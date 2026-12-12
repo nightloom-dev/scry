@@ -1,8 +1,5 @@
 import { createHash, createPublicKey, randomBytes, type KeyObject } from 'node:crypto';
-import {
-  AUTH_HEADER, INSTALL_HEADER, InstallRequest, InstallResponse, RefreshRequest, Session, SiwsChallengeQuery, SiwsInput,
-  SiwsVerifyRequest, type ApiError,
-} from '@scry/shared';
+import { AUTH_HEADER, INSTALL_HEADER, routes, type ApiError, type AuthKind, type SiwsInput } from '@scry/shared';
 import type { SolanaSignInInput, SolanaSignInOutput } from '@solana/wallet-standard-features';
 import { verifySignIn } from '@solana/wallet-standard-util';
 import { and, eq, gt, sql } from 'drizzle-orm';
@@ -12,7 +9,6 @@ import type { Redis } from 'ioredis';
 import { jwtVerify, SignJWT } from 'jose';
 import { installs, sessions, sgtClaims, users } from '../db/schema.js';
 
-// ponytail: paths are literals because @scry/shared does not export the `routes` table from its root
 const JWT_TTL_S = 15 * 60;
 const REFRESH_TTL_MS = 30 * 24 * 3600 * 1000; // SPEC §4.7
 const CHALLENGE_TTL_S = 5 * 60;
@@ -30,6 +26,8 @@ export type AuthDeps = {
   /** Redis key prefix (tests isolate themselves with it). */
   prefix?: string;
   now?: () => Date;
+  /** Override of the install-token lookup (unit tests without Postgres). Default: the `installs` table. */
+  installExists?: (token: string) => Promise<boolean>;
 };
 
 declare module 'fastify' {
@@ -47,11 +45,13 @@ export function createAuth(d: AuthDeps) {
   const now = d.now ?? (() => new Date());
   const pub = createPublicKey(d.jwtKey);
 
+  const installExists = d.installExists ??
+    (async (t: string) => (await d.db.select({ t: installs.installToken }).from(installs).where(eq(installs.installToken, t)).limit(1)).length > 0);
+
   /** preHandler for `install` auth: header `x-install-token` must be a known install. */
   const installAuth = async (req: FastifyRequest, reply: FastifyReply) => {
     const t = req.headers[INSTALL_HEADER];
-    const ok = typeof t === 'string' && t.length > 0 &&
-      (await d.db.select({ t: installs.installToken }).from(installs).where(eq(installs.installToken, t)).limit(1)).length > 0;
+    const ok = typeof t === 'string' && t.length > 0 && (await installExists(t));
     if (!ok) return fail(reply, 401, 'unauthorized', 'invalid install token');
   };
 
@@ -61,7 +61,7 @@ export function createAuth(d: AuthDeps) {
     const m = typeof h === 'string' ? /^Bearer (\S+)$/.exec(h) : null;
     try {
       if (!m) throw new Error('no bearer');
-      const { payload } = await jwtVerify(m[1]!, pub, { algorithms: ['EdDSA'], currentDate: now() });
+      const { payload } = await jwtVerify(m[1]!, pub, { algorithms: ['EdDSA'], currentDate: now(), requiredClaims: ['exp', 'sub'] });
       if (!payload.sub) throw new Error('no sub');
       req.wallet = payload.sub;
     } catch {
@@ -83,71 +83,94 @@ export function createAuth(d: AuthDeps) {
     };
   }
 
+  // auth kind -> preHandler; `none` and `refresh` (token is in the body) have none
+  const guard: Partial<Record<AuthKind, typeof installAuth>> = { install: installAuth, jwt: jwtAuth };
+
   const plugin = async (app: FastifyInstance) => {
-    app.post('/v1/auth/install', async (req, reply) => {
-      const body = InstallRequest.safeParse(req.body);
-      if (!body.success) return fail(reply, 400, 'bad_request', 'invalid body');
-      const k = `${pre}rl:install:${req.ip}`;
-      const n = await d.redis.incr(k);
-      if (n === 1) await d.redis.expire(k, 3600);
-      if (n > INSTALL_PER_IP_HOUR) return fail(reply, 429, 'rate_limited', 'too many installs');
-      const installToken = token();
-      await d.db.insert(installs).values({ installToken, platform: body.data.platform, appVersion: body.data.appVersion });
-      return InstallResponse.parse({ installToken });
+    const r1 = routes.authInstall;
+    app.route({
+      method: r1.method, url: r1.path, preHandler: guard[r1.auth],
+      handler: async (req, reply) => {
+        const body = r1.body.safeParse(req.body);
+        if (!body.success) return fail(reply, 400, 'bad_request', 'invalid body');
+        const k = `${pre}rl:install:${req.ip}`;
+        // one atomic step: the key can never exist without a TTL
+        const res = await d.redis.multi().incr(k).expire(k, 3600, 'NX').exec();
+        if (Number(res?.[0]?.[1]) > INSTALL_PER_IP_HOUR) return fail(reply, 429, 'rate_limited', 'too many installs');
+        const installToken = token();
+        await d.db.insert(installs).values({ installToken, platform: body.data.platform, appVersion: body.data.appVersion });
+        return r1.response.parse({ installToken });
+      },
     });
 
-    app.get('/v1/auth/siws/challenge', { preHandler: installAuth }, async (req, reply) => {
-      if (!SiwsChallengeQuery.safeParse(req.query).success) return fail(reply, 400, 'bad_request', 'invalid query');
-      const t = now();
-      const input: SiwsInput = {
-        domain: d.domain, statement: 'Sign in to SCRY', uri: d.uri, version: '1',
-        chainId: 'solana:mainnet', // A-37: always mainnet, whatever the `cluster` query says
-        nonce: randomBytes(16).toString('hex'), issuedAt: t.toISOString(),
-        expirationTime: new Date(t.getTime() + CHALLENGE_TTL_S * 1000).toISOString(),
-      };
-      await d.redis.set(`${pre}siws:${input.nonce}`, JSON.stringify(input), 'EX', CHALLENGE_TTL_S);
-      return SiwsInput.parse(input);
+    const r2 = routes.siwsChallenge;
+    app.route({
+      method: r2.method, url: r2.path, preHandler: guard[r2.auth],
+      handler: async (req, reply) => {
+        if (!r2.query.safeParse(req.query).success) return fail(reply, 400, 'bad_request', 'invalid query');
+        const t = now();
+        const input: SiwsInput = {
+          domain: d.domain, statement: 'Sign in to SCRY', uri: d.uri, version: '1',
+          chainId: 'solana:mainnet', // A-37: always mainnet, whatever the `cluster` query says
+          nonce: randomBytes(16).toString('hex'), issuedAt: t.toISOString(),
+          expirationTime: new Date(t.getTime() + CHALLENGE_TTL_S * 1000).toISOString(),
+        };
+        await d.redis.set(`${pre}siws:${input.nonce}`, JSON.stringify(input), 'EX', CHALLENGE_TTL_S);
+        return r2.response.parse(input);
+      },
     });
 
-    app.post('/v1/auth/siws/verify', { preHandler: installAuth }, async (req, reply) => {
-      const body = SiwsVerifyRequest.safeParse(req.body);
-      if (!body.success) return fail(reply, 400, 'bad_request', 'invalid body');
-      const { output } = body.data;
-      // single use: GETDEL; the stored challenge, not the client's copy, is what the wallet must have signed
-      const raw = await d.redis.getdel(`${pre}siws:${body.data.input.nonce}`);
-      const input = raw ? (JSON.parse(raw) as SiwsInput) : null;
-      if (!input || !input.expirationTime || new Date(input.expirationTime) <= now()) {
-        return fail(reply, 401, 'invalid_challenge', 'unknown, used or expired nonce');
-      }
-      const signIn = {
-        account: { address: output.account.address, publicKey: bytes(output.account.publicKey), chains: [], features: [] },
-        signature: bytes(output.signature), signedMessage: bytes(output.signedMessage),
-      } as unknown as SolanaSignInOutput;
-      let valid = false;
-      try { valid = verifySignIn(input as SolanaSignInInput, signIn); } catch { /* malformed input is just invalid */ }
-      if (!valid) return fail(reply, 401, 'invalid_signature', 'sign-in verification failed');
+    const r3 = routes.siwsVerify;
+    app.route({
+      method: r3.method, url: r3.path, preHandler: guard[r3.auth],
+      handler: async (req, reply) => {
+        const body = r3.body.safeParse(req.body);
+        if (!body.success) return fail(reply, 400, 'bad_request', 'invalid body');
+        const { output } = body.data;
+        // single use: GETDEL; the stored challenge, not the client's copy, is what the wallet must have signed
+        const raw = await d.redis.getdel(`${pre}siws:${body.data.input.nonce}`);
+        const input = raw ? (JSON.parse(raw) as SiwsInput) : null;
+        if (!input || !input.expirationTime || new Date(input.expirationTime) <= now()) {
+          return fail(reply, 401, 'invalid_challenge', 'unknown, used or expired nonce');
+        }
+        const signIn = {
+          account: { address: output.account.address, publicKey: bytes(output.account.publicKey), chains: [], features: [] },
+          signature: bytes(output.signature), signedMessage: bytes(output.signedMessage),
+        } as unknown as SolanaSignInOutput;
+        let valid = false;
+        try { valid = verifySignIn(input as SolanaSignInInput, signIn); } catch { /* malformed input is just invalid */ }
+        if (!valid) return fail(reply, 401, 'invalid_signature', 'sign-in verification failed');
 
-      const wallet = output.account.address;
-      let mints: string[];
-      try { mints = await d.sgtMints(wallet); } catch { return fail(reply, 503, 'rpc_unavailable', 'could not read SGT mints'); }
-      await d.db.insert(users).values({ wallet }).onConflictDoNothing();
-      for (const sgtMint of mints) {
-        await d.db.insert(sgtClaims).values({ sgtMint, wallet })
-          .onConflictDoUpdate({ target: sgtClaims.sgtMint, set: { wallet: sql`excluded.wallet` } });
-      }
-      return Session.parse(await issue(wallet, mints));
+        const wallet = output.account.address;
+        let mints: string[];
+        try { mints = await d.sgtMints(wallet); } catch (err) {
+          // the error message may carry the RPC URL with its key: log the name only
+          req.log.warn({ errName: (err as { name?: string }).name }, 'sgt lookup failed');
+          return fail(reply, 503, 'rpc_unavailable', 'could not read SGT mints');
+        }
+        await d.db.insert(users).values({ wallet }).onConflictDoNothing();
+        for (const sgtMint of mints) {
+          await d.db.insert(sgtClaims).values({ sgtMint, wallet })
+            .onConflictDoUpdate({ target: sgtClaims.sgtMint, set: { wallet: sql`excluded.wallet` } });
+        }
+        return r3.response.parse(await issue(wallet, mints));
+      },
     });
 
-    app.post('/v1/auth/refresh', async (req, reply) => {
-      const body = RefreshRequest.safeParse(req.body);
-      if (!body.success) return fail(reply, 400, 'bad_request', 'invalid body');
-      // atomic rotation: only one caller can flip a live row to revoked; a replayed token matches nothing
-      const [row] = await d.db.update(sessions).set({ revoked: true })
-        .where(and(eq(sessions.refreshHash, sha256(body.data.refreshToken)), eq(sessions.revoked, false), gt(sessions.expiresAt, now())))
-        .returning({ wallet: sessions.wallet });
-      if (!row) return fail(reply, 401, 'invalid_refresh', 'refresh token is invalid, used or expired');
-      const claims = await d.db.select({ m: sgtClaims.sgtMint }).from(sgtClaims).where(eq(sgtClaims.wallet, row.wallet));
-      return Session.parse(await issue(row.wallet, claims.map((c) => c.m)));
+    const r4 = routes.authRefresh;
+    app.route({
+      method: r4.method, url: r4.path, preHandler: guard[r4.auth],
+      handler: async (req, reply) => {
+        const body = r4.body.safeParse(req.body);
+        if (!body.success) return fail(reply, 400, 'bad_request', 'invalid body');
+        // atomic rotation: only one caller can flip a live row to revoked; a replayed token matches nothing
+        const [row] = await d.db.update(sessions).set({ revoked: true })
+          .where(and(eq(sessions.refreshHash, sha256(body.data.refreshToken)), eq(sessions.revoked, false), gt(sessions.expiresAt, now())))
+          .returning({ wallet: sessions.wallet });
+        if (!row) return fail(reply, 401, 'invalid_refresh', 'refresh token is invalid, used or expired');
+        const claims = await d.db.select({ m: sgtClaims.sgtMint }).from(sgtClaims).where(eq(sgtClaims.wallet, row.wallet));
+        return r4.response.parse(await issue(row.wallet, claims.map((c) => c.m)));
+      },
     });
   };
 

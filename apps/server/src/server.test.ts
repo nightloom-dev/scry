@@ -12,6 +12,10 @@ const ok = async () => 1;
 const fail = async () => { throw new Error('down'); };
 
 describe('config', () => {
+  it('treats an empty HELIUS_API_KEY as unset', () => {
+    expect(loadConfig({ DATABASE_URL: 'postgres://x', REDIS_URL: 'redis://x', HELIUS_API_KEY: '' }).HELIUS_API_KEY).toBeUndefined();
+  });
+
   it('defaults PORT to 8787', () => {
     expect(loadConfig({ DATABASE_URL: 'postgres://x', REDIS_URL: 'redis://x' }).PORT).toBe(8787);
   });
