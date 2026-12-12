@@ -20,7 +20,7 @@ const Stat = ({ label, value, testID }: { label: string; value: string; testID?:
   </View>
 )
 
-/** Профиль §9.5: плашка SGT (premiumReason), баланс SKR и тариф из skrStatus (JWT), ссылка на стейк. Ссылка видна при подключённом кошельке всегда. */
+/** Профиль §9.5: плашка SGT (SGT_QUERY_KEY / hasSgt), баланс SKR и тариф из skrStatus (JWT), ссылка на стейк. Ссылка видна при подключённом кошельке всегда. */
 export function SkrStatus() {
   const { account } = useWalletSession()
   const q = useQuery({ queryKey: ['skr-status', account?.address], queryFn: () => api('skrStatus'), enabled: !!account })

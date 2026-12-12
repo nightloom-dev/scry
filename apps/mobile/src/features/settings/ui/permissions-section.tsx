@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { ActivityIndicator, Pressable, View } from 'react-native'
-import Svg, { Path } from 'react-native-svg'
 
 import { usePermissions } from '@/features/onboarding/data-access/use-permissions'
 import { PERMISSION_ORDER, permissionUiState, type PermissionUiState } from '@/features/onboarding/util/onboarding'
 import { t } from '@/lib/i18n'
 import { Glyph } from '@/lib/ui/badge'
+import { Icon } from '@/lib/ui/icons'
 import { Text } from '@/lib/ui/text'
 import { color, space } from '@/lib/ui/tokens'
 import { ScryNative } from '../../../../modules/scry-native'
@@ -17,11 +17,7 @@ const LABEL = { granted: 'settings.perm.allowed', needs_action: 'settings.perm.o
 function Status({ ui }: { ui: PermissionUiState }) {
   return (
     <View style={{ alignItems: 'center', flexDirection: 'row', gap: space[2] }}>
-      {ui === 'granted' ? (
-        <Svg accessibilityElementsHidden fill="none" height={16} importantForAccessibility="no-hide-descendants" stroke={color.ink} strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} viewBox="0 0 20 20" width={16}>
-          <Path d="M4 10.5l4 4 8-9" />
-        </Svg>
-      ) : null}
+      {ui === 'granted' ? <Icon name="check" size={16} /> : null}
       {ui === 'needs_action' ? <Glyph shape="triangle" tone="caution" /> : null}
       <Text tone={ui === 'needs_action' ? 'caution' : ui === 'granted' ? 'ink' : 'inkFaint'} variant="label">{t(LABEL[ui])}</Text>
     </View>

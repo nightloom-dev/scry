@@ -1,5 +1,4 @@
-import { ActivityIndicator, ScrollView, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { ActivityIndicator, View } from 'react-native'
 
 import { useNet } from '@/features/cluster/data-access/use-net'
 import { PermissionBanners } from '@/features/onboarding/ui/permission-banner'
@@ -14,8 +13,8 @@ import { CoinGeckoAttribution } from '@/lib/attribution'
 import { formatError, formatUsd } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { Button } from '@/lib/ui/button'
-import { PageHeader } from '@/lib/ui/page-header'
 import { EmptyState, ErrorState } from '@/lib/ui/states'
+import { TabPage } from '@/lib/ui/tab-page'
 import { Text } from '@/lib/ui/text'
 import { color, font, space } from '@/lib/ui/tokens'
 import { useGuardActions, useGuards } from '../data-access/use-guards'
@@ -36,7 +35,6 @@ function Total({ label, value }: { label: string; value: string }) {
 
 /** Вкладка «Щиты» §4.9 (макет Shields): статусы Guard, отмена и re-sign одной подписью, «Выйти из всех защищённых». */
 export function ShieldsScreen() {
-  const insets = useSafeAreaInsets()
   const { account, busy: connecting, connect } = useWalletSession()
   const net = useNet()
   const guards = useGuards()
@@ -102,13 +100,12 @@ export function ShieldsScreen() {
   )
 
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: space[8], paddingHorizontal: space[6], paddingTop: insets.top + space[8] }} contentInsetAdjustmentBehavior="never" keyboardShouldPersistTaps="handled" style={{ backgroundColor: color.bg000, flex: 1 }}>
-      <PageHeader status={account && monitoring ? t('ui.monitoring_on') : null} title={t('screen.shields.title')} />
+    <TabPage status={account && monitoring ? t('ui.monitoring_on') : null} title={t('screen.shields.title')}>
       <NetworkBadge style={{ marginTop: space[2] }} />
       {body}
       <View style={{ marginTop: space[4] }}>
         <CoinGeckoAttribution variant="footer" />
       </View>
-    </ScrollView>
+    </TabPage>
   )
 }
