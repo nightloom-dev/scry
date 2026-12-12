@@ -24,7 +24,6 @@
 - `src/constants.ts` — `APP_NAME`, ID PumpSwap/DAMM v2, минты WSOL/USDC/SKR, SGT, URL атрибуции;
   `SCRY_GUARD_PROGRAM_ID` = `null` до деплоя `guard` (artem).
 - `fixtures/` — эталонные ответы API; мок-клиент mobile отдаёт их через `api()` со схемами (`client.test.ts`).
-  Исключение до scry-9t0.27 — квитанция собрана в `apps/mobile/src/lib/api/fixtures.ts`.
 - Экспорты пакета: `.`, `./fixtures/*`, `./test-vectors/*`.
 
 ## Зависит от
