@@ -28,12 +28,12 @@ Postgres 16, Redis 7, программа `scry_guard`, ключи KEEPER/DRILL_A
 
 ## Tests
 
-`pnpm exec vitest run --project @scry/server`. Unit tests need nothing. Integration tests (migrations, `/health`
-against real services) are skipped unless both variables are set; each run uses a throwaway database and drops it:
+`pnpm exec vitest run --project @scry/server`. Юнит-тестам ничего не нужно. Интеграционные тесты (миграции, `/health`
+на реальных сервисах) пропускаются, пока не заданы обе переменные; каждый прогон работает в одноразовой базе и удаляет её:
 
 ```bash
 export SCRY_TEST_DATABASE_URL=postgres://scry:scry@127.0.0.1:55432/scry_test SCRY_TEST_REDIS_URL=redis://127.0.0.1:56379
 ```
 
-Run locally: `pnpm --filter @scry/server api` (needs `DATABASE_URL`, `REDIS_URL`; `PORT` defaults to 8787).
-Migrations: edit `src/db/schema.ts`, then `pnpm --filter @scry/server db:generate`.
+Локальный запуск: `pnpm --filter @scry/server api` (нужны `DATABASE_URL`, `REDIS_URL`; `PORT` по умолчанию 8787).
+Миграции: правим `src/db/schema.ts`, затем `pnpm --filter @scry/server db:generate`.
