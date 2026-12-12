@@ -34,7 +34,9 @@ class ScryNativeModule : Module() {
     // Закрывает шторку; фокус возвращается в исходное приложение (возврат в вызывающее приложение).
     Function("finishOverlay") { (appContext.currentActivity as? OverlayActivity)?.finish() }
     AsyncFunction("recognizeText") { uri: String -> Ocr.recognize(appContext.reactContext ?: error("no context"), uri) }
-    AsyncFunction("shareImage") { fileUri: String -> ShareImage.share(appContext.reactContext ?: error("no context"), fileUri) }
+    AsyncFunction("shareImage") { fileUri: String, opts: Map<String, Any?>? ->
+      ShareImage.share(appContext.reactContext ?: error("no context"), appContext.currentActivity, fileUri, opts?.get("title") as? String, opts?.get("text") as? String)
+    }
     AsyncFunction("permissionsStatus") { Permissions.statusAll(appContext.reactContext ?: error("no context")) }
     AsyncFunction("permissionsRequest") { kind: String ->
       Permissions.request(appContext.currentActivity ?: throw IllegalStateException("no activity"), kind)

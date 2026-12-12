@@ -54,8 +54,11 @@ export interface ScryNativeApi {
   /** «Назад» в OverlayActivity (ADR-0009). Без подписчика шторка закрывается сама. */
   addOverlayBackListener(cb: () => void): Subscription;
   recognizeText(uri: string): Promise<{ text: string; bounds: number[] }[]>;
-  /** Системный чузер для PNG из кэша приложения (file://), без ожидания результата. Чужой путь — отказ. */
-  shareImage(fileUri: string): Promise<void>;
+  /**
+   * Системный чузер для PNG (ADR-0020), без ожидания результата. `title` — заголовок чузера, `text` — EXTRA_TEXT.
+   * Только file:// *.png внутри cacheDir/externalCacheDir приложения; иное — отказ.
+   */
+  shareImage(fileUri: string, opts?: { title?: string; text?: string }): Promise<void>;
   permissions: {
     status(): Promise<Record<PermissionKind, PermissionStatus>>;
     request(kind: PermissionKind): Promise<void>;
