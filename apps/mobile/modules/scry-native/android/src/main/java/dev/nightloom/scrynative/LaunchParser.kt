@@ -7,11 +7,12 @@ data class IntentData(
   val dataUri: String? = null, // VIEW: scry://…
   val text: String? = null, // EXTRA_TEXT / EXTRA_PROCESS_TEXT
   val streams: List<String> = emptyList(), // content:// из EXTRA_STREAM / ClipData
+  val origin: String? = null, // extra scry_origin: "bubble" — тап по пузырю (§4.2 LaunchSource)
 )
 
 // §4.3.2, §4.3.3, §4.3.5: Intent → LaunchPayload (форма §4.2); null — вход не наш.
 object LaunchParser {
-  private val BASE58_ADDR = Regex("[1-9A-HJ-NP-Za-km-z]{32,44}")
+  val BASE58_ADDR = Regex("[1-9A-HJ-NP-Za-km-z]{32,44}")
   private val SYMBOL = Regex("[A-Za-z][A-Za-z0-9]{1,14}")
   private val XRAY_LINK = Regex("^scry://xray/(token|wallet|ticker)/([^/?#]+)/?(?:[?#].*)?$")
 
@@ -19,7 +20,7 @@ object LaunchParser {
   fun parse(d: IntentData, copy: (uri: String, declaredType: String?) -> String?): Map<String, Any?>? = when (d.action) {
     "android.intent.action.PROCESS_TEXT" -> mapOf("source" to "process_text", "text" to d.text)
     "android.intent.action.SEND", "android.intent.action.SEND_MULTIPLE" -> share(d, copy)
-    "android.intent.action.VIEW" -> d.dataUri?.let(::deeplink)
+    "android.intent.action.VIEW" -> d.dataUri?.let { deeplink(it)?.let { p -> if (d.origin == "bubble") p + ("source" to "bubble") else p } }
     else -> null
   }
 

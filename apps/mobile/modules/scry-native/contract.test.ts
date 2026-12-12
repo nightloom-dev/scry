@@ -2,8 +2,8 @@
 // Kotlin читается как текст (Gradle не нужен); расхождение молча ломает тревогу.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { AUTH_HEADER, AlarmPush, IncidentAckRequest, INSTALL_HEADER } from '@scry/shared';
-import { PERMISSION_KINDS } from './src/types';
+import { AUTH_HEADER, AlarmPush, IncidentAckRequest, INSTALL_HEADER, Level } from '@scry/shared';
+import { PERMISSION_KINDS, type Pin } from './src/types';
 
 const kt = (f: string) =>
   readFileSync(new URL(`./android/src/main/java/dev/nightloom/scrynative/${f}.kt`, import.meta.url), 'utf8');
@@ -48,6 +48,16 @@ describe('Kotlin ↔ контракт', () => {
       .filter(([k, v]) => !v.isOptional() && !skipped.includes(k))
       .map(([k]) => k);
     expect(push.sort()).toEqual(required.sort());
+  });
+
+  it('BubbleLogic: строки ringColor = Level, ключи fromMap = ключи Pin', () => {
+    const src = kt('BubbleLogic');
+    const body = /fun ringColor[\s\S]*?\n {2}}\n/.exec(src)?.[0] ?? '';
+    expect(strings(body).sort()).toEqual([...Level.options].sort());
+    const from = /fun fromMap[\s\S]*?\n {2}}\n/.exec(src)?.[0] ?? '';
+    const keys = [...new Set([...from.matchAll(/m\["(\w+)"\]/g)].map((x) => x[1]))];
+    const pin: Pin = { mint: '', level: null, incidentLevel: 0, symbol: '' };
+    expect(keys.sort()).toEqual(Object.keys(pin).sort());
   });
 
   it('Permissions.KINDS = PERMISSION_KINDS (порядок тоже)', () => {

@@ -5,6 +5,12 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class LaunchParserTest {
+  @Test fun bubbleTapKeepsEntityButMarksSource() {
+    val p = LaunchParser.parse(IntentData("android.intent.action.VIEW", dataUri = "scry://xray/token/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", origin = "bubble")) { _, _ -> null }!!
+    assertEquals("bubble", p["source"])
+    assertEquals(mapOf("kind" to "address", "value" to "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"), p["entity"])
+  }
+
   private val mint = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
   private val noCopy: (String, String?) -> String? = { _, _ -> error("copy не должна вызываться") }
   private val cp: (String, String?) -> String? = { u, t -> if (u.endsWith("bad") || t?.startsWith("image/") != true) null else "file:///cache/${u.substringAfterLast('/')}.jpg" }

@@ -17,6 +17,7 @@ export const ScryNative: ScryNativeApi = {
     show: (pins) => native.bubbleShow(pins),
     update: (pins) => native.bubbleUpdate(pins),
     hide: () => native.bubbleHide(),
+    addListener: (cb) => native.addListener('onBubble', cb),
   },
   alarm: { test: (payload) => native.alarmTest(payload) },
   push: {
