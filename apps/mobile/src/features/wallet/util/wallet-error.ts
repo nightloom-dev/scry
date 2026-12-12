@@ -35,9 +35,3 @@ export const isSignDeclined = (e: unknown) => classifyWalletError(e) === 'declin
 export const isStatusUnknown = (e: unknown) => classifyWalletError(e) === 'status-unknown';
 export const isTooManyPayloads = (e: unknown) => classifyWalletError(e) === 'too-many';
 export const isStatusUnknownFor = (path: WalletPath, e: unknown) => classifyWalletError(e, path) === 'status-unknown';
-
-/** Ошибка, которую показываем пользователю (не отмена и не отказ). */
-export const isWalletFailure = (e: unknown) => {
-  const k = classifyWalletError(e);
-  return k !== 'cancelled' && k !== 'declined';
-};

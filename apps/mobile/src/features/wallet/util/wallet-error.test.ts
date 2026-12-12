@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { classifyWalletError, isWalletCanceled, isWalletFailure } from './wallet-error';
+import type { SeekerConnectErrorCode } from '@solana-mobile/seeker-connect-react-native';
+import { classifyWalletError, isWalletCanceled, type WalletErrorKind } from './wallet-error';
 
 describe('isWalletCanceled', () => {
   it('по code ошибки MWA, не по тексту', () => {
@@ -22,20 +23,26 @@ describe('classifyWalletError', () => {
     expect(k(-5)).toBe('too-many');
     expect(k('ERROR_TOO_MANY_PAYLOADS')).toBe('error');
     expect(k('wallet-error')).toBe('error');
+    for (const c of [-2, -100, 'ERROR_SESSION_CLOSED', 'ERROR_WALLET_NOT_FOUND', 'ERROR_SESSION_TIMEOUT']) expect(k(c)).toBe('error');
     expect(classifyWalletError(new Error('x'))).toBe('error');
     expect(classifyWalletError(null)).toBe('error');
   });
   it('Seeker Connect (A-60): всё, кроме отмены/отказа, — статус неизвестен', () => {
-    const k = (code: unknown) => classifyWalletError({ code }, 'seeker');
-    for (const c of ['cancelled', 'authorization-declined']) expect(k(c)).toBe('cancelled');
-    expect(k('request-declined')).toBe('declined');
-    for (const c of ['wallet-error', 'session-closed', 'association-failed', 'not-configured', -4, -5]) expect(k(c)).toBe('status-unknown');
+    // Каждый код SDK перечислен явно: новый код ломает typecheck.
+    const SEEKER = {
+      cancelled: 'cancelled',
+      'authorization-declined': 'cancelled',
+      'request-declined': 'declined',
+      'wallet-error': 'status-unknown',
+      'session-closed': 'status-unknown',
+      'association-failed': 'status-unknown',
+      'not-configured': 'status-unknown',
+      'no-wallet-found': 'status-unknown',
+      'no-activity': 'status-unknown',
+      'invalid-argument': 'status-unknown',
+    } satisfies Record<SeekerConnectErrorCode, WalletErrorKind>;
+    for (const [code, kind] of Object.entries(SEEKER)) expect(classifyWalletError({ code }, 'seeker')).toBe(kind);
+    for (const code of [-4, -5]) expect(classifyWalletError({ code }, 'seeker')).toBe('status-unknown');
     expect(classifyWalletError(new Error('boom'), 'seeker')).toBe('status-unknown');
-  });
-  it('isWalletFailure: не отмена и не отказ', () => {
-    expect(isWalletFailure({ code: 'cancelled' })).toBe(false);
-    expect(isWalletFailure({ code: -3 })).toBe(false);
-    expect(isWalletFailure({ code: -4 })).toBe(true);
-    expect(isWalletFailure(new Error('x'))).toBe(true);
   });
 });
