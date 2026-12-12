@@ -1,6 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, PanResponder, Pressable, ScrollView, Text, View } from 'react-native'
 
+import type { I18n } from '@scry/shared'
+
 import { t } from '@/lib/i18n'
 import { ellipsify } from '@/lib/format'
 import { ScryNative } from '../../../../modules/scry-native'
@@ -44,10 +46,10 @@ function FrameView({ frame, push, back }: { frame: Frame; push: (f: Frame) => vo
   }
 }
 
-function Choose({ targets, onPick }: { targets: Target[]; onPick: (x: Target) => void }) {
+function Choose({ targets, hint, onPick }: { targets: Target[]; hint?: I18n; onPick: (x: Target) => void }) {
   return (
     <View className="gap-3">
-      <Text className="text-lg font-semibold text-foreground">{t('overlay.choose')}</Text>
+      <Text className="text-lg font-semibold text-foreground">{hint ? t(hint) : t('overlay.choose')}</Text>
       {targets.map((x) => (
         <Pressable
           accessibilityRole="button"
@@ -100,7 +102,7 @@ export function OverlayRoot() {
   let body
   if (resolved.isError) body = <Text className="text-foreground">{t('overlay.error')}</Text>
   else if (top) body = <FrameView back={back} frame={top} push={push} />
-  else if (decision?.kind === 'choose') body = <Choose onPick={(x) => setStack([{ name: 'xray', target: x }])} targets={decision.targets} />
+  else if (decision?.kind === 'choose') body = <Choose onPick={(x) => setStack([{ name: 'xray', target: x }])} hint={decision.hint} targets={decision.targets} />
   else if (decision?.kind === 'empty' || payload === null) {
     body = (
       <View className="gap-2">
