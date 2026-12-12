@@ -39,7 +39,6 @@ export function Slider({ label, min, max, value, onChange, format = (v) => `${v}
     activeOffsetX: [-4, 4],
     failOffsetY: [-12, 12],
     runOnJS: true,
-    onBegin: (e) => onChange(sliderValue(e.x, width, min, max)),
     onUpdate: (e) => onChange(sliderValue(e.x, width, min, max)),
   });
   const left = thumbLeft(value, width, min, max);

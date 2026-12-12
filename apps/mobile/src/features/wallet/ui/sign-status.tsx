@@ -11,11 +11,11 @@ import { color, radius, space } from '@/lib/ui/tokens'
 export type SignKind = 'waiting' | 'sent' | 'unknown'
 
 /** Карточка состояния: метка (Blink или caution-треугольник), заголовок, пояснение, дальше — факты и кнопки. Сканлиния 1.6 с — пока ждём (reduced motion — без неё и без мигания). */
-export function SignStatus({ kind, title, body, children, testID }: { kind: SignKind; title: string; body?: string; children?: ReactNode; testID?: string }) {
+export function SignStatus({ kind, title, body, children }: { kind: SignKind; title: string; body?: string; children?: ReactNode }) {
   const live = kind !== 'unknown'
   return (
-    <View accessibilityLiveRegion="polite" style={{ backgroundColor: color.bg100, borderColor: color.line, borderRadius: radius.lg, borderWidth: 1, gap: space[2], overflow: 'hidden', padding: space[4] }} testID={testID}>
-      {live ? <ScanLine seconds={1.6} /> : null}
+    <View accessibilityLiveRegion="polite" style={{ backgroundColor: color.bg100, borderColor: color.line, borderRadius: radius.lg, borderWidth: 1, gap: space[2], overflow: 'hidden', padding: space[4] }}>
+      {live ? <ScanLine /> : null}
       <View style={{ alignItems: 'center', flexDirection: 'row', gap: space[2], height: 24 }}>
         {live ? <BlinkDot /> : <Glyph shape="triangle" tone="caution" />}
         <Text tone={live ? 'ink' : 'caution'} variant="label">{t(`sign.state_${kind}`)}</Text>

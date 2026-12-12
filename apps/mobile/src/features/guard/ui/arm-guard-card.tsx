@@ -1,5 +1,5 @@
 import type { ArmRequest } from '@scry/shared'
-import { type ReactNode, useState } from 'react'
+import { useState } from 'react'
 import { View } from 'react-native'
 
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
@@ -15,22 +15,13 @@ import { t } from '@/lib/i18n'
 import { getSensitivity } from '@/lib/sensitivity'
 import { Button } from '@/lib/ui/button'
 import { Chip, Segmented, Slider, Switch } from '@/lib/ui/controls'
+import { LabelRow } from '@/lib/ui/fact-row'
 import { Text } from '@/lib/ui/text'
 import { color, radius, space } from '@/lib/ui/tokens'
-import { floorView } from '../../trade/util/trade'
+import { armDefaults, floorView } from '../../trade/util/trade'
 import { useGuardActions } from '../data-access/use-guards'
 import { BundlePreview } from './bundle-preview'
-import { armDefaults, clampFloor, DEFAULT_FLOOR, FLOOR_MAX, FLOOR_MIN, SENSITIVITIES } from '../util/guard'
-
-/** Строка 44 dp: подпись label слева, значение справа; строки склеены линиями 1 px. */
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <View style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[4], justifyContent: 'space-between', minHeight: 44 }}>
-      <Text style={{ flexShrink: 1 }} tone="inkFaint" variant="label">{label}</Text>
-      {children}
-    </View>
-  )
-}
+import { clampFloor, DEFAULT_FLOOR, FLOOR_MAX, FLOOR_MIN, SENSITIVITIES } from '../util/guard'
 
 /** Блок «Модель доверия» (§4.9): что SCRY может, чего не может, что вы можете. */
 export function GuardPermits({ address }: { address?: string }) {
@@ -44,7 +35,7 @@ export function GuardPermits({ address }: { address?: string }) {
       <Text style={{ marginBottom: space[1] }} variant="label">{t('guard.trust')}</Text>
       {rows.map(([k, tone, text]) => (
         <View key={k} style={{ flexDirection: 'row', gap: space[3] }}>
-          <Text style={{ lineHeight: 20, width: 52 }} tone="inkFaint" variant="label">{t(`guard.${k}`)}</Text>
+          <Text style={{ lineHeight: 20, minWidth: 52 }} tone="inkFaint" variant="label">{t(`guard.${k}`)}</Text>
           <Text style={{ flex: 1 }} tone={tone} variant="bodySm">{text}</Text>
         </View>
       ))}
@@ -70,11 +61,11 @@ export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => vo
       <Text variant="heading">{t('guard.title')}</Text>
 
       <View>
-        <Row label={t('guard.stage_a')}><Text variant="data">{t('guard.always_on')}</Text></Row>
-        <Row label={t('guard.stage_b_label')}><Switch label={t('guard.stage_b')} onChange={(v) => set({ stageB: v })} value={params.stageB} /></Row>
-        <Row label={t('guard.floor_title')}>
+        <LabelRow label={t('guard.stage_a')}><Text variant="data">{t('guard.always_on')}</Text></LabelRow>
+        <LabelRow label={t('guard.stage_b_label')}><Switch label={t('guard.stage_b')} onChange={(v) => set({ stageB: v })} value={params.stageB} /></LabelRow>
+        <LabelRow label={t('guard.floor_title')}>
           <Text accessibilityLiveRegion="polite" variant="data">{shown.pct === null ? t('guard.floor_auto') : t(shown.auto ? 'guard.floor_value_auto' : 'guard.floor_value', { pct: shown.pct })}</Text>
-        </Row>
+        </LabelRow>
       </View>
       <Text tone="inkMuted" variant="bodySm">{t('guard.stage_b')}</Text>
 
@@ -98,7 +89,7 @@ export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => vo
       ) : prepared ? (
         <BundlePreview armParams={params} busy={sign.isPending} onBack={dismiss} onConfirm={() => { if (!lock) { begin(); confirm() } }} p={prepared} />
       ) : (
-        <Button accessibilityLabel={t('guard.arm')} disabled={off} label={prep.isPending ? t('guard.preparing') : t('guard.sign_delegate')} onPress={() => arm(mint, params)} />
+        <Button disabled={off} label={prep.isPending ? t('guard.preparing') : t('guard.sign_delegate')} onPress={() => arm(mint, params)} />
       )}
       {lock && !sign.isPending && !sign.data ? (
         <SignStatus body={t('sign.sent_body')} kind="sent" title={t('sign.sent_title')}>
@@ -110,7 +101,7 @@ export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => vo
       {sign.isError ? <SignErrorText error={sign.error} /> : null}
       {sign.data ? (
         <View style={{ gap: space[2] }}>
-          {isPendingOutcome(sign.data) ? (
+          {isPendingOutcome(sign.data) && !sign.data.confirms.includes('failed') ? (
             <SignStatus body={t(outcomeKey(sign.data, 'guard'))} kind="unknown" title={t('sign.unknown_title')}>
               <ConfirmRetry prefix="guard" sign={sign} />
               <PendingExplorerLink address={account?.address} sign={sign} />

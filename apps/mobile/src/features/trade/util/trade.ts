@@ -10,6 +10,9 @@ type Check = TradeQuoteResponse['check'];
 /** Дефолты взвода: floorPct null — «Auto», порог считает сервер (ADR-0008). */
 export const DEFAULT_ARM: ArmRequest = { floorPct: null, stageB: false, sensitivity: 'normal' };
 
+/** Параметры взвода по умолчанию: порог Auto, чувствительность — из настройки (Настройки). */
+export const armDefaults = (sensitivity: ArmRequest['sensitivity']): ArmRequest => ({ ...DEFAULT_ARM, sensitivity });
+
 /** Показ порога: число (ручной, либо итог сервера при Auto) + признак авто; null — числа ещё нет. */
 export const floorView = (requested: number | null, resolved?: number | null) =>
   ({ pct: requested ?? resolved ?? null, auto: requested === null });
