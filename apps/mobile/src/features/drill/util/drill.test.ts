@@ -3,7 +3,7 @@ import drill from '@scry/shared/fixtures/drill.json'
 import drillSetup from '@scry/shared/fixtures/drillSetup.json'
 import drillStart from '@scry/shared/fixtures/drillStart.json'
 import { describe, expect, it } from 'vitest'
-import { alarmPayload, isDone, POLL_MS, pollInterval, savedLine } from './drill'
+import { alarmPayload, isDone, isPollTimeout, POLL_MS, POLL_TIMEOUT_MSG, pollInterval, savedLine } from './drill'
 
 const done = DrillResponse.parse(drill)
 const running = DrillResponse.parse(drillStart)
@@ -42,5 +42,8 @@ describe('учебная тревога: переходы по статусам'
     expect(alarmPayload(setup, done).cluster).toBe('devnet')
     expect(alarmPayload(setup, { ...done, incidentId: null }).incidentId).toBe('drill-d_1')
     expect(pollInterval(running, true)).toBe(false)
+    // обычная ошибка опрос не останавливает, таймаут — останавливает
+    expect(pollInterval(running, isPollTimeout(new Error('500')))).toBe(POLL_MS)
+    expect(pollInterval(running, isPollTimeout(new Error(POLL_TIMEOUT_MSG)))).toBe(false)
   })
 })

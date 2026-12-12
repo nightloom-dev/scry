@@ -6,6 +6,8 @@ import type { AlarmPayload } from '../../../../modules/scry-native'
 
 export const POLL_MS = 2000
 export const POLL_TIMEOUT_MS = 5 * 60_000
+export const POLL_TIMEOUT_MSG = 'drill poll timeout'
+export const isPollTimeout = (e: unknown) => e instanceof Error && e.message === POLL_TIMEOUT_MSG
 /** Учебная тревога — всегда devnet (§8.2). */
 export const DRILL_CLUSTER = 'devnet' as const
 

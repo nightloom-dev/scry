@@ -10,14 +10,14 @@ import { formatError } from '@/features/wallet/util/format-error'
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
 import { t } from '@/lib/i18n'
 import { useDrillSetup, useDrillStart, useDrillStatus } from '../data-access/use-drill'
-import { DRILL_CLUSTER, isDone, savedLine } from '../util/drill'
+import { DRILL_CLUSTER, isDone, isPollTimeout, savedLine } from '../util/drill'
 
 const btn = 'items-center rounded-2xl bg-neutral-900 p-4 dark:bg-white'
 const btnText = 'font-bold text-white dark:text-black'
 
 function Running({ setup }: { setup: DrillSetupResponse }) {
-  const { data, isError } = useDrillStatus(setup)
-  if (isError) return <Text className="text-red-700 dark:text-red-400">{t('drill.error', { msg: t('drill.timeout') })}</Text>
+  const { data, error } = useDrillStatus(setup)
+  if (isPollTimeout(error)) return <Text className="text-red-700 dark:text-red-400">{t('drill.error', { msg: t('drill.timeout') })}</Text>
   if (!data) return <ActivityIndicator accessibilityLabel={t('drill.status.running')} />
   const saved = savedLine(data)
   return (
