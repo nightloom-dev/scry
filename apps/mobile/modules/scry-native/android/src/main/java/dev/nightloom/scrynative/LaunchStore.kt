@@ -69,12 +69,15 @@ object LaunchStore {
   @Synchronized
   fun release(activity: Activity) {
     if (pendingFor?.get() === activity) gen++
-    if (owner?.get() === activity) {
+    if (ownsPayload(owner?.get(), activity)) {
       payload?.let(::deleteCopy) // OCR уже удалил файл, если успел; иначе чистим сами
       payload = null
       owner = null
     }
   }
+
+  /** Мёртвая ссылка (владелец пересоздан/собран GC, копия не удалась) = владельца нет: payload устарел, release его чистит. */
+  internal fun ownsPayload(owner: Any?, who: Any): Boolean = owner == null || owner === who
 
   private fun deleteCopy(p: Map<String, Any?>) {
     (p["imageUri"] as? String)?.removePrefix("file://")?.let { File(it).delete() }
