@@ -46,13 +46,15 @@ type In = {
   rated: (Position & { verdict: Verdict })[];
   spam: Position[];
   tokens: Record<string, TokenInfo | undefined>;
+  /** Позиции загружены: Guard без позиции тогда держит 0, иначе значение неизвестно. */
+  loaded?: boolean;
 };
 
 /**
  * rows — позиции с вердиктом или Guard (и Guard без позиции: Executed/Cancelled);
  * notRated — есть цена, но нет вердикта (кнопка Scan); hidden — остальное (спам, без данных).
  */
-export function buildShields({ guards, pending, rated, spam, tokens }: In) {
+export function buildShields({ guards, pending, rated, spam, tokens, loaded = false }: In) {
   const guardOf = guardByMint(guards);
   const row = (p: Position, verdict?: Verdict, isPending = false): ShieldRow => ({
     mint: p.mint,
@@ -72,7 +74,7 @@ export function buildShields({ guards, pending, rated, spam, tokens }: In) {
     else (r.value !== null && r.value > 0 ? notRated : hidden).push(r);
   }
   const held = new Set([...pending, ...rated, ...spam].map((p) => p.mint));
-  for (const g of guardOf.values()) if (!held.has(g.mint)) rows.push({ mint: g.mint, amount: null, value: null, level: null, score: null, guard: g, pending: false });
+  for (const g of guardOf.values()) if (!held.has(g.mint)) rows.push({ mint: g.mint, amount: null, value: loaded ? 0 : null, level: null, score: null, guard: g, pending: false });
   return { rows, notRated, hidden };
 }
 

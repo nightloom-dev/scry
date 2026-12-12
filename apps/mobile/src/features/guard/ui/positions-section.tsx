@@ -42,7 +42,7 @@ function Row({ row, symbol, actions, scan }: { row: ShieldRow; symbol: string | 
   const open = () => router.push({ pathname: '/xray/token/[mint]', params: { mint: row.mint } })
   const g = row.guard
   const rating = row.level ? t(VERDICT_BADGE[row.level].labelKey) : t('level.unrated')
-  const label = [t('shields.open_xray', { name }), row.amount !== null ? formatNum(row.amount) : null, rating, g ? t(`guard.status.${g.status}`) : null].filter(Boolean).join(', ')
+  const label = [t('shields.open_xray', { name }), row.amount !== null ? formatNum(row.amount) : null, row.value !== null ? formatUsd(row.value) : null, rating, g ? t(`guard.status.${g.status}`) : null].filter(Boolean).join(', ')
   const dead = g ? !!actions?.dead(g) : false
   return (
     <View style={line}>
@@ -56,7 +56,7 @@ function Row({ row, symbol, actions, scan }: { row: ShieldRow; symbol: string | 
           <ActivityIndicator accessibilityLabel={t('overlay.loading')} color={color.inkFaint} />
         ) : (
           <View style={{ alignItems: 'flex-end', gap: space[1] }}>
-            <Text variant="data">{row.value === null ? '—' : formatUsd(row.value)}</Text>
+            <Text variant="data">{formatUsd(row.value)}</Text>
             {g ? <View style={{ alignSelf: 'flex-end' }}><GuardBadge status={g.status} /></View> : null}
           </View>
         )}
@@ -65,8 +65,8 @@ function Row({ row, symbol, actions, scan }: { row: ShieldRow; symbol: string | 
       {g && actions && canCancel(g) ? (
         <View style={{ gap: space[1], paddingBottom: space[3] }}>
           <View style={{ alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-            {g.status === 'NEEDS_RESIGN' ? <Button disabled={dead} label={t('guard.resign')} onPress={() => actions.onResign(g)} small variant="secondary" /> : null}
-            <Button disabled={dead} label={t('guard.cancel')} onPress={() => actions.onCancel(g)} small variant="text" />
+            {g.status === 'NEEDS_RESIGN' ? <Button accessibilityLabel={`${t('guard.resign')}: ${name}`} disabled={dead} label={t('guard.resign')} onPress={() => actions.onResign(g)} small variant="secondary" /> : null}
+            <Button accessibilityLabel={`${t('guard.cancel')}: ${name}`} disabled={dead} label={t('guard.cancel')} onPress={() => actions.onCancel(g)} small variant="text" />
           </View>
           <Text tone="inkFaint" variant="bodySm">{t('guard.cancel_hint')}</Text>
         </View>

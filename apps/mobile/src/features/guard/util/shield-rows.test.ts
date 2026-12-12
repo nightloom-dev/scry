@@ -20,6 +20,8 @@ describe('buildShields', () => {
     expect(out.rows[0]?.pending).toBe(true);
     expect(out.rows[1]).toMatchObject({ value: 20, level: 'CLEAN', score: 92 });
     expect(out.rows[2]).toMatchObject({ amount: null, value: null, level: null });
+    const loaded = buildShields({ guards: [g('X', 'EXECUTED')], pending: [], rated: [], spam: [], tokens, loaded: true });
+    expect(loaded.rows[0]?.value).toBe(0);
   });
   it('Not rated — с ценой, остальное скрыто', () => {
     expect(out.notRated.map((r) => r.mint)).toEqual(['C', 'D']);
