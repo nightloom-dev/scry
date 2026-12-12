@@ -8,7 +8,8 @@ import { isSignDeclined, isStatusUnknown, isStatusUnknownFor, isTooManyPayloads 
 const okQ = TradeQuoteResponse.parse(ok);
 
 describe('isStatusUnknownFor', () => {
-  it('mwa: только -4', () => {
+  it('mwa: -4 и ошибки после invoke (A-63)', () => {
+    for (const code of ['Timed out waiting for response', 'EUNSPECIFIED', 'Failed to end session']) expect(isStatusUnknownFor('mwa', { code })).toBe(true);
     expect(isStatusUnknownFor('mwa', { code: -4 })).toBe(true);
     expect(isStatusUnknownFor('mwa', { code: 'wallet-error' })).toBe(false);
     expect(isStatusUnknownFor('mwa', { code: -3 })).toBe(false);
@@ -147,6 +148,13 @@ describe('settleSign (A-60)', () => {
     const r = await settleSign('mwa', b, [], { code: -4 }, c.fn);
     expect(c.seen).toEqual([]);
     expect(r).toMatchObject({ unknown: true, partial: false, confirms: [] });
+  });
+  it.each(['Timed out waiting for response', 'EUNSPECIFIED', 'Failed to end session'])('mwa %s без подписей: unknown (не бросок), Buy заблокирован', async (code) => {
+    const c = spy();
+    const r = await settleSign('mwa', b, [], { code }, c.fn);
+    expect(r).toMatchObject({ unknown: true, confirms: [] });
+    expect(outcomeKey(r, 'trade')).toBe('trade.pending');
+    expect(canResetOutcome(r)).toBe(false);
   });
   it('полный успех: done', async () => {
     const r = await settleSign('mwa', b, ['s1', 's2'], undefined, confirmed);

@@ -27,6 +27,16 @@ describe('classifyWalletError', () => {
     expect(classifyWalletError(new Error('x'))).toBe('error');
     expect(classifyWalletError(null)).toBe('error');
   });
+  it('MWA после invoke (A-63): таймаут ответа, обрыв сессии, сбой endSession — статус неизвестен', () => {
+    // kt = node_modules/@solana-mobile/mobile-wallet-adapter-protocol/android/.../SolanaMobileWalletAdapterModule.kt
+    for (const code of ['Timed out waiting for response' /* kt:190 */, 'EUNSPECIFIED' /* kt:196 */, 'Failed to end session' /* kt:216,220 */]) {
+      expect(classifyWalletError({ code })).toBe('status-unknown');
+    }
+    // до отправки — не unknown
+    for (const code of ['Timed out waiting for local association to be ready' /* kt:154 */, 'ERROR_WALLET_NOT_FOUND' /* kt:149 */]) {
+      expect(classifyWalletError({ code })).toBe('error');
+    }
+  });
   it('Seeker Connect (A-60): всё, кроме отмены/отказа, — статус неизвестен', () => {
     // Каждый код SDK перечислен явно: новый код ломает typecheck.
     const SEEKER = {

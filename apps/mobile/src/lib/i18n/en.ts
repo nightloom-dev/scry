@@ -283,6 +283,7 @@ export const en = {
   'trade.out': 'You get about {out}',
   'trade.partial': 'Bought, guard not armed.',
   'trade.arm_now_btn': 'Arm now',
+  'sign.pending': 'Sent, waiting for confirmation.',
   'sign.unconfirmed': 'Transaction sent, but SCRY could not confirm it.',
   'sign.retry_confirm': 'Retry confirmation',
   'sign.session_expired': 'Session expired. Sign in again, then retry confirmation.',
