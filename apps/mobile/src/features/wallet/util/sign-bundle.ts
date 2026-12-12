@@ -1,7 +1,7 @@
 // Общая логика подписи bundle сервера (Trade, Escape Hatch): батчи, коды ошибок MWA, пары подпись/транзакция.
 import type { TxBundle, TxConfirmResponse } from '@scry/shared';
 import type { WalletPath } from './wallet-path';
-import { isWalletCanceled } from './is-wallet-canceled';
+import { isStatusUnknownFor } from './wallet-error';
 
 /** Разбить на батчи не больше `max` (§4.7: max_transactions_per_request). */
 export function planBatches<T>(items: T[], max: number): T[][] {
@@ -10,24 +10,6 @@ export function planBatches<T>(items: T[], max: number): T[][] {
   for (let i = 0; i < items.length; i += n) out.push(items.slice(i, i + n));
   return out;
 }
-
-// SolanaMobileWalletAdapterProtocolError.code — число (не строка ERROR_*): AUTHORIZATION_FAILED -1, NOT_SIGNED -3, NOT_SUBMITTED -4, TOO_MANY_PAYLOADS -5.
-const code = (e: unknown) => (e as { code?: unknown } | null)?.code;
-
-/** TOO_MANY_PAYLOADS (-5): кошелёк отказал до подписи — можно слать меньшими батчами. */
-export const isTooManyPayloads = (e: unknown) => code(e) === -5;
-
-/** Пользователь отказал в подписи в кошельке (-3 NOT_SIGNED, -1 отказ авторизации): не ошибка, нейтральный текст. */
-export const isSignDeclined = (e: unknown) => code(e) === -3 || code(e) === -1 || code(e) === 'request-declined'; // 'request-declined' — Seeker Connect
-
-/** NOT_SUBMITTED (-4): мост RN не отдаёт data, поэтому что ушло в сеть — неизвестно; повторять покупку нельзя. */
-export const isStatusUnknown = (e: unknown) => code(e) === -4;
-
-/**
- * Исход после signAndSendTransactions неизвестен (повторять покупку нельзя). MWA: только NOT_SUBMITTED (-4).
- * Seeker Connect (A-60): коды строковые, -4/-5 нет — любая ошибка, кроме отказа пользователя, считается «статус неизвестен».
- */
-export const isStatusUnknownFor = (path: WalletPath, e: unknown) => (path === 'seeker' ? !isWalletCanceled(e) && !isSignDeclined(e) : isStatusUnknown(e));
 
 /** Для txConfirm: подписи — префикс bundle по индексу (меньше транзакций — частичный успех). */
 export function pairSignatures(bundle: TxBundle, sigs: string[]) {

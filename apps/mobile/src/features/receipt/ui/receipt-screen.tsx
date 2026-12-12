@@ -6,9 +6,9 @@ import { explorerTxUrl } from '@/features/incident/util/incident'
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
 import { t } from '@/lib/i18n'
 import { LEVEL_VIEW } from '@/lib/level-view'
-import { isWalletCanceled } from '@/features/wallet/util/is-wallet-canceled'
+import { classifyWalletError, isWalletFailure } from '@/features/wallet/util/wallet-error'
 import { formatError } from '@/features/wallet/util/format-error'
-import { isSignDeclined, outcomeKey } from '@/features/wallet/util/sign-bundle'
+import { outcomeKey } from '@/features/wallet/util/sign-bundle'
 import { useAnchorReceipt, useReceipts } from '../data-access/use-receipts'
 import { WRONG_CLUSTER } from '../util/receipts'
 
@@ -30,7 +30,7 @@ export function ReceiptScreen({ hash }: { hash: string }) {
   const { payload: p } = r
   const lv = LEVEL_VIEW[p.level]
   const err = prep.error ?? sign.error
-  const declined = !!sign.error && isSignDeclined(sign.error)
+  const declined = !!sign.error && classifyWalletError(sign.error) === 'declined'
   const outcome = sign.data ? outcomeKey(sign.data, 'receipt') : r.memoSignature ? 'receipt.done' : null
   const busy = prep.isPending || sign.isPending
   // «Отправлено, статус неизвестен»: повторная подпись спрятана до перезахода, чтобы не слать memo дважды.
@@ -64,7 +64,7 @@ export function ReceiptScreen({ hash }: { hash: string }) {
       ) : null}
       {busy ? <ActivityIndicator /> : null}
       {declined ? <Text className="text-muted">{t('trade.declined')}</Text> : null}
-      {err && !declined && !isWalletCanceled(err) ? <Text className="text-red-700 dark:text-red-400">{t('receipt.failed_msg', { msg: err.message === WRONG_CLUSTER ? t(WRONG_CLUSTER) : formatError(err) })}</Text> : null}
+      {err && !declined && isWalletFailure(err) ? <Text className="text-red-700 dark:text-red-400">{t('receipt.failed_msg', { msg: err.message === WRONG_CLUSTER ? t(WRONG_CLUSTER) : formatError(err) })}</Text> : null}
       <View className="flex-row flex-wrap gap-2">
         <ComputedBySCRY />
         <CoinGeckoAttribution variant="badge" />

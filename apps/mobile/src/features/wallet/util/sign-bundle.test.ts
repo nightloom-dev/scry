@@ -1,7 +1,8 @@
 import { TradeQuoteResponse } from '@scry/shared';
 import ok from '@scry/shared/fixtures/tradeQuote.json';
 import { describe, expect, it } from 'vitest';
-import { confirmKnown, settleSign, isSignDeclined, outcomeKey, isStatusUnknown, isStatusUnknownFor, isTooManyPayloads, pairSignatures, planBatches } from './sign-bundle';
+import { confirmKnown, settleSign, outcomeKey, pairSignatures, planBatches } from './sign-bundle';
+import { isSignDeclined, isStatusUnknown, isStatusUnknownFor, isTooManyPayloads } from './wallet-error';
 
 const okQ = TradeQuoteResponse.parse(ok);
 

@@ -5,15 +5,14 @@ import { ActivityIndicator, Pressable, Switch, Text, TextInput, View } from 'rea
 
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
 import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
-import { isWalletCanceled } from '@/features/wallet/util/is-wallet-canceled'
-import { formatError } from '@/features/wallet/util/format-error'
+import { SignErrorText } from '@/features/wallet/ui/sign-error-text'
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
 import { formatNum, formatUsd } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { LEVEL_VIEW } from '@/lib/level-view'
 import { chip, chipText } from '@/lib/ui/chip'
 import { useSignBundle } from '@/features/wallet/data-access/use-sign-bundle'
-import { isSignDeclined, outcomeKey } from '@/features/wallet/util/sign-bundle'
+import { outcomeKey } from '@/features/wallet/util/sign-bundle'
 import { useTradeQuote } from '../data-access/use-trade'
 import { buttonMode, CHECK_VIEW, HOLD_MS, isAmbiguousAmount, parseAmount, PRESETS } from '../util/trade'
 
@@ -77,8 +76,6 @@ export function TradeCard({ mint, guardSupported, onArm, onDone }: { mint: strin
   const q = quote.data
   // Котировка годна только свежая, по текущей сумме и после завершённого запроса (§4.8: цена подписи = цена проверки).
   const fresh = quote.isSuccess && !quote.isFetching && settled
-  const declined = exec.isError && isSignDeclined(exec.error)
-  const failed = exec.isError && !isWalletCanceled(exec.error) && !declined
   const input = (f: () => void) => () => { f(); if (!exec.isPending) exec.reset() }
   const confirm = () => {
     if (q?.bundle) exec.mutate(q.bundle)
@@ -145,8 +142,7 @@ export function TradeCard({ mint, guardSupported, onArm, onDone }: { mint: strin
         />
       ) : null}
       {exec.isPending ? <Text className="text-muted">{t('trade.signing')}</Text> : null}
-      {declined ? <Text className="text-muted">{t('trade.declined')}</Text> : null}
-      {failed ? <Text className="text-red-700 dark:text-red-400">{t('trade.failed_msg', { msg: formatError(exec.error) })}</Text> : null}
+      {exec.isError ? <SignErrorText error={exec.error} /> : null}
       {value === null && text !== '' ? <Text className="text-muted">{t(isAmbiguousAmount(text) ? 'trade.amount_ambiguous' : 'trade.amount_invalid')}</Text> : null}
       {exec.data ? (
         <View className="gap-2">

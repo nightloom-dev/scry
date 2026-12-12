@@ -8,9 +8,8 @@ import { BundlePreview } from '@/features/guard/ui/bundle-preview'
 import { useSignBundle } from '@/features/wallet/data-access/use-sign-bundle'
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
 import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
-import { formatError } from '@/features/wallet/util/format-error'
-import { isWalletCanceled } from '@/features/wallet/util/is-wallet-canceled'
-import { isSignDeclined, outcomeKey } from '@/features/wallet/util/sign-bundle'
+import { SignErrorText } from '@/features/wallet/ui/sign-error-text'
+import { outcomeKey } from '@/features/wallet/util/sign-bundle'
 import { CoinGeckoAttribution } from '@/lib/attribution'
 import { api } from '@/lib/api/secure-store'
 import { t } from '@/lib/i18n'
@@ -55,8 +54,6 @@ export function ExitScreen({ incident, pct }: { incident?: string | string[]; pc
       />
     )
   }
-  const declined = sign.isError && isSignDeclined(sign.error)
-  const failed = sign.isError && !isWalletCanceled(sign.error) && !declined
   return (
     <View className="gap-4">
       <Text className="text-lg font-semibold text-foreground">{t('exit.subtitle', { pct: parsed.pct })}</Text>
@@ -73,8 +70,7 @@ export function ExitScreen({ incident, pct }: { incident?: string | string[]; pc
         <BundlePreview busy={sign.isPending} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} onConfirm={() => sign.mutate(prep.data.bundle)} p={{ kind: 'exit', snapshot: {}, ...prep.data }} />
       ) : null}
       {sign.isPending ? <Text className="text-muted">{t('trade.signing')}</Text> : null}
-      {declined ? <Text className="text-muted">{t('trade.declined')}</Text> : null}
-      {failed ? <Text className="text-red-700 dark:text-red-400">{t('trade.failed_msg', { msg: formatError(sign.error) })}</Text> : null}
+      {sign.isError ? <SignErrorText error={sign.error} /> : null}
       {sign.data ? (
         <View className="gap-2">
           <Text className="text-foreground">{t(outcomeKey(sign.data, 'guard'))}</Text>
