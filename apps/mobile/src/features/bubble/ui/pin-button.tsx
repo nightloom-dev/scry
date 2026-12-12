@@ -4,7 +4,7 @@ import { Button } from 'heroui-native/button'
 import { useToast } from 'heroui-native/toast'
 
 import { t } from '@/lib/i18n'
-import { isBubbleEnabled, setPins, usePins } from '../data-access/bubble-store'
+import { getPins, isBubbleEnabled, setPins, usePins } from '../data-access/bubble-store'
 import { refreshPin, togglePin } from '../util/pins'
 
 /** §4.6 п.4 Pin: закрепляет токен в пузыре (≤5), повторное нажатие открепляет. */
@@ -13,8 +13,9 @@ export function PinButton({ mint, symbol, level }: { mint: string; symbol: strin
   const { toast } = useToast()
   const pinned = pins.some((p) => p.mint === mint)
   useEffect(() => {
-    const next = refreshPin(pins, mint, level)
-    if (next !== pins) setPins(next)
+    const cur = getPins()
+    const next = refreshPin(cur, mint, level)
+    if (next !== cur) setPins(next)
   }, [pins, mint, level])
   const onPress = () => {
     const r = togglePin(pins, { mint, level, incidentLevel: 0, symbol })

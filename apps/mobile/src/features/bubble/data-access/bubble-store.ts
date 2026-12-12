@@ -36,6 +36,11 @@ export const setPins = (pins: Pin[]) => {
   storage.set(PINS_KEY, JSON.stringify(pins))
   emit()
 }
+const write = (s: { pins: Pin[]; enabled: boolean }) => {
+  storage.set(PINS_KEY, JSON.stringify(s.pins))
+  storage.set(ON_KEY, s.enabled)
+  emit()
+}
 export const isBubbleEnabled = () => storage.getBoolean(ON_KEY) === true
 export const setBubbleEnabled = (on: boolean) => {
   storage.set(ON_KEY, on)
@@ -56,11 +61,7 @@ export function startBubbleSync() {
     const p = bubbleCommand(isBubbleEnabled(), pins) === 'show' ? ScryNative.bubble.show(pins) : ScryNative.bubble.hide()
     p.catch(() => {})
   }
-  ScryNative.bubble.addListener((e) => {
-    const next = applyBubbleEvent({ pins: getPins(), enabled: isBubbleEnabled() }, e)
-    setPins(next.pins)
-    setBubbleEnabled(next.enabled)
-  })
+  ScryNative.bubble.addListener((e) => write(applyBubbleEvent({ pins: getPins(), enabled: isBubbleEnabled() }, e)))
   AppState.addEventListener('change', (s) => s === 'active' && apply())
   subscribe(apply)
   apply()

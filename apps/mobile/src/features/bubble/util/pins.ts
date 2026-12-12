@@ -1,4 +1,4 @@
-import type { Pin } from '../../../../modules/scry-native'
+import type { BubbleEvent, Pin } from '../../../../modules/scry-native';
 
 export const MAX_PINS = 5
 
@@ -12,13 +12,12 @@ export function togglePin(pins: Pin[], pin: Pin): TogglePinResult {
 }
 
 export type BubbleState = { pins: Pin[]; enabled: boolean };
-export type BubbleEventLike = { type: 'unpin'; mint: string } | { type: 'hidden' };
 
 /** Что делать с пузырём при данном состоянии: показать (идемпотентно) или скрыть. */
 export const bubbleCommand = (enabled: boolean, pins: Pin[]): 'show' | 'hide' => (enabled && pins.length ? 'show' : 'hide');
 
 /** Событие пузыря (ADR-0013): unpin снимает mint, hidden выключает переключатель. */
-export function applyBubbleEvent(s: BubbleState, e: BubbleEventLike): BubbleState {
+export function applyBubbleEvent(s: BubbleState, e: BubbleEvent): BubbleState {
   return e.type === 'unpin' ? { ...s, pins: s.pins.filter((p) => p.mint !== e.mint) } : { ...s, enabled: false };
 }
 
