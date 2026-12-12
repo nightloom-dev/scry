@@ -5,7 +5,8 @@ import { useWallet } from '@/features/wallet/data-access/use-wallet'
 import { useRef } from 'react'
 
 import { api } from '@/lib/api/secure-store'
-import { isTooManyPayloads, planBatches, settleSign } from '../util/sign-bundle'
+import { isTooManyPayloads } from '../util/wallet-error'
+import { planBatches, settleSign } from '../util/sign-bundle'
 
 /**
  * §4.7/4.8 п.4: показанный пользователю bundle -> один signAndSendTransactions -> txConfirm по каждой подписи (Trade и Escape Hatch).
