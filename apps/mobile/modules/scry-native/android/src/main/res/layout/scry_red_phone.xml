@@ -1,0 +1,360 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Red Phone по дизайну v2 (RedPhoneFull/Manual/Answered/Dark): dp = px макета (ширина 390).
+     Цвета, шрифты и видимость блоков выставляет IncomingAlarmActivity. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/rp_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipChildren="true">
+
+  <LinearLayout
+      android:id="@+id/rp_content"
+      android:layout_width="match_parent"
+      android:layout_height="match_parent"
+      android:orientation="vertical"
+      android:paddingLeft="24dp"
+      android:paddingTop="56dp"
+      android:paddingRight="24dp"
+      android:paddingBottom="32dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="24dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+      <View
+          android:id="@+id/rp_blink"
+          android:layout_width="10dp"
+          android:layout_height="10dp" />
+
+      <TextView
+          android:id="@+id/rp_label"
+          android:layout_width="0dp"
+          android:layout_height="wrap_content"
+          android:layout_weight="1"
+          android:layout_marginStart="8dp"
+          android:textAllCaps="true"
+          android:letterSpacing="0.08"
+          android:textSize="11sp"
+          android:lineHeight="16sp" />
+
+      <TextView
+          android:id="@+id/rp_timer"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:letterSpacing="0.08"
+          android:textSize="11sp"
+          android:lineHeight="16sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="40dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+      <FrameLayout
+          android:id="@+id/rp_avatar"
+          android:layout_width="48dp"
+          android:layout_height="48dp">
+
+        <TextView
+            android:id="@+id/rp_avatar_letter"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:textSize="16sp" />
+
+        <ImageView
+            android:id="@+id/rp_logo"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop"
+            android:visibility="gone" />
+      </FrameLayout>
+
+      <LinearLayout
+          android:layout_width="0dp"
+          android:layout_height="wrap_content"
+          android:layout_marginStart="12dp"
+          android:layout_weight="1"
+          android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/rp_ticker"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:letterSpacing="-0.01"
+            android:lineHeight="26sp"
+            android:textSize="20sp" />
+
+        <TextView
+            android:id="@+id/rp_mint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:lineHeight="20sp"
+            android:textSize="14sp" />
+      </LinearLayout>
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="false"
+        android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+    <!-- До ответа: заголовок и карточка статуса. -->
+    <LinearLayout
+        android:id="@+id/rp_incoming_group"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+      <TextView
+          android:id="@+id/rp_headline"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="24dp"
+          android:letterSpacing="-0.03"
+          android:lineHeight="44sp"
+          android:textSize="44sp" />
+
+      <LinearLayout
+          android:id="@+id/rp_card"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="24dp"
+          android:orientation="vertical"
+          android:padding="16dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+          <ImageView
+              android:id="@+id/rp_glyph"
+              android:layout_width="10dp"
+              android:layout_height="10dp"
+              android:importantForAccessibility="no" />
+
+          <TextView
+              android:id="@+id/rp_status_label"
+              android:layout_width="wrap_content"
+              android:layout_height="wrap_content"
+              android:layout_marginStart="8dp"
+              android:text="@string/scry_rp_status"
+              android:textAllCaps="true"
+              android:letterSpacing="0.08"
+              android:lineHeight="16sp"
+              android:textSize="11sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/rp_status_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:letterSpacing="-0.01"
+            android:lineHeight="26sp"
+            android:textSize="20sp" />
+
+        <TextView
+            android:id="@+id/rp_status_sub"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:lineHeight="20sp"
+            android:textSize="14sp" />
+      </LinearLayout>
+    </LinearLayout>
+
+    <!-- После ответа: текст TTS и полосы голоса. -->
+    <LinearLayout
+        android:id="@+id/rp_answered_group"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+      <TextView
+          android:id="@+id/rp_says"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="32dp"
+          android:text="@string/scry_rp_says"
+          android:textAllCaps="true"
+          android:letterSpacing="0.08"
+          android:lineHeight="16sp"
+          android:textSize="11sp" />
+
+      <TextView
+          android:id="@+id/rp_tts"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="8dp"
+          android:letterSpacing="-0.01"
+          android:lineHeight="32sp"
+          android:textSize="24sp" />
+
+      <LinearLayout
+          android:id="@+id/rp_voice"
+          android:layout_width="match_parent"
+          android:layout_height="24dp"
+          android:layout_marginTop="24dp"
+          android:gravity="center_vertical"
+          android:orientation="horizontal"
+          android:importantForAccessibility="no"
+          android:visibility="invisible" />
+    </LinearLayout>
+
+    </LinearLayout>
+    </ScrollView>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+      <TextView
+          android:id="@+id/rp_powered"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:paddingLeft="7dp"
+          android:paddingTop="3dp"
+          android:paddingRight="7dp"
+          android:paddingBottom="3dp"
+          android:text="@string/scry_powered_by"
+          android:textAllCaps="true"
+          android:letterSpacing="0.08"
+          android:lineHeight="16sp"
+          android:textSize="11sp" />
+
+      <TextView
+          android:id="@+id/rp_computed"
+          android:layout_width="0dp"
+          android:layout_height="wrap_content"
+          android:layout_marginStart="8dp"
+          android:layout_weight="1"
+          android:gravity="end"
+          android:text="@string/scry_computed_by"
+          android:textAllCaps="true"
+          android:letterSpacing="0.08"
+          android:lineHeight="16sp"
+          android:textSize="11sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/rp_incoming_buttons"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_marginTop="16dp"
+        android:orientation="horizontal">
+
+      <Button
+          android:id="@+id/rp_decline"
+          android:stateListAnimator="@null"
+          android:minWidth="0dp"
+          android:minHeight="0dp"
+          android:padding="0dp"
+          android:textAllCaps="false"
+          android:layout_width="0dp"
+          android:layout_height="match_parent"
+          android:layout_marginEnd="4dp"
+          android:layout_weight="1"
+          android:clickable="true"
+          android:focusable="true"
+          android:gravity="center"
+          android:text="@string/scry_decline"
+          android:textSize="16sp" />
+
+      <Button
+          android:id="@+id/rp_answer"
+          android:stateListAnimator="@null"
+          android:minWidth="0dp"
+          android:minHeight="0dp"
+          android:padding="0dp"
+          android:textAllCaps="false"
+          android:layout_width="0dp"
+          android:layout_height="match_parent"
+          android:layout_marginStart="4dp"
+          android:layout_weight="1"
+          android:clickable="true"
+          android:focusable="true"
+          android:gravity="center"
+          android:text="@string/scry_answer"
+          android:textSize="16sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/rp_answered_buttons"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+      <Button
+          android:id="@+id/rp_exit100"
+          android:stateListAnimator="@null"
+          android:minWidth="0dp"
+          android:minHeight="0dp"
+          android:padding="0dp"
+          android:textAllCaps="false"
+          android:layout_width="match_parent"
+          android:layout_height="56dp"
+          android:clickable="true"
+          android:focusable="true"
+          android:gravity="center"
+          android:textSize="16sp" />
+
+      <Button
+          android:id="@+id/rp_exit50"
+          android:stateListAnimator="@null"
+          android:minWidth="0dp"
+          android:minHeight="0dp"
+          android:padding="0dp"
+          android:textAllCaps="false"
+          android:layout_width="match_parent"
+          android:layout_height="56dp"
+          android:layout_marginTop="8dp"
+          android:clickable="true"
+          android:focusable="true"
+          android:gravity="center"
+          android:textSize="16sp" />
+
+      <Button
+          android:id="@+id/rp_dismiss"
+          android:stateListAnimator="@null"
+          android:minWidth="0dp"
+          android:minHeight="0dp"
+          android:padding="0dp"
+          android:layout_width="match_parent"
+          android:layout_height="44dp"
+          android:layout_marginTop="8dp"
+          android:clickable="true"
+          android:focusable="true"
+          android:gravity="center"
+          android:text="@string/scry_dismiss"
+          android:textAllCaps="true"
+          android:letterSpacing="0.08"
+          android:textSize="11sp" />
+    </LinearLayout>
+  </LinearLayout>
+
+  <View
+      android:id="@+id/rp_ring"
+      android:layout_width="match_parent"
+      android:layout_height="1dp" />
+</FrameLayout>

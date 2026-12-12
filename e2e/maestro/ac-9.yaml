@@ -10,8 +10,8 @@ name: AC-9 attribution on X-Ray
 - tapOn:
     id: "onboarding-entity"
 - inputText: "3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F"
-- tapOn:
-    id: "onboarding-open-xray"
+# Enter = onSubmitEditing → X-Ray: кнопку под полем может закрыть клавиатура (edge-to-edge, экран CI 320×640).
+- pressKey: Enter
 - extendedWaitUntil:
     visible:
       text: "Powered by CoinGecko API"
