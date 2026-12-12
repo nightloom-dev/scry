@@ -13,7 +13,7 @@ import { tokenBadge, verdictBadge } from '@/lib/ui/badge-view'
 import { Text, type TextProps } from '@/lib/ui/text'
 import { color, font, radius } from '@/lib/ui/tokens'
 import { topFacts } from '../util/xray-card'
-import { factTone, formatCheckedAt } from '../util/share-card'
+import { factTone, formatCheckedAt, receiptPath } from '../util/share-card'
 
 // §4.11, ShareImage.dc.html: PNG 1080x1350. Карточка 1:1 по макету (размеры = px) масштабируется в обёртке
 // одним коэффициентом 1/PixelRatio: обёртка занимает ровно 1080x1350 физ. px, снимок без гигантского bitmap и даунскейла.
@@ -90,7 +90,7 @@ function Card({ receiptUrl, ref, symbol, verdict }: { receiptUrl?: string; ref: 
         {receiptUrl ? (
           <View style={{ flexShrink: 1 }}>
             <T style={LABEL} tone="inkFaint" variant="label">{t('xray.share.receipt_label')}</T>
-            <T numberOfLines={1} style={{ fontFamily: font.monoRegular, fontSize: 32, lineHeight: 40 }} variant="data">{receiptUrl}</T>
+            <T ellipsizeMode="head" numberOfLines={1} style={{ fontFamily: font.monoRegular, fontSize: 32, lineHeight: 40 }} variant="data">{receiptPath(receiptUrl)}</T>
           </View>
         ) : <View />}
         <View style={{ alignItems: 'flex-end', gap: 12 }}>

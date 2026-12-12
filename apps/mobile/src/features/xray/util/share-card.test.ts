@@ -2,7 +2,7 @@ import type { Fact } from '@scry/shared';
 import { describe, expect, it } from 'vitest';
 
 import { en } from '../../../lib/i18n/en';
-import { factTone, formatCheckedAt } from './share-card';
+import { factTone, formatCheckedAt, receiptPath } from './share-card';
 
 describe('formatCheckedAt', () => {
   it('формат макета, UTC', () => {
@@ -25,5 +25,12 @@ describe('ключи картинки', () => {
   it('есть в en', () => {
     expect(en['xray.share.receipt_label']).toBeTruthy();
     expect(en['xray.share.computed_by']).toBe('Verdict computed by SCRY');
+  });
+});
+
+describe('receiptPath', () => {
+  it('полный URL -> /r/<id>', () => {
+    expect(receiptPath('https://scry.example.com/r/9f3a1c7e')).toBe('/r/9f3a1c7e');
+    expect(receiptPath('/r/9f3a1c7e')).toBe('/r/9f3a1c7e');
   });
 });
