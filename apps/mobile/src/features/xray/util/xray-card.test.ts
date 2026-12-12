@@ -59,7 +59,7 @@ describe('topFacts', () => {
   it('меньше трёх — сколько есть; дубли rule отброшены; вход не мутируется', () => {
     const input = [fact('a', 'flow', 'info'), fact('a', 'flow', 'critical'), fact('b', 'flow', 'warn')];
     expect(topFacts(input).map((f) => f.rule)).toEqual(['b', 'a']);
-    expect(input[0]!.rule).toBe('a');
+    expect(input.map((f) => f.severity)).toEqual(['info', 'critical', 'warn']);
     expect(topFacts([])).toEqual([]);
   });
 });

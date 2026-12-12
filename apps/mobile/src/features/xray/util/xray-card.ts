@@ -3,7 +3,7 @@ import type { Fact, Verdict } from '@scry/shared';
 
 /** Порядок групп — «Кто на другой стороне», §4.6 п.2. */
 export const GROUP_ORDER: Fact['group'][] = ['creator', 'liquidity', 'smart_money', 'crowd', 'flow', 'context', 'community'];
-export const SEVERITY_RANK: Record<Fact['severity'], number> = { critical: 0, warn: 1, info: 2, positive: 3 };
+const SEVERITY_RANK: Record<Fact['severity'], number> = { critical: 0, warn: 1, info: 2, positive: 3 };
 
 export type FactGroupView = { group: Fact['group']; titleKey: string; facts: Fact[] };
 
