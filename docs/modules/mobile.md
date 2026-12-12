@@ -3,7 +3,9 @@
 - Владелец: naezo (см. OWNERS)
 - Пути: `apps/mobile/` (кроме `modules/scry-native/`)
 - Контракты: `@scry/shared` (DTO API v1), JS API `scry-native` (§4.2)
-- Связанные ADR: ADR-0003, ADR-0006 (`expo-asset`); proposed — ADR-0007 (ack по installToken), ADR-0008 (порог Arm)
+- Связанные ADR: ADR-0003, ADR-0006 (`expo-asset`), ADR-0009 («назад» шторки — `addOverlayBackListener`, без `BackHandler`),
+  ADR-0012 (Seeker Connect, scry-9t0.19), ADR-0013 (`onBubble`, scry-9t0.11); proposed — ADR-0007 (ack по installToken),
+  ADR-0008 (порог Arm), ADR-0011 (`savingFlagIds`, scry-9t0.17)
 
 ## Назначение
 
@@ -15,17 +17,21 @@ SPEC: §4.5–4.9, §4.11–4.14 (285–387), §8.1–8.2 (858–897), §9 UI (9
 
 Маршруты (§4.5): `onboarding/[step]`, `(tabs)/shields|discover|history|settings`, `sandbox`, `drill`,
 `xray/token/[mint]`, `xray/wallet/[address]`, `xray/ticker/[symbol]`, `xray/rwa/[id]`, `incident/[id]`,
-`receipt/[hash]`. Deep links `scry://…` (§4.3.5). Корни RN: `MainActivity` — expo-router (`src/app/_layout.tsx`),
+`receipt/[hash]`; `exit` (из Red Phone `scry://exit?incident=&pct=`, §4.10 п.5) — scry-0ow.42. Deep links `scry://…`
+(§4.3.5, A-49). Корни RN: `MainActivity` — expo-router (`src/app/_layout.tsx`),
 `OverlayActivity` — `ScryOverlay` (`src/overlay-entry.tsx`, `AppRegistry`). Оба под `AppProviders`
 (`features/core/data-access/app-providers.tsx`): один QueryClient, кластер и кошелёк на рантайм, `overlay` — прозрачный фон.
 
 Внутренняя раскладка (шаблон, ASSUMPTIONS A-27): `src/app/` — экраны expo-router; `src/features/<f>/{data-access,ui,util}`:
 `overlay` (шторка: свой лист на View + PanResponder, `@gorhom/bottom-sheet` не используется), `xray`, `incident`,
 `history`, `sandbox`, `wallet` (MWA + SIWS, `wallet-identity` общий для обеих Activity), `cluster` (devnet/mainnet, MMKV),
-`settings`, `shell`, `core`; `trade`, `guard`, `drill`, `onboarding`, `radar` — по задачам M1–M2. `src/lib/`: `api/`
-(`client.ts` — клиент по таблице `routes` из `@scry/shared`, auth и refresh по 401; `secure-store.ts` — единственный
-экземпляр `api`; `session.ts` — `ensureInstall`, SIWS; `rpc.ts` — RPC-прокси сервера; мок по `EXPO_PUBLIC_API_MOCK=1`),
-`i18n` (`t()`), `attribution` (`CoinGeckoAttribution`, `ComputedBySCRY`), `format`, `level-view`.
+`settings`, `shell`, `core`, `trade`, `guard` (ArmGuard, Shields, позиции), `drill`, `onboarding`, `discover`; `radar` — M2.
+`src/lib/`: `api/` (`client.ts` — клиент по таблице `routes` из `@scry/shared`, auth и refresh по 401, `apiBase`;
+`secure-store.ts` — единственный экземпляр `api`; `session.ts` — `ensureInstall`, `ensureDevice` (`POST /v1/devices`), SIWS;
+`native-sync.ts` — `setSession` в натив; `rpc.ts` — RPC-прокси сервера; `fixtures.ts` — мок по `EXPO_PUBLIC_API_MOCK=1`),
+`i18n` (`t()`), `attribution` (`CoinGeckoAttribution`, `ComputedBySCRY`), `format`, `level-view`, `chart`,
+`ui/` (`LevelBadge`, `chip`, `PriceChart`). Межфичевые импорты разрешены (шторка собирает карточки xray/trade/guard);
+общие форматтеры и хранилища — в `lib/` (scry-0ow.45).
 `scry-native` импортируется относительным путём `modules/scry-native`; из `util/` — только типы.
 
 ## Зависит от
@@ -39,4 +45,6 @@ SPEC: §4.5–4.9, §4.11–4.14 (285–387), §8.1–8.2 (858–897), §9 UI (9
 - Только `signAndSendTransactions`, никогда `signTransactions` (§1.2, §4.7).
 - Логика — vitest в `src/lib` и `features/*/util`; экраны проверяют Maestro-флоу лида (`e2e/maestro/`).
 - Нативные вызовы без JS (ack Red Phone) работают по сессии из `ScryNative.setSession` — её обновляет JS
-  при смене installToken/JWT/локали (scry-0ow.23); FCM-токен уходит в `POST /v1/devices` (scry-0ow.24).
+  при смене installToken/JWT/локали (`lib/api/native-sync.ts`); FCM-токен уходит в `POST /v1/devices` (`ensureDevice`).
+- Ошибки кошелька разбирает `features/wallet/util` (отмена, отказ, «статус неизвестен» — повтор покупки запрещён);
+  своих проверок `code` в карточках не заводить (scry-0ow.44).

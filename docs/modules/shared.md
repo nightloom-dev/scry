@@ -3,7 +3,7 @@
 - Владелец: naezo (см. OWNERS)
 - Пути: `packages/shared/`
 - Контракты: сам является контрактом между половинами (ARCHITECTURE.md «Контракт между половинами»)
-- Связанные ADR: ADR-0003
+- Связанные ADR: ADR-0003, ADR-0010 (Kotlin-копии `AlarmPush`, ack — INV-11); proposed — ADR-0007, ADR-0008, ADR-0011
 
 ## Назначение
 
@@ -14,12 +14,13 @@
 ## Публичный API
 
 - `src/api/` (защищён: только лид через ADR) — схемы запросов/ответов §5.2, `Verdict`, `Fact`,
-  `ApiError`, WS-сообщения `live`, FCM payload (`alarm`, `widget`), `GuardStatus`, `Cluster`.
+  `ApiError`, WS-сообщения `live`, FCM payload (`alarm`, `widget`), `GuardStatus`, `Cluster`; `community.ts` —
+  радар, Discover, квитанции, SKR, drill.
   `routes.ts` — таблица маршрутов (method, path, auth, схемы) для клиента и сервера, `buildPath`, `RPC_PATH`;
-  `auth.ts` — `INSTALL_HEADER`, `AUTH_HEADER`. Ждут accept artem: ADR-0007 (`incidentAck.auth`), ADR-0008 (`floorPct`).
+  `auth.ts` — `INSTALL_HEADER`, `AUTH_HEADER`. Ждут accept artem: ADR-0007 (`incidentAck.auth`), ADR-0008 (`floorPct`), ADR-0011 (`savingFlagIds`).
 - `src/entities.ts` — `extractEntities(text)`: полный/обрезанный адрес, тикер, ссылки, время поста;
   `toEntityInputs` (→ вход `resolve`), `ocrVariants` (коррекция OCR), `isBase58Pubkey`. Тест-векторы
-  `test-vectors/entities.json` (Kotlin-реализация — M2).
+  `test-vectors/entities.json` (Kotlin-реализация — scry-9t0.7).
 - `src/constants.ts` — `APP_NAME`, ID PumpSwap/DAMM v2, минты WSOL/USDC/SKR, SGT, URL атрибуции;
   `SCRY_GUARD_PROGRAM_ID` = `null` до деплоя `guard` (artem).
 - `fixtures/` — эталонные ответы API (валидируются схемами в тестах).
