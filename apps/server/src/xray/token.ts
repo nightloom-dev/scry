@@ -3,7 +3,7 @@
 import { Address, routes, type Fact, type TokenStatus, type XrayTokenResponse } from '@scry/shared';
 import type { FastifyInstance, preHandlerAsyncHookHandler } from 'fastify';
 import { fail, within } from '../api/errors.js';
-import { CgError, type CgClient, type CgResult } from '../cg/client.js';
+import { CgError, type CgClient, type CgResult, type Priority } from '../cg/client.js';
 import { CG_TTL } from '../cg/ttl.js';
 import { DEFAULT_DEX_IDS, FAST_PATH_BUDGET_MS, LEVEL_CAUTION_BELOW, LEVEL_DANGER_BELOW, PENALTY, RULES_VERSION, type DexIds } from './rules.config.js';
 
@@ -33,12 +33,12 @@ export function fastRequests(mint: string) {
 }
 
 /** The two fast-path CoinGecko sources, in parallel; a source over `ms` counts as failed (SPEC 5.5.1). */
-export function fetchFastSources(cg: CgClient, mint: string, ms: number): Promise<[PromiseSettledResult<Src>, PromiseSettledResult<Src>]> {
+export function fetchFastSources(cg: CgClient, mint: string, ms: number, priority: Priority = 1): Promise<[PromiseSettledResult<Src>, PromiseSettledResult<Src>]> {
   const late = () => new CgError('timeout', `fast path budget ${ms} ms`);
   const [i, m] = fastRequests(mint);
   return Promise.allSettled([
-    within(cg.get<Doc>(i.path, i.query, { ttlSec: i.ttlSec, priority: 1 }), ms, late),
-    within(cg.get<Doc>(m.path, m.query, { ttlSec: m.ttlSec, priority: 1 }), ms, late),
+    within(cg.get<Doc>(i.path, i.query, { ttlSec: i.ttlSec, priority }), ms, late),
+    within(cg.get<Doc>(m.path, m.query, { ttlSec: m.ttlSec, priority }), ms, late),
   ]);
 }
 

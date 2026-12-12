@@ -2,14 +2,14 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
 import postgres from 'postgres';
-import { loadConfig } from '../config.js';
+import { loadConfig, REDIS_OPTIONS } from '../config.js';
 import { SWEEP_INTERVAL_MS, fcmTransport, sweepMissed, sweepRepeats } from '../incidents/notifier.js';
 
 // Stub: connects to Postgres and Redis and idles. Detector, keeper etc. come in later tasks.
 const cfg = loadConfig();
 const log = pino();
 const pg = postgres(cfg.DATABASE_URL);
-const redis = new Redis(cfg.REDIS_URL);
+const redis = new Redis(cfg.REDIS_URL, REDIS_OPTIONS);
 await pg`select 1`;
 await redis.ping();
 log.info('worker up');

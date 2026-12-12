@@ -1,0 +1,324 @@
+import { generateKeyPairSync } from 'node:crypto';
+import { ApiError, routes } from '@scry/shared';
+import { describe, expect, it } from 'vitest';
+import { buildApp } from '../api/app.js';
+import type { AuthDeps } from '../auth/index.js';
+import { CgClient, CreditGovernor, type CgCache, type CgFetch } from '../cg/client.js';
+import { tokenInfo } from '../cg/fixtures.js';
+import { liqDoc, M1, M2, M3, multiDoc, pool, poolsDoc, POOL1, priceDoc, tokenInc } from './fixtures.js';
+import type { DiscoverStore } from './store.js';
+import fixture from '../../../../packages/shared/fixtures/discover.json' with { type: 'json' };
+
+const TOKENS = ['install-token-a', 'install-token-b'];
+const auth = { installExists: async (t: string) => TOKENS.includes(t), jwtKey: generateKeyPairSync('ed25519').privateKey } as unknown as AuthDeps;
+const NOW = Date.parse('2026-12-12T10:00:00Z');
+const ago = (s: number) => new Date(NOW - s * 1000).toISOString();
+const res = (status: number, body: unknown = {}) => ({ status, headers: { get: () => null }, json: async () => body });
+const settle = () => new Promise((r) => setTimeout(r, 5));
+
+/** A cache that honours TTL against a controllable clock. */
+const clock = { t: NOW };
+const ttlCache = (): CgCache & { m: Map<string, { v: string; exp: number }> } => {
+  const m = new Map<string, { v: string; exp: number }>();
+  return {
+    m,
+    get: async (k) => { const e = m.get(k); return e && e.exp > clock.t ? e.v : null; },
+    set: async (k, v, _mode, ttlMs) => { m.set(k, { v, exp: clock.t + ttlMs }); },
+  };
+};
+
+type Reply = ReturnType<typeof res>;
+type H = (url: string) => Reply | Promise<Reply> | Error;
+interface Opts { store?: Partial<DiscoverStore>; cache?: CgCache; clientCache?: CgCache; key?: boolean; governor?: CreditGovernor }
+function mk(handler: H, o: Opts = {}) {
+  clock.t = NOW;
+  const urls: string[] = [];
+  const fetch: CgFetch = async (url) => { urls.push(url); const r = await handler(url); if (r instanceof Error) throw r; return r; };
+  const governor = o.governor ?? new CreditGovernor(100_000);
+  const cg = new CgClient({ apiKey: o.key === false ? undefined : 'k', cache: o.clientCache ?? { get: async () => null, set: async () => {} }, governor, fetch, sleep: async () => {}, now: () => clock.t });
+  const store: DiscoverStore = { radar: async () => [], ...o.store };
+  const cache = o.cache ?? ttlCache();
+  const app = buildApp({ pingDb: async () => 1, pingRedis: async () => 1, auth, cg, discover: { cache, store, now: () => clock.t } });
+  return { app, urls, cache: cache as ReturnType<typeof ttlCache>, governor };
+}
+type App = ReturnType<typeof mk>['app'];
+const get = (app: App, filter: string, token: string | null = TOKENS[0]!) =>
+  app.inject({ method: 'GET', url: `/v1/discover?filter=${filter}`, headers: token ? { 'x-install-token': token } : {} });
+const parse = async (app: App, filter: string) => {
+  const r = await get(app, filter);
+  expect(r.statusCode).toBe(200);
+  return routes.discover.response.parse(r.json());
+};
+const errOf = (r: { statusCode: number; json(): unknown }) => [r.statusCode, ApiError.parse(r.json()).error.code];
+
+const megaDoc = poolsDoc([pool(M1), pool(M2, { name: 'ABC / SOL', price: '1.5' })], [tokenInc(M1, 'GIGA'), tokenInc(M2, 'ABC')]);
+const infoFor = (over: Record<string, unknown> = {}) => ({ data: { attributes: { ...tokenInfo.data.attributes, ...over } } });
+const marketFor = () => ({ data: { attributes: { name: 'T', symbol: 'T', price_usd: '1' } }, included: [] });
+/** An incomplete feed is cached, but only for INCOMPLETE_FEED_TTL_SEC. */
+const expectShort = (c: ReturnType<typeof ttlCache>) => expect([...c.m.values()].map((e) => e.exp - NOW)).toEqual([60_000]);
+const isInfo = (u: string) => u.includes('/info');
+
+describe('GET /v1/discover', () => {
+  it('fixture shape parses with the route schema (contract sanity)', () => {
+    expect(routes.discover.response.parse(fixture).items[0]!.note).toEqual({ key: 'discover.lp_removed', params: { pct: 42 } });
+  });
+
+  it('rejects an unknown filter and a missing token', async () => {
+    const { app } = mk(() => res(200, megaDoc));
+    expect((await get(app, 'nope')).statusCode).toBe(400);
+    expect((await get(app, 'fresh', null)).statusCode).toBe(401);
+  });
+
+  it('fresh: one megafilter call with the spec params, items parse', async () => {
+    const { app, urls } = mk(() => res(200, megaDoc));
+    const b = await parse(app, 'fresh');
+    expect(b.items.map((i) => [i.mint, i.symbol, i.priceUsd, i.change24hPct, i.level, i.note])).toEqual([
+      [M1, 'GIGA', 0.00042, 12.5, null, null], [M2, 'ABC', 1.5, 12.5, null, null]]);
+    expect(urls).toHaveLength(1);
+    expect(urls[0]).toContain('/onchain/pools/megafilter?');
+    expect(urls[0]).toContain('pool_created_hour_max=24');
+    expect(urls[0]).toContain('sort=h1_trending');
+    expect(urls[0]).toContain('dexes=pumpswap%2Cmeteora-damm-v2');
+  });
+
+  describe('clean_gainers', () => {
+    const verdicts = (u: string) => {
+      if (u.includes('megafilter')) return res(200, megaDoc);
+      if (isInfo(u)) return res(200, infoFor(u.includes(M2) ? { is_honeypot: true } : {}));
+      return res(200, marketFor());
+    };
+
+    it('keeps only CLEAN verdicts: 1 + 2 calls per candidate, all at priority P3', async () => {
+      const { app, urls, governor } = mk(verdicts);
+      const b = await parse(app, 'clean_gainers');
+      expect(b.items.map((i) => [i.mint, i.level])).toEqual([[M1, 'CLEAN']]);
+      expect(urls).toHaveLength(5);
+      expect(urls[0]).toContain('sort=h24_price_change_percentage_desc');
+      expect(urls[0]).toContain('reserve_in_usd_min=50000');
+      expect(governor.byPriority[3]).toBe(5);
+      expect(governor.byPriority[1]).toBe(0);
+    });
+
+    it('verdict calls are refused like any P3 call when the governor says so', async () => {
+      const governor = new CreditGovernor(100, () => NOW + 3_600_000); // an hour into the day
+      governor.charge(3, 60); // far ahead of the linear pace: P3 off
+      const { app, urls } = mk(verdicts, { governor });
+      expect(errOf(await get(app, 'clean_gainers'))).toEqual([503, 'upstream_unavailable']);
+      expect(urls).toHaveLength(0);
+    });
+
+    it('a failed source leaves the token out; the answer is incomplete and cached only briefly', async () => {
+      const { app, cache } = mk((u) => (u.includes('megafilter') ? res(200, megaDoc) : u.includes(M2) ? res(404) : isInfo(u) ? res(200, infoFor()) : res(200, marketFor())));
+      expect((await parse(app, 'clean_gainers')).items.map((i) => i.mint)).toEqual([M1]);
+      await settle();
+      expectShort(cache);
+    });
+
+    it('a source that answers after the budget counts as failed (late)', async () => {
+      const { app, cache } = mk(async (u) => {
+        if (u.includes('megafilter')) return res(200, megaDoc);
+        if (u.includes(M2)) await new Promise((r) => setTimeout(r, 2200)); // over the 2000 ms budget
+        return isInfo(u) ? res(200, infoFor()) : res(200, marketFor());
+      });
+      expect((await parse(app, 'clean_gainers')).items.map((i) => i.mint)).toEqual([M1]);
+      await settle();
+      expectShort(cache);
+    }, 10_000);
+
+    it('after a failed candidate the degraded feed is served for 60 s without new upstream calls, then rebuilt', async () => {
+      const { app, urls } = mk((u) => (u.includes('megafilter') ? res(200, megaDoc) : u.includes(M2) ? res(404) : isInfo(u) ? res(200, infoFor()) : res(200, marketFor())));
+      await parse(app, 'clean_gainers');
+      await settle();
+      const n = urls.length;
+      clock.t += 30_000;
+      await parse(app, 'clean_gainers');
+      expect(urls.length).toBe(n);
+      clock.t += 31_000;
+      await parse(app, 'clean_gainers');
+      expect(urls.length).toBeGreaterThan(n);
+    });
+
+    it('a partial verdict (market failed) is never clean', async () => {
+      const { app } = mk((u) => (u.includes('megafilter') ? res(200, megaDoc) : isInfo(u) ? res(200, infoFor()) : res(404)));
+      expect((await parse(app, 'clean_gainers')).items).toEqual([]);
+    });
+
+    it.each([
+      ['info body null', (u: string) => (isInfo(u) ? res(200, null) : res(200, marketFor()))],
+      ['market included is a number', (u: string) => (isInfo(u) ? res(200, infoFor()) : res(200, { data: { attributes: {} }, included: 3 }))],
+      ['info without data', (u: string) => (isInfo(u) ? res(200, {}) : res(200, marketFor()))],
+      ['info data without attributes', (u: string) => (isInfo(u) ? res(200, { data: {} }) : res(200, marketFor()))],
+      ['info attributes is an array', (u: string) => (isInfo(u) ? res(200, { data: { attributes: [] } }) : res(200, marketFor()))],
+      ['market body null', (u: string) => (isInfo(u) ? res(200, infoFor()) : res(200, null))],
+    ])('malformed verdict document (%s): candidate left out, feed still answers 200', async (_n, h) => {
+      const { app, cache } = mk((u) => (u.includes('megafilter') ? res(200, megaDoc) : h(u)));
+      expect((await parse(app, 'clean_gainers')).items).toEqual([]);
+      await settle();
+      expectShort(cache);
+    });
+
+    it('verdicts are recomputed on every feed refresh (no level cache)', async () => {
+      const cache = ttlCache();
+      const { app, urls } = mk(verdicts, { cache });
+      await parse(app, 'clean_gainers');
+      cache.m.clear();
+      const before = urls.length;
+      await parse(app, 'clean_gainers');
+      expect(urls.length - before).toBe(5); // no client cache in this harness: every refresh refetches
+    });
+  });
+
+  describe('lp_dumps', () => {
+    const mega = poolsDoc(
+      [pool(M1, { address: M3, reserve: '58000' }), pool(M2, { address: M2, reserve: '90000' }), pool(M1, { address: POOL1, reserve: '58000' })],
+      [tokenInc(M1, 'GIGA'), tokenInc(M2, 'ABC')]);
+
+    it('one megafilter call, then events per pool (every pool checked, one row per mint); DANGER at 40%+, old events ignored, note carries pct', async () => {
+      const { app, urls } = mk((u) => {
+        if (u.includes('megafilter')) return res(200, mega);
+        if (u.includes(`/pools/${M3}/`)) return res(200, liqDoc([{ usd: '42000', ts: ago(600) }]));
+        if (u.includes(`/pools/${POOL1}/`)) return res(200, liqDoc([{ usd: '20000', ts: ago(600) }])); // second pool of GIGA: 26%
+        return res(200, liqDoc([{ usd: '1000', ts: ago(600) }, { usd: '99999', ts: ago(7200) }]));
+      });
+      const b = await parse(app, 'lp_dumps');
+      expect(b.items.map((i) => [i.mint, i.level, i.note?.params])).toEqual([[M1, 'DANGER', { pct: 42 }]]);
+      expect(b.items[0]!.note?.key).toBe('discover.lp_removed');
+      expect(urls).toHaveLength(4);
+      expect(urls[0]).toContain('/onchain/pools/megafilter?');
+      expect(urls[0]).toContain('dexes=pumpswap%2Cmeteora-damm-v2');
+      expect(urls[0]).toContain('sort=h1_trending');
+    });
+
+    it('emits one row per mint: the pool with the highest percentage', async () => {
+      const { app } = mk((u) => (u.includes('megafilter') ? res(200, mega) : u.includes(`/pools/${POOL1}/`) ? res(200, liqDoc([{ usd: '20000', ts: ago(60) }])) : res(200, liqDoc([{ usd: '42000', ts: ago(60) }]))));
+      const b = await parse(app, 'lp_dumps');
+      expect(b.items.map((i) => [i.mint, i.note?.params])).toEqual([[M1, { pct: 42 }], [M2, { pct: 32 }]]);
+    });
+
+    it('a missing or non-positive reserve is skipped, not shown as 100%; negative or non-numeric volumes are ignored', async () => {
+      const noReserve = { ...pool(M1, { address: M3 }), attributes: { ...pool(M1).attributes, address: M3, reserve_in_usd: null } };
+      const doc = poolsDoc([noReserve, pool(M2, { address: M2, reserve: '0' }), pool(M1, { address: POOL1, reserve: '1000' })], [tokenInc(M1, 'GIGA'), tokenInc(M2, 'ABC')]);
+      const { app } = mk((u) => (u.includes('megafilter') ? res(200, doc) : res(200, liqDoc([{ usd: '5000', ts: ago(60) }, { usd: '-99999', ts: ago(60) }, { usd: 'abc', ts: ago(60) }]))));
+      const b = await parse(app, 'lp_dumps');
+      expect(b.items.map((i) => i.note?.params)).toEqual([{ pct: 83 }]); // 5000 / (1000 + 5000), only the third pool
+    });
+
+    it('a failed pool lookup keeps the rest but the answer is cached only briefly', async () => {
+      const { app, cache } = mk((u) => (u.includes('megafilter') ? res(200, mega) : u.includes(`/pools/${M2}/`) ? res(400) : res(200, liqDoc([{ usd: '42000', ts: ago(60) }]))));
+      expect((await parse(app, 'lp_dumps')).items.map((i) => i.mint)).toEqual([M1]);
+      await settle();
+      expectShort(cache);
+    });
+
+    it('the feed entry and the per-pool events both live 15 minutes', async () => {
+      const clientCache = ttlCache();
+      const { app, urls } = mk((u) => (u.includes('megafilter') ? res(200, mega) : res(200, liqDoc([{ usd: '42000', ts: ago(60) }]))), { clientCache });
+      await parse(app, 'lp_dumps');
+      await settle();
+      const events = (l: string[]) => l.filter((u) => u.includes('liquidity_events')).length;
+      expect(events(urls)).toBe(3);
+      clock.t += 301_000; // the 15 minute feed entry is still valid: nothing is fetched
+      await parse(app, 'lp_dumps');
+      expect(events(urls)).toBe(3);
+      clock.t += 700_000; // past 15 minutes in total: feed and events both expired
+      await parse(app, 'lp_dumps');
+      expect(events(urls)).toBe(6);
+    });
+  });
+
+  it('stocks: one megafilter call with the rwa_stock preset, by 24 h volume; the rwa_mints table is not read', async () => {
+    const { app, urls } = mk(() => res(200, poolsDoc([pool(M1, { name: 'NVDAx / USDC' })], [tokenInc(M1, 'NVDAx')])));
+    const b = await parse(app, 'stocks');
+    expect(b.items.map((i) => [i.mint, i.symbol, i.level, i.note])).toEqual([[M1, 'NVDAx', null, null]]);
+    expect(urls).toHaveLength(1);
+    expect(urls[0]).toContain('quote_token_preset=rwa_stock');
+    expect(urls[0]).toContain('sort=h24_volume_usd_desc');
+  });
+
+  it('stocks: an empty answer is an empty list', async () => {
+    expect((await parse(mk(() => res(200, poolsDoc([], []))).app, 'stocks')).items).toEqual([]);
+  });
+
+  describe('radar', () => {
+    it('ranks what the store returns, exposes no counts or wallets; empty store = empty list and no call', async () => {
+      const rows = [{ mint: M2, checks: 5, votes: 1 }, { mint: M1, checks: 2, votes: 0 }];
+      const { app, urls } = mk((u) => (u.includes('/multi/') ? res(200, multiDoc([[M1, 'A'], [M2, 'B']])) : res(200, priceDoc({ [M2]: '3.5' }))), { store: { radar: async () => rows } });
+      const b = await parse(app, 'radar');
+      expect(b.items.map((i) => [i.mint, i.change24hPct])).toEqual([[M2, 3.5], [M1, null]]);
+      expect(Object.keys(b.items[0]!).sort()).toEqual(['change24hPct', 'level', 'logoUrl', 'mint', 'name', 'note', 'priceUsd', 'symbol']);
+      expect(urls).toHaveLength(2);
+      const empty = mk(() => res(500));
+      expect((await parse(empty.app, 'radar')).items).toEqual([]);
+      expect(empty.urls).toHaveLength(0);
+    });
+
+    it('a database error is 503 unavailable, not a CoinGecko 502', async () => {
+      const { app } = mk(() => res(200), { store: { radar: async () => { throw new Error('connection refused'); } } });
+      expect(errOf(await get(app, 'radar'))).toEqual([503, 'unavailable']);
+    });
+  });
+
+  it('logos: a relative missing.png becomes null; addresses that are not 32-byte keys are dropped from items and URLs', async () => {
+    const bad = 'z'.repeat(44); // base58 alphabet, wrong length once decoded
+    const doc = poolsDoc([pool(M1), pool(bad)], [{ ...tokenInc(M1, 'GIGA'), attributes: { address: M1, symbol: 'GIGA', image_url: 'missing.png' } }, tokenInc(bad, 'BAD')]);
+    const fresh = await parse(mk(() => res(200, doc)).app, 'fresh');
+    expect(fresh.items.map((i) => [i.mint, i.logoUrl])).toEqual([[M1, null]]);
+    const lp = mk((u) => (u.includes('megafilter') ? res(200, poolsDoc([pool(M1, { address: bad })], [tokenInc(M1, 'G')])) : res(200, liqDoc([]))));
+    expect((await parse(lp.app, 'lp_dumps')).items).toEqual([]);
+    expect(lp.urls).toHaveLength(1); // the pool with a bad address never reached a URL
+    const rd = mk((u) => (u.includes('/multi/') ? res(200, multiDoc([[M1, 'A']])) : res(200, priceDoc({}))), { store: { radar: async () => [{ mint: bad, checks: 1, votes: 0 }, { mint: M1, checks: 1, votes: 0 }] } });
+    await parse(rd.app, 'radar');
+    expect(rd.urls[0]).not.toContain(bad);
+  });
+
+  it('shared cache: two different installs, one upstream fetch; concurrent requests are single-flight', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const { app, urls } = mk(async () => { await gate; return res(200, megaDoc); });
+    const reqs = [get(app, 'fresh', TOKENS[0]), get(app, 'fresh', TOKENS[1]), get(app, 'fresh', TOKENS[0])];
+    release();
+    const out = await Promise.all(reqs);
+    expect(out.map((r) => r.statusCode)).toEqual([200, 200, 200]);
+    expect(urls).toHaveLength(1);
+    await settle();
+    const again = await get(app, 'fresh', TOKENS[1]);
+    expect(again.json()).toEqual(out[0]!.json());
+    expect(urls).toHaveLength(1);
+    clock.t += 301_000; // the TTL-honouring cache expires the entry (fresh feed: 5 minutes): a new fetch happens
+    expect((await get(app, 'fresh', TOKENS[1])).statusCode).toBe(200);
+    expect(urls).toHaveLength(2);
+  });
+
+  it('a failed upstream answers 502 upstream_unavailable and is not cached: the next request fetches again', async () => {
+    let fail = true;
+    const { app, urls } = mk(() => (fail ? res(500) : res(200, megaDoc)));
+    expect(errOf(await get(app, 'fresh'))).toEqual([502, 'upstream_unavailable']);
+    const after = urls.length;
+    fail = false;
+    expect((await get(app, 'fresh')).statusCode).toBe(200);
+    expect(urls.length).toBe(after + 1);
+  });
+
+  it('missing API key is 503 upstream_not_configured', async () => {
+    expect(errOf(await get(mk(() => res(200), { key: false }).app, 'fresh'))).toEqual([503, 'upstream_not_configured']);
+  });
+
+  it('malformed upstream shapes give fewer or zero items, never a 500', async () => {
+    for (const bad of [null, 42, 'x', [], {}, { data: 'x', included: 3 }, { data: [null, 1, { attributes: 'x' }, { attributes: {}, relationships: { base_token: { data: { id: 'solana_notanaddress' } } } }] }]) {
+      const { app } = mk(() => res(200, bad));
+      for (const f of ['fresh', 'clean_gainers', 'lp_dumps', 'stocks'] as const) expect((await parse(app, f)).items).toEqual([]);
+    }
+  });
+
+  it('a broken, rejecting or never-answering cache is a miss; the request still answers', async () => {
+    const broken = ttlCache();
+    broken.m.set('discover:v1:fresh', { v: '{not json', exp: Infinity });
+    const a = mk(() => res(200, megaDoc), { cache: broken });
+    expect((await parse(a.app, 'fresh')).items).toHaveLength(2);
+    expect(a.urls).toHaveLength(1);
+    const rejecting = mk(() => res(200, megaDoc), { cache: { get: async () => { throw new Error('redis down'); }, set: async () => { throw new Error('redis down'); } } });
+    expect((await parse(rejecting.app, 'fresh')).items).toHaveLength(2);
+    const hanging = mk(() => res(200, megaDoc), { cache: { get: () => new Promise(() => {}), set: () => new Promise(() => {}) } });
+    expect((await parse(hanging.app, 'fresh')).items).toHaveLength(2);
+  });
+});

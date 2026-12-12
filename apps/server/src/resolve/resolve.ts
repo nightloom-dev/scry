@@ -8,11 +8,12 @@ import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { FastifyInstance, preHandlerAsyncHookHandler } from 'fastify';
 import { apiError, within } from '../api/errors.js';
 import type { CgClient, CgResult } from '../cg/client.js';
+import { bare, includedTokens, parseMulti, type Tok } from '../cg/parse.js';
 import { CG_TTL } from '../cg/ttl.js';
 import { tokenIndex } from '../db/schema.js';
 import type { Rpc } from '../rpc/client.js';
 import { FAST_PATH_BUDGET_MS, type DexIds } from '../xray/rules.config.js';
-import { buildXray, fastRequests, logoOf, num, str, type Src } from '../xray/token.js';
+import { buildXray, fastRequests, num, type Src } from '../xray/token.js';
 
 export const RPC_BATCH = 100; // getMultipleAccounts key limit
 export const MULTI_BATCH = 30; // tokens/multi address limit (SPEC 5.3)
@@ -43,7 +44,7 @@ const POOL_PROGRAMS = new Set([
 const LINK_HOSTS = ['geckoterminal.com', 'coingecko.com', 'dexscreener.com', 'birdeye.so', 'solscan.io', 'explorer.solana.com', 'pump.fun', 'meteora.ag', 'raydium.io', 'jup.ag'];
 
 type Kind = 'token' | 'wallet' | 'pool' | 'tx' | 'ticker' | 'unknown';
-type Cand = { address: string; symbol: string | null; name: string | null; logoUrl: string | null; reserveUsd: number | null };
+type Cand = Tok;
 type Res = { type: Kind; confidence: 'high' | 'medium' | 'low'; candidates: Cand[]; hint?: I18n };
 type Acct = { owner: string; data: Uint8Array } | null;
 type Row = { id?: string; type?: string; attributes?: Record<string, unknown>; relationships?: Record<string, { data?: { id?: string } }> };
@@ -68,7 +69,6 @@ export type ResolveOpts = {
 const chunk = <T>(a: T[], n: number): T[][] => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, (i + 1) * n));
 const hint = (key: string, params: Record<string, string | number> = {}): I18n => ({ key, params });
 const unknown = (key: string): Res => ({ type: 'unknown', confidence: 'low', candidates: [], hint: hint(key) });
-const bare = (id?: string) => id?.replace(/^solana_/, '');
 const blank = (a: string): Cand => ({ address: a, symbol: null, name: null, logoUrl: null, reserveUsd: null });
 
 /** Address or transaction inside a supported link. Only mainnet links: a `cluster=` other than mainnet is refused. */
@@ -114,7 +114,7 @@ export async function resolveRoutes(app: FastifyInstance, opts: ResolveOpts) {
       const known = memo.get(key);
       if (known) return known as Promise<CgResult<T>>;
       const p = (async () => {
-        const peeked = within(cg.peek<T>(path, query), PEEK_TIMEOUT_MS).catch(() => undefined); // all peeks run in parallel; late or failed = miss
+        const peeked = within(cg.peek<T>(path, query, ttlSec), PEEK_TIMEOUT_MS).catch(() => undefined); // all peeks run in parallel; late or failed = miss
         const prev = queue; // taken synchronously: the slot order is the call order
         let done!: () => void;
         queue = new Promise<void>((r) => { done = r; });
@@ -137,15 +137,7 @@ export async function resolveRoutes(app: FastifyInstance, opts: ResolveOpts) {
   }
   type Session = ReturnType<typeof session>;
 
-  const tokensOf = (d: Doc): Map<string, Cand> => {
-    const m = new Map<string, Cand>();
-    for (const t of d.included ?? []) if (t.type === 'token') {
-      const a = t.attributes ?? {};
-      const addr = str(a.address) ?? bare(t.id);
-      if (addr) m.set(addr, { address: addr, symbol: str(a.symbol), name: str(a.name), logoUrl: logoOf(a.image_url), reserveUsd: null });
-    }
-    return m;
-  };
+  const tokensOf = (d: Doc): Map<string, Cand> => includedTokens(d);
   const byLiquidity = (c: Cand[]) => [...c].sort((a, b) => (b.reserveUsd ?? 0) - (a.reserveUsd ?? 0)).slice(0, MAX_CHOICES);
 
   /** Fills name, symbol, logo and liquidity of bare candidates through tokens/multi (<= 30 per call); failures leave nulls. */
@@ -154,11 +146,7 @@ export async function resolveRoutes(app: FastifyInstance, opts: ResolveOpts) {
     const meta = new Map<string, Cand>();
     await Promise.allSettled(chunk(need, MULTI_BATCH).map(async (c) => {
       const d = (await s.cgGet<Doc>(`/onchain/networks/solana/tokens/multi/${c.join(',')}`, {}, CG_TTL.tokensMulti, { multi: true })).data;
-      for (const t of Array.isArray(d.data) ? d.data : []) {
-        const a = t.attributes ?? {};
-        const addr = str(a.address);
-        if (addr && Address.safeParse(addr).success) meta.set(addr, { address: addr, symbol: str(a.symbol), name: str(a.name), logoUrl: logoOf(a.image_url), reserveUsd: num(a.total_reserve_in_usd) });
-      }
+      for (const r of parseMulti(d, (x) => Address.safeParse(x).success)) meta.set(r.address, { address: r.address, symbol: r.symbol, name: r.name, logoUrl: r.logoUrl, reserveUsd: r.reserveUsd });
     }));
     for (const r of results) r.candidates = r.candidates.map((c) => (c.symbol === null && c.name === null ? (meta.get(c.address) ?? c) : c));
   }
