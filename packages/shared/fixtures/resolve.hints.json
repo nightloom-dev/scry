@@ -1,0 +1,156 @@
+{
+  "results": [
+    {
+      "index": 0,
+      "type": "token",
+      "confidence": "low",
+      "candidates": [
+        {
+          "address": "3s5jF1v3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F",
+          "symbol": null,
+          "name": null,
+          "logoUrl": null,
+          "reserveUsd": null
+        },
+        {
+          "address": "3s5jFiv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F",
+          "symbol": null,
+          "name": null,
+          "logoUrl": null,
+          "reserveUsd": null
+        }
+      ],
+      "hint": {
+        "key": "resolve.choose",
+        "params": {
+          "count": 2
+        }
+      }
+    },
+    {
+      "index": 1,
+      "type": "unknown",
+      "confidence": "low",
+      "candidates": [],
+      "hint": {
+        "key": "resolve.not_found",
+        "params": {}
+      }
+    },
+    {
+      "index": 2,
+      "type": "unknown",
+      "confidence": "low",
+      "candidates": [],
+      "hint": {
+        "key": "resolve.unknown_account",
+        "params": {}
+      }
+    },
+    {
+      "index": 3,
+      "type": "tx",
+      "confidence": "high",
+      "candidates": [
+        {
+          "address": "3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F",
+          "symbol": "GIGA",
+          "name": "GIGA",
+          "logoUrl": null,
+          "reserveUsd": 43000
+        },
+        {
+          "address": "BPSNNGDxoCyzDn29YgroS3MV4dqku18a2gAkKciiWyNL",
+          "symbol": null,
+          "name": null,
+          "logoUrl": null,
+          "reserveUsd": null
+        }
+      ],
+      "hint": {
+        "key": "resolve.transaction",
+        "params": {}
+      }
+    },
+    {
+      "index": 4,
+      "type": "unknown",
+      "confidence": "low",
+      "candidates": [],
+      "hint": {
+        "key": "resolve.unsupported_link",
+        "params": {}
+      }
+    },
+    {
+      "index": 5,
+      "type": "unknown",
+      "confidence": "low",
+      "candidates": [],
+      "hint": {
+        "key": "resolve.truncated_none",
+        "params": {}
+      }
+    },
+    {
+      "index": 6,
+      "type": "ticker",
+      "confidence": "low",
+      "candidates": [],
+      "hint": {
+        "key": "resolve.ticker_not_found",
+        "params": {}
+      }
+    },
+    {
+      "index": 7,
+      "type": "ticker",
+      "confidence": "low",
+      "candidates": [],
+      "hint": {
+        "key": "resolve.market_data_unavailable",
+        "params": {}
+      }
+    },
+    {
+      "index": 8,
+      "type": "unknown",
+      "confidence": "low",
+      "candidates": [],
+      "hint": {
+        "key": "resolve.rpc_unavailable",
+        "params": {}
+      }
+    },
+    {
+      "index": 9,
+      "type": "unknown",
+      "confidence": "low",
+      "candidates": [],
+      "hint": {
+        "key": "resolve.limit_reached",
+        "params": {}
+      }
+    },
+    {
+      "index": 10,
+      "type": "unknown",
+      "confidence": "low",
+      "candidates": [],
+      "hint": {
+        "key": "resolve.index_unavailable",
+        "params": {}
+      }
+    },
+    {
+      "index": 11,
+      "type": "unknown",
+      "confidence": "low",
+      "candidates": [],
+      "hint": {
+        "key": "resolve.failed",
+        "params": {}
+      }
+    }
+  ]
+}

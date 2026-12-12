@@ -3,11 +3,17 @@ import { IncidentAckRequest } from '@scry/shared';
 import incident from '@scry/shared/fixtures/incident.json';
 import incidentCalls from '@scry/shared/fixtures/incident.calls.json';
 import quick from '@scry/shared/fixtures/xrayToken.quick.json';
+import quoteBlock from '@scry/shared/fixtures/tradeQuote.block.json';
+import quoteReasons from '@scry/shared/fixtures/tradeQuote.reasons.json';
+import resolveHints from '@scry/shared/fixtures/resolve.hints.json';
 import { en } from './en';
 import { pickLang, shortAgo, t } from './index';
 import { ru } from './ru';
 
 const ph = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+/** Ключ с сервера есть в en, а его плейсхолдеры = params. */
+const expectText = (k: string, params: object = {}) =>
+  expect([k, k in en, ph((en as Record<string, string>)[k] ?? '')]).toEqual([k, true, Object.keys(params).sort()]);
 
 describe('i18n', () => {
   it('множества ключей ru и en совпадают', () => {
@@ -23,9 +29,14 @@ describe('i18n', () => {
   });
   it('лента инцидента: ключи событий есть в en, плейсхолдеры = params', () => {
     for (const e of [...incident.events, ...incidentCalls.events]) {
-      const k = e.text.key as keyof typeof en;
-      expect([k, k in en, ph(en[k] ?? '')]).toEqual([k, true, Object.keys(e.text.params).sort()]);
+      expectText(e.text.key, e.text.params);
     }
+  });
+  it('проверка цены: ключи checkReasons из фикстур квоты есть в en', () => {
+    for (const r of [...quoteBlock.checkReasons, ...quoteReasons.checkReasons]) expectText(r.key, r.params);
+  });
+  it('подсказки resolve: ключи hint из фикстуры (собрана кодом сервера) есть в en', () => {
+    for (const { hint } of resolveHints.results) expectText(hint.key, hint.params);
   });
   it('ack-действия контракта и сигналы S2…S8: ключи в en', () => {
     for (const k of [...IncidentAckRequest.shape.action.options.map((a) => `event.ack.${a}`), ...[2, 3, 4, 5, 6, 7, 8].map((n) => `event.signal.S${n}`)])
