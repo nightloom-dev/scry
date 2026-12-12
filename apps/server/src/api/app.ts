@@ -1,8 +1,9 @@
 import Fastify, { type FastifyInstance } from 'fastify';
+import { rpcRoutes, type RpcUpstream } from '../rpc/routes.js';
 import { installErrorHandlers } from './errors.js';
 
 /** Dependencies are probes so the app can be built (and unit-tested) without live services. */
-export type Deps = { pingDb: () => Promise<unknown>; pingRedis: () => Promise<unknown> };
+export type Deps = { pingDb: () => Promise<unknown>; pingRedis: () => Promise<unknown>; rpcUpstream?: RpcUpstream };
 
 const within = <T>(p: Promise<T>) => // probes must not hang /health
   Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error('timeout')), 2000).unref())]);
@@ -11,6 +12,11 @@ const within = <T>(p: Promise<T>) => // probes must not hang /health
 export function buildApp(deps: Deps, opts: { logger?: boolean } = {}): FastifyInstance {
   const app = Fastify({ logger: opts.logger ?? false });
   installErrorHandlers(app);
+  void app.register(rpcRoutes, {
+    upstream: deps.rpcUpstream,
+    // TODO(scry-2ez.10): replace this no-op with the install-token preHandler; until then the route is open.
+    auth: async () => {},
+  });
   const counts = new Map<string, number>();
 
   app.addHook('onResponse', async (req, reply) => {

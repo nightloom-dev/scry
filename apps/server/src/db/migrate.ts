@@ -4,7 +4,7 @@ import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import postgres from 'postgres';
 
 const LOCK_KEY = 5_1_1_0001; // arbitrary app-wide advisory lock id (SPEC §5.11)
-export const migrationsFolder = fileURLToPath(new URL('../../drizzle', import.meta.url));
+const migrationsFolder = fileURLToPath(new URL('../../drizzle', import.meta.url));
 
 /** Applies pending migrations; concurrent api replicas serialize on a Postgres advisory lock. */
 export async function runMigrations(url: string): Promise<void> {
