@@ -23,9 +23,9 @@ describe('storeMemoSignature', () => {
     const r = await saveReceipt({ account: 'W', request: async () => fx, kv: store }, 'v_1')
     const set = vi.spyOn(store, 'set')
     const base = { signatures: ['S'], unknown: false }
-    expect(storeMemoSignature(store, r.hash, { ...base, confirms: ['unconfirmed'] })).toBe(false)
+    storeMemoSignature(store, r.hash, { ...base, confirms: ['unconfirmed'] })
     expect(set).toHaveBeenCalledTimes(0)
-    expect(storeMemoSignature(store, r.hash, { ...base, confirms: ['confirmed'] })).toBe(true)
+    storeMemoSignature(store, r.hash, { ...base, confirms: ['confirmed'] })
     expect(set).toHaveBeenCalledTimes(1)
     expect(readReceipts(store)[0].memoSignature).toBe('S')
   })

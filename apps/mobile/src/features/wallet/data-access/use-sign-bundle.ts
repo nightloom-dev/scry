@@ -6,7 +6,7 @@ import { useRef, useState } from 'react'
 
 import { api } from '@/lib/api/secure-store'
 import { isTooManyPayloads } from '../util/wallet-error'
-import { planBatches, retryAndNotify, settleSign, watchSession } from '../util/sign-bundle'
+import { notifySafe, planBatches, retryAndNotify, settleSign, watchSession } from '../util/sign-bundle'
 
 /**
  * §4.7/4.8 п.4: показанный пользователю bundle -> один signAndSendTransactions -> txConfirm по каждой подписи (Trade и Escape Hatch).
@@ -53,7 +53,7 @@ export function useSignBundle() {
         error = e ?? new Error('wallet error')
       }
       const res = await settleSign(path, bundle, sigs, error, watchSession(confirmFn(bundle.cluster), () => setSessionLost(true)))
-      onSigned.current?.(res) // как onRetried: из mutationFn, а не из mutate-колбэка — тот теряется при закрытии экрана
+      notifySafe(onSigned.current, res) // как onRetried: из mutationFn, а не из mutate-колбэка — тот теряется при закрытии экрана
       return res
     },
   })

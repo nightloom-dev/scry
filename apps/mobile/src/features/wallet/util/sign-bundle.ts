@@ -51,10 +51,19 @@ export async function retryConfirm<R extends Outcome & { signatures: string[] }>
   return { ...prev, confirms };
 }
 
+/** Побочный колбэк (сохранение memo, инвалидация) не должен превращать подтверждённую подпись в ошибку. */
+export function notifySafe<R>(cb: ((res: R) => void) | undefined, res: R): void {
+  try {
+    cb?.(res);
+  } catch {
+    /* итог подписи важнее побочного сохранения */
+  }
+}
+
 /** Повтор + уведомление в одном месте: вызывается из mutationFn, а не из колбэка mutate — тот теряется при размонтировании (memoSignature пропала бы). */
 export async function retryAndNotify<R extends Outcome & { signatures: string[] }>(bundle: TxBundle, prev: R, confirm: ConfirmFn, onRetried?: (res: R) => void): Promise<R> {
   const res = await retryConfirm(bundle, prev, confirm);
-  onRetried?.(res);
+  notifySafe(onRetried, res);
   return res;
 }
 

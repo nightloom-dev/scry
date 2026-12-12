@@ -47,4 +47,3 @@ export const guardLockId = (id: string) => `guard:${id}`;
 export const lockedIds = (locks: Record<string, SignLock | undefined>, list: Pick<Guard, 'id' | 'status'>[], now: number) =>
   new Set(list.filter((g) => { const l = activeLock(locks[guardLockId(g.id)], now); return !!l && (!l.tag || l.tag === g.status); }).map((g) => g.id));
 
-export { refreshGuards } from '../../../lib/refresh-guards';

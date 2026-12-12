@@ -30,7 +30,7 @@ SPEC: §4.5–4.9, §4.11–4.14 (285–387), §8.1–8.2 (858–897), §9 UI (9
 `src/lib/`: `api/` (`client.ts` — клиент по таблице `routes` из `@scry/shared`, auth и refresh по 401, `apiBase`;
 `secure-store.ts` — единственный экземпляр `api`; `session.ts` — `ensureInstall`, `ensureDevice` (`POST /v1/devices`), SIWS;
 `native-sync.ts` — `setSession` в натив; `storage.ts` — `TokenStore`; `rpc.ts` — RPC-прокси сервера; `fixtures.ts` — мок по `EXPO_PUBLIC_API_MOCK=1`),
-`storage` (единственный MMKV `mobile`, `appStorage`), `i18n` (`t()`, `en.ts` + `ru.ts`, язык по локали), `attribution` (`CoinGeckoAttribution`, `ComputedBySCRY`), `format` (+ `ellipsify`), `level-view`, `chart`,
+`storage` (единственный MMKV `mobile`, `appStorage`), `i18n` (`t()`, `en.ts` + `ru.ts`, язык по локали), `attribution` (`CoinGeckoAttribution`, `ComputedBySCRY`), `format` (+ `ellipsify`), `level-view`, `chart`, `refresh-guards` (инвалидация guards/positions после подписи),
 `ui/` (`LevelBadge`, `chip`, `PriceChart`). Межфичевые импорты разрешены (шторка собирает карточки xray/trade/guard);
 общие форматтеры и хранилища — в `lib/` (scry-0ow.45). Циклов между фичами нет (INV-12, `lib/feature-graph.test.ts`): `cluster` не знает `wallet` (`mainnet-rpc`, `util/net-of` — в `cluster`), `SettingsWallet` живёт в `wallet/ui`;
 направление guard→xray (`xrayTokenQuery`), `xray` про `guard` не знает: «уже под защитой» считает шторка (`overlay-root`) и передаёт `XrayTokenCard` пропом `armed`;

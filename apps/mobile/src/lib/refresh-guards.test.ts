@@ -1,0 +1,16 @@
+import { QueryClient } from '@tanstack/react-query';
+import { describe, expect, it } from 'vitest';
+import { refreshGuards } from './refresh-guards';
+
+describe('refreshGuards', () => {
+  it('инвалидирует guards и positions, чужие ключи не трогает', () => {
+    const qc = new QueryClient();
+    qc.setQueryData(['guards', 'devnet', 'W'], []);
+    qc.setQueryData(['positions', 'devnet', 'W'], []);
+    qc.setQueryData(['receipts'], []);
+    refreshGuards(qc);
+    expect(qc.getQueryState(['guards', 'devnet', 'W'])?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(['positions', 'devnet', 'W'])?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(['receipts'])?.isInvalidated).toBe(false);
+  });
+});

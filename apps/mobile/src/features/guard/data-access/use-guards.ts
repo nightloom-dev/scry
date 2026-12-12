@@ -8,7 +8,8 @@ import { useSignLocks } from '@/features/wallet/data-access/use-sign-lock'
 import { useSignBundle } from '@/features/wallet/data-access/use-sign-bundle'
 import { canResetOutcome } from '@/features/wallet/util/sign-bundle'
 import { api } from '@/lib/api/secure-store'
-import { armBody, exitAllBody, guardLockId, lockedIds, refreshGuards } from '../util/guard'
+import { refreshGuards } from '@/lib/refresh-guards'
+import { armBody, exitAllBody, guardLockId, lockedIds } from '../util/guard'
 
 /** §4.9 «Щиты»: список Guard кошелька в выбранной сети. */
 export function useGuards(enabled = true) {
@@ -71,7 +72,7 @@ export function useGuardActions(list: Guard[] = []) {
       begin(Object.keys(snap).map(guardLockId), Object.fromEntries(Object.entries(snap).map(([id, status]) => [guardLockId(id), status])))
       sign.mutate(bundle, {
         onSuccess: () => setPrepared(null),
-        onSettled: refresh,
+        onSigned: refresh, // из mutationFn — переживает закрытие экрана
         onRetried: refresh, // повтор txConfirm дал новый статус — список и позиции перезапрашиваем и после него
       })
     },

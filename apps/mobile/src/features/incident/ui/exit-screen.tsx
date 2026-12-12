@@ -1,5 +1,4 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { refreshGuards } from '@/lib/refresh-guards'
 import { useRouter } from 'expo-router'
 import { useEffect } from 'react'
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
@@ -17,6 +16,7 @@ import { outcomeKey } from '@/features/wallet/util/sign-bundle'
 import { CoinGeckoAttribution } from '@/lib/attribution'
 import { api } from '@/lib/api/secure-store'
 import { t } from '@/lib/i18n'
+import { refreshGuards } from '@/lib/refresh-guards'
 import { exitIncidentBody, exitLockIds, parseExitParams } from '../util/exit'
 
 /**
