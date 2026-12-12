@@ -6,6 +6,7 @@ import { View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { useCallback, useEffect, type PropsWithChildren, type ReactNode } from 'react'
 
+import { startBubbleSync } from '@/features/bubble/data-access/bubble-store'
 import { ClusterProvider, useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { createClusterProps } from '@/features/cluster/data-access/create-cluster-props'
 import { api, secureTokenStore } from '@/lib/api/secure-store'
@@ -19,6 +20,7 @@ const clusterConfig = createClusterProps()
 
 /** `overlay` — шторка: прозрачный фон, без статус-бара (тот же QueryClient/кошелёк/кластер, что у MainActivity). */
 export function AppProviders({ children, overlay = false }: { children: ReactNode; overlay?: boolean }) {
+  useEffect(startBubbleSync, [])
   // installToken при первом старте (§4.14); офлайн — повторится на следующем запуске.
   // Затем FCM-токен → POST /v1/devices (ensureDevice сам один раз на рантайм).
   useEffect(() => void ensureInstall(api, secureTokenStore, packageJson.version).then(() => ensureDevice(api, ScryNative.push, packageJson.version)).catch(() => {}), [])
