@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, Switch, Text, View } from 'react-native'
 
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
 import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
-import { formatError } from '@/features/wallet/util/format-error'
+import { formatError } from '@/lib/format'
 import { ConfirmRetry } from '@/features/wallet/ui/confirm-retry'
 import { SignErrorText } from '@/features/wallet/ui/sign-error-text'
 import { useSignLock } from '@/features/wallet/data-access/use-sign-lock'
