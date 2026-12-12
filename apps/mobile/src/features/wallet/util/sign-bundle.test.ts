@@ -134,8 +134,15 @@ describe('sendBatches', () => {
   });
   it('ошибка во 2-м батче: подписи первого и ошибка', async () => {
     const err = { code: -4 };
-    const r = await sendBatches(batches, async (x) => { if (x[0] === 'b') throw err; return ['s-a']; });
+    const sent: string[][] = [];
+    const r = await sendBatches(batches, async (x) => { sent.push(x); if (x[0] === 'b') throw err; return ['s-a']; });
     expect(r).toEqual({ sigs: ['s-a'], error: err });
+    expect(sent).toEqual([['a'], ['b']]);
+  });
+  it('ответ длиннее батча: бросает too many signatures, следующий батч не отправлен', async () => {
+    const sent: string[][] = [];
+    await expect(sendBatches(batches, async (x) => (sent.push(x), ['s1', 's2']))).rejects.toThrow('too many signatures');
+    expect(sent).toEqual([['a']]);
   });
 });
 

@@ -25,6 +25,7 @@ export async function sendBatches<T>(batches: T[][], sendOne: (batch: T[]) => Pr
     } catch (e) {
       return { sigs, error: e ?? new Error('wallet error') };
     }
+    if (got.length > b.length) throw new Error('too many signatures');
     sigs.push(...got);
     if (got.length !== b.length) break;
   }
