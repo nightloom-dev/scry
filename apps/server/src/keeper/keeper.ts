@@ -95,15 +95,19 @@ export function createKeeper(d: KeeperDeps) {
       if (!ev) await sleep(200);
     }
     const home = row.incidentId ?? incidentId; // the incident this execution belongs to
-    await keeperTx(d.db, w.id, async (tx) => {
-      await tx.update(executions).set({ status: CONFIRMED, amountIn: ev?.amountIn ?? null, amountOut: ev?.amountOut ?? null, latencyMs }).where(eq(executions.id, row.id));
+    // watches before incidents: the order settleExit uses, so the two cannot deadlock
+    const gone = await keeperTx(d.db, w.id, async (tx) => {
+      const upd = await tx.update(executions).set({ status: CONFIRMED, amountIn: ev?.amountIn ?? null, amountOut: ev?.amountOut ?? null, latencyMs }).where(eq(executions.id, row.id)).returning({ id: executions.id });
+      if (!upd.length) return true; // the row was deleted meanwhile (account deletion): nothing to finish
+      await tx.update(watches).set({ status: 'EXECUTED' }).where(eq(watches.id, w.id)); // EXECUTED wins over CANCELLED
       await tx.update(incidents).set({ executionId: row.id }).where(inArray(incidents.id, [...new Set([home, incidentId])]));
       await tx.execute(sql`
         insert into incident_events (incident_id, kind, data)
         select ${home}::uuid, 'tx', ${JSON.stringify({ text: { key: 'event.auto_exit', params: { sec: Math.round(latencyMs / 1000) } }, tx: row.signature })}::jsonb
         where not exists (select 1 from incident_events where incident_id = ${home}::uuid and kind = 'tx' and data->>'tx' = ${row.signature})`);
-      await tx.update(watches).set({ status: 'EXECUTED' }).where(eq(watches.id, w.id)); // EXECUTED wins over CANCELLED
+      return false;
     });
+    if (gone) return manual('execution_removed');
     d.onMetric?.('keeper_decision_to_confirm_ms', latencyMs);
     let saved: number | null = null; // checkpoint 0, one bounded attempt
     if (ev && d.cg && w.pool) {
@@ -233,8 +237,9 @@ export function createKeeper(d: KeeperDeps) {
       } catch (e) { return rpcFail(e); } // row stays `sent`: the next call resolves it by signature
       const r = await awaitConfirm(rpc, ready.signature, ready.wire);
       const [row] = await d.db.select().from(executions).where(eq(executions.signature, ready.signature));
-      if (r.outcome === 'confirmed') return finalize(w, row!, incidentId, clock() - start, rpc);
-      if (r.outcome === 'failed') { await d.db.update(executions).set({ status: FAILED }).where(eq(executions.id, row!.id)); return { err: r.err }; }
+      if (!row) return manual('execution_removed'); // deleted during the execution (account deletion)
+      if (r.outcome === 'confirmed') return finalize(w, row, incidentId, clock() - start, rpc);
+      if (r.outcome === 'failed') { await d.db.update(executions).set({ status: FAILED }).where(eq(executions.id, row.id)); return { err: r.err }; }
       return manual('confirmation_timeout');
     };
 

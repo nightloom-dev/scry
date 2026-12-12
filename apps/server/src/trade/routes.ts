@@ -40,6 +40,8 @@ export type TradeDeps = {
   exitDeadlineMs?: number;
   exitMaxTxs?: number;
   rpcBudgetMs?: number;
+  /** ISO time of the worker heartbeat (null = none); GET /v1/guards reports it as `heartbeatAt`. */
+  heartbeat?: () => Promise<string | null>;
   /** SKR config: needed for `tx/confirm` with purpose `tip` (absent = 503 skr_unavailable). */
   skr?: SkrConfig;
 };
@@ -281,8 +283,7 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
       protectedAmount: (w.protectedAmount ?? 0n).toString(), armedAt: (w.armedAt ?? new Date(0)).toISOString(),
       executedTx: w.status === 'EXECUTED' ? executedTx : null, savedUsd: null,
     }));
-    // heartbeatAt: the worker heartbeat does not exist yet (null is allowed by the contract)
-    return reply.send(rg.response.parse({ guards, heartbeatAt: null }));
+    return reply.send(rg.response.parse({ guards, heartbeatAt: (await d.heartbeat?.().catch(() => null)) ?? null }));
   });
 
   // ---- POST /v1/tx/confirm

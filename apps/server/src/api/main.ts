@@ -12,6 +12,7 @@ import { createClusterRpc } from '../rpc/client.js';
 import { heliusUpstream } from '../rpc/routes.js';
 import { loadIdl } from '../guard/ix.js';
 import { createFindPool } from '../trade/routes.js';
+import { readHeartbeat } from '../worker/heartbeat.js';
 import { runMigrations } from '../db/migrate.js';
 import { drizzleRwaStore } from '../xray/rwa.store.js';
 import { buildApp } from './app.js';
@@ -33,7 +34,7 @@ const mintAccount = async (mint: string) => {
   return acc ? { owner: String(acc.owner), dataB64: acc.data[0] } : null;
 };
 const app = buildApp({ cg, discover: { cache: redis, store: pgStore(db) }, xray: { dexIds: cfg.CG_DEX_IDS, rwa: drizzleRwaStore(db), mintAccount }, resolve: { rpc: clusterRpc, db },
-  trade: { db, cg, rpc: clusterRpc, idl: loadIdl(), programId: cfg.SCRY_GUARD_PROGRAM_ID, findPool: createFindPool(db, cfg.DEVNET_DAMM_POOLS) },
+  trade: { db, cg, rpc: clusterRpc, idl: loadIdl(), programId: cfg.SCRY_GUARD_PROGRAM_ID, findPool: createFindPool(db, cfg.DEVNET_DAMM_POOLS), heartbeat: () => readHeartbeat(redis) },
   skr: { mint: cfg.SKR_MINT, cluster: cfg.SKR_CLUSTER, premiumMin: cfg.SKR_PREMIUM_MIN },
   pingDb: () => db.execute(sql`select 1`), pingRedis: () => redis.ping(), rpcUpstream: heliusUpstream(cfg),
   auth: {
