@@ -38,6 +38,7 @@ SEND text), `permissions`, `setSession`, `alarm.test`, `recognizeText` (ML Kit, 
   в `apps/mobile/android` (локально — `~/Android/Sdk`, JDK 21). В CI — джоб `android`.
 - Скриншоты, буфер и текст не покидают устройство и не логируются (§11.3).
 - Kotlin дублирует контракт (без JS в рантайме): `IncidentAck.kt` (заголовки, действия ack ← `@scry/shared`
-  `auth.ts`, `incidents.ts`), `AlarmPayload.kt` (← `AlarmPush`), `Permissions.KINDS` (← `PERMISSION_KINDS`).
+  `auth.ts`, `incidents.ts`), `AlarmPayload.kt` (← `AlarmPush`), `Permissions.KINDS` (← `PERMISSION_KINDS`),
+  `EntityGrammar.kt` (← `packages/shared/src/entities.ts`; паритет через `test-vectors/entities.json`).
   Меняешь одну сторону — меняй другую; машинная сверка — scry-0ow.27.
 - Порядок вех: M0 скелет; M1 overlay + PROCESS_TEXT/share + OCR + Red Phone; M2 ассистент, пузырь.
