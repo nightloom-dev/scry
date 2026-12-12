@@ -56,3 +56,11 @@ export function pickFixture(name: RouteName, params?: Record<string, string>): u
   }
   return fixtures[name];
 }
+
+// Мок RPC getTokenAccountsByOwner (§4.5 «Щиты»): clean + danger из фикстур X-Ray, один неизвестный минт (-> спам/неоценённые);
+// Token-2022 отдаёт danger и аккаунт с нулём, который фильтруется.
+const rpcAcc = (mint: string, ui: string, decimals = 6) => ({ account: { data: { parsed: { info: { mint, tokenAmount: { uiAmountString: ui, decimals } } } } } });
+export const rpcTokenAccountsMock = {
+  spl: { result: { value: [rpcAcc(xrayTokenClean.token.mint, '1250.5'), rpcAcc('Unk1111111111111111111111111111111111111111', '42'), rpcAcc('Zero111111111111111111111111111111111111111', '0')] } },
+  token2022: { result: { value: [rpcAcc(xrayTokenDanger.token.mint, '9000')] } },
+};
