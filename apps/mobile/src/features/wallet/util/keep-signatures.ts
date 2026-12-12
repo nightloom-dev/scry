@@ -12,8 +12,8 @@ export async function keepSignatures<T>(run: (capture: (sigs: T) => void, markSe
     await run((sigs) => { got = { sigs }; }, () => { sent = true; });
   } catch (e) {
     if (!got) {
-      if (e && typeof e === 'object') try { (e as { sent?: boolean }).sent = sent; } catch { /* frozen: без метки — старое поведение */ }
-      throw e;
+      if (e && typeof e === 'object' && !Object.isFrozen(e)) { (e as { sent?: boolean }).sent = sent; throw e; }
+      throw Object.assign(new Error(String((e as { message?: unknown } | null)?.message ?? e)), { code: (e as { code?: unknown } | null)?.code, sent, cause: e });
     }
     console.warn('wallet: session close failed after signing', (e as { code?: unknown } | null)?.code); // без текста: адреса/токены
   }

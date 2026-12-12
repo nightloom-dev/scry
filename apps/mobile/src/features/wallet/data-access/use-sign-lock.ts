@@ -26,7 +26,7 @@ export function useSignLocks(ids: string[], sign: Sign) {
     each((key) => qc.setQueryData(key, nextLock(qc.getQueryData<SignLock | null>(key) ?? undefined, outcome, Date.now()) ?? null))
   }, [sign.data])
   // Временный замок снимаем, только если транзакция точно не ушла (отмена, отказ, -5).
-  // ponytail: прочие ошибки, включая сбой до отправки, держат замок до TTL — ложная блокировка ≤90 с в безопасную сторону; точный разбор кодов MWA — scry-9t0.33.
+  // ponytail: прочие ошибки держат замок до TTL (≤90 с ложной блокировки в безопасную сторону); ошибка до отправки (`sent:false`, keepSignatures) снимает замок.
   useEffect(() => {
     if (sign.isError && releasesOnError(sign.error)) each((key) => qc.setQueryData(key, null))
   }, [sign.isError])

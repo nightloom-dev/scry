@@ -20,7 +20,7 @@ const DECLINED_CODES = new Set<unknown>([-3, -1, 'request-declined']); // 'reque
 // SolanaMobileWalletAdapterError.code = эта строка (lib/esm/index.native.js:284). Источник — SolanaMobileWalletAdapterModule.kt:
 const AFTER_INVOKE_CODES = new Set<unknown>([
   'Timed out waiting for response', // kt:190, CLIENT_TIMEOUT_MS без ответа кошелька
-  'EUNSPECIFIED', // kt:196 reject(Throwable) — обрыв сессии; RN PromiseImpl ERROR_DEFAULT_CODE. Тот же код у startSession (kt:159/164/169, ДО отправки) — по code не различить, берём status-unknown
+  'EUNSPECIFIED', // kt:196 reject(Throwable) — обрыв сессии; RN PromiseImpl ERROR_DEFAULT_CODE. Тот же код у startSession (kt:159/164/169, ДО отправки) — без метки `sent` по code не различить, берём status-unknown
   'Failed to end session', // kt:216/220; finally в transact (index.native.js:303-305) затирает успешный return
 ]);
 
@@ -28,6 +28,7 @@ const AFTER_INVOKE_CODES = new Set<unknown>([
  * cancelled — закрыл выбор кошелька; declined — отказал в подписи (нейтральный текст);
  * too-many (-5) — кошелёк отказал до подписи, можно меньшими батчами; status-unknown — исход неизвестен, повторять покупку нельзя:
  * MWA: NOT_SUBMITTED (-4) и ошибки после invoke (`AFTER_INVOKE_CODES`, A-63); Seeker Connect (A-60): кодов -4/-5 нет — любая ошибка, кроме отмены/отказа. Остальное — error.
+ * Метка `sent` на ошибке (keepSignatures, A-63) важнее кода: false — запрос подписи не уходил → error; true — ушёл → status-unknown (кроме -5).
  */
 export function classifyWalletError(e: unknown, path: WalletPath = 'mwa'): WalletErrorKind {
   const code = (e as { code?: unknown } | null)?.code;

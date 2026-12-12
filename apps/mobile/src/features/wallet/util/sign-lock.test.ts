@@ -51,6 +51,10 @@ describe('sign-lock (A-60)', () => {
 
 describe('releasesOnError', () => {
   it.each([{ code: -3 }, { code: 'request-declined' }, { code: 'cancelled' }, { code: -5 }])('снимает: %j', (e) => expect(releasesOnError(e)).toBe(true));
+  it('sent:false (ошибка до отправки) снимает, sent:true держит', () => {
+    expect(releasesOnError({ code: 'X', sent: false })).toBe(true);
+    expect(releasesOnError({ code: 'X', sent: true })).toBe(false);
+  });
   it.each([{ code: 'Timed out waiting for response' }, { code: 'Failed to end session' }, { code: 'EUNSPECIFIED' }, new Error('too many signatures')])('держит: %j', (e) => expect(releasesOnError(e)).toBe(false));
   it('тег владельца переживает итог и не выдумывается', () => {
     const l = beginLock(100, 'ARMED');
