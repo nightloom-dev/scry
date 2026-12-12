@@ -1,7 +1,8 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { View } from 'react-native'
 
 import { OnboardingFrame, StepHeader } from '@/features/onboarding/ui/onboarding-frame'
+import { setDeclined } from '@/features/wallet/data-access/wallet-declined'
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
 import { SignStepList, SignStepRow } from '@/features/wallet/ui/sign-in-steps'
 import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
@@ -25,6 +26,7 @@ export function StepWallet({ onNext }: { onNext: () => void }) {
   const seen = useRef<string | null>(null)
   if (account) seen.current = account.address
   const address = seen.current ? ellipsify(seen.current) : undefined
+  useEffect(() => setDeclined(false), []) // старый отказ не показываем при повторном заходе на шаг
   const header = <StepHeader step={2} />
 
   if (busy) {

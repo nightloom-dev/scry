@@ -39,3 +39,12 @@ export function ScanLine({ seconds = 1.6, tone = 'ink', opacity = 0.6 }: { secon
     </View>
   );
 }
+
+/** Мигающий квадрат 6x6 ink — точка живого статуса (k-blink): шапка, шаги входа, права. */
+export function BlinkDot() {
+  return (
+    <Blink>
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ backgroundColor: color.ink, height: 6, width: 6 }} />
+    </Blink>
+  );
+}

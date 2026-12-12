@@ -1,11 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useWallet } from '@/features/wallet/data-access/use-wallet'
 import { useToast } from 'heroui-native/toast'
-import { useCallback, useState } from 'react'
+import { useCallback } from 'react'
 
 import { SGT_QUERY_KEY } from '@/features/wallet/data-access/sgt-query'
 import { useNet } from '@/features/cluster/data-access/use-net'
 import { useWalletBusy, withBusy } from '@/features/wallet/data-access/wallet-busy'
+import { setDeclined, useWalletDeclined } from '@/features/wallet/data-access/wallet-declined'
 import { classifyWalletError } from '@/features/wallet/util/wallet-error'
 import { formatError } from '@/lib/format'
 import { clearSession } from '@/lib/api/client'
@@ -20,8 +21,7 @@ export function useWalletSession() {
   const busy = useWalletBusy()
   const net = useNet()
   const qc = useQueryClient()
-  // Последняя попытка закончилась отменой/отказом в подписи (экран «Sign-in was cancelled»), без тоста.
-  const [declined, setDeclined] = useState(false)
+  const declined = useWalletDeclined() // общий стор: на Seeker кнопка входа размонтируется
 
   const leave = useCallback(
     () =>

@@ -66,8 +66,8 @@ describe('шаг 3: права по одному', () => {
   it('у каждого права есть группа и тексты карточки в en', () => {
     for (const k of PERMISSION_ORDER) {
       expect(PERMISSION_GROUP).toHaveProperty([k]);
-      expect(en).toHaveProperty([`onboarding.perm.${k}.title`]);
-      expect(en).toHaveProperty([`onboarding.perm.${k}.desc`]);
+      expect(en).toHaveProperty([`permissions.${k}.title`]);
+      expect(en).toHaveProperty([`permissions.${k}.desc`]);
     }
   });
 });
