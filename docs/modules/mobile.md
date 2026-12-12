@@ -29,9 +29,9 @@ SPEC: §4.5–4.9, §4.11–4.14 (285–387), §8.1–8.2 (858–897), §9 UI (9
 `src/lib/`: `api/` (`client.ts` — клиент по таблице `routes` из `@scry/shared`, auth и refresh по 401, `apiBase`;
 `secure-store.ts` — единственный экземпляр `api`; `session.ts` — `ensureInstall`, `ensureDevice` (`POST /v1/devices`), SIWS;
 `native-sync.ts` — `setSession` в натив; `rpc.ts` — RPC-прокси сервера; `fixtures.ts` — мок по `EXPO_PUBLIC_API_MOCK=1`),
-`i18n` (`t()`), `attribution` (`CoinGeckoAttribution`, `ComputedBySCRY`), `format`, `level-view`, `chart`,
+`storage` (единственный MMKV `mobile`, `appStorage`), `i18n` (`t()`), `attribution` (`CoinGeckoAttribution`, `ComputedBySCRY`), `format` (+ `ellipsify`), `level-view`, `chart`,
 `ui/` (`LevelBadge`, `chip`, `PriceChart`). Межфичевые импорты разрешены (шторка собирает карточки xray/trade/guard);
-общие форматтеры и хранилища — в `lib/` (scry-0ow.45).
+общие форматтеры и хранилища — в `lib/` (scry-0ow.45). Циклов между фичами нет: `cluster` не знает `wallet` (`mainnet-rpc`, `util/net-of` — в `cluster`), `SettingsWallet` живёт в `wallet/ui`.
 `scry-native` импортируется относительным путём `modules/scry-native`; из `util/` — только типы.
 
 ## Зависит от

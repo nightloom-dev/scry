@@ -6,7 +6,7 @@ import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 import { ShellUiThemeSwitcher } from '@/features/shell/ui/shell-ui-theme-switcher'
 import { PermissionsList } from '@/features/onboarding/ui/permissions-list'
 import { BubbleToggle } from '@/features/bubble/ui/bubble-toggle'
-import { SettingsWallet } from '@/features/settings/settings-wallet'
+import { SettingsWallet } from '@/features/wallet/ui/settings-wallet'
 import { t } from '@/lib/i18n'
 import packageJson from '../../../package.json'
 

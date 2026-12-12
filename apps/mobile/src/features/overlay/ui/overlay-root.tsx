@@ -1,8 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, PanResponder, Pressable, ScrollView, Text, View } from 'react-native'
 
-import { ellipsify } from '@/features/wallet/util/ellipsify'
 import { t } from '@/lib/i18n'
+import { ellipsify } from '@/lib/format'
 import { ScryNative } from '../../../../modules/scry-native'
 import { useLaunchPayload, useOverlayResolve } from '../data-access/use-overlay-resolve'
 import { routeBack, targetKey, type Target } from '../util/overlay-flow'
@@ -21,7 +21,7 @@ const XrayTokenCard = lazy(() => import('@/features/xray/ui/xray-card').then((m)
 const XrayWalletCard = lazy(() => import('@/features/xray/ui/wallet-card').then((m) => ({ default: m.XrayWalletCard })))
 
 function targetLabel(x: Target) {
-  if (x.kind === 'token') return x.symbol ?? x.name ?? x.mint.slice(0, 8)
+  if (x.kind === 'token') return x.symbol ?? x.name ?? ellipsify(x.mint, 4)
   if (x.kind === 'wallet') return ellipsify(x.address, 4)
   if (x.kind === 'rwa') return x.query
   return `$${x.symbol}`
