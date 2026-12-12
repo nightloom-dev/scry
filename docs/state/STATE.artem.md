@@ -2,27 +2,28 @@
 
 > Перезаписывается лидом после каждой принятой задачи. ≤60 строк. Это «где мы сейчас», не история.
 
-- Обновлено: 2026-12-12T06:32Z
+- Обновлено: 2026-12-12T06:45Z
 - Веха: M0 — фундамент (срок 12 Dec 08:00 UTC сорван по половине artem: ночь простояла на лимите сессии)
-- Последняя принятая задача: scry-2ez.8 (#114, скелет сервера)
+- Последняя принятая задача: scry-2ez.11 (#117, RPC-прокси); до неё scry-2ez.14 (#116), scry-2ez.8 (#114)
 - Лид работает из основной сессии Claude (без хуков проекта): после компакта — `python3 scripts/hydrate lead`
   и заметки `~/docs/scry/lead-notes.md` (вне репо: тулчейн, порты, правила секретов и коммитов); бриф
   воркеров и ревьюеров — `~/docs/scry/worker-brief.md`.
 
 ## Следующий шаг
 
-Принять scry-2ez.14 (скелет scry_guard, на ревью), scry-2ez.9 (клиент CoinGecko) и scry-2ez.11 (RPC-прокси).
-Затем: scry-2ez.10 (auth, ADR-0018), .15 (S5, после .14), .13 (infra), .12 (после .9).
-После M0 — M1 в порядке лида naezo: scry-0ow.39, .37, .35, .33, .34, .36, .38, .40; M2 scry-9t0.1…6; M3 scry-ub6.3.
+Принять scry-2ez.9 (клиент CoinGecko: approve, мелкие правки), scry-2ez.10 (auth: reject 1, правка у воркера),
+scry-2ez.13 (infra: правки до ревью). Запустить scry-2ez.15 (S5) — главный риск Escape Hatch. Затем .12 (после .9),
+.16 (S4, нужен ключ). После M0 — M1: scry-0ow.39, .37, .35, .33, .34, .36, .38, .40; M2 scry-9t0.1…6; M3 scry-ub6.3.
 
 ## Активные задачи (воркеры)
 
-- scry-2ez.14 — ветка `guard/scry-2ez.14`, worktree `.longhaul/tmp/wt-scry-2ez.14` (ревью)
 - scry-2ez.9 — ветка `server/scry-2ez.9`, worktree `.longhaul/tmp/wt-scry-2ez.9`
-- scry-2ez.11 — ветка `server/scry-2ez.11`, worktree `.longhaul/tmp/wt-scry-2ez.11`
+- scry-2ez.10 — ветка `server/scry-2ez.10`, worktree `.longhaul/tmp/wt-scry-2ez.10`
+- scry-2ez.13 — ветка `infra/scry-2ez.13`, worktree `.longhaul/tmp/wt-scry-2ez.13`
 
 ## Блокеры
 
+- **Не деплоить до мержа scry-2ez.10:** в main у `POST /v1/rpc/:cluster` заглушка вместо проверки installToken.
 - CI не запускает джобы с 2026-12-12T04:30Z (биллинг org nightloom-dev, чинят люди). Гейт до починки:
   локальный `scripts/verify` на ветке с актуальным main + approve ревьюера; в теле PR пометка «CI down».
 - scry-2ez.16 (S4): нужен ключ CoinGecko в `~/.config/scry/server.env` (кладёт Артём).
