@@ -1,5 +1,5 @@
 import { createHash, createPublicKey, randomBytes, type KeyObject } from 'node:crypto';
-import { AUTH_HEADER, INSTALL_HEADER, routes, type ApiError, type AuthKind, type SiwsInput } from '@scry/shared';
+import { AUTH_HEADER, INSTALL_HEADER, routes, type AuthKind, type SiwsInput } from '@scry/shared';
 import type { SolanaSignInInput, SolanaSignInOutput } from '@solana/wallet-standard-features';
 import { verifySignIn } from '@solana/wallet-standard-util';
 import { and, eq, gt, sql } from 'drizzle-orm';
@@ -7,6 +7,7 @@ import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Redis } from 'ioredis';
 import { jwtVerify, SignJWT } from 'jose';
+import { apiError } from '../api/errors.js';
 import { installs, sessions, sgtClaims, users } from '../db/schema.js';
 
 const JWT_TTL_S = 15 * 60;
@@ -35,7 +36,7 @@ declare module 'fastify' {
 }
 
 const fail = (reply: FastifyReply, status: number, code: string, message: string) =>
-  reply.code(status).send({ error: { code, message } } satisfies ApiError);
+  reply.code(status).send(apiError(code, message));
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 const token = () => randomBytes(32).toString('base64url');
 const bytes = (b64: string) => new Uint8Array(Buffer.from(b64, 'base64'));

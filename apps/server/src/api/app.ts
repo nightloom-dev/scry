@@ -1,15 +1,16 @@
+import { routes } from '@scry/shared';
 import Fastify, { type FastifyInstance, type FastifyServerOptions, type preHandlerAsyncHookHandler } from 'fastify';
 import { createAuth, type AuthDeps } from '../auth/index.js';
+import type { CgClient } from '../cg/client.js';
+import type { DexIds } from '../xray/rules.config.js';
+import { xrayRoutes } from '../xray/token.js';
 import { rpcRoutes, type RpcUpstream } from '../rpc/routes.js';
-import { installErrorHandlers } from './errors.js';
+import { installErrorHandlers, within } from './errors.js';
 
 /** Dependencies are probes so the app can be built (and unit-tested) without live services. */
 export type Deps = {
-  pingDb: () => Promise<unknown>; pingRedis: () => Promise<unknown>; rpcUpstream?: RpcUpstream; auth?: AuthDeps;
+  pingDb: () => Promise<unknown>; pingRedis: () => Promise<unknown>; rpcUpstream?: RpcUpstream; auth?: AuthDeps; cg?: CgClient; xray?: { dexIds?: DexIds; budgetMs?: number };
 };
-
-const within = <T>(p: Promise<T>) => // probes must not hang /health
-  Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error('timeout')), 2000).unref())]);
 
 const denyAll: preHandlerAsyncHookHandler = async (_req, reply) => {
   return reply.code(401).send({ error: { code: 'unauthorized', message: 'authentication unavailable' } });
@@ -23,6 +24,7 @@ export function buildApp(deps: Deps, opts: { logger?: boolean | { level: string;
   if (auth) void app.register(auth.plugin);
   // no auth deps = no way to check install tokens: the route refuses everything rather than being open
   void app.register(rpcRoutes, { upstream: deps.rpcUpstream, auth: auth ? auth.installAuth : denyAll });
+  void app.register(xrayRoutes, { cg: deps.cg, ...deps.xray, auth: auth ? auth.guard[routes.xrayToken.auth] : denyAll });
   const counts = new Map<string, number>();
 
   app.addHook('onResponse', async (req, reply) => {
@@ -31,7 +33,7 @@ export function buildApp(deps: Deps, opts: { logger?: boolean | { level: string;
   });
 
   app.get('/health', async (_req, reply) => {
-    const [db, redis] = await Promise.allSettled([within(deps.pingDb()), within(deps.pingRedis())]);
+    const [db, redis] = await Promise.allSettled([within(deps.pingDb(), 2000), within(deps.pingRedis(), 2000)]);
     const body = { db: db.status === 'fulfilled', redis: redis.status === 'fulfilled' };
     return reply.code(body.db && body.redis ? 200 : 503).send(body);
   });
