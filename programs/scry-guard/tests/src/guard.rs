@@ -441,3 +441,44 @@ fn init_config_rejects_a_foreign_program_data_account() {
     let (admin, p) = (e.admin.insecure_clone(), e.cfg(false));
     rejected(e.init_config_with(&admin, p, fake), "NotAdmin");
 }
+
+#[test]
+fn cancel_works_on_a_frozen_token_account_and_close_stale_refuses_it() {
+    for prog in [token::ID, token_2022::ID] {
+        // cancel: the SPL program would refuse `revoke` on a frozen account, so it must be skipped
+        let mut e = Env::new();
+        e.init_config(false).unwrap();
+        let s = e.synthetic(prog, &[]);
+        e.arm(&s).unwrap();
+        e.freeze(&s.ta, true);
+        let before = e.lamports(&e.owner.pubkey());
+        e.cancel(&s).unwrap_or_else(|f| panic!("{prog}: {:?}\n{}", f.err, f.meta.logs.join("\n")));
+        assert!(e.svm.get_account(&e.guard_pda(&s.mint)).is_none());
+        assert!(e.lamports(&e.owner.pubkey()) > before, "rent back to the owner");
+        assert_eq!(e.delegate(&s.ta), (Some(e.guard_pda(&s.mint)), 1_000), "the frozen account keeps its delegate");
+        // a freeze is not "stale" (SPEC 6.3): the keeper's close_stale is refused
+        let mut e = Env::new();
+        e.init_config(false).unwrap();
+        let s = e.synthetic(prog, &[]);
+        e.arm(&s).unwrap();
+        e.freeze(&s.ta, true);
+        let keeper = e.keeper.insecure_clone();
+        rejected(e.close_stale_as(&keeper, &s), "NotStale");
+        assert!(e.svm.get_account(&e.guard_pda(&s.mint)).is_some());
+    }
+}
+
+#[test]
+fn cancel_rejects_a_token_program_that_does_not_own_the_token_account() {
+    let (mut e, s) = armed(); // legacy Token account
+    rejected(e.cancel_with_program(&s, token_2022::ID), "WrongTokenProgram");
+    assert!(e.svm.get_account(&e.guard_pda(&s.mint)).is_some());
+    e.cancel_with_program(&s, token::ID).unwrap();
+    // Token-2022 account with the legacy program
+    let mut e = Env::new();
+    e.init_config(false).unwrap();
+    let s = e.synthetic(token_2022::ID, &[]);
+    e.arm(&s).unwrap();
+    rejected(e.cancel_with_program(&s, token::ID), "WrongTokenProgram");
+    e.cancel(&s).unwrap();
+}
