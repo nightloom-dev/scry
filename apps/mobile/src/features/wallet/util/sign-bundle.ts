@@ -12,6 +12,25 @@ export function planBatches<T>(items: T[], max: number): T[][] {
   return out;
 }
 
+/**
+ * Батчи по порядку: ошибка или ответ не по размеру батча (пустой/короткий без ошибки) останавливает цикл —
+ * иначе подписи следующих батчей встанут на чужие индексы. Ни один батч не отправляется дважды.
+ */
+export async function sendBatches<T>(batches: T[][], sendOne: (batch: T[]) => Promise<string[]>): Promise<{ sigs: string[]; error?: unknown }> {
+  const sigs: string[] = [];
+  for (const b of batches) {
+    let got: string[];
+    try {
+      got = await sendOne(b);
+    } catch (e) {
+      return { sigs, error: e ?? new Error('wallet error') };
+    }
+    sigs.push(...got);
+    if (got.length !== b.length) break;
+  }
+  return { sigs };
+}
+
 /** Для txConfirm: подписи — префикс bundle по индексу (меньше транзакций — частичный успех). */
 export function pairSignatures(bundle: TxBundle, sigs: string[]) {
   if (sigs.length > bundle.transactions.length) throw new Error('too many signatures');
