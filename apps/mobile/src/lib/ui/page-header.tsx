@@ -3,9 +3,9 @@ import { Pressable, View } from 'react-native';
 import { t } from '../i18n';
 
 import { Icon } from './icons';
-import { Blink } from './motion';
+import { BlinkDot } from './motion';
 import { Text } from './text';
-import { color, space } from './tokens';
+import { space } from './tokens';
 
 /** Заголовок экрана: title слева, справа статус mono label с Blink-точкой (задаёт экран). */
 export function PageHeader({ title, status, testID }: { title: string; status?: string | null; testID?: string }) {
@@ -14,9 +14,7 @@ export function PageHeader({ title, status, testID }: { title: string; status?: 
       <Text accessibilityRole="header" variant="title">{title}</Text>
       {status ? (
         <View style={{ alignItems: 'center', flexDirection: 'row', gap: space[2] }}>
-          <Blink>
-            <View style={{ backgroundColor: color.ink, height: 6, width: 6 }} />
-          </Blink>
+          <BlinkDot />
           <Text tone="inkMuted" variant="label">{status}</Text>
         </View>
       ) : null}

@@ -6,20 +6,21 @@ import { t } from '@/lib/i18n'
 import { Text } from '@/lib/ui/text'
 import { color, space } from '@/lib/ui/tokens'
 
-/** Каркас экрана онбординга по макету: фон bg-000, отступы 56/24/32 (под статус-бар), контент, футер прижат к низу. */
+/** Каркас экрана онбординга по макету: фон bg-000, отступы 56/24/32 (под статус-бар). Контент прокручивается, футер прижат к низу экрана. */
 export function OnboardingFrame({ header, children, footer }: { header: ReactNode; children?: ReactNode; footer?: ReactNode }) {
   const insets = useSafeAreaInsets()
   return (
-    <ScrollView
-      contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom + space[8], paddingHorizontal: space[6], paddingTop: insets.top + space[8] }}
-      keyboardShouldPersistTaps="handled"
-      style={{ backgroundColor: color.bg000, flex: 1 }}
-    >
-      {header}
-      {children}
-      <View style={{ flex: 1 }} />
-      {footer}
-    </ScrollView>
+    <View style={{ backgroundColor: color.bg000, flex: 1 }}>
+      <ScrollView
+        contentContainerStyle={{ flexGrow: 1, paddingBottom: footer ? space[4] : insets.bottom + space[8], paddingHorizontal: space[6], paddingTop: insets.top + space[8] }}
+        keyboardShouldPersistTaps="handled"
+        style={{ flex: 1 }}
+      >
+        {header}
+        {children}
+      </ScrollView>
+      {footer ? <View style={{ paddingBottom: insets.bottom + space[8], paddingHorizontal: space[6] }}>{footer}</View> : null}
+    </View>
   )
 }
 

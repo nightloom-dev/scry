@@ -4,7 +4,7 @@ import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, 
 import Svg, { Defs, Pattern, Rect, Text as SvgText } from 'react-native-svg'
 
 import { LOGO_ANIM } from '@/features/onboarding/util/onboarding'
-import { color, font } from '@/lib/ui/tokens'
+import { color, font, space } from '@/lib/ui/tokens'
 
 const H = 120
 const TEXT = { fontFamily: font.semibold, fontSize: 132, letterSpacing: -5.28, x: -6, y: 114 } as const
@@ -22,7 +22,7 @@ function Word({ filled }: { filled: boolean }) {
  * и линия скана 1 px по ней (c-scan). В макете цикл 7 с бесконечный; здесь один проход 8%…36% цикла, дальше заливка остаётся.
  * Reduced motion — сразу заливка, без линии.
  */
-export function Wordmark() {
+export function Wordmark({ compact = false }: { compact?: boolean }) {
   const reduced = useReducedMotion()
   const p = useSharedValue(reduced ? 1 : 0)
   useEffect(() => {
@@ -36,7 +36,7 @@ export function Wordmark() {
   const reveal = useAnimatedStyle(() => ({ height: p.value * H }))
   const scan = useAnimatedStyle(() => ({ opacity: p.value > 0 && p.value < 1 ? 1 : 0, top: p.value * H }))
   return (
-    <View accessibilityLabel="SCRY" accessibilityRole="image" style={{ height: H, marginTop: 20 }}>
+    <View accessibilityLabel="SCRY" accessibilityRole="image" style={{ height: H, marginTop: compact ? space[2] : 20 }}>
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ left: 0, position: 'absolute', right: 0 }}>
         <Word filled={false} />
       </View>

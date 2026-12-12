@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { View } from 'react-native'
 
-import { Blink } from '@/lib/ui/motion'
+import { BlinkDot } from '@/lib/ui/motion'
 import { Icon } from '@/lib/ui/icons'
 import { Text } from '@/lib/ui/text'
 import { color, font, space } from '@/lib/ui/tokens'
@@ -39,13 +39,7 @@ export function SignStepRow({ n, title, sub, subKind = 'label', mark, dim = fals
 function Mark({ mark }: { mark: SignStepMark }): ReactNode {
   if (mark === 'done') return <Icon name="check" />
   if (mark === 'failed') return <Icon name="close" />
-  if (mark === 'active') {
-    return (
-      <Blink>
-        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ backgroundColor: color.ink, height: 6, width: 6 }} />
-      </Blink>
-    )
-  }
+  if (mark === 'active') return <BlinkDot />
   return null
 }
 

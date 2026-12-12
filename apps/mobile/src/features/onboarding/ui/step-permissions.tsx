@@ -7,7 +7,7 @@ import { PERMISSION_GROUP, PERMISSION_ORDER, permissionRows, type PermRowState }
 import { t } from '@/lib/i18n'
 import { Button } from '@/lib/ui/button'
 import { Icon } from '@/lib/ui/icons'
-import { Blink } from '@/lib/ui/motion'
+import { BlinkDot } from '@/lib/ui/motion'
 import { Text } from '@/lib/ui/text'
 import { color, radius, space } from '@/lib/ui/tokens'
 import { ScryNative, type PermissionKind } from '../../../../modules/scry-native'
@@ -16,16 +16,12 @@ import { ScryNative, type PermissionKind } from '../../../../modules/scry-native
 const TOTAL = PERMISSION_ORDER.length + 1
 
 function StateMark({ state }: { state: PermRowState | 'manual' }) {
-  const label = t(`onboarding.perm.state.${state === 'granted' ? 'allowed' : state}`)
+  const label = state === 'granted' ? t('permissions.granted') : t(`onboarding.perm.state.${state}`)
   const strong = state === 'granted' || state === 'now'
   return (
     <View style={{ alignItems: 'center', flexDirection: 'row', gap: space[2] }}>
       {state === 'granted' ? <Icon name="check" size={16} /> : null}
-      {state === 'now' ? (
-        <Blink>
-          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ backgroundColor: color.ink, height: 6, width: 6 }} />
-        </Blink>
-      ) : null}
+      {state === 'now' ? <BlinkDot /> : null}
       <Text tone={strong ? 'ink' : 'inkFaint'} variant="label">{label}</Text>
     </View>
   )
@@ -77,8 +73,8 @@ export function StepPermissions({ onFinish }: { onFinish: () => void }) {
               <Text tone="inkMuted" variant="label">{t('onboarding.perm.progress', { group: t(`onboarding.perm.group.${PERMISSION_GROUP[current.kind]}`), n: current.n, total: TOTAL })}</Text>
               <Text tone="inkFaint" variant="label">{t('onboarding.perm.optional')}</Text>
             </View>
-            <Text style={{ marginTop: space[2] }} variant="heading">{t(`onboarding.perm.${current.kind}.title`)}</Text>
-            <Text style={{ marginTop: space[2] }} tone="inkMuted" variant="bodySm">{t(`onboarding.perm.${current.kind}.desc`)}</Text>
+            <Text style={{ marginTop: space[2] }} variant="heading">{t(`permissions.${current.kind}.title`)}</Text>
+            <Text style={{ marginTop: space[2] }} tone="inkMuted" variant="bodySm">{t(`permissions.${current.kind}.desc`)}</Text>
             <View style={{ flexDirection: 'row', gap: space[2], marginTop: space[4] }}>
               <View style={{ flex: 1 }}>
                 <Button label={t('onboarding.skip')} onPress={() => setSkipped(new Set(skipped).add(current.kind))} testID={`permission-${current.kind}-skip`} variant="secondary" />
@@ -89,14 +85,14 @@ export function StepPermissions({ onFinish }: { onFinish: () => void }) {
             </View>
           </View>
         ) : status ? (
-          <Text tone="inkMuted" variant="bodySm">{t('onboarding.perm.done')}</Text>
+          <Text tone="inkMuted" variant="bodySm">{t(rows.some((r) => r.state === 'skipped') ? 'onboarding.perm.skipped_all' : 'onboarding.perm.done')}</Text>
         ) : null}
       </View>
       <View style={{ borderBottomColor: color.line, borderBottomWidth: 1, marginTop: space[4] }} testID="permissions-list">
         {rows.map((r) => (
-          <Row key={r.kind} kind={r.kind} label={t(`onboarding.perm.${r.kind}.title`)} state={r.state} />
+          <Row key={r.kind} kind={r.kind} label={t(`permissions.${r.kind}.title`)} state={r.state} />
         ))}
-        <Row kind="tile" label={t('onboarding.perm.tile')} state="manual" />
+        <Row kind="tile" label={t('permissions.tile')} state="manual" />
       </View>
     </OnboardingFrame>
   )
