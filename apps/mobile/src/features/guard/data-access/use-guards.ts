@@ -4,10 +4,11 @@ import { useWallet } from '@/features/wallet/data-access/use-wallet'
 import { useRef, useState } from 'react'
 
 import { useNet } from '@/features/cluster/data-access/use-net'
+import { useSignLocks } from '@/features/wallet/data-access/use-sign-lock'
 import { useSignBundle } from '@/features/wallet/data-access/use-sign-bundle'
 import { canResetOutcome } from '@/features/wallet/util/sign-bundle'
 import { api } from '@/lib/api/secure-store'
-import { armBody, exitAllBody, lockedIds, refreshGuards } from '../util/guard'
+import { armBody, exitAllBody, guardLockId, lockedIds, refreshGuards } from '../util/guard'
 
 /** §4.9 «Щиты»: список Guard кошелька в выбранной сети. */
 export function useGuards(enabled = true) {
@@ -22,13 +23,12 @@ export function useGuards(enabled = true) {
 }
 
 type Snapshot = Record<string, Guard['status']>
-type Sent = Record<string, { status: Guard['status']; at: number }>
 export type Prepared = { bundle: TxBundle; expectedOutUsd?: number | null; kind: 'arm' | 'cancel' | 'update' | 'exit'; snapshot: Snapshot }
 type Prep = Omit<Prepared, 'snapshot'> & { snapshot?: Snapshot }
 
 /**
  * §4.7: prepare -> пользователь видит список транзакций -> подтверждение -> подпись ИМЕННО показанного bundle -> txConfirm.
- * После подписи (в т.ч. «статус неизвестен») действия по затронутым Guard заблокированы, пока список не покажет смену статуса.
+ * Перед подписью ставится замок на затронутые Guard (`sign-lock`, A-60): после неясного итога и ухода с экрана они заблокированы, пока список не покажет смену статуса или не истечёт LOCK_TTL_MS.
  */
 export function useGuardActions(list: Guard[] = []) {
   const net = useNet()
@@ -36,7 +36,7 @@ export function useGuardActions(list: Guard[] = []) {
   const qc = useQueryClient()
   const sign = useSignBundle()
   const [prepared, setPrepared] = useState<Prepared | null>(null)
-  const [snapshot, setSnapshot] = useState<Sent>({})
+  const { locks, begin } = useSignLocks(list.map((g) => guardLockId(g.id)), sign) // переживает уход с экрана (A-60)
   const preparing = useRef(false)
   const prep = useMutation({
     onSettled: () => { preparing.current = false },
@@ -68,13 +68,14 @@ export function useGuardActions(list: Guard[] = []) {
     confirm: () => {
       if (!prepared) return
       const { bundle, snapshot: snap } = prepared
+      begin(Object.keys(snap).map(guardLockId), Object.fromEntries(Object.entries(snap).map(([id, status]) => [guardLockId(id), status])))
       sign.mutate(bundle, {
-        onSuccess: () => { setSnapshot((s) => ({ ...s, ...Object.fromEntries(Object.entries(snap).map(([id, status]) => [id, { status, at: Date.now() }])) })); setPrepared(null) },
+        onSuccess: () => setPrepared(null),
         onSettled: refresh,
         onRetried: refresh, // повтор txConfirm дал новый статус — список и позиции перезапрашиваем и после него
       })
     },
     /** Id Guard с уже отправленной подписью и неизменившимся статусом в списке. */
-    locked: lockedIds(snapshot, list, Date.now()),
+    locked: lockedIds(locks, list, Date.now()),
   }
 }

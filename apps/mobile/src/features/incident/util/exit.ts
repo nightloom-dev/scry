@@ -22,3 +22,7 @@ export const exitIncidentBody = (incidentId: string, pct: ExitPct, cluster: Clus
   cluster,
   wallet,
 });
+
+/** Ключ замка подписи Exit: сам выход по инциденту. */
+// ponytail: Exit и Щиты пока друг друга не блокируют — трактовку refId контракт не задаёт; связь (`guard:<refId>`) появится, когда сервер задаст refId (вопрос artem, scry-wisp-5pb).
+export const exitLockIds = (incidentId: string) => [`exit:${incidentId}`];

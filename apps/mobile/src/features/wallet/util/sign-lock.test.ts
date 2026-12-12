@@ -52,4 +52,17 @@ describe('sign-lock (A-60)', () => {
 describe('releasesOnError', () => {
   it.each([{ code: -3 }, { code: 'request-declined' }, { code: 'cancelled' }, { code: -5 }])('снимает: %j', (e) => expect(releasesOnError(e)).toBe(true));
   it.each([{ code: 'Timed out waiting for response' }, { code: 'Failed to end session' }, { code: 'EUNSPECIFIED' }, new Error('too many signatures')])('держит: %j', (e) => expect(releasesOnError(e)).toBe(false));
+  it('тег владельца переживает итог и не выдумывается', () => {
+    const l = beginLock(100, 'ARMED');
+    expect(l).toEqual({ signatures: [], at: 100, tag: 'ARMED' });
+    expect(nextLock(l, out(['unknown']), 200)).toEqual({ signatures: ['s1'], at: 100, tag: 'ARMED' });
+    expect(beginLock(100)).toEqual({ signatures: [], at: 100 });
+  });
+  it('замок с тегом после confirmed остаётся (снимет смена статуса или TTL), снимается только при failed у всех', () => {
+    const l = beginLock(100, 'ARMED');
+    expect(nextLock(l, out(['confirmed']), 200)).toBe(l);
+    expect(nextLock(l, out(['confirmed', 'failed']), 200)).toBe(l);
+    expect(nextLock(l, out(['failed', 'failed']), 200)).toBeUndefined();
+    expect(nextLock({ signatures: ['s1'], at: 100 }, out(['confirmed']), 200)).toBeUndefined();
+  });
 });
