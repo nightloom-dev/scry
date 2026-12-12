@@ -11,6 +11,7 @@ import { ClusterProvider, useAppCluster } from '@/features/cluster/data-access/c
 import { createClusterProps } from '@/features/cluster/data-access/create-cluster-props'
 import { api, secureTokenStore } from '@/lib/api/secure-store'
 import { ensureDevice, ensureInstall } from '@/lib/api/session'
+import { getSensitivity } from '@/lib/sensitivity'
 import { ScryNative } from '../../../../modules/scry-native'
 import packageJson from '../../../../package.json'
 import { ShellUiThemeStatusBar } from '@/features/shell/ui/shell-ui-theme-status-bar'
@@ -23,7 +24,7 @@ export function AppProviders({ children, overlay = false }: { children: ReactNod
   useEffect(startBubbleSync, [])
   // installToken при первом старте (§4.14); офлайн — повторится на следующем запуске.
   // Затем FCM-токен → POST /v1/devices (ensureDevice сам один раз на рантайм).
-  useEffect(() => void ensureInstall(api, secureTokenStore, packageJson.version).then(() => ensureDevice(api, ScryNative.push, packageJson.version)).catch(() => {}), [])
+  useEffect(() => void ensureInstall(api, secureTokenStore, packageJson.version).then(() => ensureDevice(api, ScryNative.push, packageJson.version, getSensitivity())).catch(() => {}), [])
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <HeroUINativeProvider config={{ devInfo: { stylingPrinciples: false } }}>
