@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'expo-router'
 import { useEffect } from 'react'
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
@@ -16,6 +16,7 @@ import { outcomeKey } from '@/features/wallet/util/sign-bundle'
 import { CoinGeckoAttribution } from '@/lib/attribution'
 import { api } from '@/lib/api/secure-store'
 import { t } from '@/lib/i18n'
+import { refreshGuards } from '@/lib/refresh-guards'
 import { exitIncidentBody, exitLockIds, parseExitParams } from '../util/exit'
 
 /**
@@ -29,6 +30,8 @@ export function ExitScreen({ incident, pct }: { incident?: string | string[]; pc
   const wallet = account?.address
   const router = useRouter()
   const sign = useSignBundle()
+  const qc = useQueryClient()
+  const refresh = () => refreshGuards(qc)
   const prep = useQuery({
     enabled: !!parsed && !!wallet,
     queryKey: ['exit-prepare', parsed?.incidentId, parsed?.pct, net, wallet],
@@ -74,7 +77,7 @@ export function ExitScreen({ incident, pct }: { incident?: string | string[]; pc
         </View>
       ) : null}
       {prep.data && !sign.data ? (
-        <BundlePreview busy={sign.isPending || !!lock} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} onConfirm={() => { if (!lock) { begin(); sign.mutate(prep.data.bundle) } }} p={{ kind: 'exit', snapshot: {}, ...prep.data }} />
+        <BundlePreview busy={sign.isPending || !!lock} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} onConfirm={() => { if (!lock) { begin(); sign.mutate(prep.data.bundle, { onSigned: refresh, onRetried: refresh }) } }} p={{ kind: 'exit', snapshot: {}, ...prep.data }} />
       ) : null}
       {sign.isPending ? <Text className="text-muted">{t('trade.signing')}</Text> : null}
       {lock && !sign.isPending && !sign.data ? (

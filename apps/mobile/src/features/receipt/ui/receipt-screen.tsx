@@ -33,7 +33,7 @@ export function ReceiptScreen({ hash }: { hash: string }) {
   const outcome = sign.data ? outcomeKey(sign.data, 'receipt') : r.memoSignature ? 'receipt.done' : null
   const busy = prep.isPending || sign.isPending
   // «Отправлено, статус неизвестен»: повторная подпись спрятана до перезахода, чтобы не слать memo дважды.
-  const canAnchor = !r.memoSignature && !busy && outcome !== 'receipt.pending' && outcome !== 'sign.unconfirmed'
+  const canAnchor = !r.memoSignature && !busy && outcome !== 'receipt.pending' && outcome !== 'sign.unconfirmed' && outcome !== 'receipt.done'
   return (
     <View className="gap-4" testID="receipt-screen">
       <View accessibilityLabel={t(lv.labelKey)} className={`flex-row items-center gap-2 rounded-2xl p-4 ${lv.bgClass}`}>

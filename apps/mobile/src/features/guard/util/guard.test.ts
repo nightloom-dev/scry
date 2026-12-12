@@ -1,11 +1,10 @@
 import { ArmParams, GuardPrepareResponse, GuardsResponse, routes } from '@scry/shared';
 import guardsFx from '@scry/shared/fixtures/guards.json';
 import cancelFx from '@scry/shared/fixtures/guardCancelPrepare.json';
-import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
 import { LOCK_TTL_MS } from '../../wallet/util/sign-lock';
 import { signLockKey } from '../../wallet/util/sign-lock';
-import { armBody, canCancel, clampFloor, exitAllBody, FLOOR_MAX, FLOOR_MIN, guardLockId, hasProtected, lockedIds, refreshGuards, STATUS_VIEW, stepFloor } from './guard';
+import { armBody, canCancel, clampFloor, exitAllBody, FLOOR_MAX, FLOOR_MIN, guardLockId, hasProtected, lockedIds, STATUS_VIEW, stepFloor } from './guard';
 
 const W = '11111111111111111111111111111111';
 const guards = GuardsResponse.parse(guardsFx).guards;
@@ -84,18 +83,5 @@ describe('lockedIds', () => {
   });
   it('замок без тега держит при любом статусе', () => {
     expect(lockedIds({ [guardLockId('a')]: { signatures: ['s'], at } }, [{ id: 'a', status: 'CANCELLED' }], at + 1).size).toBe(1);
-  });
-});
-
-describe('refreshGuards', () => {
-  it('инвалидирует guards и positions, чужие ключи не трогает', () => {
-    const qc = new QueryClient();
-    qc.setQueryData(['guards', 'devnet', 'W'], []);
-    qc.setQueryData(['positions', 'devnet', 'W'], []);
-    qc.setQueryData(['receipts'], []);
-    refreshGuards(qc);
-    expect(qc.getQueryState(['guards', 'devnet', 'W'])?.isInvalidated).toBe(true);
-    expect(qc.getQueryState(['positions', 'devnet', 'W'])?.isInvalidated).toBe(true);
-    expect(qc.getQueryState(['receipts'])?.isInvalidated).toBe(false);
   });
 });

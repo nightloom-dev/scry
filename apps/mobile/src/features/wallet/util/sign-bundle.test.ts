@@ -2,7 +2,7 @@ import { TradeQuoteResponse } from '@scry/shared';
 import ok from '@scry/shared/fixtures/tradeQuote.json';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiClientError, SESSION_EXPIRED } from '../../../lib/api/client';
-import { canResetOutcome, isPendingOutcome, type Confirm, confirmKnown, retryConfirm, needsRetry, settleSign, outcomeKey, pairSignatures, planBatches, retryAndNotify, watchSession } from './sign-bundle';
+import { canResetOutcome, isPendingOutcome, type Confirm, confirmKnown, retryConfirm, needsRetry, settleSign, outcomeKey, pairSignatures, planBatches, notifySafe, retryAndNotify, watchSession } from './sign-bundle';
 import { isSignDeclined, isStatusUnknown, isStatusUnknownFor, isTooManyPayloads } from './wallet-error';
 
 const okQ = TradeQuoteResponse.parse(ok);
@@ -186,6 +186,20 @@ describe('canResetOutcome / isPendingOutcome (A-60: итог с неясным �
     expect(isPendingOutcome(r)).toBe(!can);
   });
   it('нет итога — можно', () => expect(canResetOutcome(undefined)).toBe(true));
+});
+
+describe('notifySafe', () => {
+  it('колбэк вызван ровно раз с res', () => {
+    const cb = vi.fn();
+    notifySafe(cb, { a: 1 });
+    expect(cb).toHaveBeenCalledTimes(1);
+    expect(cb).toHaveBeenCalledWith({ a: 1 });
+  });
+  it('бросающий колбэк итог не меняет: retryAndNotify резолвится тем же res', async () => {
+    const prev = { signatures: ['s1'], unknown: false, partial: false, confirms: ['unconfirmed'] as Confirm[] };
+    const res = await retryAndNotify(b, prev, spy().fn, () => { throw new Error('mmkv'); });
+    expect(res.confirms).toEqual(['confirmed']);
+  });
 });
 
 describe('retryAndNotify / watchSession', () => {
