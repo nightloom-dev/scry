@@ -200,7 +200,7 @@ export const ru: Record<keyof typeof en, string> = {
   'headline.mint_authority_active': 'Mint authority активен: эмитент может допечатать токены',
   'history.empty': 'Пока ничего нет',
   'history.error': 'Не удалось загрузить историю',
-  'history.empty_body': 'Здесь появятся проверки, инциденты и сохранённые квитанции.',
+  'history.empty_body': 'Здесь появятся инциденты, пропущенные звонки и сохранённые квитанции.',
   'history.error_body': 'Проверьте соединение и повторите.',
   'history.filter.all': 'Все',
   'history.filter.incidents': 'Инциденты',

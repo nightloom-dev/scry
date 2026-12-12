@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { t } from '../i18n';
@@ -8,18 +9,18 @@ import { Text } from './text';
 import { color, space } from './tokens';
 
 /** Заголовок экрана: title слева, справа статус mono label с Blink-точкой (задаёт экран). */
-export function PageHeader({ title, status, testID }: { title: string; status?: string | null; testID?: string }) {
+export function PageHeader({ title, status, right, testID }: { title: string; status?: string | null; right?: ReactNode; testID?: string }) {
   return (
     <View style={{ alignItems: 'center', flexDirection: 'row', height: 32, justifyContent: 'space-between' }} testID={testID}>
       <Text accessibilityRole="header" variant="title">{title}</Text>
-      {status ? (
+      {right ?? (status ? (
         <View style={{ alignItems: 'center', flexDirection: 'row', gap: space[2] }}>
           <Blink>
             <View style={{ backgroundColor: color.ink, height: 6, width: 6 }} />
           </Blink>
           <Text tone="inkMuted" variant="label">{status}</Text>
         </View>
-      ) : null}
+      ) : null)}
     </View>
   );
 }

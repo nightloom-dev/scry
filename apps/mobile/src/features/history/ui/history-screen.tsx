@@ -2,14 +2,15 @@ import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { ActivityIndicator, Pressable, View } from 'react-native'
 
+import { ComputedBySCRY } from '@/lib/attribution'
 import { useIncidents } from '@/features/incident/data-access/use-incident'
 import { incidentLevel } from '@/features/incident/util/incident'
 import { useReceipts } from '@/features/receipt/data-access/use-receipts'
-import { ellipsify, formatUsd } from '@/lib/format'
+import { ellipsify, formatHm, formatShortDate, formatUsd } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { Glyph } from '@/lib/ui/badge'
 import { verdictBadge } from '@/lib/ui/badge-view'
-import { FilterChips } from '@/lib/ui/filter-chips'
+import { FilterChips } from '@/lib/ui/controls'
 import { Icon } from '@/lib/ui/icons'
 import { EmptyState, ErrorState } from '@/lib/ui/states'
 import { TabPage } from '@/lib/ui/tab-page'
@@ -19,12 +20,10 @@ import { buildEntries, groupByDay, HISTORY_FILTERS, type HistoryEntry, type Hist
 
 const OPTIONS = HISTORY_FILTERS.map((f) => ({ value: f, label: t(`history.filter.${f}`) }))
 
-const hhmm = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', hour12: false, minute: '2-digit' })
-
 function dayLabel(day: string) {
   if (day === 'today' || day === 'yesterday') return t(`history.${day}`)
   const [y, m, d] = day.split('-').map(Number)
-  return new Date(y, m - 1, d).toLocaleDateString([], { day: 'numeric', month: 'short' })
+  return formatShortDate(new Date(y, m - 1, d))
 }
 
 /** Заголовок, подпись и иконка строки ленты — из данных контракта (инцидент, звонок, квитанция). */
@@ -45,10 +44,10 @@ function Row({ e, onPress }: { e: HistoryEntry; onPress: () => void }) {
   const b = verdictBadge(v.level)
   return (
     <Pressable
-      accessibilityLabel={`${v.title}, ${v.meta}, ${hhmm(e.at)}`}
+      accessibilityLabel={`${t(b.labelKey)}, ${v.title}, ${v.meta}, ${formatHm(new Date(e.at))}`}
       accessibilityRole="button"
       onPress={onPress}
-      style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[3], height: 60 }}
+      style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[3], minHeight: 60 }}
       testID={e.kind === 'voicemail' ? 'history-voicemail-item' : e.kind === 'receipt' ? 'history-receipt-item' : undefined}
     >
       <View style={{ alignItems: 'center', width: 20 }}>{v.phone ? <Icon name="phone" size={16} tone="inkMuted" /> : <Glyph shape={b.shape} tone={b.fg} />}</View>
@@ -56,7 +55,7 @@ function Row({ e, onPress }: { e: HistoryEntry; onPress: () => void }) {
         <Text numberOfLines={1} style={{ fontFamily: font.semibold }} variant="bodySm">{v.title}</Text>
         <Text numberOfLines={1} tone="inkFaint" variant="label">{v.meta}</Text>
       </View>
-      <Text tone="inkMuted" variant="label">{hhmm(e.at)}</Text>
+      <Text tone="inkMuted" variant="label">{formatHm(new Date(e.at))}</Text>
     </Pressable>
   )
 }
@@ -82,7 +81,7 @@ export function HistoryScreen() {
           <ErrorState body={t('history.error_body')} onRetry={() => void refetch()} title={t('history.error')} />
         </View>
       ) : null}
-      {!failed && !isLoading && !groups.length ? <EmptyState body={t('history.empty_body')} title={t('history.empty')} /> : null}
+      {!failed && !(needsIncidents && isLoading) && !groups.length ? <EmptyState body={t('history.empty_body')} title={t('history.empty')} /> : null}
       {groups.map((g, n) => (
         <View key={g.day}>
           <Text style={{ marginTop: n === 0 ? space[3] : 20 }} tone="inkFaint" variant="label">{dayLabel(g.day)}</Text>
@@ -99,6 +98,11 @@ export function HistoryScreen() {
           </View>
         </View>
       ))}
+      {groups.length ? (
+        <View style={{ marginTop: space[4] }}>
+          <ComputedBySCRY />
+        </View>
+      ) : null}
     </TabPage>
   )
 }

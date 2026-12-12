@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Svg, { Rect } from 'react-native-svg';
 
@@ -99,5 +99,19 @@ export function Chip({ label, on, onPress, testID }: { label: string; on: boolea
         <Text numberOfLines={1} tone={on ? 'ink' : 'inkMuted'} variant="label">{label}</Text>
       </View>
     </Pressable>
+  );
+}
+
+/**
+ * Лента чипов-фильтров (Discover, History): горизонтальная прокрутка до краёв экрана;
+ * `inset` — горизонтальный отступ родителя (24), на него лента выходит за поля.
+ */
+export function FilterChips<T extends string>({ options, value, onChange, label, inset = space[6], testID }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; label: string; inset?: number; testID?: string }) {
+  return (
+    <ScrollView accessibilityLabel={label} contentContainerStyle={{ gap: space[2], paddingHorizontal: inset }} horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginHorizontal: -inset }} testID={testID}>
+      {options.map((o) => (
+        <Chip key={o.value} label={o.label} on={o.value === value} onPress={() => onChange(o.value)} testID={testID ? `${testID}-${o.value}` : undefined} />
+      ))}
+    </ScrollView>
   );
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { t } from './i18n';
-import { ellipsify, formatError, formatNum, formatPct, formatPrice, formatUsd } from './format';
+import { ellipsify, formatError, formatHm, formatNum, formatPct, formatPrice, formatShortDate, formatUsd } from './format';
 
 describe('форматирование', () => {
   it('цена: 4 значащие цифры', () => {
@@ -18,6 +18,15 @@ describe('форматирование', () => {
 
 describe('formatPct', () => {
   it('знак только у положительных', () => expect([formatPct(0.39), formatPct(-1), formatPct(0)]).toEqual(['+0.39%', '-1%', '0%']));
+});
+
+describe('formatHm / formatShortDate', () => {
+  const d = new Date(2026, 11, 12, 9, 5);
+  it('время без секунд и короткая дата по локали', () => {
+    expect(formatHm(d)).toBe(d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+    expect(formatHm(d)).toMatch(/9:05/);
+    expect(formatShortDate(d)).toMatch(/12/);
+  });
 });
 
 describe('formatNum', () => {

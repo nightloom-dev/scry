@@ -196,7 +196,7 @@ export const en = {
   'headline.mint_authority_active': 'Mint authority active: supply can be inflated',
   'history.empty': 'Nothing here yet',
   'history.error': 'Could not load history',
-  'history.empty_body': 'Checks, incidents and saved receipts will appear here.',
+  'history.empty_body': 'Incidents, missed calls and saved receipts will appear here.',
   'history.error_body': 'Check your connection and try again.',
   'history.filter.all': 'All',
   'history.filter.incidents': 'Incidents',

@@ -1,6 +1,7 @@
 import { type ExtractedEntity } from '@scry/shared'
 
 import { t } from '../../../lib/i18n'
+import { formatHm, formatShortDate } from '../../../lib/format'
 
 const REL_MS = { m: 60_000, min: 60_000, h: 3_600_000, hr: 3_600_000, d: 86_400_000 } as const
 
@@ -41,13 +42,11 @@ export function parseManualPostTime(raw: string, now: Date = new Date()): string
   return ts && new Date(ts) <= now ? ts : null
 }
 
-const hm = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-
 /** Короткая подпись чипа (§5.6): «2h ago», «12:41 today», иначе дата и время без секунд. */
 export function formatPostTime(iso: string, now: Date = new Date()): string {
   const d = new Date(iso)
   const sec = Math.floor((now.getTime() - d.getTime()) / 1000)
   if (sec >= 0 && sec < 21_600) return t('wallet_xray.post_time.ago', { ago: sec })
-  if (d.toDateString() === now.toDateString()) return t('wallet_xray.post_time.today', { hm: hm(d) })
-  return `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${hm(d)}`
+  if (d.toDateString() === now.toDateString()) return t('wallet_xray.post_time.today', { hm: formatHm(d) })
+  return `${formatShortDate(d)} ${formatHm(d)}`
 }

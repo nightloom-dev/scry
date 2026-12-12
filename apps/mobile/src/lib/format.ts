@@ -30,3 +30,8 @@ export function formatError(error: unknown) {
   }
   return t('wallet.unknown_error')
 }
+
+/** Время суток по локали, без секунд. */
+export const formatHm = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+/** Короткая дата по локали: «Dec 12». */
+export const formatShortDate = (d: Date) => d.toLocaleDateString([], { month: 'short', day: 'numeric' });
