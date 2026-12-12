@@ -5,7 +5,7 @@ import { useWallet } from '@/features/wallet/data-access/use-wallet'
 import { useRef } from 'react'
 
 import { api } from '@/lib/api/secure-store'
-import { confirmKnown, isStatusUnknownFor, isTooManyPayloads, planBatches } from '../util/sign-bundle'
+import { isTooManyPayloads, planBatches, settleSign } from '../util/sign-bundle'
 
 /**
  * §4.7/4.8 п.4: показанный пользователю bundle -> один signAndSendTransactions -> txConfirm по каждой подписи (Trade и Escape Hatch).
@@ -31,8 +31,7 @@ export function useSignBundle() {
       }
       // Батч §4.7: сначала всё одним вызовом; кошелёк с лимитом 1 отвечает TOO_MANY_PAYLOADS (-5) до подписи — тогда по одной.
       // ponytail: getCapabilities отдельной сессией кошелька = лишний экран; добавить, если wallet-ui отдаст.
-      let walletError: unknown
-      let unknown = false
+      let error: unknown
       try {
         if (path === 'seeker') {
           // Seeker (A-60): кодов -5 нет, режем заранее по capabilities авторизации.
@@ -46,14 +45,9 @@ export function useSignBundle() {
           }
         }
       } catch (e) {
-        // MWA -4 / любая не-отказная ошибка Seeker: статус неизвестен — не ошибка и не повод включать кнопку обратно.
-        if (isStatusUnknownFor(path, e)) unknown = true
-        else if (!sigs.length) throw e
-        else walletError = e
+        error = e ?? new Error('wallet error')
       }
-      // Известный префикс подписей подтверждаем всегда (в т.ч. при «статус неизвестен»); сбой confirm — не провал.
-      const confirms = await confirmKnown(bundle, sigs, (p) => api('txConfirm', { body: { ...p, cluster: bundle.cluster } }))
-      return { signatures: sigs, confirms, partial: !unknown && sigs.length < txs.length, unknown, walletError }
+      return settleSign(path, bundle, sigs, error, (p) => api('txConfirm', { body: { ...p, cluster: bundle.cluster } }))
     },
   })
   const mutate: typeof m.mutate = (bundle, options) => {

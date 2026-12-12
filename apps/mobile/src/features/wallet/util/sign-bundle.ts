@@ -1,5 +1,5 @@
 // Общая логика подписи bundle сервера (Trade, Escape Hatch): батчи, коды ошибок MWA, пары подпись/транзакция.
-import type { TxBundle } from '@scry/shared';
+import type { TxBundle, TxConfirmResponse } from '@scry/shared';
 import type { WalletPath } from './wallet-path';
 import { isWalletCanceled } from './is-wallet-canceled';
 
@@ -38,20 +38,35 @@ export function pairSignatures(bundle: TxBundle, sigs: string[]) {
 export type Confirm = 'confirmed' | 'failed' | 'unknown';
 type Outcome = { unknown: boolean; partial: boolean; confirms: Confirm[] };
 
+type ConfirmFn = (p: ReturnType<typeof pairSignatures>[number]) => Promise<Pick<ReturnType<typeof TxConfirmResponse.parse>, 'status'>>;
+
 /** txConfirm только для известных подписей (префикс bundle); без подписей — без вызовов. Сбой/неясный ответ = 'unknown', не 'failed'. */
-export async function confirmKnown(
-  bundle: TxBundle,
-  sigs: string[],
-  confirm: (p: ReturnType<typeof pairSignatures>[number]) => Promise<{ status: string }>,
-): Promise<Confirm[]> {
+export async function confirmKnown(bundle: TxBundle, sigs: string[], confirm: ConfirmFn): Promise<Confirm[]> {
   const rs = await Promise.allSettled(pairSignatures(bundle, sigs).map(confirm));
   return rs.map((r) => (r.status === 'fulfilled' && (r.value.status === 'confirmed' || r.value.status === 'failed') ? r.value.status : 'unknown'));
 }
 
+/**
+ * Итог после signAndSend: `error` — что бросил кошелёк (undefined = без ошибки), `sigs` — полученные подписи.
+ * «Статус неизвестен» не прячет известные подписи: подтверждаем префикс. Отказ без подписей — бросаем. Повторов нет.
+ */
+export async function settleSign(path: WalletPath, bundle: TxBundle, sigs: string[], error: unknown, confirm: ConfirmFn) {
+  const unknown = error !== undefined && isStatusUnknownFor(path, error);
+  if (error !== undefined && !unknown && !sigs.length) throw error;
+  const confirms = await confirmKnown(bundle, sigs, confirm);
+  return {
+    signatures: sigs,
+    confirms,
+    partial: !unknown && sigs.length < bundle.transactions.length,
+    unknown,
+    walletError: error !== undefined && !unknown ? error : undefined,
+  };
+}
+
 /** Итог подписи -> ключ строки `<prefix>.partial|pending|failed|done` (Trade: `trade`, Escape Hatch: `guard`). */
 export function outcomeKey(r: Outcome, prefix: string) {
+  if (r.confirms.includes('failed')) return `${prefix}.failed`; // известный провал важнее неизвестного
   if (r.unknown) return `${prefix}.pending`;
   if (r.partial) return `${prefix}.partial`;
-  if (r.confirms.includes('failed')) return `${prefix}.failed`;
   return `${prefix}.${r.confirms.includes('unknown') ? 'pending' : 'done'}`;
 }
