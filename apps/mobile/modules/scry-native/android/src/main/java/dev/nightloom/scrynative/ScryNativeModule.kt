@@ -4,13 +4,13 @@ import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
-// §4.2: реализованы getLaunchPayload, finishOverlay, recognizeText, alarmTest, permissions, setSession, pushGetToken; остальное — заглушки.
+// §4.2: реализованы getLaunchPayload, finishOverlay, recognizeText, alarmTest, permissions, setSession, pushGetToken, bubble; остальное — заглушки.
 class ScryNativeModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("ScryNative")
 
     // Тело события Expo — всегда объект: onLaunch = LaunchPayload, onPushToken = { token: String }.
-    Events("onLaunch", "onOverlayBack", "onPushToken")
+    Events("onLaunch", "onOverlayBack", "onPushToken", "onBubbleUnpin")
 
     // Подписчик JS включает перехват «назад» в OverlayActivity (ADR-0009); без него шторка закрывается сама.
     OnStartObserving("onOverlayBack") { OverlayBack.emit = { sendEvent("onOverlayBack", mapOf<String, Any?>()) } }
@@ -19,11 +19,13 @@ class ScryNativeModule : Module() {
     OnCreate {
       LaunchStore.emit = { sendEvent("onLaunch", it) }
       ScryMessagingService.onToken = { sendEvent("onPushToken", mapOf("token" to it)) }
+      BubbleStore.emitUnpin = { sendEvent("onBubbleUnpin", mapOf("mint" to it)) }
     }
     OnDestroy {
       LaunchStore.emit = null
       OverlayBack.emit = null
       ScryMessagingService.onToken = null
+      BubbleStore.emitUnpin = null
     }
 
     // ponytail: awaitPending блокирует очередь AsyncFunction рантайма (в т.ч. SecureStore) до 15 с; апгрейд — AsyncFunction с Promise, resolve из publish.
@@ -35,9 +37,18 @@ class ScryNativeModule : Module() {
     AsyncFunction("permissionsRequest") { kind: String ->
       Permissions.request(appContext.currentActivity ?: throw IllegalStateException("no activity"), kind)
     }
-    AsyncFunction("bubbleShow") { _: List<Map<String, Any?>> -> }
-    AsyncFunction("bubbleUpdate") { _: List<Map<String, Any?>> -> }
-    AsyncFunction("bubbleHide") { }
+    // Пузырь (§4.3.4). show без права overlay отклоняет промис; update на скрытом пузыре молчит.
+    AsyncFunction("bubbleShow") { pins: List<Map<String, Any?>> ->
+      val c = appContext.reactContext ?: error("no context")
+      check(Permissions.isGranted(c, "overlay") == true) { "overlay permission not granted" }
+      BubbleStore.pins = BubbleLogic.normalize(pins)
+      BubbleService.show(c)
+    }
+    AsyncFunction("bubbleUpdate") { pins: List<Map<String, Any?>> ->
+      BubbleStore.pins = BubbleLogic.normalize(pins)
+      BubbleStore.onChange?.invoke()
+    }
+    AsyncFunction("bubbleHide") { BubbleService.hide(appContext.reactContext ?: error("no context")) }
     AsyncFunction("alarmTest") { payload: Map<String, Any?>? ->
       AlarmController.ring(appContext.reactContext ?: error("no context"), AlarmPayload.fromMap(payload))
     }

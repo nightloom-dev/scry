@@ -15,7 +15,7 @@ export type ScreenText = { text: string; bounds: [l: number, t: number, r: numbe
 /** Сущность, выбранная в нативной сессии ассистента (вход резолва из @scry/shared). */
 export type EntityRef = EntityInput;
 /** Закреплённый токен пузыря (§4.3.4), поля как у PinMessage без дискриминатора. */
-export type Pin = { mint: string; level: Level | null; incidentLevel: number };
+export type Pin = { mint: string; level: Level | null; incidentLevel: number; symbol?: string };
 /** Тестовая тревога онбординга — подмножество FCM-payload'а тревоги. */
 export type AlarmPayload = Partial<Omit<AlarmPush, 'type'>>;
 
@@ -54,7 +54,14 @@ export interface ScryNativeApi {
     status(): Promise<Record<PermissionKind, PermissionStatus>>;
     request(kind: PermissionKind): Promise<void>;
   };
-  bubble: { show(pins: Pin[]): Promise<void>; update(pins: Pin[]): Promise<void>; hide(): Promise<void> };
+  bubble: {
+    /** 1–5 токенов (лишние отбрасываются). Без права overlay промис отклоняется. */
+    show(pins: Pin[]): Promise<void>;
+    update(pins: Pin[]): Promise<void>;
+    hide(): Promise<void>;
+    /** «Открепить» из долгого тапа: mint убран из пузыря, JS снимает закрепление. */
+    addUnpinListener(cb: (mint: string) => void): Subscription;
+  };
   alarm: { test(payload?: AlarmPayload): Promise<void> };
   push: { getToken(): Promise<string>; addTokenListener(cb: (t: string) => void): Subscription };
   setSession(s: SessionInput): Promise<void>;
