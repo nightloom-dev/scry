@@ -80,11 +80,30 @@ describe('Kotlin ↔ контракт', () => {
   });
 
   it('Events(...) = JS-подписки addListener (index.ts, native.ts)', () => {
-    const events = strings(must(kt('ScryNativeModule'), /Events\(([^)]*)\)/));
+    const events = listOf(kt('ScryNativeModule'), /^\s*Events\(([^)]*)\)/m);
     const js = (f: string) => [...new Set([...text(f).matchAll(/addListener\((?:event: )?'(\w+)'/g)].map((m) => m[1]))];
     expect(events.length).toBeGreaterThan(0);
     expect(js('./index.ts').sort()).toEqual([...events].sort());
     expect(js('./src/native.ts').sort()).toEqual([...events].sort());
+    // имена в sendEvent/OnStartObserving/OnStopObserving по всем .kt ∈ Events
+    let seen = 0;
+    for (const f of readdirSync(ktDir).filter((n) => n.endsWith('.kt'))) {
+      for (const m of kt(f.slice(0, -3)).matchAll(/(?:sendEvent|OnStartObserving|OnStopObserving)\("(\w+)"/g)) {
+        seen++;
+        expect(events, `${f}: событие ${m[1]}`).toContain(m[1]);
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+
+  it('payload событий: onPushToken {token}, onBubble ← BubbleEvent', () => {
+    expect(kt('ScryNativeModule')).toMatch(/onPushToken", mapOf\("token" to it\)/);
+    expect(text('./src/native.ts')).toMatch(/'onPushToken', cb: \(e: \{ token: string \}\)/);
+    const kot = [...kt('BubbleService').matchAll(/emit\?\.invoke\(mapOf\("type" to "(\w+)"(?:, "(\w+)" to \w+)?\)\)/g)].map((m) => `${m[1]}:${m[2] ?? ''}`);
+    const ev = must(text('./src/types.ts'), /type BubbleEvent =([^\n]*)/);
+    const js = [...ev.matchAll(/\{ type: '(\w+)'(?:; (\w+): string)? \}/g)].map((m) => `${m[1]}:${m[2] ?? ''}`);
+    expect(js.length).toBe(2);
+    expect(kot.sort()).toEqual(js.sort());
   });
 
   it('setSession: ключи ScryNativeModule и Session.kt = SessionInput', () => {
@@ -107,9 +126,8 @@ describe('Kotlin ↔ контракт', () => {
     const keys = new Set([...src.matchAll(/"(\w+)" to /g)].map((m) => m[1]!));
     for (const k of ['source', 'text', 'imageUri', 'entity']) expect(keys).toContain(k);
     const payloadKeys = Object.keys(probe);
-    for (const m of src.matchAll(/mapOf\("source" to[^)]*\)/g))
-      for (const k of m[0].matchAll(/"(\w+)" to /g)) expect(payloadKeys).toContain(k[1]);
     const entity = must(src, /val entity = when \{([\s\S]*?)\n {4}\}/);
+    for (const k of src.replace(entity, '').matchAll(/"(\w+)" to /g)) expect(payloadKeys).toContain(k[1]);
     const variants = [...entity.matchAll(/mapOf\("kind" to "(\w+)", "(\w+)" to arg\)/g)];
     expect(variants.length).toBe(2);
     for (const [, kind, key] of variants) {
@@ -128,7 +146,7 @@ describe('Kotlin ↔ контракт', () => {
   it('AlarmPayload: "alarm" = AlarmPush.type, "auto_executed" ∈ AlarmPush.status', () => {
     const src = kt('AlarmPayload');
     expect(must(src, /data\["type"\] == "(\w+)"/)).toBe(AlarmPush.shape.type.value);
-    expect(AlarmPush.shape.status.options).toContain(must(src, /status == "(\w+)"/));
+    expect(AlarmPush.shape.status.options).toContain(must(src, /^[^/\n]*status == "(\w+)"/m));
   });
 
   it('IncidentAck: путь = routes.incidentAck.path', () => {
@@ -147,10 +165,10 @@ describe('Kotlin ↔ контракт', () => {
       IncomingAlarmActivity: 'только вызывает AlarmPayload.fromMap, своих литералов контракта нет',
     };
     const self = text('./contract.test.ts');
-    const read = new Set([...self.matchAll(/\bkt\('(\w+)'\)/g)].map((m) => m[1]));
+    const read = new Set([...self.replace(/\/\/.*$/gm, '').matchAll(/\bkt\('(\w+)'\)/g)].map((m) => m[1]));
     const files = readdirSync(ktDir).filter((f) => f.endsWith('.kt')).map((f) => f.slice(0, -3));
     expect(files.length).toBeGreaterThan(0);
-    const risky = files.filter((f) => /sendEvent\(|Events\(|fromMap|getString\("/.test(kt(f)));
+    const risky = files.filter((f) => /sendEvent\(|Events\(|fromMap|getString\("|emit\?\.invoke\(mapOf\(/.test(kt(f)));
     expect(risky).toContain('ScryNativeModule');
     for (const f of risky) {
       expect(read.has(f) || f in exempt, `${f}.kt: нет сверки kt('${f}') и нет в исключениях`).toBe(true);

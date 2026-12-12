@@ -52,7 +52,7 @@ Foreground `specialUse`, subtype `floating_token_monitor`. ponytail: стату�
 - Kotlin дублирует контракт (без JS в рантайме). INV-11 (`contract.test.ts`), список копий = список кейсов:
   `IncidentAck.kt` (заголовки, действия ack ← `auth.ts`, `incidents.ts`; путь ← `routes.incidentAck`), `AlarmPayload.kt`
   (поля, `fromMap`, `PUSH_KEYS` ← `AlarmPush`; `"alarm"`, `"auto_executed"`), `BubbleLogic.kt` (строки `Level`, ключи `Pin`),
-  `Permissions.kt` (`KINDS` ← `PERMISSION_KINDS`, статусы ← `PERMISSION_STATUSES`), `Events(...)` ↔ `addListener` в
+  `Permissions.kt` (`KINDS` ← `PERMISSION_KINDS`, статусы ← `PERMISSION_STATUSES`), `Events(...)`, `sendEvent`/`OnStartObserving` и payload событий (`onPushToken`, `onBubble` ← `BubbleEvent`, `BubbleService.kt`) ↔ `addListener` в
   `index.ts`/`native.ts`, ключи `setSession` (`ScryNativeModule.kt`, `Session.kt`) ← `SessionInput`, `LaunchParser.kt`
   (source ⊂ `LAUNCH_SOURCES`, ключи ⊂ `LaunchPayload`, entity ⊂ `EntityInput`), `"ScryOverlay"` ↔ `overlay-entry.tsx`.
   Мета-кейс: каждый `.kt` с `sendEvent(`/`Events(`/`fromMap`/`getString("…")` читается через `kt('<Имя>')` либо в списке
