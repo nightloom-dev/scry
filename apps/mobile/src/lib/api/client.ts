@@ -94,7 +94,7 @@ export function createApi({ baseUrl, store, mock = false, fetch: f = fetch }: Ap
     try {
       return await request(name, opts);
     } catch (e) {
-      const auth = routes[name].auth;
+      const auth: RouteDef['auth'] = routes[name].auth;
       if (mock || !(e instanceof ApiClientError) || e.status !== 401 || (auth !== 'jwt' && auth !== 'jwt_sgt')) throw e;
       try {
         await refresh();
