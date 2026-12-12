@@ -53,6 +53,21 @@ describe('i18n', () => {
     };
     for (const [k, v] of Object.entries(spec)) expectText(k, p(...v));
   });
+  it('headline главного факта: для каждого critical/warn факта сервера есть headline.<суффикс> плейсхолдеры headline входят в params факта', () => {
+    // Суффиксы critical/warn из apps/server/src/xray: rules.core.ts, rules.pool.ts, rules.smart.ts, clones.ts (R12 + создатель = headline.insiders_exiting).
+    const suffixes = [
+      'mint_authority_active', 'freeze_authority_active', 'honeypot', 'creator_holds', 'gt_score_low', 'token_extension_risk',
+      'liquidity_unlocked', 'pool_young', 'low_liquidity', 'sell_pressure', 'lp_removed', 'creator_sold',
+      'top10_concentrated', 'top_traders_exited', 'pump_holders_falling', 'serial_launcher', 'bundled_launch', 'clone', 'insiders_exiting',
+    ];
+    const d = en as Record<string, string>;
+    for (const s of suffixes) {
+      const f = `fact.${s}`, h = `headline.${s}`;
+      expect([h, h in en, h in ru]).toEqual([h, true, true]);
+      if (f in d) expect([h, ph(d[h]!).filter((x) => !ph(d[f]!).includes(x))]).toEqual([h, []]);
+    }
+    for (const k of ['alignment.bought_before_post', 'alignment.bought_after_post', 'alignment.no_buy']) expect([k, k in en, k in ru]).toEqual([k, true, true]);
+  });
   it('ago: секунды → короткий формат; строка как есть', () => {
     expect([shortAgo(30), shortAgo(240), shortAgo(7200), shortAgo(3 * 86400)]).toEqual(['30s', '4m', '2h', '3d']);
     expect(t('fact.lp_removed', { usd: 1, pct: 2, ago: 240 })).toBe('$1 liquidity (2%) removed 4m ago');
