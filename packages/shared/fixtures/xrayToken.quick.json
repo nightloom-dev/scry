@@ -1,0 +1,115 @@
+{
+  "token": {
+    "mint": "3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F",
+    "name": "GIGA",
+    "symbol": "GIGA",
+    "logoUrl": null,
+    "priceUsd": 0.00042,
+    "change24hPct": -61.5,
+    "marketCapUsd": null,
+    "coingeckoCoinId": null,
+    "topPool": {
+      "address": "5LnuAUg83ZoeP82vtWuYHZdDkyYavfnbdqV2KJTre9gC",
+      "dex": "damm_v2",
+      "reserveUsd": 43000,
+      "createdAt": "2026-12-11T19:30:00.000Z"
+    },
+    "guardSupported": true
+  },
+  "verdict": {
+    "id": "v_3ssjFWv3",
+    "mint": "3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F",
+    "level": "DANGER",
+    "score": 12,
+    "status": "LAUNCHPAD",
+    "headline": {
+      "key": "headline.honeypot",
+      "params": {}
+    },
+    "facts": [
+      {
+        "rule": "R03",
+        "severity": "critical",
+        "group": "context",
+        "title": {
+          "key": "fact.honeypot",
+          "params": {}
+        },
+        "sources": [
+          {
+            "endpoint": "onchain/networks/solana/tokens/{a}/info",
+            "fetchedAt": "2026-12-11T19:30:00.000Z"
+          }
+        ]
+      },
+      {
+        "rule": "R02",
+        "severity": "critical",
+        "group": "creator",
+        "title": {
+          "key": "fact.freeze_authority_active",
+          "params": {}
+        },
+        "sources": [
+          {
+            "endpoint": "onchain/networks/solana/tokens/{a}/info",
+            "fetchedAt": "2026-12-11T19:30:00.000Z"
+          }
+        ]
+      },
+      {
+        "rule": "R01",
+        "severity": "warn",
+        "group": "creator",
+        "title": {
+          "key": "fact.mint_authority_active",
+          "params": {}
+        },
+        "sources": [
+          {
+            "endpoint": "onchain/networks/solana/tokens/{a}/info",
+            "fetchedAt": "2026-12-11T19:30:00.000Z"
+          }
+        ]
+      },
+      {
+        "rule": "R21",
+        "severity": "info",
+        "group": "context",
+        "title": {
+          "key": "fact.launchpad",
+          "params": {}
+        },
+        "sources": [
+          {
+            "endpoint": "onchain/networks/solana/tokens/{a}/info",
+            "fetchedAt": "2026-12-11T19:30:00.000Z"
+          }
+        ]
+      }
+    ],
+    "partial": false,
+    "computedBy": "SCRY",
+    "dataAsOf": "2026-12-11T19:30:00.000Z",
+    "rulesVersion": "r1"
+  },
+  "radar": {
+    "mint": "3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F",
+    "checks1h": 12,
+    "checks24h": 214,
+    "sgtCheckers24h": 214,
+    "votes": {
+      "danger": 31,
+      "clone": 5,
+      "safe": 2
+    },
+    "savingFlags": 1,
+    "savingFlagIds": [
+      {
+        "id": "flag_demo_1",
+        "confirmedAt": "2026-12-11T18:30:00Z"
+      }
+    ]
+  },
+  "personal": null
+}
