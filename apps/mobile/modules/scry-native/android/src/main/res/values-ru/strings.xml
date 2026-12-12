@@ -3,10 +3,16 @@
   <string name="scry_channel_red_phone">Red Phone</string>
   <string name="scry_channel_missed">Пропущенные звонки SCRY</string>
   <string name="scry_missed_title">Пропущенный звонок SCRY</string>
-  <string name="scry_incoming">SCRY · входящая тревога</string>
   <string name="scry_powered_by">Powered by CoinGecko API</string>
-  <string name="scry_computed_by">Computed by SCRY, not a CoinGecko field</string>
+  <string name="scry_computed_by">Computed by SCRY</string>
   <string name="scry_data_source">Data: CoinGecko</string>
+  <string name="scry_rp_incoming">Red Phone · входящий</string>
+  <string name="scry_rp_on_call">Red Phone · на связи</string>
+  <string name="scry_rp_status">Статус</string>
+  <string name="scry_rp_says">SCRY говорит</string>
+  <string name="scry_decline">Отклонить</string>
+  <string name="scry_rp_timer_trigger">Время с момента срабатывания</string>
+  <string name="scry_rp_timer_call">Время звонка</string>
   <string name="scry_answer">Ответить</string>
   <string name="scry_chip_clean">SCRY: чисто</string>
   <string name="scry_chip_caution">SCRY: осторожно</string>
@@ -19,4 +25,23 @@
   <string name="scry_bubble_unpin">Открепить</string>
   <string name="scry_bubble_open_shields">Открыть Shields</string>
   <string name="scry_bubble_hide">Скрыть пузырь</string>
+  <!-- Виджет щитов (ADR-0023, SPEC §4.11) -->
+  <string name="scry_widget_brand">SCRY</string>
+  <string name="scry_widget_desc">Активные щиты, связь с мониторингом и последнее критическое событие</string>
+  <string name="scry_widget_on">Мониторинг включён</string>
+  <string name="scry_widget_warn">Нет heartbeat</string>
+  <string name="scry_widget_hb">Heartbeat %1$s</string>
+  <string name="scry_widget_updated">Обновлено %1$s</string>
+  <string name="scry_widget_none">Данных пока нет</string>
+  <string name="scry_widget_last_event">Последнее событие</string>
+  <string name="scry_widget_guards_preview">щита активны</string>
+  <string name="scry_widget_preview_count">3</string>
+  <string name="scry_widget_preview_time">14:02</string>
+  <string name="scry_widget_preview_event">$TARN выход выполнен · сохранено $16</string>
+  <plurals name="scry_widget_guards">
+    <item quantity="one">щит активен</item>
+    <item quantity="few">щита активны</item>
+    <item quantity="many">щитов активно</item>
+    <item quantity="other">щита активно</item>
+  </plurals>
 </resources>

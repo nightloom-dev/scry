@@ -3,10 +3,16 @@
   <string name="scry_channel_red_phone">Red Phone</string>
   <string name="scry_channel_missed">Missed SCRY calls</string>
   <string name="scry_missed_title">Missed SCRY call</string>
-  <string name="scry_incoming">SCRY · incoming alarm</string>
   <string name="scry_powered_by">Powered by CoinGecko API</string>
-  <string name="scry_computed_by">Computed by SCRY, not a CoinGecko field</string>
+  <string name="scry_computed_by">Computed by SCRY</string>
   <string name="scry_data_source">Data: CoinGecko</string>
+  <string name="scry_rp_incoming">Red Phone · incoming</string>
+  <string name="scry_rp_on_call">Red Phone · on call</string>
+  <string name="scry_rp_status">Status</string>
+  <string name="scry_rp_says">SCRY says</string>
+  <string name="scry_decline">Decline</string>
+  <string name="scry_rp_timer_trigger">Time since the trigger</string>
+  <string name="scry_rp_timer_call">Call time</string>
   <string name="scry_answer">Answer</string>
   <string name="scry_chip_clean">SCRY: looks clean</string>
   <string name="scry_chip_caution">SCRY: caution</string>
@@ -27,4 +33,21 @@
     <item name="android:statusBarColor">@android:color/transparent</item>
     <item name="android:navigationBarColor">@android:color/transparent</item>
   </style>
+  <!-- Виджет щитов (ADR-0023, SPEC §4.11) -->
+  <string name="scry_widget_brand">SCRY</string>
+  <string name="scry_widget_desc">Active guards, monitoring link and the latest critical event</string>
+  <string name="scry_widget_on">Monitoring on</string>
+  <string name="scry_widget_warn">No heartbeat</string>
+  <string name="scry_widget_hb">Heartbeat %1$s</string>
+  <string name="scry_widget_updated">Updated %1$s</string>
+  <string name="scry_widget_none">No data yet</string>
+  <string name="scry_widget_last_event">Last event</string>
+  <string name="scry_widget_guards_preview">guards active</string>
+  <string name="scry_widget_preview_count">3</string>
+  <string name="scry_widget_preview_time">14:02</string>
+  <string name="scry_widget_preview_event">$TARN exit executed · saved $16</string>
+  <plurals name="scry_widget_guards">
+    <item quantity="one">guard active</item>
+    <item quantity="other">guards active</item>
+  </plurals>
 </resources>

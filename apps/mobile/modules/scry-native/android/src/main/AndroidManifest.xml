@@ -98,5 +98,15 @@
       </intent-filter>
     </service>
     <receiver android:name="dev.nightloom.scrynative.AlarmActionReceiver" android:exported="false" />
+    <!-- §4.11 / ADR-0023: виджет щитов (RemoteViews). -->
+    <receiver
+      android:name="dev.nightloom.scrynative.ScryWidgetProvider"
+      android:exported="false"
+      android:label="@string/scry_widget_brand">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/scry_widget_info" />
+    </receiver>
   </application>
 </manifest>
