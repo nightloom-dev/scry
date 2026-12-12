@@ -1,0 +1,56 @@
+import type { TxBundle } from '@scry/shared'
+import { getBase58Decoder, getBase64Encoder, getTransactionDecoder } from '@solana/kit'
+import { useMutation } from '@tanstack/react-query'
+import { useMobileWallet } from '@wallet-ui/react-native-kit'
+
+import { api } from '@/lib/api/secure-store'
+import { isStatusUnknown, isTooManyPayloads, pairSignatures, planBatches } from '../util/sign-bundle'
+
+type Confirm = 'confirmed' | 'failed' | 'unknown'
+
+/**
+ * §4.7/4.8 п.4: bundle -> один signAndSendTransactions -> txConfirm по каждой подписи (Trade и Escape Hatch).
+ * Ошибка кошелька без единой подписи — бросаем (отмену UI отфильтрует); с префиксом подписей — `partial`.
+ * `getBundle` — свежий bundle (котировка уже есть или prepare-запрос), вызывается в начале мутации.
+ */
+export function useSignBundle() {
+  const { signAndSendTransactions } = useMobileWallet()
+  return useMutation({
+    mutationFn: async (getBundle: () => Promise<TxBundle> | TxBundle) => {
+      const bundle = await getBundle()
+      const enc = getBase64Encoder()
+      const b58 = getBase58Decoder()
+      const dec = getTransactionDecoder()
+      const txs = bundle.transactions.map((u) => dec.decode(enc.encode(u.tx)))
+      const toB58 = (bytes: Uint8Array) => b58.decode(bytes)
+      const sigs: string[] = []
+      const send = async (batches: (typeof txs)[]) => {
+        for (const b of batches) {
+          for (const s of await signAndSendTransactions(b, 0n)) sigs.push(toB58(s))
+        }
+      }
+      // Батч §4.7: сначала всё одним вызовом; кошелёк с лимитом 1 отвечает TOO_MANY_PAYLOADS (-5) до подписи — тогда по одной.
+      // ponytail: getCapabilities отдельной сессией кошелька = лишний экран; добавить, если wallet-ui отдаст.
+      let walletError: unknown
+      try {
+        try {
+          await send([txs])
+        } catch (e) {
+          if (!isTooManyPayloads(e) || sigs.length) throw e
+          await send(planBatches(txs, 1))
+        }
+      } catch (e) {
+        // -4: статус неизвестен — не ошибка и не повод включать кнопку обратно.
+        if (isStatusUnknown(e)) return { signatures: sigs, confirms: [] as Confirm[], partial: false, unknown: true, walletError: undefined }
+        if (!sigs.length) throw e
+        walletError = e
+      }
+      // Сбой confirm (сеть) — не провал: транзакция уже ушла, статус неизвестен.
+      const results = await Promise.allSettled(
+        pairSignatures(bundle, sigs).map((p) => api('txConfirm', { body: { ...p, cluster: bundle.cluster } })),
+      )
+      const confirms: Confirm[] = results.map((r) => (r.status === 'rejected' ? 'unknown' : r.value.status === 'confirmed' ? 'confirmed' : r.value.status === 'failed' ? 'failed' : 'unknown'))
+      return { signatures: sigs, confirms, partial: sigs.length < txs.length, unknown: false, walletError }
+    },
+  })
+}

@@ -1,5 +1,5 @@
 // Чистая логика Guarded Trade §4.8: вердикт цены -> кнопка, батчи подписи, разбор bundle.
-import type { ArmParams, TradeQuoteResponse, TxBundle } from '@scry/shared';
+import type { ArmParams, TradeQuoteResponse } from '@scry/shared';
 import { LEVEL_VIEW } from '../../../lib/level-view';
 
 type Check = TradeQuoteResponse['check'];
@@ -28,26 +28,6 @@ export const CHECK_VIEW: Record<Check, typeof LEVEL_VIEW.CLEAN> = {
   BLOCK: { ...LEVEL_VIEW.DANGER, labelKey: 'trade.check.BLOCK' },
 };
 
-/** Разбить на батчи не больше `max` (§4.7: max_transactions_per_request). */
-export function planBatches<T>(items: T[], max: number): T[][] {
-  const n = Math.max(1, Math.floor(max));
-  const out: T[][] = [];
-  for (let i = 0; i < items.length; i += n) out.push(items.slice(i, i + n));
-  return out;
-}
-
-// SolanaMobileWalletAdapterProtocolError.code — число (не строка ERROR_*): AUTHORIZATION_FAILED -1, NOT_SIGNED -3, NOT_SUBMITTED -4, TOO_MANY_PAYLOADS -5.
-const code = (e: unknown) => (e as { code?: unknown } | null)?.code;
-
-/** TOO_MANY_PAYLOADS (-5): кошелёк отказал до подписи — можно слать меньшими батчами. */
-export const isTooManyPayloads = (e: unknown) => code(e) === -5;
-
-/** Пользователь отказал в подписи в кошельке (-3 NOT_SIGNED, -1 отказ авторизации): не ошибка, нейтральный текст. */
-export const isSignDeclined = (e: unknown) => code(e) === -3 || code(e) === -1;
-
-/** NOT_SUBMITTED (-4): мост RN не отдаёт data, поэтому что ушло в сеть — неизвестно; повторять покупку нельзя. */
-export const isStatusUnknown = (e: unknown) => code(e) === -4;
-
 /** `1,000`: тысячи или дробь — не гадаем, просим ввести точкой. */
 export const isAmbiguousAmount = (s: string) => /^[1-9]\d{0,2},\d{3}$/.test(s);
 
@@ -56,10 +36,4 @@ export function parseAmount(s: string): number | null {
   if (!/^\d*[.,]?\d+$/.test(s) || isAmbiguousAmount(s)) return null; // '1,000' — тысячи или дробь? не гадаем
   const n = Number(s.replace(',', '.'));
   return n > 0 ? n : null;
-}
-
-/** Для txConfirm: подписи — префикс bundle по индексу (меньше транзакций — частичный успех). */
-export function pairSignatures(bundle: TxBundle, sigs: string[]) {
-  if (sigs.length > bundle.transactions.length) throw new Error('too many signatures');
-  return sigs.map((signature, i) => ({ purpose: bundle.transactions[i].purpose, refId: bundle.transactions[i].refId, signature }));
 }

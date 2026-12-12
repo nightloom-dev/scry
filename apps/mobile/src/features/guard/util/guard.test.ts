@@ -1,0 +1,62 @@
+import { ArmParams, GuardPrepareResponse, GuardsResponse, routes } from '@scry/shared';
+import guardsFx from '@scry/shared/fixtures/guards.json';
+import cancelFx from '@scry/shared/fixtures/guardCancelPrepare.json';
+import { describe, expect, it } from 'vitest';
+import { armBody, canCancel, clampFloor, exitAllBody, FLOOR_MAX, FLOOR_MIN, hasProtected, outcomeKey, STATUS_VIEW, stepFloor } from './guard';
+
+const W = '11111111111111111111111111111111';
+const guards = GuardsResponse.parse(guardsFx).guards;
+
+describe('порог 15-60', () => {
+  it('clamp и шаг не выходят за границы', () => {
+    expect(clampFloor(5)).toBe(FLOOR_MIN);
+    expect(clampFloor(99)).toBe(FLOOR_MAX);
+    expect(clampFloor(30.4)).toBe(30);
+    expect(clampFloor(NaN)).toBe(30);
+    expect(stepFloor(15, -1)).toBe(15);
+    expect(stepFloor(60, 1)).toBe(60);
+    expect(stepFloor(30, 1)).toBe(35);
+  });
+});
+
+describe('статусы', () => {
+  it('у каждого статуса контракта свой вид: текст, иконка и цвет различаются', () => {
+    const statuses = ['ARMED', 'NEEDS_RESIGN', 'CALL_ONLY', 'EXECUTED', 'CANCELLED'] as const;
+    for (const s of statuses) expect(STATUS_VIEW[s].labelKey).toBe(`guard.status.${s}`);
+    expect(new Set(statuses.map((s) => STATUS_VIEW[s].icon)).size).toBe(5);
+    expect(new Set(statuses.map((s) => STATUS_VIEW[s].color)).size).toBe(5);
+  });
+  it('отмена только живого Guard; exit-all — если есть защищённые', () => {
+    expect(guards.map(canCancel)).toEqual([true]);
+    expect(canCancel({ status: 'CALL_ONLY' })).toBe(false);
+    expect(hasProtected(guards)).toBe(true);
+    expect(hasProtected([{ status: 'EXECUTED' }, { status: 'CALL_ONLY' }])).toBe(false);
+  });
+});
+
+describe('запросы', () => {
+  it('guardPrepare валиден по схеме контракта, порог зажат', () => {
+    const body = armBody(guards[0]!.mint, 'devnet', W, { floorPct: 80, stageB: true, sensitivity: 'combat' });
+    expect(body.params.floorPct).toBe(60);
+    expect(routes.guardPrepare.body.safeParse(body).success).toBe(true);
+    expect(ArmParams.safeParse(guards[0]!.params).success).toBe(true);
+  });
+  it('exit all — kind=all, 100%, валиден по схеме', () => {
+    const body = exitAllBody('mainnet', W);
+    expect(body.target).toEqual({ kind: 'all' });
+    expect(routes.exitPrepare.body.safeParse(body).success).toBe(true);
+  });
+  it('отмена: фикстура — один tx purpose=cancel', () => {
+    expect(GuardPrepareResponse.parse(cancelFx).bundle.transactions.map((x) => x.purpose)).toEqual(['cancel']);
+  });
+});
+
+describe('outcomeKey', () => {
+  it('приоритет: неизвестно, частично, провал, ожидание, готово', () => {
+    expect(outcomeKey({ unknown: true, partial: false, confirms: [] })).toBe('trade.pending');
+    expect(outcomeKey({ unknown: false, partial: true, confirms: ['confirmed'] })).toBe('guard.partial');
+    expect(outcomeKey({ unknown: false, partial: false, confirms: ['failed'] })).toBe('trade.failed');
+    expect(outcomeKey({ unknown: false, partial: false, confirms: ['confirmed', 'unknown'] })).toBe('trade.pending');
+    expect(outcomeKey({ unknown: false, partial: false, confirms: ['confirmed'] })).toBe('trade.done');
+  });
+});

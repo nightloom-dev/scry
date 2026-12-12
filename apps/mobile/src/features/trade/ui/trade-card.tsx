@@ -10,11 +10,12 @@ import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
 import { formatNum, formatUsd } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { LEVEL_VIEW } from '@/lib/level-view'
-import { useExecuteTrade, useTradeQuote } from '../data-access/use-trade'
-import { buttonMode, CHECK_VIEW, HOLD_MS, isAmbiguousAmount, isSignDeclined, parseAmount, PRESETS } from '../util/trade'
+import { chip, chipText } from '@/lib/ui/chip'
+import { useSignBundle } from '@/features/wallet/data-access/use-sign-bundle'
+import { isSignDeclined } from '@/features/wallet/util/sign-bundle'
+import { useTradeQuote } from '../data-access/use-trade'
+import { buttonMode, CHECK_VIEW, HOLD_MS, isAmbiguousAmount, parseAmount, PRESETS } from '../util/trade'
 
-const chip = (on: boolean) => `rounded-full px-4 py-2 ${on ? 'bg-neutral-900 dark:bg-white' : 'bg-neutral-100 dark:bg-neutral-800'}`
-const chipText = (on: boolean) => `font-semibold ${on ? 'text-white dark:text-black' : 'text-foreground'}`
 
 function Summary({ q }: { q: TradeQuoteResponse }) {
   const cv = CHECK_VIEW[q.check]
@@ -63,7 +64,7 @@ function ActionButton({ mode, off, label, busy, onConfirm }: { mode: ReturnType<
   )
 }
 
-function resultKey(r: NonNullable<ReturnType<typeof useExecuteTrade>['data']>) {
+function resultKey(r: NonNullable<ReturnType<typeof useSignBundle>['data']>) {
   if (r.unknown) return 'trade.pending'
   if (r.partial) return 'trade.partial'
   if (r.confirms.includes('failed')) return 'trade.failed'
@@ -78,7 +79,7 @@ export function TradeCard({ mint, guardSupported, onDone }: { mint: string; guar
   const [arm, setArm] = useState(guardSupported)
   const value = parseAmount(text)
   const { quote, settled } = useTradeQuote(mint, value === null ? null : { value, unit }, arm && guardSupported)
-  const exec = useExecuteTrade()
+  const exec = useSignBundle()
   const sending = useRef(false)
   const q = quote.data
   // Котировка годна только свежая, по текущей сумме и после завершённого запроса (§4.8: цена подписи = цена проверки).
@@ -87,9 +88,10 @@ export function TradeCard({ mint, guardSupported, onDone }: { mint: string; guar
   const failed = exec.isError && !isWalletCanceled(exec.error) && !declined
   const input = (f: () => void) => () => { f(); if (!exec.isPending) exec.reset() }
   const confirm = () => {
-    if (!q || sending.current) return
+    const bundle = q?.bundle
+    if (!bundle || sending.current) return
     sending.current = true
-    exec.mutate(q, { onSettled: () => { sending.current = false } })
+    exec.mutate(() => bundle, { onSettled: () => { sending.current = false } })
   }
   const txs = q?.bundle?.transactions ?? []
 
