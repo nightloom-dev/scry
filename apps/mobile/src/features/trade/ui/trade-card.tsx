@@ -13,6 +13,7 @@ import { t } from '@/lib/i18n'
 import { LEVEL_VIEW } from '@/lib/level-view'
 import { chip, chipText } from '@/lib/ui/chip'
 import { useSignBundle } from '@/features/wallet/data-access/use-sign-bundle'
+import { useSignLock } from '@/features/wallet/data-access/use-sign-lock'
 import { PendingExplorerLink } from '@/features/wallet/ui/pending-explorer-link'
 import { canResetOutcome, outcomeKey } from '@/features/wallet/util/sign-bundle'
 import { useTradeQuote } from '../data-access/use-trade'
@@ -75,6 +76,8 @@ export function TradeCard({ mint, guardSupported, onArm, onDone }: { mint: strin
   const value = parseAmount(text)
   const { quote, settled } = useTradeQuote(mint, value === null ? null : { value, unit }, arm && guardSupported)
   const exec = useSignBundle()
+  const lock = useSignLock(mint, exec) // после «закрыть → открыть» итога нет, а подпись той же покупки ещё может пройти (A-60)
+  const held = lock && !exec.data
   const q = quote.data
   // Котировка годна только свежая, по текущей сумме и после завершённого запроса (§4.8: цена подписи = цена проверки).
   const fresh = quote.isSuccess && !quote.isFetching && settled
@@ -139,9 +142,15 @@ export function TradeCard({ mint, guardSupported, onArm, onDone }: { mint: strin
           busy={exec.isPending}
           label={t(txs.some((x) => x.purpose === 'arm') ? 'xray.action.buy_arm' : 'trade.buy')}
           mode={buttonMode(fresh ? q : undefined, Date.now())}
-          off={exec.isPending || !!exec.data}
+          off={exec.isPending || !!exec.data || !!lock}
           onConfirm={confirm}
         />
+      ) : null}
+      {held ? (
+        <View className="gap-2">
+          <Text className="text-foreground">{t('trade.pending')}</Text>
+          <PendingExplorerLink address={account?.address} lock={lock} />
+        </View>
       ) : null}
       {exec.isPending ? <Text className="text-muted">{t('trade.signing')}</Text> : null}
       {exec.isError ? <SignErrorText error={exec.error} /> : null}

@@ -7,6 +7,7 @@ import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
 import { formatError } from '@/features/wallet/util/format-error'
 import { ConfirmRetry } from '@/features/wallet/ui/confirm-retry'
 import { SignErrorText } from '@/features/wallet/ui/sign-error-text'
+import { useSignLock } from '@/features/wallet/data-access/use-sign-lock'
 import { PendingExplorerLink } from '@/features/wallet/ui/pending-explorer-link'
 import { outcomeKey } from '@/features/wallet/util/sign-bundle'
 import { t } from '@/lib/i18n'
@@ -31,7 +32,8 @@ export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => vo
   const { account, busy: connecting, connect } = useWalletSession()
   const [params, setParams] = useState<ArmParams>(DEFAULT_ARM)
   const { sign, prep, prepared, arm, confirm, dismiss } = useGuardActions()
-  const off = prep.isPending || !!sign.data
+  const lock = useSignLock(mint, sign) // после «закрыть → открыть» итога нет, а подпись прошлого Arm ещё может пройти (A-60)
+  const off = prep.isPending || !!sign.data || !!lock
   const frozen = prep.isPending || sign.isPending // параметры не меняем, пока prepare/подпись в пути: подписывается ровно то, что на экране
   const set = (p: Partial<ArmParams>) => {
     if (frozen) return
@@ -96,6 +98,12 @@ export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => vo
           {prep.isPending ? <ActivityIndicator color="#fff" /> : <Text className="text-base font-bold text-white">{t('guard.arm')}</Text>}
         </Pressable>
       )}
+      {lock && !sign.data ? (
+        <View className="gap-2">
+          <Text className="text-foreground">{t('guard.pending')}</Text>
+          <PendingExplorerLink address={account?.address} lock={lock} />
+        </View>
+      ) : null}
       {sign.isPending ? <Text className="text-muted">{t('trade.signing')}</Text> : null}
       {prep.isError ? <Text className="text-red-700 dark:text-red-400">{t('trade.failed_msg', { msg: formatError(prep.error) })}</Text> : null}
       {sign.isError ? <SignErrorText error={sign.error} /> : null}

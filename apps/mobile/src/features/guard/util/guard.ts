@@ -2,6 +2,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { ArmParams, Guard, GuardStatus } from '@scry/shared';
 import { DEFAULT_ARM } from '../../trade/util/trade';
+import { LOCK_TTL_MS } from '../../wallet/util/sign-lock';
 
 export const FLOOR_MIN = 15;
 export const FLOOR_MAX = 60;
@@ -39,9 +40,6 @@ export const armBody = (mint: string, cluster: Net, wallet: string, params: ArmP
 
 /** §4.9: «Выйти из всех защищённых» = exit/prepare kind=all, 100%. */
 export const exitAllBody = (cluster: Net, wallet: string) => ({ target: { kind: 'all' as const }, pct: 100, cluster, wallet });
-
-/** После этого срока blockhash подписанных транзакций протух: повтор безопасен, блок снимаем. */
-export const LOCK_TTL_MS = 90_000;
 
 /** Guard, по которым подпись уже ушла, а список ещё показывает прежний статус: действия по ним заблокированы до смены статуса или LOCK_TTL_MS. */
 // ponytail: срок проверяется при рендере (список перезапрашивается раз в 30 с), отдельного таймера нет.
