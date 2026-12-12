@@ -17,7 +17,7 @@ import { CoinGeckoAttribution } from '@/lib/attribution'
 import { api } from '@/lib/api/secure-store'
 import { t } from '@/lib/i18n'
 import { refreshGuards } from '@/lib/refresh-guards'
-import { exitIncidentBody, exitLockIds, parseExitParams } from '../util/exit'
+import { exitErrorKey, exitIncidentBody, exitLockIds, parseExitParams } from '../util/exit'
 
 /**
  * §4.10 п.5: exit/prepare -> превью (expectedOutUsd) -> подтверждение -> useSignBundle (подпись + txConfirm) -> incident/[id].
@@ -70,7 +70,7 @@ export function ExitScreen({ incident, pct }: { incident?: string | string[]; pc
       {prep.isFetching ? <ActivityIndicator accessibilityLabel={t('exit.preparing')} /> : null}
       {prep.isError ? (
         <View className="gap-2">
-          <Text className="text-foreground">{t('exit.error')}</Text>
+          <Text className="text-foreground">{t(exitErrorKey(prep.error))}</Text>
           <Pressable accessibilityRole="button" accessibilityState={{ disabled: prep.isFetching }} className="items-center rounded-2xl bg-neutral-900 p-4 dark:bg-white" disabled={prep.isFetching} onPress={() => void prep.refetch()}>
             <Text className="font-bold text-white dark:text-black">{t('exit.retry')}</Text>
           </Pressable>

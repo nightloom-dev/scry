@@ -4,5 +4,5 @@
   "staked": null,
   "tier": "free",
   "premiumReason": null,
-  "limits": { "deepXrayPerDay": 3, "guards": 3, "watches": 5 }
+  "limits": { "deepXrayPerDay": 20, "guards": 1, "watches": 3 }
 }

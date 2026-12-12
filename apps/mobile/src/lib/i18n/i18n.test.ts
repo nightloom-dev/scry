@@ -42,6 +42,17 @@ describe('i18n', () => {
     for (const k of [...IncidentAckRequest.shape.action.options.map((a) => `event.ack.${a}`), ...[2, 3, 4, 5, 6, 7, 8].map((n) => `event.signal.S${n}`)])
       expect([k, k in en]).toEqual([k, true]);
   });
+  it('серверные факты X-Ray и событие ручного выхода: ключи в en, плейсхолдеры = params сервера', () => {
+    const p = (...k: string[]) => Object.fromEntries(k.map((x) => [x, 1]));
+    const spec: Record<string, string[]> = {
+      'event.tx.exit_manual': [], 'fact.top10_concentrated': ['pct'], 'fact.creator_holds': ['pct'], 'fact.creator_sold': ['pct', 'usd', 'ago'],
+      'fact.liquidity_unlocked': ['pct'], 'fact.low_liquidity': ['usd'], 'fact.clone_ambiguous': ['symbol', 'count'], 'fact.pump_holders_falling': ['pct', 'from', 'to'],
+      'fact.sell_pressure': ['sellers', 'buyers'], 'fact.gt_score_low': ['score'], 'fact.serial_launcher': ['count'], 'fact.token_extension_risk': ['list'],
+      'fact.bundled_launch': ['pct', 'wallets'], 'fact.rwa_issuer_rights': [], 'fact.data_incomplete': ['section'], 'fact.unpriced_assets': ['count'],
+      'fact.sold_more_than_bought': [], 'fact.free_transfers': ['count', 'days'], 'fact.selling_now': [],
+    };
+    for (const [k, v] of Object.entries(spec)) expectText(k, p(...v));
+  });
   it('ago: секунды → короткий формат; строка как есть', () => {
     expect([shortAgo(30), shortAgo(240), shortAgo(7200), shortAgo(3 * 86400)]).toEqual(['30s', '4m', '2h', '3d']);
     expect(t('fact.lp_removed', { usd: 1, pct: 2, ago: 240 })).toBe('$1 liquidity (2%) removed 4m ago');
