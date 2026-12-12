@@ -59,7 +59,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      # Каждая строка script — отдельный sh -c. AC-3 повторно в конце: следующие сценарии чистят данные
+      # Каждая строка script — отдельный sh -c; падение сценария не прерывает остальные проверки (маркер FAILED). AC-3 повторно в конце: следующие сценарии чистят данные
       # приложения (clearState), а проверка «scry-share-* удалён» нужна сразу после OCR. Release не
       # debuggable — run-as не работает, поэтому adb root (образ google_apis — userdebug).
       - name: Maestro на эмуляторе API 35
@@ -73,12 +73,15 @@ jobs:
           script: |
             adb install "$RUNNER_TEMP/fakewallet.apk"
             adb install "$RUNNER_TEMP/scry.apk"
-            maestro test e2e/maestro --format junit --output "$RUNNER_TEMP/out/report.xml" --debug-output "$RUNNER_TEMP/out/debug"
-            maestro test e2e/maestro/ac-3.yaml --debug-output "$RUNNER_TEMP/out/ac-3-cache"
-            adb root && adb wait-for-device && adb shell ls /data/data/dev.nightloom.scry/cache > "$RUNNER_TEMP/out/ac-3-cache.txt" && ! grep scry-share "$RUNNER_TEMP/out/ac-3-cache.txt"
+            maestro test e2e/maestro --format junit --output "$RUNNER_TEMP/out/report.xml" --debug-output "$RUNNER_TEMP/out/debug" || touch "$RUNNER_TEMP/out/FAILED"
+            maestro test e2e/maestro/ac-3.yaml --debug-output "$RUNNER_TEMP/out/ac-3-cache" || touch "$RUNNER_TEMP/out/FAILED"
+            adb root && adb wait-for-device && adb shell ls /data/data/dev.nightloom.scry/cache > "$RUNNER_TEMP/out/ac-3-cache.txt" && ! grep scry-share "$RUNNER_TEMP/out/ac-3-cache.txt" || touch "$RUNNER_TEMP/out/FAILED"
+            test ! -e "$RUNNER_TEMP/out/FAILED"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: maestro
           path: ${{ runner.temp }}/out
+          # Скриншоты и логи Maestro лежат в скрытых каталогах (.maestro) — без этого не попадают в артефакт.
+          include-hidden-files: true
           retention-days: 7
