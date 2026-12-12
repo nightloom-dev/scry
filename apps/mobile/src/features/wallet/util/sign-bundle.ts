@@ -16,7 +16,7 @@ const code = (e: unknown) => (e as { code?: unknown } | null)?.code;
 export const isTooManyPayloads = (e: unknown) => code(e) === -5;
 
 /** Пользователь отказал в подписи в кошельке (-3 NOT_SIGNED, -1 отказ авторизации): не ошибка, нейтральный текст. */
-export const isSignDeclined = (e: unknown) => code(e) === -3 || code(e) === -1;
+export const isSignDeclined = (e: unknown) => code(e) === -3 || code(e) === -1 || code(e) === 'request-declined'; // 'request-declined' — Seeker Connect
 
 /** NOT_SUBMITTED (-4): мост RN не отдаёт data, поэтому что ушло в сеть — неизвестно; повторять покупку нельзя. */
 export const isStatusUnknown = (e: unknown) => code(e) === -4;

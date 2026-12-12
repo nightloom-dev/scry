@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { useWallet } from '@/features/wallet/data-access/use-wallet'
 import { useEffect, useState } from 'react'
 
 import { useNet } from '@/features/cluster/data-access/use-net'
@@ -10,7 +10,7 @@ type Amount = { value: number; unit: 'USD' | 'SOL' }
 
 /** §4.8 п.1: котировка с дебаунсом ввода; `settled` — котировка относится к текущей сумме (не к предыдущей). */
 export function useTradeQuote(mint: string, amount: Amount | null, arm: boolean) {
-  const wallet = useMobileWallet().account?.address
+  const wallet = useWallet().account?.address
   const net = useNet()
   const [debounced, setDebounced] = useState(amount)
   useEffect(() => {

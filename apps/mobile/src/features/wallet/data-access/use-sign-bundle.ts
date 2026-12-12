@@ -1,7 +1,7 @@
 import type { TxBundle } from '@scry/shared'
 import { getBase58Decoder, getBase64Encoder, getTransactionDecoder } from '@solana/kit'
 import { useMutation } from '@tanstack/react-query'
-import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { useWallet } from '@/features/wallet/data-access/use-wallet'
 import { useRef } from 'react'
 
 import { api } from '@/lib/api/secure-store'
@@ -15,7 +15,7 @@ type Confirm = 'confirmed' | 'failed' | 'unknown'
  * Параллельный `mutate` игнорируется (двойной тап не даёт двух подписей) — защита одна на все фичи.
  */
 export function useSignBundle() {
-  const { signAndSendTransactions } = useMobileWallet()
+  const { signAndSendTransactions } = useWallet()
   const sending = useRef(false)
   const m = useMutation({
     onSettled: () => { sending.current = false },

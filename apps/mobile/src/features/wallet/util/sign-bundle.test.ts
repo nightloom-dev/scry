@@ -20,6 +20,7 @@ describe('ошибки MWA', () => {
     expect(isTooManyPayloads(new Error('x'))).toBe(false);
     expect(isSignDeclined({ code: -3 })).toBe(true);
     expect(isSignDeclined({ code: -1 })).toBe(true);
+    expect(isSignDeclined({ code: 'request-declined' })).toBe(true);
     expect(isSignDeclined({ code: -4 })).toBe(false);
   });
   it('NOT_SUBMITTED (-4) — статус неизвестен', () => {
