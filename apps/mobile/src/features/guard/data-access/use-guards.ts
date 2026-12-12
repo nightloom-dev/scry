@@ -52,6 +52,7 @@ export function useGuardActions(list: Guard[] = []) {
     if (!wallet) throw new Error('wallet not connected')
     return wallet
   }
+  const refresh = () => { void qc.invalidateQueries({ queryKey: ['guards'] }); void qc.invalidateQueries({ queryKey: ['positions'] }) }
   const one = (g: Guard): Snapshot => ({ [g.id]: g.status })
   return {
     sign, prepared, prep,
@@ -69,7 +70,8 @@ export function useGuardActions(list: Guard[] = []) {
       const { bundle, snapshot: snap } = prepared
       sign.mutate(bundle, {
         onSuccess: () => { setSnapshot((s) => ({ ...s, ...Object.fromEntries(Object.entries(snap).map(([id, status]) => [id, { status, at: Date.now() }])) })); setPrepared(null) },
-        onSettled: () => { void qc.invalidateQueries({ queryKey: ['guards'] }); void qc.invalidateQueries({ queryKey: ['positions'] }) },
+        onSettled: refresh,
+        onRetried: refresh, // повтор txConfirm дал новый статус — список и позиции перезапрашиваем и после него
       })
     },
     /** Id Guard с уже отправленной подписью и неизменившимся статусом в списке. */

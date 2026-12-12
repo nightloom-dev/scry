@@ -6,6 +6,7 @@ import { explorerTxUrl } from '@/lib/explorer'
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
 import { t } from '@/lib/i18n'
 import { LEVEL_VIEW } from '@/lib/level-view'
+import { ConfirmRetry } from '@/features/wallet/ui/confirm-retry'
 import { SignErrorText } from '@/features/wallet/ui/sign-error-text'
 import { outcomeKey } from '@/features/wallet/util/sign-bundle'
 import { useAnchorReceipt, useReceipts } from '../data-access/use-receipts'
@@ -60,6 +61,7 @@ export function ReceiptScreen({ hash }: { hash: string }) {
           <Button onPress={() => anchor(r)} testID="receipt-anchor"><Button.Label>{t('receipt.anchor')}</Button.Label></Button>
         </View>
       ) : null}
+      <ConfirmRetry prefix="receipt" sign={sign} />
       {busy ? <ActivityIndicator /> : null}
       {err ? <SignErrorText error={err} failedKey="receipt.failed_msg" msg={err.message === WRONG_CLUSTER ? t(WRONG_CLUSTER) : undefined} /> : null}
       <View className="flex-row flex-wrap gap-2">

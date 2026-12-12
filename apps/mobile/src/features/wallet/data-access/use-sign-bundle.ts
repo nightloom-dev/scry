@@ -2,8 +2,9 @@ import type { TxBundle } from '@scry/shared'
 import { getBase58Decoder, getBase64Encoder, getTransactionDecoder } from '@solana/kit'
 import { useMutation } from '@tanstack/react-query'
 import { useWallet } from '@/features/wallet/data-access/use-wallet'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 
+import { isSessionExpired } from '@/lib/api/client'
 import { api } from '@/lib/api/secure-store'
 import { isTooManyPayloads } from '../util/wallet-error'
 import { planBatches, retryConfirm, settleSign } from '../util/sign-bundle'
@@ -16,7 +17,13 @@ import { planBatches, retryConfirm, settleSign } from '../util/sign-bundle'
 export function useSignBundle() {
   const { signAndSendTransactions, path, maxTransactionsPerRequest } = useWallet()
   const sending = useRef(false)
-  const confirmFn = (cluster: TxBundle['cluster']) => (p: Parameters<Parameters<typeof settleSign>[4]>[0]) => api('txConfirm', { body: { ...p, cluster } })
+  // Сессия сброшена (refresh отвергнут): повтор txConfirm бесполезен до нового входа — UI показывает Sign in.
+  const [sessionLost, setSessionLost] = useState(false)
+  const confirmFn = (cluster: TxBundle['cluster']) => (p: Parameters<Parameters<typeof settleSign>[4]>[0]) =>
+    api('txConfirm', { body: { ...p, cluster } }).catch((e: unknown) => {
+      if (isSessionExpired(e)) setSessionLost(true)
+      throw e
+    })
   const m = useMutation({
     onSettled: () => { sending.current = false },
     mutationFn: async (bundle: TxBundle) => {
@@ -54,21 +61,25 @@ export function useSignBundle() {
   })
   // Повтор подтверждения (A-60): ручной, только txConfirm по известным подписям; результат заменяет итог подписи.
   const retry = useMutation({
-    mutationFn: async (): Promise<NonNullable<typeof m.data>> => retryConfirm(m.variables!, (retry.data ?? m.data)!, confirmFn(m.variables!.cluster)),
+    mutationFn: async (): Promise<NonNullable<typeof m.data>> => (setSessionLost(false), retryConfirm(m.variables!, (retry.data ?? m.data)!, confirmFn(m.variables!.cluster))),
     onSettled: () => { retrying.current = false },
   })
   const retrying = useRef(false)
-  const mutate: typeof m.mutate = (bundle, options) => {
+  // `onRetried` — результат успешного ручного повтора (первый результат идёт в обычные onSuccess/onSettled).
+  const onRetried = useRef<(res: NonNullable<typeof m.data>) => void>(undefined)
+  const mutate = (bundle: TxBundle, options?: Parameters<typeof m.mutate>[1] & { onRetried?: (res: NonNullable<typeof m.data>) => void }) => {
     if (sending.current) return
     sending.current = true
     retry.reset()
+    setSessionLost(false)
+    onRetried.current = options?.onRetried
     m.mutate(bundle, options)
   }
   const retryConfirmNow = () => {
     if (retrying.current || !m.data) return
     retrying.current = true
-    retry.mutate()
+    retry.mutate(undefined, { onSuccess: (res) => onRetried.current?.(res) })
   }
   const reset = () => { retry.reset(); m.reset() }
-  return { ...m, data: retry.data ?? m.data, mutate, reset, retryConfirm: retryConfirmNow, retrying: retry.isPending }
+  return { ...m, data: retry.data ?? m.data, mutate, reset, retryConfirm: retryConfirmNow, retrying: retry.isPending, sessionLost }
 }
