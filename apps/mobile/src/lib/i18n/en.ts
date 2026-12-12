@@ -445,9 +445,7 @@ export const en = {
   'trade.partial': 'Bought, guard not armed.',
   'trade.arm_now_btn': 'Arm now',
   // SKR §9.4–9.5
-  'skr.balance': 'SKR balance: {amount}',
   'skr.stake': 'Stake SKR at stake.solanamobile.com',
-  'skr.title': 'SKR',
   'skr.tip.amount': 'Tip {amount} SKR',
   'skr.tip.done': 'Tip sent. Thank you.',
   'skr.tip.failed': 'Tip failed',
@@ -497,6 +495,7 @@ export const en = {
   'settings.overlay': 'Overlay',
   'settings.general': 'General',
   'settings.language': 'Language',
+  'settings.language_value': 'English',
   'settings.wallet': 'Wallet',
   'settings.wallet_none': 'Not connected',
   'settings.profile': 'Profile',

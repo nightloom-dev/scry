@@ -449,9 +449,7 @@ export const ru: Record<keyof typeof en, string> = {
   'trade.partial': 'Куплено, защита не включена.',
   'trade.arm_now_btn': 'Включить защиту',
   // SKR §9.4–9.5
-  'skr.balance': 'Баланс SKR: {amount}',
   'skr.stake': 'Стейкинг SKR: stake.solanamobile.com',
-  'skr.title': 'SKR',
   'skr.tip.amount': 'Чаевые {amount} SKR',
   'skr.tip.done': 'Чаевые отправлены. Спасибо.',
   'skr.tip.failed': 'Чаевые не прошли',
@@ -501,6 +499,7 @@ export const ru: Record<keyof typeof en, string> = {
   'settings.overlay': 'Поверх окон',
   'settings.general': 'Общие',
   'settings.language': 'Язык',
+  'settings.language_value': 'Русский',
   'settings.wallet': 'Кошелёк',
   'settings.wallet_none': 'Не подключён',
   'settings.profile': 'Профиль',

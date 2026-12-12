@@ -9,7 +9,8 @@ import { Glyph } from '@/lib/ui/badge'
 import { Text } from '@/lib/ui/text'
 import { color, space } from '@/lib/ui/tokens'
 import { ScryNative } from '../../../../modules/scry-native'
-import { RowList, Section } from './rows'
+import { Section } from './rows'
+import { FactList } from '@/lib/ui/fact-row'
 
 const LABEL = { granted: 'settings.perm.allowed', needs_action: 'settings.perm.off', unavailable: 'settings.perm.na' } as const
 
@@ -47,7 +48,7 @@ export function PermissionsSection() {
     >
       {failed ? <Text accessibilityLiveRegion="polite" testID="settings-test-call-failed" tone="danger" variant="bodySm">{t('onboarding.test_call_failed')}</Text> : null}
       {status ? (
-        <RowList>
+        <FactList>
           {PERMISSION_ORDER.map((kind) => {
             const ui = permissionUiState(status[kind])
             return (
@@ -65,7 +66,7 @@ export function PermissionsSection() {
               </Pressable>
             )
           })}
-        </RowList>
+        </FactList>
       ) : (
         <ActivityIndicator color={color.inkFaint} testID="permissions-loading" />
       )}

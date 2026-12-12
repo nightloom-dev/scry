@@ -18,10 +18,6 @@ export function Section({ title, right, children, testID }: { title: string; rig
   )
 }
 
-/** Список строк: линия 1 px сверху каждой строки и под последней. */
-export function RowList({ children }: { children: ReactNode }) {
-  return <View style={{ borderBottomColor: color.line, borderBottomWidth: 1 }}>{children}</View>
-}
 
 /** Строка 52 dp: подпись слева, значение mono и шеврон справа. Без onPress — не интерактивна и без шеврона. */
 export function ValueRow({ label, value, onPress, valueTestID, testID }: { label: string; value?: string; onPress?: () => void; valueTestID?: string; testID?: string }) {
@@ -29,7 +25,7 @@ export function ValueRow({ label, value, onPress, valueTestID, testID }: { label
     <>
       <Text style={{ flex: 1 }}>{label}</Text>
       {value ? <Text testID={valueTestID} tone="inkMuted" variant="data">{value}</Text> : null}
-      {onPress ? <Icon name="chevron" tone="inkFaint" /> : null}
+      {onPress ? <Icon name="chevron" size={16} tone="inkFaint" /> : null}
     </>
   )
   const style = { alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[3], height: 52 } as const
