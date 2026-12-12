@@ -44,7 +44,13 @@ const variants: Partial<Record<RouteName, unknown[]>> = {
 };
 const mintOf = (f: unknown) => (f as { token?: { mint?: string } }).token?.mint;
 
+// Мок опроса учебной тревоги (§8.2): running -> triggered -> executed (последовательность живёт только в моке).
+let drillPolls = 0;
+const drillMock = () => [drillStart, { ...drillStart, status: 'triggered' }][drillPolls++] ?? drill;
+
 export function pickFixture(name: RouteName, params?: Record<string, string>): unknown {
+  if (name === 'drillStart') drillPolls = 0;
+  if (name === 'drill') return drillMock();
   const mint = params?.mint;
   if (mint) {
     const hit = [...(variants[name] ?? []), ...(name === 'xrayTokenDeep' ? variants.xrayToken ?? [] : [])].find((f) => mintOf(f) === mint);
