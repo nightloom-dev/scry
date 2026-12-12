@@ -1,0 +1,16 @@
+# DOMAIN comes from the env (compose passes it). Caddy gets a Let's Encrypt cert for it automatically.
+{$DOMAIN} {
+	encode zstd gzip
+
+	# Only these paths reach the api; /health, /metrics and everything else stay internal (404).
+	@api path /v1/* /r/*
+	handle @api {
+		# re-resolve api so both replicas get traffic
+		reverse_proxy api:8787 {
+			dynamic a api 8787
+		}
+	}
+	handle {
+		respond 404
+	}
+}

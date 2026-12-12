@@ -257,6 +257,23 @@ describe.skipIf(!DB || !REDIS)('auth (Postgres + Redis)', () => {
     await Promise.all([trusting.close(), plain.close()]);
   });
 
+  it('trustProxy as a CIDR string: forwarded client is used only from a trusted peer', async () => {
+    const app = buildApp({
+      pingDb: async () => 1, pingRedis: async () => 1,
+      auth: { db, redis, jwtKey: jwt, domain: 'd', uri: 'u', prefix: `${prefix}cidr:`, sgtMints: async () => [] },
+    }, { trustProxy: '10.0.0.0/8' });
+    const install = (remoteAddress: string, xff: string) => app.inject({
+      method: 'POST', url: routes.authInstall.path, remoteAddress, headers: { 'x-forwarded-for': xff },
+      payload: { platform: 'android', appVersion: '1' },
+    });
+    expect((await install('10.1.2.3', '1.1.1.1')).statusCode).toBe(200);
+    expect((await install('203.0.113.9', '2.2.2.2')).statusCode).toBe(200); // spoofed header from an untrusted peer
+    expect(await redis.exists(`${prefix}cidr:rl:install:1.1.1.1`)).toBe(1); // keyed on the forwarded client
+    expect(await redis.exists(`${prefix}cidr:rl:install:2.2.2.2`)).toBe(0); // spoof ignored
+    expect(await redis.exists(`${prefix}cidr:rl:install:203.0.113.9`)).toBe(1); // keyed on the socket address
+    await app.close();
+  });
+
   describe('jwt preHandler', () => {
     const wallet = 'W'.repeat(40);
     let probe: FastifyInstance;

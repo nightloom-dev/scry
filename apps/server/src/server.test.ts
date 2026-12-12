@@ -24,9 +24,12 @@ describe('config', () => {
       expect(c[k]).toBeUndefined();
     }
   });
-  it('parseTrustProxy: unset/empty = off, digits = hops, else CIDR list', () => {
+  it('parseTrustProxy: unset/empty = off, IP/CIDR/range list ok, hop counts and junk rejected', () => {
     expect(parseTrustProxy(loadConfig({ DATABASE_URL: 'x', REDIS_URL: 'y', TRUST_PROXY: '' }).TRUST_PROXY)).toBe(false);
-    expect(parseTrustProxy('2')).toBe(2);
+    expect(() => parseTrustProxy('2')).toThrow(/TRUST_PROXY/);
+    expect(() => parseTrustProxy('10.0.0.0/99')).toThrow(/TRUST_PROXY/);
+    expect(() => parseTrustProxy('nonsense')).toThrow(/TRUST_PROXY/);
+    expect(parseTrustProxy('uniquelocal')).toBe('uniquelocal');
     expect(parseTrustProxy('10.0.0.0/8,127.0.0.1')).toBe('10.0.0.0/8,127.0.0.1');
   });
   it('treats an empty COINGECKO_API_KEY as unset', () => {
