@@ -7,6 +7,8 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY packages/shared packages/shared
 COPY apps/server apps/server
+# the committed scry_guard IDL: apps/server/src/guard/ix.ts reads it at /app/programs/scry-guard/idl
+COPY programs/scry-guard/idl programs/scry-guard/idl
 RUN pnpm install --frozen-lockfile --filter @scry/server...
 ENV NODE_ENV=production
 WORKDIR /app/apps/server

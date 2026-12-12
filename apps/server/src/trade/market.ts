@@ -1,0 +1,91 @@
+import type { Cluster } from '@scry/shared';
+import { address, getBase64Encoder, type Address, type Instruction } from '@solana/kit';
+import { estimateOut, parsePool, PoolError, priceAInBQ64, swapIx, WSOL, type PoolState } from '../dex/damm-v2.js';
+import type { Rpc } from '../rpc/client.js';
+import { ata, closeAccount, createAtaIdempotent, syncNative, transferSol, TOKEN_PROGRAM, unsignedV0, type Blockhash } from './tx.js';
+
+export type PoolLookup = (cluster: Cluster, mint: string) => Promise<string | null>;
+
+const b64 = getBase64Encoder();
+export const bytesOf = (d: readonly [string, string]) => new Uint8Array(b64.encode(d[0]));
+const amountAt64 = (d: Uint8Array) => new DataView(d.buffer, d.byteOffset).getBigUint64(64, true);
+
+export type Market = {
+  pool: Address; state: PoolState; mint: Address; tokenProgram: Address; decimals: number;
+  /** wSOL is token A of the pool. */
+  solIsA: boolean; quoteVault: Address; quoteReserve: bigint; userBalance: bigint;
+};
+
+/** One read of everything a quote needs: pool, base mint (token program and decimals), user balance, quote vault. */
+export async function loadMarket(rpc: Rpc, pool: string, mint: string, wallet: string): Promise<Market> {
+  const poolAddr = address(pool);
+  const mintAddr = address(mint);
+  const [poolAcc, mintAcc] = (await rpc.getMultipleAccounts([poolAddr, mintAddr], { encoding: 'base64' }).send()).value;
+  if (!poolAcc || !mintAcc) throw new PoolError('pool or mint account missing');
+  const state = parsePool(bytesOf(poolAcc.data as unknown as [string, string]));
+  const tokenProgram = mintAcc.owner as Address;
+  const solIsA = state.tokenAMint === WSOL;
+  if (!solIsA && state.tokenBMint !== WSOL) throw new PoolError('pool has no wSOL side');
+  if ((solIsA ? state.tokenBMint : state.tokenAMint) !== mintAddr) throw new PoolError('pool does not trade this mint');
+  const userAta = await ata(address(wallet), mintAddr, tokenProgram);
+  const quoteVault = solIsA ? state.tokenAVault : state.tokenBVault;
+  const [vaultAcc, ataAcc] = (await rpc.getMultipleAccounts([quoteVault, userAta], { encoding: 'base64' }).send()).value;
+  if (!vaultAcc) throw new PoolError('quote vault missing');
+  return {
+    pool: poolAddr, state, mint: mintAddr, tokenProgram, solIsA, quoteVault,
+    decimals: bytesOf(mintAcc.data as unknown as [string, string])[44]!,
+    quoteReserve: amountAt64(bytesOf(vaultAcc.data as unknown as [string, string])),
+    userBalance: ataAcc ? amountAt64(bytesOf(ataAcc.data as unknown as [string, string])) : 0n,
+  };
+}
+
+/** wSOL in, token out: wrap, swap, unwrap. Also creates the token account (idempotent). */
+export async function buyInstructions(m: Market, wallet: string, lamportsIn: bigint, minOut: bigint): Promise<Instruction[]> {
+  const w = address(wallet);
+  const wsolAta = await ata(w, WSOL, TOKEN_PROGRAM);
+  const tokenAta = await ata(w, m.mint, m.tokenProgram);
+  const [aProg, bProg] = m.solIsA ? [TOKEN_PROGRAM, m.tokenProgram] : [m.tokenProgram, TOKEN_PROGRAM];
+  const [input, output] = [wsolAta, tokenAta];
+  return [
+    createAtaIdempotent(w, wsolAta, w, WSOL, TOKEN_PROGRAM),
+    transferSol(w, wsolAta, lamportsIn),
+    syncNative(wsolAta),
+    createAtaIdempotent(w, tokenAta, w, m.mint, m.tokenProgram),
+    await swapIx({ pool: m.pool, state: m.state, payer: w, inputAccount: input, outputAccount: output, tokenAProgram: aProg, tokenBProgram: bProg, amountIn: lamportsIn, minOut }),
+    closeAccount(wsolAta, w, w),
+  ];
+}
+
+export type QuoteOut = { out: bigint; impactPct: number; simulated: boolean };
+
+/**
+ * Output of the buy. Preferred: simulate the real transaction (no signature check, blockhash replaced) and read the
+ * token account after it. Fallback (wallet cannot fund the swap, RPC refuses): constant-liquidity estimate from the
+ * pool state, an APPROXIMATION (base fee only, no dynamic fee).
+ */
+export async function quoteBuy(rpc: Rpc, m: Market, wallet: string, lamportsIn: bigint, blockhash: Blockhash): Promise<QuoteOut> {
+  const spot = Number(priceAInBQ64(m.state)) / 2 ** 64; // B atoms per A atom
+  const spotOut = m.solIsA ? Number(lamportsIn) * spot : Number(lamportsIn) / spot;
+  const impact = (out: bigint) => Math.max(0, (1 - Number(out) / spotOut) * 100);
+  try {
+    const tx = unsignedV0(address(wallet), blockhash, await buyInstructions(m, wallet, lamportsIn, 1n));
+    const tokenAta = await ata(address(wallet), m.mint, m.tokenProgram);
+    const sim = (await rpc.simulateTransaction(tx as never, {
+      encoding: 'base64', sigVerify: false, replaceRecentBlockhash: true, commitment: 'confirmed',
+      accounts: { encoding: 'base64', addresses: [tokenAta] },
+    }).send()).value;
+    const data = sim.accounts?.[0]?.data;
+    if (sim.err || !data) throw new Error('simulation failed');
+    const out = amountAt64(bytesOf(data as unknown as [string, string])) - m.userBalance;
+    if (out > 0n) return { out, impactPct: impact(out), simulated: true };
+  } catch { /* fall through to the estimate */ }
+  const out = estimateOut(m.state, lamportsIn, m.solIsA);
+  return { out, impactPct: impact(out), simulated: false };
+}
+
+/** Floor in Q64.64 quote atoms per base atom, `pct` below the pool's spot price. */
+export function floorQ64(m: Market, pct: number): bigint {
+  const aInB = priceAInBQ64(m.state);
+  const quotePerBase = m.solIsA ? (1n << 128n) / aInB : aInB; // base is B when wSOL is A
+  return (quotePerBase * BigInt(10_000 - Math.round(pct * 100))) / 10_000n;
+}

@@ -6,12 +6,14 @@ import type { CgClient } from '../cg/client.js';
 import type { DexIds } from '../xray/rules.config.js';
 import { resolveRoutes, type ResolveOpts } from '../resolve/resolve.js';
 import { xrayRoutes } from '../xray/token.js';
+import { tradeRoutes, type TradeDeps } from '../trade/routes.js';
 import { rpcRoutes, type RpcUpstream } from '../rpc/routes.js';
 import { fail, installErrorHandlers, within } from './errors.js';
 
 /** Dependencies are probes so the app can be built (and unit-tested) without live services. */
 export type Deps = {
   pingDb: () => Promise<unknown>; pingRedis: () => Promise<unknown>; rpcUpstream?: RpcUpstream; auth?: AuthDeps; cg?: CgClient; resolve?: Pick<ResolveOpts, 'rpc' | 'rpcTimeoutMs' | 'quickDeadlineMs' | 'db'>; xray?: { dexIds?: DexIds; budgetMs?: number };
+  trade?: TradeDeps;
 };
 
 const denyAll: preHandlerAsyncHookHandler = async (_req, reply) => {
@@ -28,6 +30,8 @@ export function buildApp(deps: Deps, opts: { logger?: boolean | { level: string;
   void app.register(rpcRoutes, { upstream: deps.rpcUpstream, auth: auth ? auth.installAuth : denyAll });
   if (auth && deps.auth) void app.register(incidentRoutes, { db: deps.auth.db, install: auth.installAuth, jwt: auth.jwtAuth });
   void app.register(xrayRoutes, { cg: deps.cg, ...deps.xray, auth: auth ? auth.guard[routes.xrayToken.auth] : denyAll });
+  // like the other jwt routes: without auth deps nothing is served (denyAll)
+  if (deps.trade) void app.register(tradeRoutes, { ...deps.trade, auth: auth ? auth.guard[routes.tradeQuote.auth] : denyAll });
   void app.register(resolveRoutes, { cg: deps.cg, ...deps.resolve, dexIds: deps.xray?.dexIds, budgetMs: deps.xray?.budgetMs, auth: auth ? auth.guard[routes.resolve.auth] : denyAll, quickAuth: auth ? auth.guard[routes.resolveQuick.auth] : denyAll });
   const counts = new Map<string, number>();
 

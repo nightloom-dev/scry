@@ -14,7 +14,10 @@ infra/.env
 **/*.pem
 **/*keypair*.json
 **/target
-programs
+programs/*
+!programs/scry-guard
+programs/scry-guard/*
+!programs/scry-guard/idl
 drill-packs
 tools
 **/.env.*

@@ -1,7 +1,7 @@
 import { GuardStatus } from '@scry/shared';
 import { sql } from 'drizzle-orm';
 import {
-  bigint, boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid,
+  bigint, boolean, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid,
 } from 'drizzle-orm/pg-core';
 
 // SPEC §10. Types beyond the spec's key fields are a minimal guess; refine with the owning feature.
@@ -76,13 +76,14 @@ export const tips = pgTable('tips', {
 });
 
 export const watches = pgTable('watches', {
-  id: id(), wallet: text('wallet').notNull(), mint: text('mint').notNull(), pool: text('pool').notNull(),
+  id: id(), wallet: text('wallet').notNull(), mint: text('mint').notNull(), pool: text('pool'), // nullable: call_only watches may have no pool (Guard.pool is nullable in the contract)
   dex: text('dex').notNull(), cluster: text('cluster').notNull(),
   mode: text('mode', { enum: ['auto', 'call_only', 'pin'] }).notNull(),
   sensitivity: text('sensitivity').notNull(), status: text('status', { enum: GuardStatus.options as [GuardStatus, ...GuardStatus[]] }).notNull(),
   guardPda: text('guard_pda'), floorQ64: text('floor_q64'), stageB: boolean('stage_b').notNull().default(false),
   bTriggerBps: integer('b_trigger_bps'), protectedAmount: bigint('protected_amount', { mode: 'bigint' }),
   armedSignature: text('armed_signature'),
+  floorPct: doublePrecision('floor_pct'), armedAt: ts('armed_at'), // Guard.params.floorPct and Guard.armedAt of the API
 }, (t) => [
   // active = not finished (SPEC §10, §4.9)
   uniqueIndex('watches_active_uq').on(t.wallet, t.mint, t.cluster).where(sql`${t.status} not in ('EXECUTED', 'CANCELLED')`),
