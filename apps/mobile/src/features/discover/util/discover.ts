@@ -8,6 +8,7 @@ export const DEFAULT_FILTER: Filter = 'fresh'
 export type DiscoverRow = {
   mint: string
   title: string
+  name: string
   priceUsd: number | null
   change24hPct: number | null
   level: Level | null
@@ -21,7 +22,7 @@ export function toRows(res: DiscoverResponse | undefined): DiscoverRow[] {
   for (const i of res?.items ?? []) {
     if (seen.has(i.mint)) continue
     seen.add(i.mint)
-    out.push({ mint: i.mint, title: i.symbol || i.name || i.mint.slice(0, 4), priceUsd: i.priceUsd, change24hPct: i.change24hPct, level: i.level, note: i.note })
+    out.push({ mint: i.mint, title: i.symbol || i.name || i.mint.slice(0, 4), name: i.name, priceUsd: i.priceUsd, change24hPct: i.change24hPct, level: i.level, note: i.note })
   }
   return out
 }
