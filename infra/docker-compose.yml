@@ -1,0 +1,104 @@
+# Run from the repo root:  docker compose -f infra/docker-compose.yml up -d --build
+# Secrets: infra/.env (not in git, see .env.example) is read by compose for ${...} below.
+# Only what both api and worker read. Empty = unset: defaults live in apps/server/src/config.ts.
+x-app-env: &app-env
+  DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in infra/.env}
+  REDIS_URL: ${REDIS_URL:?set REDIS_URL in infra/.env}
+  HELIUS_API_KEY: ${HELIUS_API_KEY:-}
+  HELIUS_MAINNET_URL: ${HELIUS_MAINNET_URL:-}
+  HELIUS_DEVNET_URL: ${HELIUS_DEVNET_URL:-}
+  COINGECKO_API_KEY: ${COINGECKO_API_KEY:-}
+  CG_DAILY_CREDIT_BUDGET: ${CG_DAILY_CREDIT_BUDGET:-}
+
+x-server: &server
+  build: { context: .., dockerfile: infra/Dockerfile }
+  image: scry-server
+  restart: unless-stopped
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    <<: *server
+    command: ["pnpm", "run", "api"]
+    deploy: { replicas: 2 }
+    environment:
+      <<: *app-env
+      # api-only (the worker does not read these)
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:?set JWT_PRIVATE_KEY in infra/.env}
+      SIWS_DOMAIN: ${SIWS_DOMAIN:-}
+      SIWS_URI: ${SIWS_URI:-}
+      SOLANA_RPC_URL: ${SOLANA_RPC_URL:-}
+      TRUST_PROXY: uniquelocal # api port is unpublished: only compose-network peers (caddy) reach it
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+
+  worker:
+    <<: *server
+    command: ["pnpm", "run", "worker"]
+    deploy: { replicas: 1 }
+    environment: *app-env
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [api]
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in infra/.env}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  # One-shot daily dump. Storage target is not decided: it writes to ${BACKUP_DIR};
+  # copy that directory to external storage (rclone/rsync/S3) from the host.
+  # Cron on the VPS:  0 3 * * * docker compose -f /opt/scry/infra/docker-compose.yml run --rm backup
+  backup:
+    image: postgres:16
+    profiles: ["backup"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB}
+    volumes: ["${BACKUP_DIR:-./backups}:/backups"]
+    entrypoint: ["sh", "-c", "pg_dump -Fc > /backups/scry-$$(date +%F).dump"]
+
+volumes:
+  pgdata:
+  redisdata:
+  caddy_data:
+  caddy_config:
