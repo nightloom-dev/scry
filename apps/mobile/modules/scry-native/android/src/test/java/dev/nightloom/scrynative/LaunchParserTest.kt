@@ -20,6 +20,13 @@ class LaunchParserTest {
     assertEquals(mapOf("source" to "process_text", "text" to "BONK"), p)
   }
 
+  @Test fun clipboardAndTileOriginsMarkSource() {
+    for (o in listOf("tile", "clipboard")) {
+      val p = LaunchParser.parse(IntentData("android.intent.action.PROCESS_TEXT", "text/plain", text = "BONK", origin = o), noCopy)
+      assertEquals(mapOf("source" to o, "text" to "BONK"), p)
+    }
+  }
+
   @Test fun shareText() {
     val p = LaunchParser.parse(IntentData("android.intent.action.SEND", "text/plain", text = mint), noCopy)
     assertEquals(mapOf("source" to "share_text", "text" to mint), p)

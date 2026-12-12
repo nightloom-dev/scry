@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chartView } from './chart';
+import { chartLine, chartView } from './chart';
 
 describe('chartView', () => {
   it('график: точки, first/last и % из одного отсортированного массива', () => {
@@ -8,5 +8,11 @@ describe('chartView', () => {
     });
     expect(chartView([[5, 1]]).points).toEqual([{ x: 0.5, y: 0.5 }]);
     expect(chartView([])).toEqual({ points: [], first: null, last: null, changePct: null });
+  });
+});
+
+describe('chartLine', () => {
+  it('x по ширине, y с отступами', () => {
+    expect(chartLine([{ x: 0, y: 0 }, { x: 0.5, y: 1 }, { x: 1, y: 0.5 }], 100, 120)).toBe('0,6 50,114 100,60');
   });
 });

@@ -9,7 +9,6 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -21,10 +20,12 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import kotlin.math.abs
 
 // Состояние пузыря между модулем и сервисом (один процесс).
@@ -41,6 +42,7 @@ class BubbleService : Service() {
   private var root: LinearLayout? = null
   private var lp: WindowManager.LayoutParams? = null
   private var menuFor: String? = null
+  private var menuShift = 0 // на сколько окно сдвинуто влево ради меню
   private val pulses = mutableListOf<ValueAnimator>()
 
   override fun onBind(i: Intent?): IBinder? = null
@@ -52,7 +54,8 @@ class BubbleService : Service() {
       NotificationChannel(CHANNEL, getString(R.string.scry_channel_bubble), NotificationManager.IMPORTANCE_MIN),
     )
     val n: Notification = NotificationCompat.Builder(this, CHANNEL)
-      .setSmallIcon(android.R.drawable.ic_dialog_info)
+      .setSmallIcon(R.drawable.scry_ic_notification)
+      .setColor(color(R.color.scry_ink_muted)) // нейтральный: тревоги в служебном уведомлении нет
       .setContentTitle(getString(R.string.scry_bubble_notification))
       .setOngoing(true)
       .build()
@@ -70,7 +73,7 @@ class BubbleService : Service() {
   }
 
   private fun attach() {
-    val r = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
     val p = WindowManager.LayoutParams(
       WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
       WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -84,6 +87,8 @@ class BubbleService : Service() {
 
   private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
+  private fun color(id: Int) = ContextCompat.getColor(this, id)
+
   private fun render() {
     val r = root ?: return
     pulses.forEach { it.cancel() }
@@ -91,35 +96,80 @@ class BubbleService : Service() {
     r.removeAllViews()
     val pins = BubbleStore.pins
     if (pins.isEmpty()) { stopSelf(); return }
-    pins.forEach { r.addView(circle(it)) }
     val m = menuFor
-    if (m != null && pins.any { it.mint == m }) r.addView(menu(m)) else menuFor = null
+    val at = pins.indexOfFirst { it.mint == m }
+    // Макет Bubble: кружки колонкой, меню сбоку от кружка своего токена (на его высоте): у правого края — слева, у левого — справа.
+    val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    pins.forEach { column.addView(circle(it, it.mint == m)) }
+    val l = lp
+    val base = (l?.x ?: 0) + menuShift // позиция колонки кружков
+    var shift = 0
+    if (at < 0) {
+      menuFor = null
+      r.addView(column)
+    } else {
+      val menuLeft = base + dp(CIRCLE + 4) / 2 > resources.displayMetrics.widthPixels / 2
+      val menu = menu(pins[at])
+      val mlp = LinearLayout.LayoutParams(dp(MENU_W), LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = at * dp(PITCH) + dp(2) }
+      if (menuLeft) {
+        mlp.marginEnd = dp(10)
+        r.addView(menu, mlp)
+        r.addView(column)
+        shift = minOf(dp(MENU_W + 10), base) // кружки остаются на месте: окно сдвигается влево на ширину меню
+      } else {
+        mlp.marginStart = dp(10)
+        r.addView(column)
+        r.addView(menu, mlp)
+      }
+    }
+    if (l != null) {
+      menuShift = shift
+      l.x = base - shift
+      runCatching { wm.updateViewLayout(r, l) }
+    }
   }
 
-  private fun circle(p: BubblePin): View {
-    val size = dp(52)
+  // Кружок 56dp (бордер 1dp: ink у токена с меню, иначе line_strong) + значок статуса 18dp в правом нижнем углу, выступ −2dp.
+  private fun circle(p: BubblePin, open: Boolean): View {
+    val frame = FrameLayout(this).apply {
+      layoutParams = LinearLayout.LayoutParams(dp(CIRCLE + 4), dp(CIRCLE + 4)).apply { bottomMargin = dp(PITCH - CIRCLE - 4) }
+      contentDescription = "${BubbleLogic.tokenName(p)} · ${getString(levelTone(p.level).labelRes())}"
+    }
+    val fill = color(R.color.scry_bg_100)
+    val stroke = color(if (open) R.color.scry_ink else R.color.scry_line_strong)
     val t = TextView(this).apply {
-      text = BubbleLogic.label(p)
-      setTextColor(Color.WHITE)
-      textSize = 12f
+      text = BubbleLogic.initial(p)
+      setTextColor(color(R.color.scry_ink))
+      typeface = ScryUi.mono(context)
+      textSize = 16f
       gravity = Gravity.CENTER
       background = GradientDrawable().apply {
         shape = GradientDrawable.OVAL
-        setColor(0xFF1B1F27.toInt())
-        setStroke(dp(4), BubbleLogic.ringColor(p.level))
+        setColor(fill)
+        setStroke(dp(1).coerceAtLeast(1), stroke)
       }
-      layoutParams = LinearLayout.LayoutParams(size, size).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) }
     }
-    if (BubbleLogic.pulses(p)) {
-      pulses += ObjectAnimator.ofFloat(t, View.ALPHA, 1f, 0.45f).apply {
+    frame.addView(t, FrameLayout.LayoutParams(dp(CIRCLE), dp(CIRCLE)).apply { setMargins(dp(2), dp(2), 0, 0) })
+    val tone = levelTone(p.level)
+    val badgeBg = color(R.color.scry_bg_000)
+    val badge = FrameLayout(this).apply {
+      background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(badgeBg) }
+    }
+    badge.addView(
+      View(this).apply { background = ToneBadge(tone, color(tone.colorRes())) },
+      FrameLayout.LayoutParams(dp(10), dp(10), Gravity.CENTER),
+    )
+    frame.addView(badge, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.BOTTOM or Gravity.END))
+    if (BubbleLogic.pulses(p) && ScryUi.motionOk()) {
+      pulses += ObjectAnimator.ofFloat(frame, View.ALPHA, 1f, 0.45f).apply {
         duration = 700
         repeatMode = ValueAnimator.REVERSE
         repeatCount = ValueAnimator.INFINITE
         start()
       }
     }
-    touch(t, p)
-    return t
+    touch(frame, p)
+    return frame
   }
 
   // Перетаскивание всего окна; тап — X-Ray (или закрыть меню); долгий тап — меню этого токена.
@@ -128,7 +178,7 @@ class BubbleService : Service() {
     var downX = 0f; var downY = 0f; var winX = 0; var winY = 0
     var moved = false; var longFired = false
     val long = Runnable { longFired = true; v.performLongClick() }
-    v.setOnClickListener { if (menuFor != null) { menuFor = null; render() } else openXray(p.mint) }
+    v.setOnClickListener { if (menuFor != null) { menuFor = null; render() } else probeClipboard(p.mint) }
     v.setOnLongClickListener {
       menuFor = if (menuFor == p.mint) null else p.mint
       render()
@@ -163,36 +213,57 @@ class BubbleService : Service() {
     }
   }
 
-  private fun menu(mint: String): View = LinearLayout(this).apply {
+  // Меню по макету: карточка 232dp (bg_100, бордер line_strong, радиус 8), шапка 56dp с именем токена, пункты 48dp через line.
+  // Цена и 24ч-изменение из макета не выводим: в Pin их нет (контракт не менялся).
+  private fun menu(p: BubblePin): View = LinearLayout(this).apply {
+    val mint = p.mint
     orientation = LinearLayout.VERTICAL
-    setBackgroundColor(0xF01B1F27.toInt())
-    setPadding(dp(12), dp(8), dp(12), dp(8))
-    fun item(label: Int, act: () -> Unit) = addView(TextView(context).apply {
-      text = getString(label)
-      setTextColor(Color.WHITE)
-      textSize = 14f
-      setPadding(0, dp(8), 0, dp(8))
-      setOnClickListener { menuFor = null; act() }
-    })
-    item(R.string.scry_bubble_unpin) {
+    val fill = color(R.color.scry_bg_100)
+    val stroke = color(R.color.scry_line_strong)
+    background = GradientDrawable().apply {
+      setColor(fill)
+      setStroke(dp(1).coerceAtLeast(1), stroke)
+      cornerRadius = dp(8).toFloat()
+    }
+    clipToOutline = true // скругление не режется о подсветку пунктов
+    val face = ScryUi.regular(context)
+    addView(TextView(context).apply {
+      text = BubbleLogic.tokenName(p)
+      setTextColor(color(R.color.scry_ink))
+      typeface = ScryUi.semi(context)
+      textSize = 16f
+      gravity = Gravity.CENTER_VERTICAL
+      setPadding(dp(16), 0, dp(16), 0)
+      setOnClickListener { menuFor = null; render(); openXray(mint) }
+    }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(56)))
+    fun item(label: String, ink: Int, act: () -> Unit) {
+      addView(View(context).apply { setBackgroundColor(color(R.color.scry_line)) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1).coerceAtLeast(1)))
+      addView(TextView(context).apply {
+        text = label
+        setTextColor(color(ink))
+        typeface = face
+        textSize = 16f
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(16), 0, dp(16), 0)
+        setOnClickListener { menuFor = null; act() }
+      }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48)))
+    }
+    item(getString(R.string.scry_bubble_unpin, BubbleLogic.tokenName(p)), R.color.scry_ink) {
       BubbleStore.pins = BubbleStore.pins.filter { it.mint != mint }
       BubbleStore.emit?.invoke(mapOf("type" to "unpin", "mint" to mint))
       render()
     }
-    item(R.string.scry_bubble_open_shields) {
+    item(getString(R.string.scry_bubble_open_shields), R.color.scry_ink) {
       packageManager.getLaunchIntentForPackage(packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let(::startActivity)
       render()
     }
-    item(R.string.scry_bubble_hide) { BubbleStore.emit?.invoke(mapOf("type" to "hidden")); stopSelf() }
+    item(getString(R.string.scry_bubble_hide), R.color.scry_ink_muted) { BubbleStore.emit?.invoke(mapOf("type" to "hidden")); stopSelf() }
   }
 
-  private fun openXray(mint: String) {
-    startActivity(
-      Intent(Intent.ACTION_VIEW, Uri.parse(BubbleLogic.xrayLink(mint)), this, OverlayActivity::class.java)
-        .putExtra("scry_origin", "bubble")
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-    )
-  }
+  private fun openXray(mint: String) = startActivity(xrayIntent(this, mint))
+
+  // §4.3.4: тап → проверка буфера; пуст или без сущностей — X-Ray токена (решает ClipboardProbeActivity).
+  private fun probeClipboard(mint: String) = startActivity(ClipboardProbeActivity.intent(this, "clipboard", mint))
 
   override fun onDestroy() {
     BubbleStore.onChange = null
@@ -203,8 +274,16 @@ class BubbleService : Service() {
   }
 
   companion object {
+    fun xrayIntent(c: Context, mint: String): Intent =
+      Intent(Intent.ACTION_VIEW, Uri.parse(BubbleLogic.xrayLink(mint)), c, OverlayActivity::class.java)
+        .putExtra("scry_origin", "bubble")
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
     const val CHANNEL = "scry_bubble"
     const val NOTIF_ID = 4107
+    private const val CIRCLE = 56 // dp, макет Bubble
+    private const val PITCH = 68 // шаг колонки: 56 + 12
+    private const val MENU_W = 232
 
     fun show(c: Context) { c.startForegroundService(Intent(c, BubbleService::class.java)) }
     fun hide(c: Context) { c.stopService(Intent(c, BubbleService::class.java)) }

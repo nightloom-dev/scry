@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { t } from './i18n';
-import { ellipsify, formatError, formatNum, formatPct, formatPrice, formatUsd } from './format';
+import { ellipsify, formatError, formatHm, formatNum, formatPct, formatPrice, formatShortDate, formatUtcClock, formatUtcDate, formatUsd } from './format';
 
 describe('форматирование', () => {
   it('цена: 4 значащие цифры', () => {
@@ -12,11 +12,21 @@ describe('форматирование', () => {
   it('суммы: 2 знака, знак перед $', () => {
     expect(formatUsd(-12.5)).toBe('\u2212$12.50');
     expect(formatUsd(1234)).toBe('$1,234.00');
+    expect(formatUsd(1284.4, 0)).toBe('$1,284');
   });
 });
 
 describe('formatPct', () => {
-  it('знак только у положительных', () => expect([formatPct(0.39), formatPct(-1), formatPct(0)]).toEqual(['+0.39%', '-1%', '0%']));
+  it('знак только у положительных', () => expect([formatPct(0.39), formatPct(-1), formatPct(0), formatPct(-96.4)]).toEqual(['+0.39%', '\u22121%', '0%', '\u221296.4%']));
+});
+
+describe('formatHm / formatShortDate', () => {
+  const d = new Date(2026, 11, 12, 9, 5);
+  it('время без секунд и короткая дата по локали', () => {
+    expect(formatHm(d)).toBe(d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+    expect(formatHm(d)).toMatch(/9:05/);
+    expect(formatShortDate(d)).toMatch(/12/);
+  });
 });
 
 describe('formatNum', () => {
@@ -38,5 +48,15 @@ describe('formatError', () => {
     expect(formatError('text')).toBe('text');
     expect(formatError(null)).toBe(t('wallet.unknown_error'));
     expect(formatError('  ')).toBe(t('wallet.unknown_error'));
+  });
+});
+
+describe('UTC-форматы экранов инцидента и квитанции', () => {
+  it('время суток и дата в UTC', () => {
+    expect(formatUtcClock('2026-12-12T14:02:11.640Z')).toBe('14:02:11');
+    expect(formatUtcClock('2026-12-12T14:02:11.640Z', true)).toBe('14:02:11.6');
+    expect(formatUtcDate('2026-12-12T23:59:59.000Z')).toBe('12 Dec');
+    expect(formatUtcDate('2026-12-12T00:00:00.000Z', true)).toBe('12 Dec 2026');
+    expect(formatUtcDate('2026-12-12T00:00:00.000Z', true, 'ru-RU')).toBe('12 дек. 2026');
   });
 });

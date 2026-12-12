@@ -1,23 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Нативный скелет шторки до первого кадра RN: форма как в overlay-root.tsx. -->
+<!-- Нативный скелет шторки (SheetLoading): лист bg_100, радиус 20, верхняя линия, ручка 36×4 line_strong.
+     Въезжает снизу в OverlayActivity.showSkeleton(); JS-лист после него стоит на месте. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
-  <FrameLayout
+  <LinearLayout
+      android:id="@+id/scry_skeleton_sheet"
       android:layout_width="match_parent"
       android:layout_height="240dp"
       android:layout_gravity="bottom"
+      android:orientation="vertical"
       android:background="@drawable/scry_sheet_bg">
     <View
-        android:layout_width="40dp"
-        android:layout_height="6dp"
-        android:layout_gravity="top|center_horizontal"
-        android:layout_marginTop="12dp"
+        android:layout_width="36dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="9dp"
+        android:layout_marginBottom="4dp"
         android:background="@drawable/scry_sheet_handle" />
-    <ProgressBar
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:indeterminate="true" />
-  </FrameLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="68dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="24dp"
+        android:paddingEnd="24dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="16dp">
+      <View
+          android:layout_width="40dp"
+          android:layout_height="40dp"
+          android:background="@drawable/scry_skeleton_avatar" />
+      <View
+          android:layout_width="120dp"
+          android:layout_height="16dp"
+          android:layout_marginStart="12dp"
+          android:background="@drawable/scry_skeleton_bar" />
+    </LinearLayout>
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="64dp"
+        android:layout_marginStart="24dp"
+        android:layout_marginEnd="24dp"
+        android:background="@drawable/scry_skeleton_bar" />
+  </LinearLayout>
 </FrameLayout>

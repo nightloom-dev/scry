@@ -37,6 +37,7 @@ export const PERMISSION_KINDS = [
   'dnd',
   'batteryOptimization',
   'assistant',
+  'tile',
 ] as const;
 export type PermissionKind = (typeof PERMISSION_KINDS)[number];
 export const PERMISSION_STATUSES = ['granted', 'denied', 'unavailable'] as const;

@@ -1,6 +1,8 @@
 import { ExitPrepareRequest } from '@scry/shared';
 import { describe, expect, it } from 'vitest';
-import { exitIncidentBody, exitLockIds, parseExitParams } from './exit';
+import { ApiClientError } from '../../../lib/api/client';
+import { en } from '../../../lib/i18n/en';
+import { exitErrorKey, exitIncidentBody, exitLockIds, parseExitParams } from './exit';
 
 const W = '11111111111111111111111111111111';
 
@@ -28,5 +30,16 @@ describe('exitIncidentBody', () => {
 describe('exitLockIds', () => {
   it('один ключ на выход по инциденту', () => {
     expect(exitLockIds('i1')).toEqual(['exit:i1']);
+  });
+});
+
+describe('exitErrorKey', () => {
+  it('коды сервера -> error.<код>, остальное -> exit.error; ключи есть в en', () => {
+    for (const code of ['nothing_to_sell', 'pool_not_found', 'amount_too_small', 'no_liquidity', 'guard_account_mismatch', 'no_protected_positions', 'not_found', 'rpc_unavailable']) {
+      const k = exitErrorKey(new ApiClientError(code, 'x', 400));
+      expect([k, k in en]).toEqual([`error.${code}`, true]);
+    }
+    expect(exitErrorKey(new ApiClientError('weird', 'x', 500))).toBe('exit.error');
+    expect(exitErrorKey(new Error('net'))).toBe('exit.error');
   });
 });

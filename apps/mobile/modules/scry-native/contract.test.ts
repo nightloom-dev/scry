@@ -2,7 +2,7 @@
 // Kotlin читается как текст (Gradle не нужен); расхождение молча ломает тревогу.
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { AUTH_HEADER, AlarmPush, EntityInput, IncidentAckRequest, INSTALL_HEADER, Level, ResolveQuickRequest, routes } from '@scry/shared';
+import { AUTH_HEADER, AlarmPush, Cluster, EntityInput, GuardsResponse, GuardStatus, IncidentAckRequest, INSTALL_HEADER, Level, ResolveQuickRequest, routes, WidgetPush } from '@scry/shared';
 import {
   LAUNCH_SOURCES,
   PERMISSION_KINDS,
@@ -65,10 +65,10 @@ describe('Kotlin ↔ контракт', () => {
     expect(push.sort()).toEqual(required.sort());
   });
 
-  it('BubbleLogic: строки ringColor = Level, ключи fromMap = ключи Pin', () => {
+  it('levelTone (ScryUi): строки = Level; BubbleLogic: ключи fromMap = ключи Pin', () => {
+    const tone = /fun levelTone[\s\S]*?\n}\n/.exec(kt('ScryUi'))?.[0] ?? '';
+    expect(strings(tone).sort()).toEqual([...Level.options].sort());
     const src = kt('BubbleLogic');
-    const body = /fun ringColor[\s\S]*?\n {2}}\n/.exec(src)?.[0] ?? '';
-    expect(strings(body).sort()).toEqual([...Level.options].sort());
     const from = /fun fromMap[\s\S]*?\n {2}}\n/.exec(src)?.[0] ?? '';
     const keys = [...new Set([...from.matchAll(/m\["(\w+)"\]/g)].map((x) => x[1]))];
     const pin: Pin = { mint: '', level: null, incidentLevel: 0, symbol: '' };
@@ -117,6 +117,13 @@ describe('Kotlin ↔ контракт', () => {
     expect(uniq([...ses.matchAll(/getString\("(\w+)"/g)].map((m) => m[1]!))).toEqual(expected);
   });
 
+  it('ClipboardLogic.source: значения ⊂ LaunchSource', () => {
+    const fn = must(kt('ClipboardLogic'), /fun source\(([^\n]*)/);
+    const values = [...fn.matchAll(/"(\w+)"/g)].map((m) => m[1]!);
+    expect(values).toEqual(expect.arrayContaining(['tile', 'clipboard', 'process_text']));
+    for (const v of values) expect(LAUNCH_SOURCES as readonly string[]).toContain(v);
+  });
+
   it('LaunchParser: source ⊂ LaunchSource, ключи ⊂ LaunchPayload, entity ⊂ EntityInput', () => {
     const src = kt('LaunchParser');
     const sources = new Set([...src.matchAll(/"source" to "(\w+)"/g)].map((m) => m[1]!));
@@ -163,6 +170,7 @@ describe('Kotlin ↔ контракт', () => {
     // Исключения: файл, причина. Новая копия контракта = новый кейс выше, а не запись сюда.
     const exempt: Record<string, string> = {
       IncomingAlarmActivity: 'только вызывает AlarmPayload.fromMap, своих литералов контракта нет',
+      ScryWidgetProvider: 'getString("…") — внутренние prefs виджета, не контракт; провод разбирает WidgetLogic',
     };
     const self = text('./contract.test.ts');
     const read = new Set([...self.replace(/\/\/.*$/gm, '').matchAll(/\bkt\('(\w+)'\)/g)].map((m) => m[1]));
@@ -174,6 +182,21 @@ describe('Kotlin ↔ контракт', () => {
       expect(read.has(f) || f in exempt, `${f}.kt: нет сверки kt('${f}') и нет в исключениях`).toBe(true);
     }
     for (const f of Object.keys(exempt)) expect(risky, `исключение ${f} устарело`).toContain(f);
+  });
+
+  it('Widget: WidgetPush (type, ключи), путь и кластеры GET /v1/guards', () => {
+    const logic = kt('WidgetLogic');
+    expect(must(logic, /const val PUSH_TYPE = "(\w+)"/)).toBe(WidgetPush.shape.type.value);
+    const keys = Object.keys(WidgetPush.shape).filter((k) => k !== 'type');
+    // fromPush читает ровно эти ключи провода
+    const body = /fun fromPush[\s\S]*?\n {2}}\n/.exec(logic)?.[0] ?? '';
+    const wire = [...new Set([...body.matchAll(/data\["(\w+)"\]/g)].map((m) => m[1]!))];
+    expect(wire.sort()).toEqual(['type', ...keys].sort());
+    expect(must(logic, /const val GUARDS_PATH = "([^"]*)"/)).toBe(routes.guards.path);
+    expect(listOf(logic, /val CLUSTERS = listOf\(([^)]*)\)/)).toEqual([...Cluster.options]);
+    // GuardsResponse: поля, которые парсит Kotlin, и статус ARMED
+    expect([must(logic, /val GUARDS = Regex\("{4}(\w+)"/), must(logic, /val HEARTBEAT = Regex\("{4}(\w+)"/)].sort()).toEqual(Object.keys(GuardsResponse.shape).sort());
+    expect(GuardStatus.options).toContain(must(logic, /"status"\\s\*:\\s\*"(\w+)"/));
   });
 
   it('AssistChips: resolve/quick — путь, лимит сущностей, уровни', () => {

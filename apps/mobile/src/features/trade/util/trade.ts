@@ -1,6 +1,9 @@
 // Чистая логика Guarded Trade §4.8: вердикт цены -> кнопка, батчи подписи, разбор bundle.
 import type { ArmRequest, TradeQuoteResponse } from '@scry/shared';
 import { LEVEL_VIEW } from '../../../lib/level-view';
+import { HOLD_MS } from '../../../lib/ui/controls-logic';
+
+export { HOLD_MS };
 
 type Check = TradeQuoteResponse['check'];
 
@@ -12,7 +15,6 @@ export const floorView = (requested: number | null, resolved?: number | null) =>
   ({ pct: requested ?? resolved ?? null, auto: requested === null });
 
 /** WARN — подтверждение удержанием (§4.8 п.3). */
-export const HOLD_MS = 1500;
 
 export const PRESETS = { SOL: [0.1, 0.5, 1], USD: [10, 50, 100] } as const;
 

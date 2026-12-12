@@ -64,6 +64,33 @@
       android:showWhenLocked="true"
       android:turnScreenOn="true"
       android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+    <!-- §4.3.4 / ADR-0023: плитка и проверка буфера. Буфер читается только при фокусе окна. -->
+    <activity
+      android:name="dev.nightloom.scrynative.ClipboardProbeActivity"
+      android:exported="false"
+      android:theme="@style/Theme.Scry.Probe"
+      android:taskAffinity=""
+      android:noHistory="true"
+      android:excludeFromRecents="true" />
+    <service
+      android:name="dev.nightloom.scrynative.ScryTileService"
+      android:exported="true"
+      android:label="@string/scry_tile_label"
+      android:icon="@drawable/scry_ic_notification"
+      android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+      <intent-filter>
+        <action android:name="android.service.quicksettings.action.QS_TILE" />
+      </intent-filter>
+    </service>
+    <!-- Долгое нажатие плитки: система ищет Activity с QS_TILE_PREFERENCES; alias ведёт на MainActivity (щиты). -->
+    <activity-alias
+      android:name="dev.nightloom.scrynative.TilePreferencesAlias"
+      android:targetActivity="${applicationId}.MainActivity"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+      </intent-filter>
+    </activity-alias>
     <service android:name="dev.nightloom.scrynative.ScryMessagingService" android:exported="false">
       <intent-filter>
         <action android:name="com.google.firebase.MESSAGING_EVENT" />
@@ -98,5 +125,15 @@
       </intent-filter>
     </service>
     <receiver android:name="dev.nightloom.scrynative.AlarmActionReceiver" android:exported="false" />
+    <!-- §4.11 / ADR-0023: виджет щитов (RemoteViews). -->
+    <receiver
+      android:name="dev.nightloom.scrynative.ScryWidgetProvider"
+      android:exported="false"
+      android:label="@string/scry_widget_brand">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/scry_widget_info" />
+    </receiver>
   </application>
 </manifest>

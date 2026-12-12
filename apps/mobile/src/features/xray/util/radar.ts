@@ -10,9 +10,12 @@ type RadarSummary = NonNullable<XrayTokenResponse['radar']>;
 export const RADAR_LABELS = RadarVoteRequest.shape.label.options;
 export type RadarLabel = (typeof RADAR_LABELS)[number];
 
+/** Всего голосов Crowd Radar. */
+export const radarTotal = (r: Pick<RadarSummary, 'votes'>) => r.votes.danger + r.votes.clone + r.votes.safe;
+
 /** «Checked by 214 Seeker owners · 81% flagged rug risk»: доля — danger среди всех голосов (без голосов — только число проверок). */
 export function radarSummaryText(r: Pick<RadarSummary, 'sgtCheckers24h' | 'votes'>): string {
-  const total = r.votes.danger + r.votes.clone + r.votes.safe;
+  const total = radarTotal(r);
   return total ? t('xray.radar.summary', { n: r.sgtCheckers24h, pct: Math.floor((r.votes.danger / total) * 100) }) : t('xray.radar.checked', { n: r.sgtCheckers24h });
 }
 

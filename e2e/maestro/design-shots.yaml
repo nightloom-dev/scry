@@ -1,0 +1,73 @@
+# Дизайн v2 (ADR-0021): скриншоты экранов мок-сборки для сверки с эталонами docs/design/v2/png/<имя>.png.
+# Имена снимков = имена макетов. Артефакт maestro: debug/.maestro/tests/*/Design v2 screenshots (mock)/takeScreenshot/.
+# Экраны переносятся по одному, поэтому всё после онбординга — optional: флоу не валит e2e.
+appId: dev.nightloom.scry
+name: Design v2 screenshots (mock)
+---
+- launchApp:
+    clearState: true
+- takeScreenshot: Wordmark
+- tapOn:
+    id: "onboarding-skip"
+- takeScreenshot: Onboard2
+- tapOn:
+    id: "onboarding-skip"
+- takeScreenshot: Permissions
+- scrollUntilVisible:
+    element:
+      id: "onboarding-next"
+    direction: DOWN
+    optional: true
+- tapOn:
+    id: "onboarding-next"
+- takeScreenshot: Shields
+- tapOn:
+    text: "(?i)discover"
+    optional: true
+- takeScreenshot: Discover
+- tapOn:
+    text: "(?i)stocks"
+    optional: true
+- takeScreenshot: DiscoverStocks
+- tapOn:
+    text: "(?i)history"
+    optional: true
+- takeScreenshot: History
+- tapOn:
+    text: "(?i)settings"
+    optional: true
+- takeScreenshot: Settings
+# Components: scry://design — после хостов design/sandbox в app.plugin.js; optional не спасает от «unable to resolve Intent».
+# SandboxChat: scry://sandbox — после хостов design/sandbox в app.plugin.js; optional не спасает от «unable to resolve Intent».
+- openLink:
+    link: "scry://drill"
+    optional: true
+- takeScreenshot: DrillSetup
+- openLink:
+    link: "scry://xray/token/3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F"
+    optional: true
+- extendedWaitUntil:
+    visible: "(?i).*coingecko.*"
+    timeout: 15000
+    optional: true
+- takeScreenshot: TokenCard
+- openLink:
+    link: "scry://xray/wallet/GV5TqxnZEY6L73DbejRPf8ZcGBq4rEEoh2Vqa9fqbmCc"
+    optional: true
+- takeScreenshot: XRayWallet
+- openLink:
+    link: "scry://xray/ticker/GIGA"
+    optional: true
+- takeScreenshot: XRayTicker
+- openLink:
+    link: "scry://incident/inc_1"
+    optional: true
+- takeScreenshot: Incident
+- openLink:
+    link: "scry://exit?incident=inc_1&pct=100"
+    optional: true
+- takeScreenshot: Exit
+- openLink:
+    link: "scry://receipt/rc_BPSNNGDx92"
+    optional: true
+- takeScreenshot: Receipt

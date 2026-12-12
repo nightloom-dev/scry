@@ -10,6 +10,10 @@ name: AC-19 judge mode drill (mock)
     clearState: true
 - tapOn:
     id: "onboarding-judge"
+# Дизайн v2: экран Judge mode — карточка Drill ведёт на /drill; до него кнопки нет (optional).
+- tapOn:
+    id: "judge-drill"
+    optional: true
 - tapOn: "(?i)connect.*"
 - tapOn:
     text: "(?i)sign in"

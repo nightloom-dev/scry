@@ -3,10 +3,21 @@
   <string name="scry_channel_red_phone">Red Phone</string>
   <string name="scry_channel_missed">Missed SCRY calls</string>
   <string name="scry_missed_title">Missed SCRY call</string>
-  <string name="scry_incoming">SCRY · incoming alarm</string>
   <string name="scry_powered_by">Powered by CoinGecko API</string>
-  <string name="scry_computed_by">Computed by SCRY, not a CoinGecko field</string>
+  <string name="scry_computed_by">Computed by SCRY</string>
   <string name="scry_data_source">Data: CoinGecko</string>
+  <string name="scry_open_incident">Open incident</string>
+  <string name="scry_notif_red_phone">SCRY Red Phone</string>
+  <string name="scry_assist_title">SCRY assistant</string>
+  <string name="scry_assist_count">%1$d on this screen</string>
+  <string name="scry_assist_hint">Tap one to X-Ray it.</string>
+  <string name="scry_rp_incoming">Red Phone · incoming</string>
+  <string name="scry_rp_on_call">Red Phone · on call</string>
+  <string name="scry_rp_status">Status</string>
+  <string name="scry_rp_says">SCRY says</string>
+  <string name="scry_decline">Decline</string>
+  <string name="scry_rp_timer_trigger">Time since the trigger</string>
+  <string name="scry_rp_timer_call">Call time</string>
   <string name="scry_answer">Answer</string>
   <string name="scry_chip_clean">SCRY: looks clean</string>
   <string name="scry_chip_caution">SCRY: caution</string>
@@ -16,9 +27,17 @@
   <string name="scry_exit_pct">Exit %d%%</string>
   <string name="scry_channel_bubble">Token bubble</string>
   <string name="scry_bubble_notification">SCRY is watching your pinned tokens</string>
-  <string name="scry_bubble_unpin">Unpin</string>
+  <string name="scry_bubble_unpin">Unpin %1$s</string>
   <string name="scry_bubble_open_shields">Open Shields</string>
-  <string name="scry_bubble_hide">Hide bubble</string>
+  <string name="scry_bubble_hide">Hide bubbles</string>
+  <!-- Плитка Quick Settings и проверка буфера (ADR-0023, макет Tile) -->
+  <string name="scry_tile_label">X-Ray screen</string>
+  <string name="scry_tile_subtitle">SCRY · tap to scan</string>
+  <string name="scry_clip_empty">Clipboard is empty</string>
+  <string name="scry_clip_none">No token or address in the clipboard</string>
+  <style name="Theme.Scry.Probe" parent="@android:style/Theme.Translucent.NoTitleBar">
+    <item name="android:windowAnimationStyle">@null</item>
+  </style>
   <style name="Theme.Scry.Overlay" parent="Theme.AppCompat.DayNight.NoActionBar">
     <item name="android:windowIsTranslucent">true</item>
     <item name="android:windowBackground">@android:color/transparent</item>
@@ -27,4 +46,21 @@
     <item name="android:statusBarColor">@android:color/transparent</item>
     <item name="android:navigationBarColor">@android:color/transparent</item>
   </style>
+  <!-- Виджет щитов (ADR-0023, SPEC §4.11) -->
+  <string name="scry_widget_brand">SCRY</string>
+  <string name="scry_widget_desc">Active guards, monitoring link and the latest critical event</string>
+  <string name="scry_widget_on">Monitoring on</string>
+  <string name="scry_widget_warn">No heartbeat</string>
+  <string name="scry_widget_hb">Heartbeat %1$s</string>
+  <string name="scry_widget_updated">Updated %1$s</string>
+  <string name="scry_widget_none">No data yet</string>
+  <string name="scry_widget_last_event">Last event</string>
+  <string name="scry_widget_guards_preview">guards active</string>
+  <string name="scry_widget_preview_count">3</string>
+  <string name="scry_widget_preview_time">14:02</string>
+  <string name="scry_widget_preview_event">$TARN exit executed · saved $16</string>
+  <plurals name="scry_widget_guards">
+    <item quantity="one">guard active</item>
+    <item quantity="other">guards active</item>
+  </plurals>
 </resources>

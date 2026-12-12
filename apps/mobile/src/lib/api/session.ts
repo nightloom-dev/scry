@@ -42,13 +42,13 @@ let device: { prefs: DevicePrefs; token: string; ok: boolean; send: () => Promis
 /** Регистрация устройства (POST /v1/devices, §5.2): подписка и getToken один раз на рантайм (MainActivity и шторка делят JS), повтор при новом токене.
  *  Пустой токен или отказ getToken (FCM выключен, A-18) — запрос не уходит, без ошибки. Нужен installToken → вызывать после ensureInstall.
  *  Неудачная отправка повторяется при следующем вызове (каждое монтирование AppProviders); после успеха вызов — no-op. */
-export async function ensureDevice(api: Api, push: Push, appVersion: string): Promise<void> {
+export async function ensureDevice(api: Api, push: Push, appVersion: string, sensitivity: DevicePrefs['sensitivity'] = 'normal'): Promise<void> {
   if (device) {
     if (!device.ok) await device.send();
     return;
   }
   const d = (device = {
-    prefs: { locale: lang, sensitivity: 'normal' } satisfies DevicePrefs, // ponytail: глобального хранилища локали/чувствительности пока нет; setDevicePrefs при его появлении
+    prefs: { locale: lang, sensitivity } satisfies DevicePrefs, // локаль фиксируется на старте (A-14), чувствительность — из Настроек
     token: '',
     ok: false as boolean,
     send: async () => {

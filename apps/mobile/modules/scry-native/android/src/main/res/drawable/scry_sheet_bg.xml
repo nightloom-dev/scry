@@ -1,5 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-  <solid android:color="@color/scry_sheet_bg" />
-  <corners android:topLeftRadius="24dp" android:topRightRadius="24dp" />
-</shape>
+<!-- Лист по макету (SheetLoading, AssistChips): bg_100, радиус 20 сверху, верхняя линия 1dp line. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+  <item>
+    <shape>
+      <solid android:color="@color/scry_line" />
+      <corners android:topLeftRadius="20dp" android:topRightRadius="20dp" />
+    </shape>
+  </item>
+  <item android:top="1dp">
+    <shape>
+      <solid android:color="@color/scry_bg_100" />
+      <corners android:topLeftRadius="19dp" android:topRightRadius="19dp" />
+    </shape>
+  </item>
+</layer-list>
