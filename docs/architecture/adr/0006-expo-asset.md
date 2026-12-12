@@ -1,6 +1,6 @@
 # ADR-0006: expo-asset для share картинки песочницы
 
-- Статус: accepted
+- Статус: accepted; share через Sharing.shareAsync заменён ADR-0020
 - Дата: 2026-12-11
 - Машина/автор: naezo (лид)
 - Задача: scry-0ow.14 (песочница), AC-7 (скриншот песочницы → share → OCR)

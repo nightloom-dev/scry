@@ -106,7 +106,7 @@ Android / Seeker                                   SCRY backend (VPS, docker com
 
 A `native` → B `mobile` — naezo; C `server` → D `guard` — artem. Стык A/B — JS API `scry-native` (§4.2,
 `apps/mobile/modules/scry-native/index.ts`; расширения — ADR-0009 `addOverlayBackListener`, ADR-0013
-`bubble.addListener`, `Pin.symbol`); Kotlin-копии контракта сверяет INV-11 (ADR-0010). Стык B/C — `@scry/shared`;
+`bubble.addListener`, `Pin.symbol`; ADR-0020 `shareImage`); Kotlin-копии контракта сверяет INV-11 (ADR-0010). Стык B/C — `@scry/shared`;
 стык C/D — IDL.
 
 ## Решения
@@ -117,5 +117,5 @@ ADR-0009 («назад» шторки нативно), ADR-0010 (Kotlin-копи
 ADR-0013 (события пузыря, `Pin.symbol`), ADR-0014 (машинные проверки границ: кошелёк, классификатор ошибок, граф фич),
 ADR-0015 (идемпотентный `tx/confirm`), ADR-0016 (`ago` — целые секунды, форматирует клиент),
 ADR-0007 (ack инцидента по installToken), ADR-0008 (порог Arm по умолчанию считает сервер, `floorPct` nullable),
-ADR-0011 (`RadarSummary.savingFlagIds`). Серверные ADR artem (0017+) — в `adr/`.
+ADR-0011 (`RadarSummary.savingFlagIds`), ADR-0020 (`scry-native.shareImage` вместо expo-sharing). Серверные ADR artem (0017+) — в `adr/`.
 Proposed: ADR-0019 (голос Crowd Radar без SGT — `weighted: false`, `radarVote.auth: jwt`).
