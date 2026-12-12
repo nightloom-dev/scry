@@ -1,0 +1,32 @@
+// Чистая логика экранов тикера (§5.4.2), кошелька (§5.6) и RWA (§5.8).
+import type { XrayRwaResponse, XrayTickerResponse } from '@scry/shared';
+
+type Clone = XrayTickerResponse['clones'][number];
+
+/** Клоны по ликвидности (§5.4.2 п.5), без ликвидности — в конец; исходный массив не меняем. */
+export const sortClones = (clones: Clone[]): Clone[] =>
+  [...clones].sort((a, b) => (b.reserveUsd ?? -1) - (a.reserveUsd ?? -1));
+
+/** Оригинал для «Switch to original»: канонический токен; при неоднозначности (§5.4.2 п.4) переключать нечего. */
+export const originalOf = (r: Pick<XrayTickerResponse, 'canonical' | 'ambiguous'>): string | null =>
+  r.ambiguous ? null : (r.canonical?.address ?? null);
+
+// ponytail: дублирует конфиг сервера §5.7 (в DTO флага нет); заменить серверным полем, когда оно появится.
+/** §5.7: вне часов биржи премия > 2% к агрегированной цене — предупреждение. */
+export const PREMIUM_WARN_PCT = 2;
+export const premiumWarn = (premiumPct: number | null, marketClosed: boolean) =>
+  marketClosed && premiumPct !== null && Math.abs(premiumPct) > PREMIUM_WARN_PCT;
+
+/** Токены RWA по ликвидности топ-пула. */
+export const sortRwaTokens = (tokens: XrayRwaResponse['tokens']) =>
+  [...tokens].sort((a, b) => (b.topPoolReserveUsd ?? -1) - (a.topPoolReserveUsd ?? -1));
+
+/** Возраст пула для t(): < 48 ч — часы, иначе дни. */
+export const ageOf = (hours: number | null) =>
+  hours === null ? null : hours < 48 ? { key: 'age.hours', n: Math.round(hours) } : { key: 'age.days', n: Math.round(hours / 24) };
+
+/** §4.6 п.4: оригинал для клона; null, если оригинала нет, он неоднозначен или это сам этот токен. */
+export const originalFor = (ticker: Pick<XrayTickerResponse, 'canonical' | 'ambiguous'>, mint: string): string | null => {
+  const o = originalOf(ticker);
+  return o && o !== mint ? o : null;
+};
