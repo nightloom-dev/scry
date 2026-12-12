@@ -1,0 +1,14 @@
+{
+ "data": {
+  "id": "solana_9dwtq5H8YqVXiRsE7Y2zvRUfqr1mVJotFe7zM222ib1y",
+  "type": "token",
+  "attributes": {
+   "address": "9dwtq5H8YqVXiRsE7Y2zvRUfqr1mVJotFe7zM222ib1y",
+   "name": "Synthetic Crash",
+   "symbol": "SYNTH",
+   "developer_address": "Geb9QfXhe5f1vXHcFDnXbvcXShxAFhAxaRp1jr5Bqe3L",
+   "normalized_total_supply": "1000000000",
+   "is_honeypot": "no"
+  }
+ }
+}

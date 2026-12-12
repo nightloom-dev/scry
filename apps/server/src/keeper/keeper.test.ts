@@ -180,7 +180,7 @@ describe.skipIf(!DB)('keeper autoExit (Postgres, fake RPC)', () => {
     const wallet = `W${n++}${randomBytes(4).toString('hex')}`;
     const guardAddr = await guardPda(PROGRAM, address(OWNER), address(MINT));
     const [wr] = await db.insert(watches).values({ wallet, mint: MINT, pool: POOL, dex: 'damm_v2', cluster: 'devnet', mode: w.mode ?? 'auto', sensitivity: 'normal', status: w.status ?? 'ARMED', guardPda: guardAddr, stageB: true }).returning();
-    const inc = async () => (await db.insert(incidents).values({ watchId: wr!.id, level: '3', signals: {}, headline: {}, callStatus: 'pending' }).returning({ id: incidents.id }))[0]!.id;
+    const inc = async () => (await db.insert(incidents).values({ watchId: wr!.id, level: '3', signals: {}, headline: {}, callStatus: 'pending', resolvedAt: new Date() /* one open incident per watch (unique index): the keeper does not read resolved_at, tests need several */ }).returning({ id: incidents.id }))[0]!.id;
     return { watchId: wr!.id, inc };
   };
   const keeper = (f: Fake, o: { signer?: typeof signer | null; confirmWaitMs?: number; rpcBudgetMs?: number; cg?: CgClient; db?: PostgresJsDatabase } = {}) => createKeeper({

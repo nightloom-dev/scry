@@ -1,0 +1,54 @@
+{
+ "slug": "synthetic-borderline",
+ "synthetic": true,
+ "_comment": "SYNTHETIC test pack: hand-built in the raw CoinGecko response shapes, NOT a recording. Barely crosses the S1 (12% removal), S3 (3 insiders x 0.7% of supply) and S5 (-35%) thresholds so a doubled threshold changes the outcome.",
+ "mint": "9dwtq5H8YqVXiRsE7Y2zvRUfqr1mVJotFe7zM222ib1y",
+ "pool": "xw466QvBptjwLHfEf3ekBUhStoxZQbVZJz3x2QWMRUzy",
+ "captured_at": "2026-12-01T12:10:00Z",
+ "files": [
+  {
+   "endpoint": "ohlcv/second",
+   "params": {
+    "aggregate": 1
+   },
+   "file": "ohlcv_second.json",
+   "sha256": "9b6ade72d7bc65cc67a48978f2b3ee6b512e76eae651e6762ab17f5a9d606a19"
+  },
+  {
+   "endpoint": "trades/range",
+   "params": {},
+   "file": "trades_range.json",
+   "sha256": "15ec9e53f8cbb0b1b930f3993567ba206e4e12e6dfb4313edcc7cbb0d387dcfe"
+  },
+  {
+   "endpoint": "liquidity_events",
+   "params": {},
+   "file": "liquidity_events.json",
+   "sha256": "69e398bafaf1b016913044afcb6af859528adc327861ab74d4b26ae9fa7e4c32"
+  },
+  {
+   "endpoint": "tokens/info",
+   "params": {},
+   "file": "token_info.json",
+   "sha256": "367736d3c55d4c8959ab6e6e34126075b4e63ca38342c7d3b5db32ef28deada3"
+  },
+  {
+   "endpoint": "top_holders",
+   "params": {},
+   "file": "top_holders.json",
+   "sha256": "5f056e301e4323e51f2dd90d5ccceacc0e11a49a8b96d7d6ea87fa8fc3e37d98"
+  },
+  {
+   "endpoint": "top_traders",
+   "params": {},
+   "file": "top_traders.json",
+   "sha256": "51485c9aba1f775a06b7adbb1c0d57d8cf3c513c2b9097b149b2d31c0a1f91e5"
+  },
+  {
+   "endpoint": "pools",
+   "params": {},
+   "file": "pool.json",
+   "sha256": "b1186444ff0dafd117654c8979508b535c5a8969ce8a2897a92f5fd22b3aa023"
+  }
+ ]
+}

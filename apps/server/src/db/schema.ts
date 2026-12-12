@@ -93,6 +93,8 @@ export const watches = pgTable('watches', {
 
 export const insiderSets = pgTable('insider_sets', {
   mint: text('mint').primaryKey(), addresses: jsonb('addresses').notNull(), computedAt: ts('computed_at').notNull().defaultNow(),
+  // beyond SPEC 10: what the detector needs again after a restart: { creator, creatorBalance, topHolders: {wallet: balance}, supply }
+  meta: jsonb('meta'),
 });
 
 export const incidents = pgTable('incidents', {
@@ -103,7 +105,10 @@ export const incidents = pgTable('incidents', {
   // ring state lives on the row (events are only the log): the sweeps compare and claim these columns
   lastRingAt: ts('last_ring_at'), ringCount: integer('ring_count').notNull().default(0),
   savedUsdEst: text('saved_usd_est'), resolvedAt: ts('resolved_at'),
-});
+}, (t) => [
+  // one open incident per watch (SPEC 5.1: survives a worker restart); the detector resolves a stale one before it opens the next
+  uniqueIndex('incidents_open_watch_uq').on(t.watchId).where(sql`${t.resolvedAt} is null`),
+]);
 
 export const incidentEvents = pgTable('incident_events', {
   id: id(), incidentId: uuid('incident_id').notNull().references(() => incidents.id),
