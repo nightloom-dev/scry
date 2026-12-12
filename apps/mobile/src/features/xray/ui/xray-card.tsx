@@ -4,13 +4,18 @@ import { ActivityIndicator, View } from 'react-native'
 import { useReceipts } from '@/features/receipt/data-access/use-receipts'
 import { useWallet } from '@/features/wallet/data-access/use-wallet'
 import { CoinGeckoAttribution } from '@/lib/attribution'
+import { formatNum, formatUsd } from '@/lib/format'
 import { t } from '@/lib/i18n'
+import { FactList, FactRow } from '@/lib/ui/fact-row'
+import { factTone } from '@/lib/ui/controls-logic'
 import { Text } from '@/lib/ui/text'
-import { space } from '@/lib/ui/tokens'
+import { color, space } from '@/lib/ui/tokens'
 import { useLiveStream } from '../data-access/use-live-stream'
 import { useXrayTicker } from '../data-access/use-xray-extra'
 import { useXrayToken } from '../data-access/use-xray-token'
+import { holdView, sheetFacts } from '../util/sheet-rows'
 import { originalFor } from '../util/xray-views'
+import { sourceText } from './fact-groups'
 import { FactsSection } from './facts-section'
 import { LiveBlock } from './live-block'
 import { PersonalCard } from './personal-card'
@@ -20,14 +25,14 @@ import { SkrTip } from './skr-tip'
 import { TokenActions } from './token-actions'
 import { TokenHeader } from './token-header'
 
-/** Карточка X-Ray токена §4.6: общая для маршрута xray/token/[mint] и шторки overlay. */
-export function XrayTokenCard({ mint, armed = false, onArm, onOpenToken, onTrade, onReady }: { mint: string; armed?: boolean; onReady?: () => void; onArm?: () => void; onOpenToken?: (mint: string) => void; onTrade?: (arm: boolean) => void }) {
+/** Карточка X-Ray токена §4.6: общая для маршрута xray/token/[mint] и шторки overlay. `compact` — вид шторки (SheetClean/Caution): шапка, вердикт, две строки фактов, «У тебя», действия. */
+export function XrayTokenCard({ mint, armed = false, compact = false, onFull, onArm, onOpenToken, onTrade, onReady }: { mint: string; armed?: boolean; compact?: boolean; onFull?: () => void; onReady?: () => void; onArm?: () => void; onOpenToken?: (mint: string) => void; onTrade?: (arm: boolean) => void }) {
   const wallet = useWallet().account?.address
   const { data, verdict, refined, refining, isLoading } = useXrayToken(mint, wallet)
   // §4.6 п.4: у клона ищем оригинал по тикеру; для остальных запрос не уходит.
   const isClone = verdict?.status === 'CLONE'
   const ticker = useXrayTicker(data?.token.symbol ?? '', isClone && !!data)
-  const live = useLiveStream(data?.token.topPool?.address, mint)
+  const live = useLiveStream(compact ? undefined : data?.token.topPool?.address, mint)
   // Ссылка на квитанцию — из локального списка (MMKV): есть только после «Save receipt» (§4.11).
   const receiptUrl = useReceipts().data?.find((r) => r.verdictId === verdict?.id)?.url
   const original = isClone && ticker.data ? originalFor(ticker.data, mint) : null
@@ -37,6 +42,29 @@ export function XrayTokenCard({ mint, armed = false, onArm, onOpenToken, onTrade
   if (!data || !verdict) return <Text>{t('xray.error')}</Text>
 
   const { token } = data
+  if (compact) {
+    const hold = holdView(data.personal, token.priceUsd)
+    return (
+      <View style={{ gap: space[4] }}>
+        <TokenHeader status={verdict.status} token={token} />
+        <View style={{ backgroundColor: color.line, height: 1, marginHorizontal: -space[6] }} />
+        <ScoreBlock refined={refined} refining={refining} verdict={verdict} />
+        <Text variant="heading">{t(verdict.headline)}</Text>
+        <FactList>
+          {sheetFacts(verdict.facts).map((f) => <FactRow key={f.rule} label={t(f.title)} source={sourceText(f.sources)} tone={factTone(f.severity)} />)}
+          {wallet ? (
+            <FactRow
+              label={t('overlay.sk.hold')}
+              tone={hold ? 'ink' : 'inkMuted'}
+              value={hold ? `${formatNum(hold.amount)} ${token.symbol}${hold.usd === null ? '' : ` · ${formatUsd(hold.usd)}`}` : t('sheet.hold_none')}
+            />
+          ) : null}
+        </FactList>
+        <TokenActions key={verdict.id} armed={armed} compact mint={mint} onArm={onArm} onFull={onFull} onOpenToken={onOpenToken} onTrade={onTrade} original={original} receiptUrl={receiptUrl} token={token} verdict={verdict} />
+        <CoinGeckoAttribution variant="footer" />
+      </View>
+    )
+  }
   return (
     <View onTouchStart={live.touch} style={{ gap: space[6] }}>
       <TokenHeader status={verdict.status} token={token} />

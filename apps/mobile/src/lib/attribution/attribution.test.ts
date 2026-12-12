@@ -25,7 +25,8 @@ describe('attribution', () => {
   it('CoinGecko inline и footer: тексты макета', async () => {
     const { CoinGeckoAttribution } = await import('./index');
     expect(text(CoinGeckoAttribution({}))).toBe('Powered by CoinGecko API');
-    expect(text(CoinGeckoAttribution({ variant: 'footer' }))).toBe('Powered by CoinGecko API · Computed by SCRY');
+    const footer = CoinGeckoAttribution({ variant: 'footer' }) as unknown as { props: { children: { props: { children: { props: { children: string } }[] } } } };
+    expect(footer.props.children.props.children.map((n) => n.props.children)).toEqual(['Powered by CoinGecko API', '· Computed by SCRY']);
   });
 
   it('ComputedBySCRY: текст пометки', async () => {

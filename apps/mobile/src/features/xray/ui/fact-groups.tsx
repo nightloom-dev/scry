@@ -8,7 +8,7 @@ import { Text } from '@/lib/ui/text'
 import { space } from '@/lib/ui/tokens'
 import { groupFacts } from '../util/xray-card'
 
-const sourceText = (sources: Fact['sources']) => sources.map((s) => t('xray.source.line', { endpoint: s.endpoint, at: s.fetchedAt })).join('\n')
+export const sourceText = (sources: Fact['sources']) => sources.map((s) => t('xray.source.line', { endpoint: s.endpoint, at: s.fetchedAt })).join('\n')
 
 /** Строки источников данных экрана (§4.13: у каждого числа виден источник). */
 export function SourceLines({ sources }: { sources: Fact['sources'] }) {
