@@ -4,6 +4,7 @@ import { createAuth, type AuthDeps } from '../auth/index.js';
 import { incidentRoutes } from '../incidents/routes.js';
 import type { CgClient } from '../cg/client.js';
 import type { DexIds } from '../xray/rules.config.js';
+import { radarRoutes } from '../radar/radar.js';
 import { resolveRoutes, type ResolveOpts } from '../resolve/resolve.js';
 import { xrayRoutes } from '../xray/token.js';
 import { rpcRoutes, type RpcUpstream } from '../rpc/routes.js';
@@ -28,6 +29,10 @@ export function buildApp(deps: Deps, opts: { logger?: boolean | { level: string;
   void app.register(rpcRoutes, { upstream: deps.rpcUpstream, auth: auth ? auth.installAuth : denyAll });
   if (auth && deps.auth) void app.register(incidentRoutes, { db: deps.auth.db, install: auth.installAuth, jwt: auth.jwtAuth });
   void app.register(xrayRoutes, { cg: deps.cg, ...deps.xray, auth: auth ? auth.guard[routes.xrayToken.auth] : denyAll });
+  void app.register(radarRoutes, {
+    installAuth: auth ? auth.guard[routes.radarToken.auth] : denyAll, voteAuth: auth ? auth.guard[routes.radarVote.auth] : denyAll,
+    deps: deps.auth && { db: deps.auth.db, redis: deps.auth.redis, prefix: deps.auth.prefix },
+  });
   void app.register(resolveRoutes, { cg: deps.cg, ...deps.resolve, dexIds: deps.xray?.dexIds, budgetMs: deps.xray?.budgetMs, auth: auth ? auth.guard[routes.resolve.auth] : denyAll, quickAuth: auth ? auth.guard[routes.resolveQuick.auth] : denyAll });
   const counts = new Map<string, number>();
 

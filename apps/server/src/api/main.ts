@@ -30,7 +30,7 @@ const app = buildApp({ cg, xray: { dexIds: cfg.CG_DEX_IDS }, resolve: { rpc: clu
   auth: {
     db, redis, jwtKey,
     sgtMints: async (a) => (await getSeekerGenesisTokens(rpc, address(a))).map((t) => t.mint),
-    domain: cfg.SIWS_DOMAIN, uri: cfg.SIWS_URI,
+    devWallets: cfg.SGT_DEV_ALLOWLIST, domain: cfg.SIWS_DOMAIN, uri: cfg.SIWS_URI,
   },
 }, { logger: true, trustProxy });
 
