@@ -1,0 +1,84 @@
+// Crowd Radar: POST /v1/radar/votes, GET /v1/radar/token/:mint (SPEC 9.2, AC-24).
+import { Address, routes } from '@scry/shared';
+import type { z } from 'zod';
+import { and, count, eq, gte, isNotNull, notLike, sql } from 'drizzle-orm';
+import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
+import type { FastifyInstance, FastifyReply, preHandlerAsyncHookHandler } from 'fastify';
+import type { Redis } from 'ioredis';
+import { fail } from '../api/errors.js';
+import { hourlyHit } from '../api/rate-limit.js';
+import { votes, xrayViews } from '../db/schema.js';
+import { CHECKS_LONG_MS, DEV_SGT_PREFIX, VOTES_PER_SGT_HOUR } from './config.js';
+
+const publicVotes = (mint: string) => and(eq(votes.mint, mint), notLike(votes.sgtMint, `${DEV_SGT_PREFIX}%`));
+
+/** Public summary of a token: only real SGTs count, development SGTs never do. */
+export async function radarSummary(db: PostgresJsDatabase, mint: string): Promise<z.infer<typeof routes.radarToken.response>> {
+  const since = (ms: number) => new Date(Date.now() - ms);
+  // hour buckets are truncated: "1h" = the current and the previous bucket (a window of one to two hours),
+  // so the counter does not fall to zero at the start of every hour
+  const prevBucket = sql`date_trunc('hour', now() - interval '1 hour')`;
+  const views = and(eq(xrayViews.mint, mint), notLike(xrayViews.sgtMint, `${DEV_SGT_PREFIX}%`));
+  const [byLabel, [saving], [h1], [h24]] = await Promise.all([
+    db.select({ label: votes.label, n: count() }).from(votes).where(publicVotes(mint)).groupBy(votes.label),
+    db.select({ n: count() }).from(votes).where(and(publicVotes(mint), eq(votes.label, 'danger'), isNotNull(votes.confirmedAt))),
+    db.select({ n: count() }).from(xrayViews).where(and(views, gte(xrayViews.hourBucket, prevBucket))),
+    db.select({ n: sql<number>`count(distinct ${xrayViews.sgtMint})`.mapWith(Number), rows: count() }).from(xrayViews).where(and(views, gte(xrayViews.hourBucket, since(CHECKS_LONG_MS)))),
+  ]);
+  const n = (label: string) => byLabel.find((r) => r.label === label)?.n ?? 0;
+  // ponytail: savingFlagIds stay unset until votes get a public id (ADR-0011 follow-up)
+  return routes.radarToken.response.parse({
+    mint, checks1h: h1!.n, checks24h: h24!.rows, sgtCheckers24h: h24!.n,
+    votes: { danger: n('danger'), clone: n('clone'), safe: n('safe') }, savingFlags: saving!.n,
+  });
+}
+
+export type RadarOpts = {
+  installAuth: preHandlerAsyncHookHandler;
+  voteAuth: preHandlerAsyncHookHandler;
+  /** Absent = no database wired: both routes refuse everything. */
+  deps?: { db: PostgresJsDatabase; redis: Redis; prefix?: string };
+};
+
+export async function radarRoutes(app: FastifyInstance, opts: RadarOpts) {
+  const { deps } = opts;
+  const down = (reply: FastifyReply) =>
+    fail(reply, 503, 'unavailable', 'radar not available');
+
+  const rv = routes.radarVote;
+  app.route({
+    method: rv.method, url: rv.path, preHandler: opts.voteAuth,
+    handler: async (req, reply) => {
+      if (!deps) return down(reply);
+      const mint = Address.safeParse((req.body as { mint?: unknown } | null)?.mint);
+      if (!mint.success) return fail(reply, 400, 'invalid_mint', 'mint is not a valid address');
+      const body = rv.body.safeParse(req.body);
+      if (!body.success) return fail(reply, 400, 'bad_request', 'invalid body');
+      // identity comes from the verified session, never from the body
+      const { sgt, wallet } = req;
+      if (!sgt || !wallet) return fail(reply, 403, 'forbidden', 'a Seeker Genesis Token is required');
+      const k = `${deps.prefix ?? 'scry:'}rl:vote:${sgt.mint}`;
+      if (await hourlyHit(deps.redis, k) > VOTES_PER_SGT_HOUR) return fail(reply, 429, 'rate_limited', 'too many votes');
+      // one row per (sgt_mint, mint): the primary key plus an upsert, so parallel repeats cannot add rows
+      await deps.db.insert(votes).values({ sgtMint: sgt.mint, mint: body.data.mint, label: body.data.label, wallet })
+        .onConflictDoUpdate({
+          target: [votes.sgtMint, votes.mint],
+          // a changed label is a new vote: an earlier confirmation does not carry over
+          set: {
+            confirmedAt: sql`case when ${votes.label} = excluded.label then ${votes.confirmedAt} else null end`,
+            label: sql`excluded.label`, wallet: sql`excluded.wallet`, updatedAt: sql`now()`,
+          },
+        });
+      // a development SGT's vote is stored but weighs nothing in the public radar
+      return reply.send(rv.response.parse({ weighted: !sgt.dev }));
+    },
+  });
+
+  const rt = routes.radarToken;
+  app.get<{ Params: { mint: string } }>(rt.path, { preHandler: opts.installAuth }, async (req, reply) => {
+    if (!deps) return down(reply);
+    const mint = Address.safeParse(req.params.mint);
+    if (!mint.success) return fail(reply, 400, 'invalid_mint', 'mint is not a valid address');
+    return reply.send(await radarSummary(deps.db, mint.data));
+  });
+}

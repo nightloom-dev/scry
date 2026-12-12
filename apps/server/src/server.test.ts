@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { Redis } from 'ioredis';
@@ -7,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from './api/app.js';
 import { loadConfig, parseTrustProxy } from './config.js';
 import { runMigrations } from './db/migrate.js';
+import { createTestDb } from './testdb.js';
 
 const ok = async () => 1;
 const fail = async () => { throw new Error('down'); };
@@ -91,24 +91,18 @@ const DB = process.env.SCRY_TEST_DATABASE_URL;
 const REDIS = process.env.SCRY_TEST_REDIS_URL;
 
 describe.skipIf(!DB || !REDIS)('integration (Postgres + Redis)', () => {
-  // generated SQL is qualified with "public", so a schema won't isolate it: use a throwaway database
-  const name = `scry_test_${randomBytes(4).toString('hex')}`;
+  let db: Awaited<ReturnType<typeof createTestDb>>;
   let url = '';
-  let admin: postgres.Sql;
   let pg: postgres.Sql;
   let redis: Redis;
 
   beforeAll(async () => {
-    url = DB!.replace(/\/[^/?]+(\?|$)/, `/${name}$1`);
-    admin = postgres(DB!, { max: 1, onnotice: () => {} });
-    await admin.unsafe(`create database ${name}`);
-    pg = postgres(url, { max: 2, onnotice: () => {} });
+    db = await createTestDb(DB!, { migrate: false, max: 2 });
+    url = db.url; pg = db.pg;
     redis = new Redis(REDIS!);
   });
   afterAll(async () => {
-    await pg.end();
-    await admin.unsafe(`drop database ${name} with (force)`);
-    await admin.end();
+    await db.drop();
     redis.disconnect();
   });
 

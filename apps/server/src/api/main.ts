@@ -10,6 +10,8 @@ import { loadConfig } from '../config.js';
 import { parseTrustProxy } from '../config.js';
 import { createClusterRpc } from '../rpc/client.js';
 import { heliusUpstream } from '../rpc/routes.js';
+import { loadIdl } from '../guard/ix.js';
+import { createFindPool } from '../trade/routes.js';
 import { runMigrations } from '../db/migrate.js';
 import { buildApp } from './app.js';
 
@@ -26,11 +28,12 @@ const rpc = clusterRpc('mainnet');
 const trustProxy = parseTrustProxy(cfg.TRUST_PROXY);
 const cg = new CgClient({ apiKey: cfg.COINGECKO_API_KEY, cache: redis, governor: new CreditGovernor(cfg.CG_DAILY_CREDIT_BUDGET), log: (m, e) => app.log.warn({ errName: (e as Error)?.name }, m) });
 const app = buildApp({ cg, xray: { dexIds: cfg.CG_DEX_IDS }, resolve: { rpc: clusterRpc, db },
+  trade: { db, cg, rpc: clusterRpc, idl: loadIdl(), programId: cfg.SCRY_GUARD_PROGRAM_ID, findPool: createFindPool(db, cfg.DEVNET_DAMM_POOLS) },
   pingDb: () => db.execute(sql`select 1`), pingRedis: () => redis.ping(), rpcUpstream: heliusUpstream(cfg),
   auth: {
     db, redis, jwtKey,
     sgtMints: async (a) => (await getSeekerGenesisTokens(rpc, address(a))).map((t) => t.mint),
-    domain: cfg.SIWS_DOMAIN, uri: cfg.SIWS_URI,
+    devWallets: cfg.SGT_DEV_ALLOWLIST, domain: cfg.SIWS_DOMAIN, uri: cfg.SIWS_URI,
   },
 }, { logger: true, trustProxy });
 

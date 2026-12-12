@@ -9,7 +9,7 @@ import { SignJWT } from 'jose';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../api/app.js';
-import { runMigrations } from '../db/migrate.js';
+import { createTestDb } from '../testdb.js';
 
 const DB = process.env.SCRY_TEST_DATABASE_URL;
 const REDIS = process.env.SCRY_TEST_REDIS_URL;
@@ -23,21 +23,17 @@ function newWallet(): Wallet {
 }
 
 describe.skipIf(!DB || !REDIS)('auth (Postgres + Redis)', () => {
-  const name = `scry_test_${randomBytes(4).toString('hex')}`;
   const jwt = generateKeyPairSync('ed25519').privateKey;
-  let admin: postgres.Sql, pg: postgres.Sql, redis: Redis, db: PostgresJsDatabase, app: FastifyInstance;
-  const prefix = `t${name}:`;
+  let tdb: Awaited<ReturnType<typeof createTestDb>>, pg: postgres.Sql, redis: Redis, db: PostgresJsDatabase, app: FastifyInstance;
+  const prefix = `t${randomBytes(4).toString('hex')}:`;
   const logs: string[] = [];
   const logStream = { write: (m: string) => { logs.push(m); } };
   let clock = new Date();
   let mints: string[] | Error = [];
 
   beforeAll(async () => {
-    const url = DB!.replace(/\/[^/?]+(\?|$)/, `/${name}$1`);
-    admin = postgres(DB!, { max: 1, onnotice: () => {} });
-    await admin.unsafe(`create database ${name}`);
-    await runMigrations(url);
-    pg = postgres(url, { max: 4, onnotice: () => {} });
+    tdb = await createTestDb(DB!);
+    pg = tdb.pg;
     db = drizzle(pg);
     redis = new Redis(REDIS!);
     app = buildApp({
@@ -53,9 +49,7 @@ describe.skipIf(!DB || !REDIS)('auth (Postgres + Redis)', () => {
     await app.close();
     const keys = await redis.keys(`${prefix}*`);
     if (keys.length) await redis.del(...keys);
-    await pg.end();
-    await admin.unsafe(`drop database ${name} with (force)`);
-    await admin.end();
+    await tdb.drop();
     redis.disconnect();
   });
 
@@ -113,6 +107,18 @@ describe.skipIf(!DB || !REDIS)('auth (Postgres + Redis)', () => {
     expect(reuse.statusCode).toBe(401);
     expect(reuse.json().error.code).toBe('invalid_refresh');
     expect((await refresh(s2.refreshToken)).statusCode).toBe(200);
+  });
+
+  it('SIWS verify links the install to the wallet; another wallet on the same install takes it over', async () => {
+    clock = new Date();
+    const t = await installToken();
+    const [w1, w2] = [newWallet(), newWallet()];
+    const i1 = await challenge(t);
+    expect((await verify(t, i1, walletSignIn(w1, i1))).statusCode).toBe(200);
+    expect((await pg`select wallet from installs where install_token = ${t}`)[0]!.wallet).toBe(w1.address);
+    const i2 = await challenge(t);
+    expect((await verify(t, i2, walletSignIn(w2, i2))).statusCode).toBe(200);
+    expect((await pg`select wallet from installs where install_token = ${t}`)[0]!.wallet).toBe(w2.address);
   });
 
   it('refresh token expires after 30 days', async () => {
