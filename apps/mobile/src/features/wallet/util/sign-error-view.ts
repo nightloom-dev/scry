@@ -1,4 +1,4 @@
-import { formatError } from './format-error';
+import { formatError } from '../../../lib/format';
 import type { WalletPath } from './wallet-path';
 import { classifyWalletError } from './wallet-error';
 

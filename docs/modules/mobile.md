@@ -30,7 +30,7 @@ SPEC: §4.5–4.9, §4.11–4.14 (285–387), §8.1–8.2 (858–897), §9 UI (9
 `src/lib/`: `api/` (`client.ts` — клиент по таблице `routes` из `@scry/shared`, auth и refresh по 401, `apiBase`;
 `secure-store.ts` — единственный экземпляр `api`; `session.ts` — `ensureInstall`, `ensureDevice` (`POST /v1/devices`), SIWS;
 `native-sync.ts` — `setSession` в натив; `storage.ts` — `TokenStore`; `rpc.ts` — RPC-прокси сервера; `fixtures.ts` — мок по `EXPO_PUBLIC_API_MOCK=1`),
-`storage` (единственный MMKV `mobile`, `appStorage`), `i18n` (`t()`, `en.ts` + `ru.ts`; язык фиксируется на старте по `Intl`-локали, его же получают `setSession` и `POST /v1/devices`; нет ключа в ru → en), `attribution` (`CoinGeckoAttribution`, `ComputedBySCRY`), `format` (+ `ellipsify`), `level-view`, `chart`, `refresh-guards` (инвалидация guards/positions после подписи),
+`storage` (единственный MMKV `mobile`, `appStorage`), `i18n` (`t()`, `en.ts` + `ru.ts`; язык фиксируется на старте по `Intl`-локали, его же получают `setSession` и `POST /v1/devices`; нет ключа в ru → en), `attribution` (`CoinGeckoAttribution`, `ComputedBySCRY`), `format` (+ `ellipsify`, `formatError` — текст ошибки для UI, без wallet), `level-view`, `chart`, `refresh-guards` (инвалидация guards/positions после подписи),
 `ui/` (`LevelBadge`, `chip`, `PriceChart`). Межфичевые импорты разрешены (шторка собирает карточки xray/trade/guard);
 общие форматтеры и хранилища — в `lib/` (scry-0ow.45). Циклов между фичами нет (INV-12, `lib/feature-graph.test.ts`): `cluster` не знает `wallet` (`mainnet-rpc`, `util/net-of` — в `cluster`), `SettingsWallet` живёт в `wallet/ui`;
 направление guard→xray (`xrayTokenQuery`), `xray` про `guard` не знает: «уже под защитой» считает шторка (`overlay-root`) и передаёт `XrayTokenCard` пропом `armed`;
@@ -53,7 +53,7 @@ Seeker Connect — только `wallet`; остальные фичи берут
 - Логика — vitest в `src/lib` и `features/*/util`; экраны проверяют Maestro-флоу лида (`e2e/maestro/`).
 - Нативные вызовы без JS (ack Red Phone) работают по сессии из `ScryNative.setSession` — её обновляет JS
   при смене installToken/JWT/локали (`lib/api/native-sync.ts`); FCM-токен уходит в `POST /v1/devices` (`ensureDevice`).
-- Ошибки кошелька разбирает `features/wallet/util/wallet-error.ts` (`classifyWalletError`: отмена, отказ, «статус неизвестен» —
+- Ошибки кошелька разбирает `features/wallet/util/wallet-error.ts` (`classifyWalletError`, единственная точка разбора, отдельных isSignDeclined/isStatusUnknown нет: отмена, отказ, «статус неизвестен» —
   повтор покупки запрещён, too-many; MWA и Seeker Connect, A-60; ошибки MWA после отправки запроса — тоже «статус неизвестен», A-63);
   текст итога — `wallet/ui/sign-error-text.tsx`. Деньги (Buy, Arm, Exit, Щиты) идут через замок подписи `use-sign-lock`:
   своих флагов «уже отправлено» в карточках не заводить.

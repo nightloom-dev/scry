@@ -3,7 +3,7 @@ import ok from '@scry/shared/fixtures/tradeQuote.json';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiClientError, SESSION_EXPIRED } from '../../../lib/api/client';
 import { canResetOutcome, isPendingOutcome, type Confirm, confirmKnown, retryConfirm, needsRetry, settleSign, outcomeKey, pairSignatures, planBatches, sendBatches, notifySafe, retryAndNotify, watchSession } from './sign-bundle';
-import { isSignDeclined, isStatusUnknown, isStatusUnknownFor, isTooManyPayloads } from './wallet-error';
+import { classifyWalletError, isStatusUnknownFor, isTooManyPayloads } from './wallet-error';
 
 const okQ = TradeQuoteResponse.parse(ok);
 
@@ -34,14 +34,14 @@ describe('ошибки MWA', () => {
     expect(isTooManyPayloads({ code: -5 })).toBe(true);
     expect(isTooManyPayloads({ code: 'ERROR_TOO_MANY_PAYLOADS' })).toBe(false);
     expect(isTooManyPayloads(new Error('x'))).toBe(false);
-    expect(isSignDeclined({ code: -3 })).toBe(true);
-    expect(isSignDeclined({ code: -1 })).toBe(true);
-    expect(isSignDeclined({ code: 'request-declined' })).toBe(true);
-    expect(isSignDeclined({ code: -4 })).toBe(false);
+    expect(classifyWalletError({ code: -3 })).toBe('declined');
+    expect(classifyWalletError({ code: -1 })).toBe('declined');
+    expect(classifyWalletError({ code: 'request-declined' })).toBe('declined');
+    expect(classifyWalletError({ code: -4 })).not.toBe('declined');
   });
   it('NOT_SUBMITTED (-4) — статус неизвестен', () => {
-    expect(isStatusUnknown({ code: -4 })).toBe(true);
-    expect(isStatusUnknown({ code: -3 })).toBe(false);
+    expect(classifyWalletError({ code: -4 })).toBe('status-unknown');
+    expect(classifyWalletError({ code: -3 })).not.toBe('status-unknown');
   });
 });
 
