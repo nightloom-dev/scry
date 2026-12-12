@@ -11,7 +11,7 @@ import { chip, chipText } from '@/lib/ui/chip'
 import { DEFAULT_ARM } from '../../trade/util/trade'
 import { useGuardActions } from '../data-access/use-guards'
 import { BundlePreview } from './bundle-preview'
-import { FLOOR_MAX, FLOOR_MIN, SENSITIVITIES, stepFloor } from '../util/guard'
+import { FLOOR_MAX, DEFAULT_FLOOR, FLOOR_MIN, SENSITIVITIES, stepFloor } from '../util/guard'
 
 /** Блок «Что вы разрешаете» (§4.9, модель доверия). */
 export function GuardPermits() {
@@ -31,7 +31,10 @@ export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => vo
   const off = prep.isPending || !!sign.data
   const declined = sign.isError && isSignDeclined(sign.error)
   const failed = sign.isError && !isWalletCanceled(sign.error) && !declined
-  const set = (p: Partial<ArmParams>) => { setParams((v) => ({ ...v, ...p })); if (prepared) dismiss() }
+  const frozen = prep.isPending || sign.isPending // параметры не меняем, пока prepare/подпись в пути: подписывается ровно то, что на экране
+  const set = (p: Partial<ArmParams>) => {
+    if (frozen) return
+    setParams((v) => ({ ...v, ...p })); if (prepared) dismiss() }
 
   return (
     <View className="gap-4">
@@ -40,28 +43,28 @@ export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => vo
       <View className="gap-2">
         <Text className="font-semibold text-foreground">{t('guard.floor_title')}</Text>
         <View className="flex-row items-center gap-3">
-          <Pressable accessibilityLabel={t('guard.floor_less')} accessibilityRole="button" accessibilityState={{ disabled: params.floorPct <= FLOOR_MIN }} className={chip(false)} disabled={params.floorPct <= FLOOR_MIN} onPress={() => set({ floorPct: stepFloor(params.floorPct, -1) })}>
+          <Pressable accessibilityLabel={t('guard.floor_less')} accessibilityRole="button" accessibilityState={{ disabled: frozen || params.floorPct <= FLOOR_MIN }} className={chip(false)} disabled={frozen || params.floorPct <= FLOOR_MIN} onPress={() => set({ floorPct: stepFloor(params.floorPct, -1) })}>
             <Text className={chipText(false)}>-</Text>
           </Pressable>
           <Text accessibilityLiveRegion="polite" className="min-w-24 text-center text-xl font-extrabold text-foreground">{t('guard.floor_value', { pct: params.floorPct })}</Text>
-          <Pressable accessibilityLabel={t('guard.floor_more')} accessibilityRole="button" accessibilityState={{ disabled: params.floorPct >= FLOOR_MAX }} className={chip(false)} disabled={params.floorPct >= FLOOR_MAX} onPress={() => set({ floorPct: stepFloor(params.floorPct, 1) })}>
+          <Pressable accessibilityLabel={t('guard.floor_more')} accessibilityRole="button" accessibilityState={{ disabled: frozen || params.floorPct >= FLOOR_MAX }} className={chip(false)} disabled={frozen || params.floorPct >= FLOOR_MAX} onPress={() => set({ floorPct: stepFloor(params.floorPct, 1) })}>
             <Text className={chipText(false)}>+</Text>
           </Pressable>
         </View>
         <Text className="text-muted">{t('guard.floor', { pct: params.floorPct })}</Text>
-        <Text className="text-muted">{t('guard.floor_range')} {t('guard.default_floor')}</Text>
+        <Text className="text-muted">{t('guard.floor_range')} {t('guard.default_floor', { pct: DEFAULT_FLOOR })}</Text>
       </View>
 
       <View className="flex-row items-center justify-between gap-3">
         <Text className="flex-1 text-foreground">{t('guard.stage_b')}</Text>
-        <Switch accessibilityLabel={t('guard.stage_b')} onValueChange={(v) => set({ stageB: v })} value={params.stageB} />
+        <Switch disabled={frozen} accessibilityLabel={t('guard.stage_b')} onValueChange={(v) => set({ stageB: v })} value={params.stageB} />
       </View>
 
       <View className="gap-2">
         <Text className="font-semibold text-foreground">{t('guard.sensitivity')}</Text>
         <View className="flex-row gap-2">
           {SENSITIVITIES.map((s) => (
-            <Pressable accessibilityRole="button" accessibilityState={{ selected: params.sensitivity === s }} className={chip(params.sensitivity === s)} key={s} onPress={() => set({ sensitivity: s })}>
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: params.sensitivity === s, disabled: frozen }} className={chip(params.sensitivity === s)} disabled={frozen} key={s} onPress={() => set({ sensitivity: s })}>
               <Text className={chipText(params.sensitivity === s)}>{t(`guard.sensitivity.${s}`)}</Text>
             </Pressable>
           ))}
@@ -75,7 +78,7 @@ export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => vo
           <Text className="font-bold text-white dark:text-black">{t('wallet.connect')}</Text>
         </Pressable>
       ) : prepared ? (
-        <BundlePreview busy={sign.isPending} onBack={dismiss} onConfirm={confirm} p={prepared} />
+        <BundlePreview armParams={params} busy={sign.isPending} onBack={dismiss} onConfirm={confirm} p={prepared} />
       ) : (
         <Pressable
           accessibilityLabel={t('guard.arm')}

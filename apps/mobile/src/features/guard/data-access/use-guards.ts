@@ -9,11 +9,11 @@ import { api } from '@/lib/api/secure-store'
 import { armBody, exitAllBody, lockedIds } from '../util/guard'
 
 /** §4.9 «Щиты»: список Guard кошелька в выбранной сети. */
-export function useGuards() {
+export function useGuards(enabled = true) {
   const net = useNet()
   const wallet = useMobileWallet().account?.address
   return useQuery({
-    enabled: !!wallet,
+    enabled: enabled && !!wallet,
     queryKey: ['guards', net, wallet],
     queryFn: () => api('guards', { query: { cluster: net } }),
     refetchInterval: 30_000,
@@ -21,6 +21,7 @@ export function useGuards() {
 }
 
 type Snapshot = Record<string, Guard['status']>
+type Sent = Record<string, { status: Guard['status']; at: number }>
 export type Prepared = { bundle: TxBundle; expectedOutUsd?: number | null; kind: 'arm' | 'cancel' | 'update' | 'exit'; snapshot: Snapshot }
 type Prep = Omit<Prepared, 'snapshot'> & { snapshot?: Snapshot }
 
@@ -34,7 +35,7 @@ export function useGuardActions(list: Guard[] = []) {
   const qc = useQueryClient()
   const sign = useSignBundle()
   const [prepared, setPrepared] = useState<Prepared | null>(null)
-  const [snapshot, setSnapshot] = useState<Snapshot>({})
+  const [snapshot, setSnapshot] = useState<Sent>({})
   const preparing = useRef(false)
   const prep = useMutation({
     onSettled: () => { preparing.current = false },
@@ -66,11 +67,11 @@ export function useGuardActions(list: Guard[] = []) {
       if (!prepared) return
       const { bundle, snapshot: snap } = prepared
       sign.mutate(bundle, {
-        onSuccess: () => { setSnapshot((s) => ({ ...s, ...snap })); setPrepared(null) },
+        onSuccess: () => { setSnapshot((s) => ({ ...s, ...Object.fromEntries(Object.entries(snap).map(([id, status]) => [id, { status, at: Date.now() }])) })); setPrepared(null) },
         onSettled: () => void qc.invalidateQueries({ queryKey: ['guards'] }),
       })
     },
     /** Id Guard с уже отправленной подписью и неизменившимся статусом в списке. */
-    locked: lockedIds(snapshot, list),
+    locked: lockedIds(snapshot, list, Date.now()),
   }
 }

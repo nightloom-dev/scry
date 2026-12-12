@@ -2,7 +2,7 @@ import { ArmParams, GuardPrepareResponse, GuardsResponse, routes } from '@scry/s
 import guardsFx from '@scry/shared/fixtures/guards.json';
 import cancelFx from '@scry/shared/fixtures/guardCancelPrepare.json';
 import { describe, expect, it } from 'vitest';
-import { armBody, canCancel, clampFloor, exitAllBody, FLOOR_MAX, FLOOR_MIN, hasProtected, lockedIds, STATUS_VIEW, stepFloor } from './guard';
+import { armBody, canCancel, clampFloor, exitAllBody, FLOOR_MAX, FLOOR_MIN, hasProtected, LOCK_TTL_MS, lockedIds, STATUS_VIEW, stepFloor } from './guard';
 
 const W = '11111111111111111111111111111111';
 const guards = GuardsResponse.parse(guardsFx).guards;
@@ -64,9 +64,14 @@ describe('доступность', () => {
 });
 
 describe('lockedIds', () => {
+  const at = 1000;
+  const snap = { a: { status: 'ARMED', at }, b: { status: 'ARMED', at } } as const;
   it('блок, пока статус в списке не сменился', () => {
-    const snap = { a: 'ARMED', b: 'ARMED' } as const;
-    expect([...lockedIds(snap, [{ id: 'a', status: 'ARMED' }, { id: 'b', status: 'EXECUTED' }])]).toEqual(['a']);
-    expect(lockedIds(snap, [{ id: 'a', status: 'CANCELLED' }]).size).toBe(0);
+    expect([...lockedIds(snap, [{ id: 'a', status: 'ARMED' }, { id: 'b', status: 'EXECUTED' }], at + 1)]).toEqual(['a']);
+    expect(lockedIds(snap, [{ id: 'a', status: 'CANCELLED' }], at + 1).size).toBe(0);
+  });
+  it('по истечении TTL блок снимается', () => {
+    expect(lockedIds(snap, [{ id: 'a', status: 'ARMED' }], at + LOCK_TTL_MS - 1).size).toBe(1);
+    expect(lockedIds(snap, [{ id: 'a', status: 'ARMED' }], at + LOCK_TTL_MS).size).toBe(0);
   });
 });

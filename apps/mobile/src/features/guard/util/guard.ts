@@ -39,6 +39,10 @@ export const armBody = (mint: string, cluster: Net, wallet: string, params: ArmP
 /** §4.9: «Выйти из всех защищённых» = exit/prepare kind=all, 100%. */
 export const exitAllBody = (cluster: Net, wallet: string) => ({ target: { kind: 'all' as const }, pct: 100, cluster, wallet });
 
-/** Guard, по которым подпись уже ушла, а список ещё показывает прежний статус: действия по ним заблокированы до смены статуса. */
-export const lockedIds = (snapshot: Record<string, GuardStatus>, list: Pick<Guard, 'id' | 'status'>[]) =>
-  new Set(Object.entries(snapshot).filter(([id, st]) => list.some((g) => g.id === id && g.status === st)).map(([id]) => id));
+/** После этого срока blockhash подписанных транзакций протух: повтор безопасен, блок снимаем. */
+export const LOCK_TTL_MS = 90_000;
+
+/** Guard, по которым подпись уже ушла, а список ещё показывает прежний статус: действия по ним заблокированы до смены статуса или LOCK_TTL_MS. */
+// ponytail: срок проверяется при рендере (список перезапрашивается раз в 30 с), отдельного таймера нет.
+export const lockedIds = (snapshot: Record<string, { status: GuardStatus; at: number }>, list: Pick<Guard, 'id' | 'status'>[], now: number) =>
+  new Set(Object.entries(snapshot).filter(([id, s]) => now - s.at < LOCK_TTL_MS && list.some((g) => g.id === id && g.status === s.status)).map(([id]) => id));

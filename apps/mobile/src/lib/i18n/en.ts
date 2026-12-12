@@ -24,7 +24,7 @@ export const en = {
   'guard.expected_out': 'You get about {usd}',
   'guard.failed': 'Transaction failed',
   'guard.connect_first': 'Connect your wallet to see and manage guards.',
-  'guard.default_floor': 'Default: 30%.',
+  'guard.default_floor': 'Default: {pct}%.',
   'guard.empty': 'No guards yet. Arm one from a token X-Ray.',
   'guard.error': 'Could not load guards',
   'guard.exit_all': 'Exit all protected',
