@@ -27,8 +27,9 @@ name: AC-26 share card (mock)
     direction: DOWN
 - tapOn:
     id: "xray-share-card"
-# Чузер Android с заголовком dialogTitle = «Share card»; при ошибке снимка — Alert «Could not share the card».
+# Системный лист с превью PNG. Android 10+ не показывает заголовок chooser для ACTION_SEND (ADR-0020),
+# вместо него «Sharing image»; на старых версиях — заголовок «Share card». При ошибке — Alert «Could not share the card».
 - extendedWaitUntil:
-    visible: "Share card"
+    visible: "(Sharing image|Share card)"
     timeout: 10000
 - assertNotVisible: "Could not share the card"
