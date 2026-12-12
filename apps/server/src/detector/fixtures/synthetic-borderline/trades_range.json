@@ -13,7 +13,7 @@
     "from_token_amount": "0.13333333333333333",
     "to_token_amount": "2000000",
     "from_token_address": "So11111111111111111111111111111111111111112",
-    "to_token_address": "9dwtq5H8YqVXiRsE7Y2zvRUfqr1mVJotFe7zM222ib1y"
+    "to_token_address": "ScrySynth1111111111111111111111111111111111"
    }
   },
   {
@@ -29,7 +29,7 @@
     "from_token_amount": "0.13333333333333333",
     "to_token_amount": "2000000",
     "from_token_address": "So11111111111111111111111111111111111111112",
-    "to_token_address": "9dwtq5H8YqVXiRsE7Y2zvRUfqr1mVJotFe7zM222ib1y"
+    "to_token_address": "ScrySynth1111111111111111111111111111111111"
    }
   },
   {
@@ -44,7 +44,7 @@
     "volume_in_usd": "66.94",
     "from_token_amount": "7000000",
     "to_token_amount": "0.44626666666666664",
-    "from_token_address": "9dwtq5H8YqVXiRsE7Y2zvRUfqr1mVJotFe7zM222ib1y",
+    "from_token_address": "ScrySynth1111111111111111111111111111111111",
     "to_token_address": "So11111111111111111111111111111111111111112"
    }
   },
@@ -60,7 +60,7 @@
     "volume_in_usd": "63.88",
     "from_token_amount": "7000000",
     "to_token_amount": "0.42586666666666667",
-    "from_token_address": "9dwtq5H8YqVXiRsE7Y2zvRUfqr1mVJotFe7zM222ib1y",
+    "from_token_address": "ScrySynth1111111111111111111111111111111111",
     "to_token_address": "So11111111111111111111111111111111111111112"
    }
   },
@@ -76,7 +76,7 @@
     "volume_in_usd": "60.81",
     "from_token_amount": "7000000",
     "to_token_amount": "0.40540000000000004",
-    "from_token_address": "9dwtq5H8YqVXiRsE7Y2zvRUfqr1mVJotFe7zM222ib1y",
+    "from_token_address": "ScrySynth1111111111111111111111111111111111",
     "to_token_address": "So11111111111111111111111111111111111111112"
    }
   }

@@ -2,7 +2,7 @@
  "slug": "synthetic-crash",
  "synthetic": true,
  "_comment": "SYNTHETIC test pack: hand-built in the raw CoinGecko response shapes, NOT a recording. Never ship it as a drill pack.",
- "mint": "9dwtq5H8YqVXiRsE7Y2zvRUfqr1mVJotFe7zM222ib1y",
+ "mint": "ScrySynth1111111111111111111111111111111111",
  "pool": "xw466QvBptjwLHfEf3ekBUhStoxZQbVZJz3x2QWMRUzy",
  "captured_at": "2026-12-01T12:15:00Z",
  "files": [
@@ -18,7 +18,7 @@
    "endpoint": "trades/range",
    "params": {},
    "file": "trades_range.json",
-   "sha256": "1595a212ae4b4eeeb35bc9d06da813d516bae1f2fe65479e919cd5f9fe721a9b"
+   "sha256": "8dec75a9d084f4c84bb9b543938cc170d4520acc419c10ab3541e24ebc5a7a4c"
   },
   {
    "endpoint": "liquidity_events",
@@ -30,7 +30,7 @@
    "endpoint": "tokens/info",
    "params": {},
    "file": "token_info.json",
-   "sha256": "7ce84708619fdeba1ff54e1ac769d6555ebb8e7d5a4a801977a1cfe12d107ade"
+   "sha256": "1494a127048db0733e4f62adf9036aeed5d7159f1719bf6100ff7a5fda6efcda"
   },
   {
    "endpoint": "top_holders",

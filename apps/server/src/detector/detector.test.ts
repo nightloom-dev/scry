@@ -14,7 +14,7 @@ import { MAX_REPEATS, MISSED_CALL_MS, REPEAT_AFTER_MS, sweepMissed, sweepRepeats
 const DB = process.env.SCRY_TEST_DATABASE_URL;
 const PACK = fileURLToPath(new URL('./fixtures/synthetic-crash', import.meta.url));
 const WALLET = '11111111111111111111111111111112';
-const MINT = '9dwtq5H8YqVXiRsE7Y2zvRUfqr1mVJotFe7zM222ib1y';
+const MINT = 'ScrySynth1111111111111111111111111111111111';
 const SIG = '5'.repeat(88);
 const EXECUTED: AutoExitResult = { status: 'executed', stage: 'A', signature: SIG, executionId: '00000000-0000-4000-8000-000000000001', amountOut: null, latencyMs: 1400, savedUsdEst: 16 };
 const deferred = <T,>() => { let resolve!: (v: T) => void; const promise = new Promise<T>((r) => { resolve = r; }); return { promise, resolve }; };
