@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, Switch, Text, TextInput, View } from 'rea
 
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
 import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
+import { ConfirmRetry } from '@/features/wallet/ui/confirm-retry'
 import { SignErrorText } from '@/features/wallet/ui/sign-error-text'
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
 import { formatNum, formatUsd } from '@/lib/format'
@@ -149,6 +150,7 @@ export function TradeCard({ mint, guardSupported, onArm, onDone }: { mint: strin
           <Pressable accessibilityRole="button" onPress={onDone}>
             <Text className="text-foreground">{t(outcomeKey(exec.data, 'trade'))}</Text>
           </Pressable>
+          <ConfirmRetry sign={exec} />
           {exec.data.partial && !exec.data.confirms.includes('failed') && onArm ? (
             <Pressable accessibilityRole="button" className="items-center rounded-2xl bg-neutral-900 p-4 dark:bg-white" onPress={onArm}>
               <Text className="font-bold text-white dark:text-black">{t('trade.arm_now_btn')}</Text>

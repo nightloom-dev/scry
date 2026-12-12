@@ -1,7 +1,8 @@
 import { TradeQuoteResponse } from '@scry/shared';
 import ok from '@scry/shared/fixtures/tradeQuote.json';
 import { describe, expect, it } from 'vitest';
-import { confirmKnown, settleSign, outcomeKey, pairSignatures, planBatches } from './sign-bundle';
+import { ApiClientError } from '../../../lib/api/client';
+import { confirmKnown, retryConfirm, needsRetry, settleSign, outcomeKey, pairSignatures, planBatches } from './sign-bundle';
 import { isSignDeclined, isStatusUnknown, isStatusUnknownFor, isTooManyPayloads } from './wallet-error';
 
 const okQ = TradeQuoteResponse.parse(ok);
@@ -71,6 +72,39 @@ const spy = (status: 'confirmed' | 'failed' | 'pending' = 'confirmed') => {
 describe('confirmKnown', () => {
   it('ошибка txConfirm — unknown, не failed', async () => {
     expect(await confirmKnown(b, ['s1'], async () => { throw new Error('net'); })).toEqual(['unknown']);
+  });
+  it('сеть/5xx/статус 0 -> unknown (pending)', async () => {
+    for (const e of [new TypeError('Network request failed'), new ApiClientError('x', 'm', 503), new ApiClientError('x', 'm', 0)])
+      expect(await confirmKnown(b, ['s1'], async () => { throw e; })).toEqual(['unknown']);
+  });
+  it.each([400, 401])('ApiClientError %i -> unconfirmed', async (st) => {
+    expect(await confirmKnown(b, ['s1'], async () => { throw new ApiClientError('x', 'm', st); })).toEqual(['unconfirmed']);
+  });
+});
+
+describe('unconfirmed и повтор', () => {
+  const rej = async () => { throw new ApiClientError('unauthorized', 'm', 401); };
+  it('outcomeKey: unconfirmed, но failed важнее', () => {
+    expect(outcomeKey({ unknown: false, partial: false, confirms: ['unconfirmed'] }, 'guard')).toBe('sign.unconfirmed');
+    expect(outcomeKey({ unknown: false, partial: false, confirms: ['failed', 'unconfirmed'] }, 'guard')).toBe('guard.failed');
+    expect(needsRetry({ unknown: false, partial: false, confirms: ['failed', 'unconfirmed'] })).toBe(false);
+  });
+  it('повтор вызывает только txConfirm по известным подписям; успех -> done', async () => {
+    const r = await settleSign('mwa', b, ['s1', 's2'], undefined, rej);
+    expect(needsRetry(r)).toBe(true);
+    const c = spy();
+    const r2 = await retryConfirm(b, r, c.fn);
+    expect(c.seen).toEqual(['s1:buy', 's2:arm']);
+    expect(outcomeKey(r2, 'trade')).toBe('trade.done');
+    expect(needsRetry(r2)).toBe(false);
+  });
+  it('повтор не трогает уже confirmed; снова 401 -> unconfirmed', async () => {
+    const c = spy();
+    const r = await retryConfirm(b, { signatures: ['s1', 's2'], unknown: false, partial: false, confirms: ['confirmed', 'unconfirmed'] as const as never }, async (p) => {
+      c.seen.push(p.signature);
+      return rej();
+    });
+    expect(r.confirms).toEqual(['confirmed', 'unconfirmed']);
   });
 });
 
