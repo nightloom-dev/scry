@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ACCESS_TOKEN_KEY, clearSession, createApi } from '../../../lib/api/client';
 import { fixtures } from '../../../lib/api/fixtures';
 import { memoryStore } from '../../../lib/api/storage';
-import { castVote, hasSgt, radarSummaryText, shouldSendVote } from './radar';
+import { castVote, hasSgt, radarSummaryText, radarTotal, shouldSendVote } from './radar';
 
 const session = (sgtMints: string[]) => ({ ...(fixtures.siwsVerify as object), user: { address: 'A'.repeat(40), sgtMints } });
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
@@ -52,3 +52,9 @@ describe('голосование только с SGT', () => {
     expect(((votes[0]![1] as RequestInit).headers as Record<string, string>)[AUTH_HEADER]).toBe(`Bearer ${await store.get(ACCESS_TOKEN_KEY)}`);
   });
 });
+
+describe('radarTotal', () => {
+  it('сумма голосов', () => {
+    expect(radarTotal({ votes: { danger: 2, clone: 3, safe: 4 } })).toBe(9)
+  })
+})

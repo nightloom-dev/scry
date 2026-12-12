@@ -1,8 +1,8 @@
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { color } from './tokens';
 
-export type IconName = 'shields' | 'discover' | 'history' | 'settings' | 'info' | 'back' | 'scan' | 'search' | 'check' | 'close' | 'chevron' | 'phone';
+export type IconName = 'shields' | 'discover' | 'history' | 'settings' | 'info' | 'back' | 'scan' | 'search' | 'check' | 'close' | 'chevron' | 'phone' | 'pin' | 'share' | 'receipt';
 
 /** Иконки макета Components.dc.html: viewBox 20x20, обводка 1.5, round. Цвет — токен. */
 export function Icon({ name, size = 20, tone = 'ink' }: { name: IconName; size?: number; tone?: keyof typeof color }) {
@@ -47,6 +47,14 @@ export function Icon({ name, size = 20, tone = 'ink' }: { name: IconName; size?:
       {name === 'check' ? <Path d="M4 10.5l4 4 8-9" /> : null}
       {name === 'close' ? <Path d="M5 5l10 10M15 5L5 15" /> : null}
       {name === 'chevron' ? <Path d="M8 4l6 6-6 6" /> : null}
+      {name === 'pin' ? <Path d="M7 3h6l-1 5 3 3H5l3-3zM10 11v6" /> : null}
+      {name === 'share' ? <Path d="M10 13V3M6 6.5L10 3l4 3.5M4 11v6h12v-6" /> : null}
+      {name === 'receipt' ? (
+        <>
+          <Rect height={9} rx={1.5} width={9} x={7} y={7} />
+          <Path d="M4 13V5.5A1.5 1.5 0 0 1 5.5 4H13" />
+        </>
+      ) : null}
       {name === 'scan' ? <Path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4M1.5 10h17" /> : null}
       {name === 'phone' ? <Path d="M5 3h3l1.5 4-2 1.2a8 8 0 0 0 4.3 4.3l1.2-2 4 1.5v3a1.5 1.5 0 0 1-1.6 1.5A13 13 0 0 1 3.5 4.6 1.5 1.5 0 0 1 5 3z" /> : null}
     </Svg>

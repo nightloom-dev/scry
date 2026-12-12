@@ -1,20 +1,15 @@
-import { Button } from 'heroui-native/button'
-import { Text } from 'react-native'
-
 import { t } from '@/lib/i18n'
+import { ActionTile } from '@/lib/ui/action-tile'
 import { useSaveReceipt } from '../data-access/use-receipts'
 import { NEEDS_WALLET } from '../util/receipts'
 
-/** §4.6 п.4: «Save receipt» — POST /v1/receipts, хэш уходит в локальный список (History). */
-export function SaveReceiptButton({ verdictId }: { verdictId: string }) {
+/** §4.6 п.4: «Save receipt» — POST /v1/receipts, хэш уходит в локальный список (History). Итог — текстом через onNotice. */
+export function SaveReceiptButton({ verdictId, onNotice }: { verdictId: string; onNotice?: (text: string, danger?: boolean) => void }) {
   const save = useSaveReceipt()
-  return (
-    <>
-      <Button isDisabled={save.isPending} onPress={() => save.mutate(verdictId)} testID="xray-save-receipt" variant="secondary">
-        <Button.Label>{t('receipt.save')}</Button.Label>
-      </Button>
-      {save.isSuccess ? <Text className="text-muted">{t('receipt.saved')}</Text> : null}
-      {save.isError ? <Text className="text-red-700 dark:text-red-400">{t(save.error.message === NEEDS_WALLET ? NEEDS_WALLET : 'receipt.error')}</Text> : null}
-    </>
-  )
+  const press = () =>
+    save.mutate(verdictId, {
+      onSuccess: () => onNotice?.(t('receipt.saved')),
+      onError: (e) => onNotice?.(t(e.message === NEEDS_WALLET ? NEEDS_WALLET : 'receipt.error'), true),
+    })
+  return <ActionTile disabled={save.isPending} icon="receipt" label={t('receipt.save')} onPress={press} testID="xray-save-receipt" />
 }
