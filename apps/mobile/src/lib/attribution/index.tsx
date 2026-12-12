@@ -22,7 +22,7 @@ export function CoinGeckoAttribution({ variant = 'inline' }: { variant?: 'inline
   }
   const key = variant === 'footer' ? 'attribution.footer' : 'attribution.inline';
   return (
-    <Pressable accessibilityRole="link" onPress={open} style={variant === 'footer' ? { paddingVertical: space[3] } : undefined}>
+    <Pressable accessibilityRole="link" hitSlop={space[3]} onPress={open}>
       <Text tone="inkFaint" variant="label">{t(key)}</Text>
     </Pressable>
   );
