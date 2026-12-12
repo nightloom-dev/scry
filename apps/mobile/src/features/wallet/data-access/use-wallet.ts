@@ -44,9 +44,10 @@ export function useWallet() {
         signIn: async (input: SiwsInput): Promise<WalletSignInResult> => fromWalletUi(await mwa.signIn(input as Parameters<Mwa['signIn']>[0])),
         // Тело = mwa.signAndSendTransactions (wallet-ui), но подписи ловим внутри transact: сбой endSession их не теряет.
         signAndSendTransactions: (txs: Transaction[], minContextSlot: bigint) =>
-          keepSignatures<Uint8Array[]>((capture) =>
+          keepSignatures<Uint8Array[]>((capture, markSent) =>
             mwa.connectAnd(async (wallet) => {
               await authorizeSession(wallet)
+              markSent() // запрос ушёл в кошелёк: дальше любая ошибка = статус неизвестен (A-63)
               capture(await (wallet as KitMobileWallet).signAndSendTransactions({ minContextSlot: Number(minContextSlot), transactions: txs }))
             }),
           ),

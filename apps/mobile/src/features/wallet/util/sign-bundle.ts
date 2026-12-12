@@ -105,7 +105,8 @@ export const needsRetry = (r: Outcome) => !r.confirms.includes('failed') && r.co
  * «Статус неизвестен» не прячет известные подписи: подтверждаем префикс. Отказ без подписей — бросаем. Повторов нет.
  */
 export async function settleSign(path: WalletPath, bundle: TxBundle, sigs: string[], error: unknown, confirm: ConfirmFn) {
-  const unknown = error !== undefined && isStatusUnknownFor(path, error);
+  // MWA без ошибки, но подписей меньше, чем транзакций: кошелёк ответил неполно — неизвестный исход (A-63), Buy не разблокируем.
+  const unknown = error !== undefined ? isStatusUnknownFor(path, error) : path === 'mwa' && sigs.length < bundle.transactions.length;
   if (error !== undefined && !unknown && !sigs.length) throw error;
   const confirms = await confirmKnown(bundle, sigs, confirm);
   return {

@@ -34,7 +34,10 @@ export function classifyWalletError(e: unknown, path: WalletPath = 'mwa'): Walle
   if (CANCEL_CODES.has(String(code ?? ''))) return 'cancelled';
   if (DECLINED_CODES.has(code)) return 'declined';
   if (path === 'seeker') return 'status-unknown';
-  if (code === -4 || AFTER_INVOKE_CODES.has(code)) return 'status-unknown';
+  // `sent` ставит keepSignatures (A-63): false — ошибка до запроса подписи; true — после (любая неизвестная ошибка). Без метки — по кодам.
+  const sent = (e as { sent?: unknown } | null)?.sent;
+  if (sent === false) return 'error';
+  if (code === -4 || AFTER_INVOKE_CODES.has(code) || (sent === true && code !== -5)) return 'status-unknown';
   return code === -5 ? 'too-many' : 'error';
 }
 
