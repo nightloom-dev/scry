@@ -41,7 +41,7 @@ function setup(responses: Array<ReturnType<typeof res> | Error>, budget = 15000,
   const governor = new CreditGovernor(budget, now);
   const cache = memCache(now);
   const client = new CgClient({
-    apiKey: KEY, cache, governor, fetch, now,
+    apiKey: KEY, cache, governor, fetch,
     sleep: async (ms) => { sleeps.push(ms); },
     random: () => 0.5,
   });
