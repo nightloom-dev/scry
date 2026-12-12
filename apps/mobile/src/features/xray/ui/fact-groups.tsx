@@ -20,8 +20,8 @@ export function SourceLines({ sources }: { sources: Fact['sources'] }) {
 /** Факты по группам с источником «i» — общие для карточек токена и кошелька. */
 export function FactGroups({ facts }: { facts: Fact[] }) {
   return groupFacts(facts).map((g) => (
-    <View key={g.group} style={{ gap: space[2] }}>
-      <Text variant="heading">{t(g.titleKey)}</Text>
+    <View key={g.group} style={{ gap: space[1] }}>
+      <Text variant="label">{t(g.titleKey)}</Text>
       <FactList>
         {g.facts.map((f) => (
           <FactRow

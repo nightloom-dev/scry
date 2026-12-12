@@ -42,7 +42,6 @@ export function Button({ label, onPress, variant = 'primary', small = false, dis
         height: small ? 44 : 48,
         justifyContent: 'center',
         paddingHorizontal: small ? space[4] : space[3],
-        ...(small ? { alignSelf: 'flex-start' } : null),
       }}
     >
       <Text numberOfLines={1} style={{ fontFamily: font.semibold }} tone={disabled ? 'inkFaint' : primary ? 'inkInverse' : 'ink'} variant={small ? 'bodySm' : 'body'}>
@@ -62,6 +61,8 @@ export function HoldButton({ label, onConfirm, disabled = false, testID }: { lab
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const confirm = useRef(onConfirm);
   confirm.current = onConfirm;
+  const off = useRef(disabled);
+  off.current = disabled;
   const fill = useAnimatedStyle(() => ({ width: `${progress.value * 100}%` }));
   const text = label ?? t('ui.hold_confirm');
 
@@ -78,7 +79,7 @@ export function HoldButton({ label, onConfirm, disabled = false, testID }: { lab
     timer.current = setTimeout(() => {
       timer.current = null;
       progress.set(1);
-      confirm.current();
+      if (!off.current) confirm.current();
     }, HOLD_MS);
   };
   const release = () => {
@@ -90,11 +91,15 @@ export function HoldButton({ label, onConfirm, disabled = false, testID }: { lab
 
   return (
     <Pressable
+      accessibilityActions={[{ name: 'longpress', label: text }]}
       accessibilityHint={t('ui.hold_hint')}
       accessibilityLabel={text}
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       disabled={disabled}
+      onAccessibilityAction={(e) => {
+        if (!off.current && e.nativeEvent.actionName === 'longpress') confirm.current();
+      }}
       onPressIn={start}
       onPressOut={release}
       style={{ alignItems: 'center', borderColor: color.caution, borderRadius: radius.md, borderWidth: 1, height: 48, justifyContent: 'center', overflow: 'hidden', paddingHorizontal: space[3] }}

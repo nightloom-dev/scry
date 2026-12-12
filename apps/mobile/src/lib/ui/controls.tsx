@@ -36,7 +36,8 @@ const TICK_STEP = 6;
 export function Slider({ label, min, max, value, onChange, format = (v) => `${v}%`, testID }: { label: string; min: number; max: number; value: number; onChange: (v: number) => void; format?: (v: number) => string; testID?: string }) {
   const [width, setWidth] = useState(0);
   const pan = usePanGesture({
-    minDistance: 0,
+    activeOffsetX: [-4, 4],
+    failOffsetY: [-12, 12],
     runOnJS: true,
     onBegin: (e) => onChange(sliderValue(e.x, width, min, max)),
     onUpdate: (e) => onChange(sliderValue(e.x, width, min, max)),
@@ -45,6 +46,7 @@ export function Slider({ label, min, max, value, onChange, format = (v) => `${v}
   const ticks = Math.floor(width / TICK_STEP) + 1;
   return (
     <View
+      accessible
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
       accessibilityLabel={label}
       accessibilityRole="adjustable"
@@ -79,6 +81,7 @@ export function Switch({ label, value, onChange, testID }: { label: string; valu
       accessibilityLabel={label}
       accessibilityRole="switch"
       accessibilityState={{ checked: value }}
+      hitSlop={{ bottom: 10, top: 10 }}
       onPress={() => onChange(!value)}
       style={{ backgroundColor: value ? color.ink : 'transparent', borderColor: value ? color.ink : color.lineStrong, borderRadius: 14, borderWidth: 1, height: 28, width: 48 }}
       testID={testID}
@@ -91,7 +94,7 @@ export function Switch({ label, value, onChange, testID }: { label: string; valu
 /** Чип фильтра: зона нажатия 44, видимая высота 32, radius-sm, label mono. */
 export function Chip({ label, on, onPress, testID }: { label: string; on: boolean; onPress: () => void; testID?: string }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} style={{ height: 44, justifyContent: 'center' }} testID={testID}>
+    <Pressable accessibilityLabel={label} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} style={{ height: 44, justifyContent: 'center' }} testID={testID}>
       <View style={{ alignItems: 'center', backgroundColor: on ? color.bg200 : 'transparent', borderColor: on ? color.ink : color.lineStrong, borderRadius: radius.sm, borderWidth: 1, flexDirection: 'row', height: 32, paddingHorizontal: space[3] }}>
         <Text numberOfLines={1} tone={on ? 'ink' : 'inkMuted'} variant="label">{label}</Text>
       </View>

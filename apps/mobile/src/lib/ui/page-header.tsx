@@ -7,18 +7,17 @@ import { Blink } from './motion';
 import { Text } from './text';
 import { color, space } from './tokens';
 
-/** Заголовок экрана: title слева, справа статус mono label с Blink-точкой (по умолчанию «Monitoring on»). */
+/** Заголовок экрана: title слева, справа статус mono label с Blink-точкой (задаёт экран). */
 export function PageHeader({ title, status, testID }: { title: string; status?: string | null; testID?: string }) {
-  const text = status === undefined ? t('ui.monitoring_on') : status;
   return (
     <View style={{ alignItems: 'center', flexDirection: 'row', height: 32, justifyContent: 'space-between' }} testID={testID}>
       <Text accessibilityRole="header" variant="title">{title}</Text>
-      {text ? (
+      {status ? (
         <View style={{ alignItems: 'center', flexDirection: 'row', gap: space[2] }}>
           <Blink>
-            <View style={{ backgroundColor: color.clean, borderRadius: 3, height: 6, width: 6 }} />
+            <View style={{ backgroundColor: color.ink, height: 6, width: 6 }} />
           </Blink>
-          <Text tone="inkMuted" variant="label">{text}</Text>
+          <Text tone="inkMuted" variant="label">{status}</Text>
         </View>
       ) : null}
     </View>

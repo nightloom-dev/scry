@@ -16,9 +16,15 @@ export function FactRow({ label, value, tone = 'ink', source, testID }: { label:
   return (
     <View style={{ borderTopColor: color.line, borderTopWidth: 1 }} testID={testID}>
       <View style={{ alignItems: 'center', flexDirection: 'row', gap: space[3], minHeight: 44 }}>
-        <Text style={{ flexShrink: 1 }} tone="inkFaint" variant="label">{label}</Text>
-        <View style={{ flex: 1 }} />
-        {value ? <Text style={{ flexShrink: 1, textAlign: 'right' }} tone={tone} variant="data">{value}</Text> : null}
+        {value ? (
+          <>
+            <Text style={{ flexShrink: 1 }} tone="inkFaint" variant="label">{label}</Text>
+            <View style={{ flex: 1 }} />
+            <Text style={{ flexShrink: 1, textAlign: 'right' }} tone={tone} variant="data">{value}</Text>
+          </>
+        ) : (
+          <Text style={{ flex: 1, paddingVertical: space[2] }} tone={tone} variant="bodySm">{label}</Text>
+        )}
         <Pressable
           accessibilityLabel={t('ui.source_of', { name: label })}
           accessibilityRole="button"
