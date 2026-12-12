@@ -3,7 +3,7 @@ import { useToast } from 'heroui-native/toast'
 import { useCallback } from 'react'
 
 import { useNet } from '@/features/cluster/data-access/use-net'
-import { useWalletBusy, withBusy } from '@/features/wallet/util/busy-store'
+import { isBusy, useWalletBusy, withBusy } from '@/features/wallet/data-access/wallet-busy'
 import { isWalletCanceled } from '@/features/wallet/util/is-wallet-canceled'
 import { formatError } from '@/features/wallet/util/format-error'
 import { clearSession } from '@/lib/api/client'
@@ -18,14 +18,19 @@ export function useWalletSession() {
   const busy = useWalletBusy()
   const net = useNet()
 
-  const leave = useCallback(async () => {
-    await disconnect().catch(() => {})
-    await clearSession(secureTokenStore)
-  }, [disconnect])
-
-  const connect = useCallback(
+  const leave = useCallback(
     () =>
       withBusy(async () => {
+        await disconnect().catch(() => {})
+        await clearSession(secureTokenStore)
+      }),
+    [disconnect],
+  )
+
+  const connect = useCallback(
+    async () => {
+      if (isBusy()) return // двойной тап / reauth уже идёт
+      await withBusy(async () => {
         try {
           await siwsLogin(api, net, async (input) => fromWalletUi(await signIn(input as Parameters<typeof signIn>[0])))
         } catch (e) {
@@ -33,7 +38,8 @@ export function useWalletSession() {
           await leave()
           if (!isWalletCanceled(e)) toast.show({ label: t('wallet.connect_failed'), description: formatError(e), variant: 'danger' })
         }
-      }),
+      })
+    },
     [net, signIn, leave, toast],
   )
 

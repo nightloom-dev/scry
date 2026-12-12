@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react'
 let count = 0
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((l) => l())
-const subscribe = (l: () => void) => {
+export const subscribe = (l: () => void) => {
   listeners.add(l)
   return () => void listeners.delete(l)
 }
