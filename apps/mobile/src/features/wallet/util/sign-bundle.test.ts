@@ -1,7 +1,7 @@
 import { TradeQuoteResponse } from '@scry/shared';
 import ok from '@scry/shared/fixtures/tradeQuote.json';
 import { describe, expect, it } from 'vitest';
-import { isSignDeclined, outcomeKey, isStatusUnknown, isStatusUnknownFor, isTooManyPayloads, pairSignatures, planBatches } from './sign-bundle';
+import { confirmKnown, settleSign, isSignDeclined, outcomeKey, isStatusUnknown, isStatusUnknownFor, isTooManyPayloads, pairSignatures, planBatches } from './sign-bundle';
 
 const okQ = TradeQuoteResponse.parse(ok);
 
@@ -51,11 +51,67 @@ describe('pairSignatures', () => {
 });
 
 describe('outcomeKey', () => {
-  it('приоритет: неизвестно, частично, провал, ожидание, готово', () => {
+  it('приоритет: провал, неизвестно, частично, ожидание, готово', () => {
     expect(outcomeKey({ unknown: true, partial: false, confirms: [] }, 'guard')).toBe('guard.pending');
     expect(outcomeKey({ unknown: false, partial: true, confirms: ['confirmed'] }, 'trade')).toBe('trade.partial');
     expect(outcomeKey({ unknown: false, partial: false, confirms: ['failed'] }, 'guard')).toBe('guard.failed');
     expect(outcomeKey({ unknown: false, partial: false, confirms: ['confirmed', 'unknown'] }, 'guard')).toBe('guard.pending');
     expect(outcomeKey({ unknown: false, partial: false, confirms: ['confirmed'] }, 'trade')).toBe('trade.done');
+  });
+});
+
+const b = okQ.bundle!;
+const confirmed = async () => ({ status: 'confirmed' as const });
+const spy = (status: 'confirmed' | 'failed' | 'pending' = 'confirmed') => {
+  const seen: string[] = [];
+  return { seen, fn: async (p: { signature: string; purpose: string }) => (seen.push(`${p.signature}:${p.purpose}`), { status }) };
+};
+
+describe('confirmKnown', () => {
+  it('ошибка txConfirm — unknown, не failed', async () => {
+    expect(await confirmKnown(b, ['s1'], async () => { throw new Error('net'); })).toEqual(['unknown']);
+  });
+});
+
+describe('settleSign (A-60)', () => {
+  it.each([
+    ['mwa', { code: -4 }],
+    ['seeker', { code: 'wallet-error' }],
+  ] as const)('%s: статус неизвестен после [s1] — confirm только s1:buy, unknown, не partial', async (path, err) => {
+    const c = spy();
+    const r = await settleSign(path, b, ['s1'], err, c.fn);
+    expect(c.seen).toEqual(['s1:buy']);
+    expect(r).toMatchObject({ unknown: true, partial: false, confirms: ['confirmed'], walletError: undefined });
+    expect(outcomeKey(r, 'trade')).toBe('trade.pending');
+  });
+  it.each(['request-declined', 'cancelled'])('seeker %s после [s1]: confirm buy, partial, walletError (Arm now)', async (code) => {
+    const c = spy();
+    const err = { code };
+    const r = await settleSign('seeker', b, ['s1'], err, c.fn);
+    expect(c.seen).toEqual(['s1:buy']);
+    expect(r).toMatchObject({ unknown: false, partial: true, walletError: err });
+    expect(outcomeKey(r, 'trade')).toBe('trade.partial');
+  });
+  it('отказ -3 без подписей: бросает, confirm не вызывается', async () => {
+    const c = spy();
+    const err = { code: -3 };
+    await expect(settleSign('mwa', b, [], err, c.fn)).rejects.toBe(err);
+    expect(c.seen).toEqual([]);
+  });
+  it('-4 без подписей: unknown, ноль вызовов', async () => {
+    const c = spy();
+    const r = await settleSign('mwa', b, [], { code: -4 }, c.fn);
+    expect(c.seen).toEqual([]);
+    expect(r).toMatchObject({ unknown: true, partial: false, confirms: [] });
+  });
+  it('полный успех: done', async () => {
+    const r = await settleSign('mwa', b, ['s1', 's2'], undefined, confirmed);
+    expect(r).toMatchObject({ unknown: false, partial: false, confirms: ['confirmed', 'confirmed'] });
+    expect(outcomeKey(r, 'trade')).toBe('trade.done');
+  });
+  it('известный провал buy важнее unknown', async () => {
+    const r = await settleSign('seeker', b, ['s1'], { code: 'wallet-error' }, spy('failed').fn);
+    expect(r.unknown).toBe(true);
+    expect(outcomeKey(r, 'trade')).toBe('trade.failed');
   });
 });

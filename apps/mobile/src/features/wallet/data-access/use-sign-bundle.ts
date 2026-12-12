@@ -5,9 +5,7 @@ import { useWallet } from '@/features/wallet/data-access/use-wallet'
 import { useRef } from 'react'
 
 import { api } from '@/lib/api/secure-store'
-import { isStatusUnknownFor, isTooManyPayloads, pairSignatures, planBatches } from '../util/sign-bundle'
-
-type Confirm = 'confirmed' | 'failed' | 'unknown'
+import { isTooManyPayloads, planBatches, settleSign } from '../util/sign-bundle'
 
 /**
  * §4.7/4.8 п.4: показанный пользователю bundle -> один signAndSendTransactions -> txConfirm по каждой подписи (Trade и Escape Hatch).
@@ -33,7 +31,7 @@ export function useSignBundle() {
       }
       // Батч §4.7: сначала всё одним вызовом; кошелёк с лимитом 1 отвечает TOO_MANY_PAYLOADS (-5) до подписи — тогда по одной.
       // ponytail: getCapabilities отдельной сессией кошелька = лишний экран; добавить, если wallet-ui отдаст.
-      let walletError: unknown
+      let error: unknown
       try {
         if (path === 'seeker') {
           // Seeker (A-60): кодов -5 нет, режем заранее по capabilities авторизации.
@@ -47,17 +45,9 @@ export function useSignBundle() {
           }
         }
       } catch (e) {
-        // MWA -4 / любая не-отказная ошибка Seeker: статус неизвестен — не ошибка и не повод включать кнопку обратно.
-        if (isStatusUnknownFor(path, e)) return { signatures: sigs, confirms: [] as Confirm[], partial: false, unknown: true, walletError: undefined }
-        if (!sigs.length) throw e
-        walletError = e
+        error = e ?? new Error('wallet error')
       }
-      // Сбой confirm (сеть) — не провал: транзакция уже ушла, статус неизвестен.
-      const results = await Promise.allSettled(
-        pairSignatures(bundle, sigs).map((p) => api('txConfirm', { body: { ...p, cluster: bundle.cluster } })),
-      )
-      const confirms: Confirm[] = results.map((r) => (r.status === 'rejected' ? 'unknown' : r.value.status === 'confirmed' ? 'confirmed' : r.value.status === 'failed' ? 'failed' : 'unknown'))
-      return { signatures: sigs, confirms, partial: sigs.length < txs.length, unknown: false, walletError }
+      return settleSign(path, bundle, sigs, error, (p) => api('txConfirm', { body: { ...p, cluster: bundle.cluster } }))
     },
   })
   const mutate: typeof m.mutate = (bundle, options) => {
