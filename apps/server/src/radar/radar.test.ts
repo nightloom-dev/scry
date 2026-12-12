@@ -78,7 +78,7 @@ describe.skipIf(!DB || !REDIS)('Crowd Radar (Postgres + Redis)', () => {
     expect(Object.keys(s).sort()).toEqual(Object.keys(routes.radarToken.response.parse(fixture)).filter((k) => k !== 'savingFlagIds').sort());
   });
 
-  // the route table still says jwt_sgt; ADR-0019 makes it jwt, so register the route with the jwt guard directly
+  // ADR-0019: the route table says jwt; the route is registered with the jwt guard directly, as buildApp does
   describe('auth kind jwt: vote without SGT (ADR-0019)', () => {
     const M3 = '11111111111111111111111111111119';
     const W_STALE = '11111111111111111111111111111120', SGT_STALE = '11111111111111111111111111111123';
@@ -158,9 +158,12 @@ describe.skipIf(!DB || !REDIS)('Crowd Radar (Postgres + Redis)', () => {
     expect(await rows(M2)).toHaveLength(0);
   });
 
-  it('a session without an SGT is refused on the vote route; no token is 401; summary needs an install token', async () => {
-    const r = await vote(W_NONE, { mint: M2, label: 'safe' });
-    expect([r.statusCode, ApiError.parse(r.json()).error.code]).toEqual([403, 'forbidden']);
+  it('a session without an SGT votes unweighted (ADR-0019); no token is 401; summary needs an install token', async () => {
+    const M5 = '11111111111111111111111111111124';
+    const r = await vote(W_NONE, { mint: M5, label: 'safe' });
+    expect([r.statusCode, routes.radarVote.response.parse(r.json())]).toEqual([200, { weighted: false }]);
+    expect((await rows(M5)).map((x) => x.sgt_mint)).toEqual([`${UNWEIGHTED_PREFIX}${W_NONE}`]);
+    expect((await radarSummary(db, M5)).votes).toEqual({ danger: 0, clone: 0, safe: 0 });
     expect((await app.inject({ method: 'POST', url: '/v1/radar/votes', payload: { mint: M2, label: 'safe' } })).statusCode).toBe(401);
     expect((await app.inject({ method: 'GET', url: `/v1/radar/token/${M2}` })).statusCode).toBe(401);
   });
@@ -213,11 +216,15 @@ describe.skipIf(!DB || !REDIS)('Crowd Radar (Postgres + Redis)', () => {
       expect(Date.now() - t).toBeLessThan(6000);
     });
 
-    it('a mint no longer held loses its claim: three attempts, one RPC call, all 403', async () => {
+    it('a mint no longer held loses its claim: three attempts, one RPC call, all 200 weighted:false under unweighted:<wallet>', async () => {
       lookup = async () => []; calls.n = 0;
-      for (let i = 0; i < 3; i++) expect((await castVote()).statusCode).toBe(403);
+      for (let i = 0; i < 3; i++) {
+        const r = await castVote();
+        expect([r.statusCode, r.json()]).toEqual([200, { weighted: false }]);
+      }
       expect(calls.n).toBe(1);
       expect(await pg`select 1 from sgt_claims where sgt_mint = ${SGT_S}`).toHaveLength(0);
+      expect(await pg`select 1 from votes where sgt_mint = ${`${UNWEIGHTED_PREFIX}${WS}`} and mint = ${M2}`).toHaveLength(1);
     });
   });
 
