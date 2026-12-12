@@ -15,6 +15,7 @@ export const users = pgTable('users', {
 
 export const installs = pgTable('installs', {
   installToken: text('install_token').primaryKey(), platform: text('platform'), appVersion: text('app_version'),
+  wallet: text('wallet'), // set at SIWS verify: the wallet this install signed in with
   lastSeen: ts('last_seen').notNull().defaultNow(),
 });
 
@@ -24,7 +25,7 @@ export const sessions = pgTable('sessions', {
 });
 
 export const devices = pgTable('devices', {
-  id: id(), wallet: text('wallet'), installToken: text('install_token').notNull(),
+  id: id(), wallet: text('wallet'), installToken: text('install_token').notNull().unique(),
   fcmToken: text('fcm_token').notNull().unique(), locale: text('locale'),
   alarmPrefs: jsonb('alarm_prefs').notNull().default({}),
 });
@@ -95,7 +96,10 @@ export const incidents = pgTable('incidents', {
   id: id(), watchId: uuid('watch_id').notNull().references(() => watches.id), level: text('level').notNull(),
   signals: jsonb('signals').notNull(), headline: jsonb('headline').notNull(),
   startedAt: ts('started_at').notNull().defaultNow(), callStatus: text('call_status').notNull(),
-  executionId: uuid('execution_id'), savedUsdEst: text('saved_usd_est'), resolvedAt: ts('resolved_at'),
+  executionId: uuid('execution_id'),
+  // ring state lives on the row (events are only the log): the sweeps compare and claim these columns
+  lastRingAt: ts('last_ring_at'), ringCount: integer('ring_count').notNull().default(0),
+  savedUsdEst: text('saved_usd_est'), resolvedAt: ts('resolved_at'),
 });
 
 export const incidentEvents = pgTable('incident_events', {

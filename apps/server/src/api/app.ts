@@ -1,11 +1,12 @@
 import { routes } from '@scry/shared';
 import Fastify, { type FastifyInstance, type FastifyServerOptions, type preHandlerAsyncHookHandler } from 'fastify';
 import { createAuth, type AuthDeps } from '../auth/index.js';
+import { incidentRoutes } from '../incidents/routes.js';
 import type { CgClient } from '../cg/client.js';
 import type { DexIds } from '../xray/rules.config.js';
 import { xrayRoutes } from '../xray/token.js';
 import { rpcRoutes, type RpcUpstream } from '../rpc/routes.js';
-import { installErrorHandlers, within } from './errors.js';
+import { fail, installErrorHandlers, within } from './errors.js';
 
 /** Dependencies are probes so the app can be built (and unit-tested) without live services. */
 export type Deps = {
@@ -13,7 +14,7 @@ export type Deps = {
 };
 
 const denyAll: preHandlerAsyncHookHandler = async (_req, reply) => {
-  return reply.code(401).send({ error: { code: 'unauthorized', message: 'authentication unavailable' } });
+  return fail(reply, 401, 'unauthorized', 'authentication unavailable');
 };
 
 // ponytail: hand-written Prometheus text; switch to prom-client (needs an ADR) when we need histograms
@@ -24,6 +25,7 @@ export function buildApp(deps: Deps, opts: { logger?: boolean | { level: string;
   if (auth) void app.register(auth.plugin);
   // no auth deps = no way to check install tokens: the route refuses everything rather than being open
   void app.register(rpcRoutes, { upstream: deps.rpcUpstream, auth: auth ? auth.installAuth : denyAll });
+  if (auth && deps.auth) void app.register(incidentRoutes, { db: deps.auth.db, install: auth.installAuth, jwt: auth.jwtAuth });
   void app.register(xrayRoutes, { cg: deps.cg, ...deps.xray, auth: auth ? auth.guard[routes.xrayToken.auth] : denyAll });
   const counts = new Map<string, number>();
 

@@ -7,7 +7,7 @@ import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Redis } from 'ioredis';
 import { jwtVerify, SignJWT } from 'jose';
-import { apiError } from '../api/errors.js';
+import { fail } from '../api/errors.js';
 import { installs, sessions, sgtClaims, users } from '../db/schema.js';
 
 const JWT_TTL_S = 15 * 60;
@@ -35,8 +35,6 @@ declare module 'fastify' {
   interface FastifyRequest { wallet?: string }
 }
 
-const fail = (reply: FastifyReply, status: number, code: string, message: string) =>
-  reply.code(status).send(apiError(code, message));
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 const token = () => randomBytes(32).toString('base64url');
 const bytes = (b64: string) => new Uint8Array(Buffer.from(b64, 'base64'));
@@ -155,6 +153,9 @@ export function createAuth(d: AuthDeps) {
           return fail(reply, 503, 'rpc_unavailable', 'could not read SGT mints');
         }
         await d.db.insert(users).values({ wallet }).onConflictDoNothing();
+        // the last wallet to sign in on an install owns it: alarms and acks are addressed by wallet through `installs`
+        const it = req.headers[INSTALL_HEADER] as string;
+        await d.db.update(installs).set({ wallet }).where(eq(installs.installToken, it));
         for (const sgtMint of mints) {
           await d.db.insert(sgtClaims).values({ sgtMint, wallet })
             .onConflictDoUpdate({ target: sgtClaims.sgtMint, set: { wallet: sql`excluded.wallet` } });

@@ -1,7 +1,7 @@
 import { Cluster, RPC_METHODS, RPC_PATH } from '@scry/shared';
 import type { FastifyInstance, preHandlerAsyncHookHandler } from 'fastify';
 import { z } from 'zod';
-import { apiError } from '../api/errors.js';
+import { fail } from '../api/errors.js';
 import type { Config } from '../config.js';
 
 export type RpcUpstream = (cluster: Cluster, payload: string) => Promise<{ status: number; body: string }>;
@@ -51,28 +51,27 @@ export async function rpcRoutes(app: FastifyInstance, opts: { upstream?: RpcUpst
     { bodyLimit: MAX_BODY, preHandler: opts.auth },
     async (req, reply) => {
       const cluster = Cluster.safeParse(req.params.cluster);
-      if (!cluster.success) return reply.code(404).send(apiError('unknown_cluster', 'unknown cluster'));
-      if (Array.isArray(req.body)) return reply.code(400).send(apiError('batch_not_allowed', 'batch requests are not allowed'));
+      if (!cluster.success) return fail(reply, 404, 'unknown_cluster', 'unknown cluster');
+      if (Array.isArray(req.body)) return fail(reply, 400, 'batch_not_allowed', 'batch requests are not allowed');
       const body = Req.safeParse(req.body);
       if (!body.success) {
         const m = (req.body as { method?: unknown } | null)?.method;
         const denied = m !== undefined && !RPC_METHODS.includes(m as never);
-        return reply.code(denied ? 403 : 400)
-          .send(apiError(denied ? 'method_not_allowed' : 'invalid_request', denied ? 'method not allowed' : 'malformed JSON-RPC request'));
+        return fail(reply, denied ? 403 : 400, denied ? 'method_not_allowed' : 'invalid_request', denied ? 'method not allowed' : 'malformed JSON-RPC request');
       }
-      if (!opts.upstream) return reply.code(503).send(apiError('rpc_unavailable', 'rpc upstream not configured'));
+      if (!opts.upstream) return fail(reply, 503, 'rpc_unavailable', 'rpc upstream not configured');
       try {
         const up = await opts.upstream(cluster.data, JSON.stringify(body.data));
         if (up.status < 200 || up.status > 299) {
           req.log.warn({ upstreamStatus: up.status }, 'rpc upstream non-2xx');
-          return reply.code(502).send(apiError('rpc_upstream', 'rpc upstream failed'));
+          return fail(reply, 502, 'rpc_upstream', 'rpc upstream failed');
         }
         return reply.code(up.status).type('application/json').send(up.body);
       } catch (err) {
         // log only name/cause code: err.message may contain the upstream URL with the key
         const e = err as { name?: string; cause?: { code?: string } };
         req.log.warn({ errName: e.name, causeCode: e.cause?.code }, 'rpc upstream error');
-        return reply.code(502).send(apiError('rpc_upstream', 'rpc upstream failed'));
+        return fail(reply, 502, 'rpc_upstream', 'rpc upstream failed');
       }
     },
   );
