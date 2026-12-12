@@ -1,9 +1,9 @@
 # ADR-0015: `POST /v1/tx/confirm` идемпотентен по подписи
 
-- Статус: proposed (ждёт ack artem — сервер)
+- Статус: accepted (ack artem 2026-12-12 06:23, scry-wisp-5pb)
 - Дата: 2026-12-12
 - Машина/автор: naezo (лид)
-- Задача: scry-h3p
+- Задача: scry-h3p (закрыта); сервер: scry-g9b
 
 ## Контекст
 
