@@ -52,4 +52,10 @@ describe('sign-lock (A-60)', () => {
 describe('releasesOnError', () => {
   it.each([{ code: -3 }, { code: 'request-declined' }, { code: 'cancelled' }, { code: -5 }])('снимает: %j', (e) => expect(releasesOnError(e)).toBe(true));
   it.each([{ code: 'Timed out waiting for response' }, { code: 'Failed to end session' }, { code: 'EUNSPECIFIED' }, new Error('too many signatures')])('держит: %j', (e) => expect(releasesOnError(e)).toBe(false));
+  it('тег владельца переживает итог и не выдумывается', () => {
+    const l = beginLock(100, 'ARMED');
+    expect(l).toEqual({ signatures: [], at: 100, tag: 'ARMED' });
+    expect(nextLock(l, out(['unknown']), 200)).toEqual({ signatures: ['s1'], at: 100, tag: 'ARMED' });
+    expect(beginLock(100)).toEqual({ signatures: [], at: 100 });
+  });
 });

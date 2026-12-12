@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 
 import { useNet } from '@/features/cluster/data-access/use-net'
 import { BundlePreview } from '@/features/guard/ui/bundle-preview'
+import { useSignLocks } from '@/features/wallet/data-access/use-sign-lock'
 import { useSignBundle } from '@/features/wallet/data-access/use-sign-bundle'
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
 import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
@@ -15,7 +16,7 @@ import { outcomeKey } from '@/features/wallet/util/sign-bundle'
 import { CoinGeckoAttribution } from '@/lib/attribution'
 import { api } from '@/lib/api/secure-store'
 import { t } from '@/lib/i18n'
-import { exitIncidentBody, parseExitParams } from '../util/exit'
+import { exitIncidentBody, exitLockIds, parseExitParams } from '../util/exit'
 
 /**
  * §4.10 п.5: exit/prepare -> превью (expectedOutUsd) -> подтверждение -> useSignBundle (подпись + txConfirm) -> incident/[id].
@@ -38,6 +39,10 @@ export function ExitScreen({ incident, pct }: { incident?: string | string[]; pc
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   })
+  // Замок на сам выход и на Guard из bundle: после неясного итога и ухода с экрана повтор запрещён до LOCK_TTL_MS (A-60).
+  const lockIds = parsed ? exitLockIds(parsed.incidentId, prep.data?.bundle) : []
+  const { locks, net: lockNet, begin } = useSignLocks(lockIds, sign)
+  const lock = Object.values(locks).find(Boolean)
   const done = !!sign.data && outcomeKey(sign.data, 'guard') === 'guard.done'
   const incidentId = parsed?.incidentId
   useEffect(() => {
@@ -69,9 +74,15 @@ export function ExitScreen({ incident, pct }: { incident?: string | string[]; pc
         </View>
       ) : null}
       {prep.data && !sign.data ? (
-        <BundlePreview busy={sign.isPending} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} onConfirm={() => sign.mutate(prep.data.bundle)} p={{ kind: 'exit', snapshot: {}, ...prep.data }} />
+        <BundlePreview busy={sign.isPending || !!lock} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} onConfirm={() => { if (!lock) { begin(); sign.mutate(prep.data.bundle) } }} p={{ kind: 'exit', snapshot: {}, ...prep.data }} />
       ) : null}
       {sign.isPending ? <Text className="text-muted">{t('trade.signing')}</Text> : null}
+      {lock && !sign.isPending && !sign.data ? (
+        <View className="gap-2">
+          <Text className="text-foreground">{t('guard.pending')}</Text>
+          <PendingExplorerLink address={wallet} lock={{ ...lock, cluster: lockNet }} />
+        </View>
+      ) : null}
       {sign.isError ? <SignErrorText error={sign.error} /> : null}
       {sign.data ? (
         <View className="gap-2">

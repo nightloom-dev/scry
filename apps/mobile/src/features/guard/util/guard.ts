@@ -2,7 +2,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { ArmParams, Guard, GuardStatus } from '@scry/shared';
 import { DEFAULT_ARM } from '../../trade/util/trade';
-import { LOCK_TTL_MS } from '../../wallet/util/sign-lock';
+import { activeLock, type SignLock } from '../../wallet/util/sign-lock';
 
 export const FLOOR_MIN = 15;
 export const FLOOR_MAX = 60;
@@ -41,10 +41,12 @@ export const armBody = (mint: string, cluster: Net, wallet: string, params: ArmP
 /** §4.9: «Выйти из всех защищённых» = exit/prepare kind=all, 100%. */
 export const exitAllBody = (cluster: Net, wallet: string) => ({ target: { kind: 'all' as const }, pct: 100, cluster, wallet });
 
-/** Guard, по которым подпись уже ушла, а список ещё показывает прежний статус: действия по ним заблокированы до смены статуса или LOCK_TTL_MS. */
-// ponytail: срок проверяется при рендере (список перезапрашивается раз в 30 с), отдельного таймера нет.
-export const lockedIds = (snapshot: Record<string, { status: GuardStatus; at: number }>, list: Pick<Guard, 'id' | 'status'>[], now: number) =>
-  new Set(Object.entries(snapshot).filter(([id, s]) => now - s.at < LOCK_TTL_MS && list.some((g) => g.id === id && g.status === s.status)).map(([id]) => id));
+/** Id замка подписи (wallet/util/sign-lock) для Guard: пространство имён рядом с mint. */
+export const guardLockId = (id: string) => `guard:${id}`;
+
+/** Guard с живым замком, статус в списке которого ещё тот же, что при подписи (тег): действия заблокированы до смены статуса или LOCK_TTL_MS. */
+export const lockedIds = (locks: Record<string, SignLock | undefined>, list: Pick<Guard, 'id' | 'status'>[], now: number) =>
+  new Set(list.filter((g) => { const l = activeLock(locks[guardLockId(g.id)], now); return !!l && (!l.tag || l.tag === g.status); }).map((g) => g.id));
 
 /** После подписи и после успешного повтора txConfirm: список Guard и позиции устарели. */
 export const refreshGuards = (qc: QueryClient) => {
