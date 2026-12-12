@@ -103,6 +103,6 @@ A `native` → B `mobile` — naezo; C `server` → D `guard` — artem. Сты�
 См. `adr/`. Accepted: ADR-0001 (ADR), ADR-0002 (TS-тулчейн), ADR-0003 (монорепо, стек, verify),
 ADR-0004 (Gradle-зависимости `scry-native`), ADR-0005 (JUnit в `scry-native`), ADR-0006 (`expo-asset`),
 ADR-0009 («назад» шторки нативно), ADR-0010 (Kotlin-копии контракта, INV-11), ADR-0012 (Seeker Connect),
-ADR-0013 (события пузыря, `Pin.symbol`). Proposed, ждут artem (меняют контракт): ADR-0007 (ack инцидента
+ADR-0013 (события пузыря, `Pin.symbol`), ADR-0014 (машинные проверки границ: кошелёк, классификатор ошибок, граф фич). Proposed, ждут artem (меняют контракт): ADR-0007 (ack инцидента
 по installToken), ADR-0008 (порог Arm считает сервер), ADR-0011 (`RadarSummary.savingFlagIds`).
 До accept `routes.ts`/`trade.ts`/`xray.ts` по этим ADR не меняются.
