@@ -6,7 +6,7 @@
 ## Стек
 
 pnpm-монорепо (`node-linker=hoisted`), TypeScript strict, Node 24 для тулинга. Мобильное — шаблон
-`expo-kit-wallet` (Expo ~58, RN 0.88, `@solana/kit`, `@wallet-ui/react-native-kit`, react-query) + Expo
+`expo-kit-wallet` (Expo ~58, RN 0.88, `@solana/kit`, `@wallet-ui/react-native-kit`; на Seeker — `@solana-mobile/seeker-connect-react-native`, ADR-0012; react-query) + Expo
 Module `scry-native` (Kotlin). Сервер — Fastify 5, zod, Drizzle, Postgres 16, Redis 7, CoinGecko SDK,
 Helius RPC, Jupiter v2, FCM. On-chain — Anchor + LiteSVM. Тесты — Vitest, anchor test, JUnit, Maestro.
 Детали и список зависимостей — ADR-0003, `deps.allow`.
