@@ -4,11 +4,26 @@
       "index": 0,
       "type": "token",
       "confidence": "low",
-      "candidates": [],
+      "candidates": [
+        {
+          "address": "3s5jF1v3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F",
+          "symbol": null,
+          "name": null,
+          "logoUrl": null,
+          "reserveUsd": null
+        },
+        {
+          "address": "3s5jFiv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F",
+          "symbol": null,
+          "name": null,
+          "logoUrl": null,
+          "reserveUsd": null
+        }
+      ],
       "hint": {
         "key": "resolve.choose",
         "params": {
-          "count": 3
+          "count": 2
         }
       }
     },
@@ -35,8 +50,23 @@
     {
       "index": 3,
       "type": "tx",
-      "confidence": "low",
-      "candidates": [],
+      "confidence": "high",
+      "candidates": [
+        {
+          "address": "3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F",
+          "symbol": "GIGA",
+          "name": "GIGA",
+          "logoUrl": null,
+          "reserveUsd": 43000
+        },
+        {
+          "address": "BPSNNGDxoCyzDn29YgroS3MV4dqku18a2gAkKciiWyNL",
+          "symbol": null,
+          "name": null,
+          "logoUrl": null,
+          "reserveUsd": null
+        }
+      ],
       "hint": {
         "key": "resolve.transaction",
         "params": {}

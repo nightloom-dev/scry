@@ -4,10 +4,10 @@
   "inLamports": "100000000",
   "outAmount": "1520000000",
   "outDecimals": 6,
-  "expectedOutUi": 1531.2,
+  "expectedOutUi": null,
   "quotedOutUi": 1520,
-  "deviationBps": 0,
-  "priceImpactPct": 0.8,
+  "deviationBps": null,
+  "priceImpactPct": 12.5,
   "refPriceUsd": null,
   "check": "BLOCK",
   "checkReasons": [
@@ -24,7 +24,7 @@
     {
       "key": "check.pool_share",
       "params": {
-        "pct": 3.2
+        "pct": 6.4
       }
     },
     {
@@ -32,7 +32,7 @@
       "params": {}
     }
   ],
-  "lossUsd": 1.62,
+  "lossUsd": null,
   "verdictLevel": "DANGER",
   "guardSupported": true,
   "floorPct": 30,
