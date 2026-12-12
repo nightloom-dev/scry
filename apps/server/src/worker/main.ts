@@ -12,7 +12,7 @@ await pg`select 1`;
 await redis.ping();
 log.info('worker up');
 
-const timer = setInterval(() => {}, 60_000);
-const stop = async () => { clearInterval(timer); redis.disconnect(); await pg.end(); };
+// open connections keep the process alive
+const stop = async () => { redis.disconnect(); await pg.end(); };
 process.once('SIGTERM', () => void stop());
 process.once('SIGINT', () => void stop());

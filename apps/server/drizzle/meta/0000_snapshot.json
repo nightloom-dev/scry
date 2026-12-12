@@ -1,5 +1,5 @@
 {
-  "id": "4c34ee58-5c74-49e8-bbd8-230b11b47a6f",
+  "id": "bbd75555-cd5d-4ccb-80de-5fb8e596868b",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1178,7 +1178,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"watches\".\"status\" not in ('closed', 'cancelled')",
+          "where": "\"watches\".\"status\" not in ('EXECUTED', 'CANCELLED')",
           "concurrently": false,
           "method": "btree",
           "with": {}

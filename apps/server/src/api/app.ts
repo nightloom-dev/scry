@@ -4,6 +4,9 @@ import { installErrorHandlers } from './errors.js';
 /** Dependencies are probes so the app can be built (and unit-tested) without live services. */
 export type Deps = { pingDb: () => Promise<unknown>; pingRedis: () => Promise<unknown> };
 
+const within = <T>(p: Promise<T>) => // probes must not hang /health
+  Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error('timeout')), 2000).unref())]);
+
 // ponytail: hand-written Prometheus text; switch to prom-client (needs an ADR) when we need histograms
 export function buildApp(deps: Deps, opts: { logger?: boolean } = {}): FastifyInstance {
   const app = Fastify({ logger: opts.logger ?? false });
@@ -16,7 +19,7 @@ export function buildApp(deps: Deps, opts: { logger?: boolean } = {}): FastifyIn
   });
 
   app.get('/health', async (_req, reply) => {
-    const [db, redis] = await Promise.allSettled([deps.pingDb(), deps.pingRedis()]);
+    const [db, redis] = await Promise.allSettled([within(deps.pingDb()), within(deps.pingRedis())]);
     const body = { db: db.status === 'fulfilled', redis: redis.status === 'fulfilled' };
     return reply.code(body.db && body.redis ? 200 : 503).send(body);
   });

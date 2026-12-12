@@ -1,3 +1,4 @@
+import { GuardStatus } from '@scry/shared';
 import { sql } from 'drizzle-orm';
 import {
   bigint, boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid,
@@ -77,13 +78,13 @@ export const watches = pgTable('watches', {
   id: id(), wallet: text('wallet').notNull(), mint: text('mint').notNull(), pool: text('pool').notNull(),
   dex: text('dex').notNull(), cluster: text('cluster').notNull(),
   mode: text('mode', { enum: ['auto', 'call_only', 'pin'] }).notNull(),
-  sensitivity: text('sensitivity').notNull(), status: text('status').notNull(),
+  sensitivity: text('sensitivity').notNull(), status: text('status', { enum: GuardStatus.options as [GuardStatus, ...GuardStatus[]] }).notNull(),
   guardPda: text('guard_pda'), floorQ64: text('floor_q64'), stageB: boolean('stage_b').notNull().default(false),
   bTriggerBps: integer('b_trigger_bps'), protectedAmount: bigint('protected_amount', { mode: 'bigint' }),
   armedSignature: text('armed_signature'),
 }, (t) => [
-  // "active" = not closed/cancelled; status values are defined by the guards feature
-  uniqueIndex('watches_active_uq').on(t.wallet, t.mint, t.cluster).where(sql`${t.status} not in ('closed', 'cancelled')`),
+  // active = not finished (SPEC §10, §4.9)
+  uniqueIndex('watches_active_uq').on(t.wallet, t.mint, t.cluster).where(sql`${t.status} not in ('EXECUTED', 'CANCELLED')`),
 ]);
 
 export const insiderSets = pgTable('insider_sets', {

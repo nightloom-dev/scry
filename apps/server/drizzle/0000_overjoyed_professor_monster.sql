@@ -210,4 +210,4 @@ ALTER TABLE "receipts" ADD CONSTRAINT "receipts_verdict_id_xray_verdicts_id_fk" 
 CREATE INDEX "token_index_prefix8_idx" ON "token_index" USING btree ("prefix8");--> statement-breakpoint
 CREATE INDEX "token_index_suffix8_idx" ON "token_index" USING btree ("suffix8");--> statement-breakpoint
 CREATE INDEX "token_index_symbol_lower_idx" ON "token_index" USING btree (lower("symbol"));--> statement-breakpoint
-CREATE UNIQUE INDEX "watches_active_uq" ON "watches" USING btree ("wallet","mint","cluster") WHERE "watches"."status" not in ('closed', 'cancelled');
+CREATE UNIQUE INDEX "watches_active_uq" ON "watches" USING btree ("wallet","mint","cluster") WHERE "watches"."status" not in ('EXECUTED', 'CANCELLED');

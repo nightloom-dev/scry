@@ -1,7 +1,5 @@
+import type { ApiError } from '@scry/shared';
 import type { FastifyError, FastifyInstance } from 'fastify';
-
-// ponytail: local error DTO; moves to @scry/shared after scry-2ez.3
-export type ApiError = { error: { code: string; message: string } };
 
 export function installErrorHandlers(app: FastifyInstance): void {
   app.setNotFoundHandler((_req, reply) =>

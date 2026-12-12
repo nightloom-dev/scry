@@ -93,6 +93,17 @@ describe.skipIf(!DB || !REDIS)('integration (Postgres + Redis)', () => {
     expect(names).toHaveLength(22);
   });
 
+  it('allows one active watch per (wallet, mint, cluster)', async () => {
+    const row = (status: string) => pg`insert into watches (wallet, mint, pool, dex, cluster, mode, sensitivity, status)
+      values ('w', 'm', 'p', 'pumpswap', 'devnet', 'auto', 'normal', ${status})`;
+    await row('ARMED');
+    await expect(row('CALL_ONLY')).rejects.toThrow(/watches_active_uq/);
+    await pg`update watches set status = 'EXECUTED'`;
+    await row('ARMED');
+    await pg`update watches set status = 'CANCELLED' where status = 'ARMED'`;
+    await row('ARMED');
+  });
+
   it('/health is 200 with real Postgres and Redis', async () => {
     const db = drizzle(pg);
     const app = buildApp({ pingDb: () => db.execute(sql`select 1`), pingRedis: () => redis.ping() });
