@@ -2,23 +2,21 @@
 
 > Перезаписывается лидом после каждой принятой задачи. ≤60 строк. Это «где мы сейчас», не история.
 
-- Обновлено: 2026-12-12T05:29Z
+- Обновлено: 2026-12-12T05:56Z
 - Веха: M0 — половина naezo готова. M1 — к демо в мок-режиме (scry-wisp-8lq); Done нет: 0ow.32 e2e, 0ow.18 логотип,
-  0ow.4 OCR. M2 — аудит пройден (#88), инструкция демо в MILESTONES (#103); P1 по деньгам закрыты (9t0.24 #96,
-  9t0.30 #104), в работе 9t0.33 (MWA-ошибки → «неизвестно»); #85 чипы ждут CI. M3 — README, AC-30, release.yml, RU.
+  0ow.4 OCR. M2 — к демо (scry-wisp-hfy), аудит #88; #85 чипы ждут CI; 9t0.17/20 ждут ADR-0011 (artem).
+  M3 — аудит #109 «к демо — да»; инструкция в MILESTONES; релиз ждёт секретов людей.
 - GitHub Actions НЕ запускает джобы (billing, scry-wisp-4mh): гейт — локальный verify; Kotlin без CI не мержить.
-- ADR-0014 выполнен: depcruise wallet-sdk/wallet-errors (#98, #99), INV-12 граф фич (#100, #101).
-- Смержено с 05:00Z: #94 подписи порога, #95 ADR-0015/0016 proposed, #96 A-60 блок, #97 receipt→SignErrorText,
-  #100 циклы фич, #102 хвосты unconfirmed, #104 замок подписи.
+- Деньги (A-60/A-63) закрыты серией: #96, #104, #106, #107, #108, #110, #111.
+- Смержено с 05:29Z: #106 MWA-классы, #107 замок Щитов/Exit, #108 onSigned/notifySafe, #109 аудит M3 + INV-13/14
+  + FCM в релизе, #110 sendBatches, #111 метка sent.
 
 ## Следующий шаг
 
-1. На ревью: 9t0.33 (P1, классификатор MWA + сохранение подписей при сбое endSession), 9t0.31 (замок Щитов/Exit).
-2. Дальше: 9t0.32 (первый итог memo в mutationFn, инвалидация trade/exit) — после 9t0.31.
-3. После 9t0.33: to:human «M2 готова к демо» (с оговорками: #85, 9t0.17/20, сервер artem).
-4. #85 чипы: мерж после CI или разрешения людей на Gradle.
-5. Ждут artem: ADR-0011 (9t0.17/9t0.20), ADR-0008 (a20), ADR-0015/0016 + refId exit (scry-wisp-5pb).
-6. Когда останется только работа людей — итог в STATE и одно сообщение to:human.
+1. В работе: 9t0.36 (дубли wallet/util, formatError → lib) — последняя задача без людей.
+2. Затем: итог ночи в STATE + одно сообщение to:human (что ждёт людей и artem).
+3. #85 чипы: мерж после CI или разрешения людей на Gradle.
+4. Ждут artem: ADR-0011 (9t0.17/9t0.20), ADR-0008 (a20), ADR-0015/0016 + refId exit (scry-wisp-5pb).
 
 ## Ждёт людей / соседа
 
@@ -26,7 +24,7 @@
 - artem: сервер ещё на M0 (2ez.8 скелет); M1/M2 задачи ему заведены (scry-wisp-feh), devices 404 до 0ow.37.
 - artem: ADR-0007 (ack по installToken), ADR-0008 (floorPct nullable), A-37 SIWS-домен, tx.exit
   params.symbol (scry-wisp-658).
-- Люди: ключ подписи APK (scry-wisp-ivx), Firebase google-services.json (0ow.6), VPS+домен (scry-wisp-oq3), CI-минуты (scry-wisp-4mh),
+- Люди: ключ подписи APK + GOOGLE_SERVICES_JSON_BASE64 (scry-wisp-ivx), Firebase google-services.json (0ow.6), VPS+домен (scry-wisp-oq3), CI-минуты (scry-wisp-4mh),
   логотип CoinGecko (0ow.18 blocked, scry-wisp-b4c — brand.coingecko.com за Cloudflare).
 - Seeker: S3 «звонок виден» ≤5 с, TTID шторки, гарнитура/громкость TTS и логотип (A-52, S3.md).
 

@@ -84,7 +84,6 @@
 - Оговорки: чаевые SKR (AC-D4, 9t0.17/9t0.20) ждут ack artem по ADR-0011; живой поток, Discover, mainnet-покупка
   и квитанции на сервере — задачи artem 9t0.1…6; JUnit Kotlin-грамматики (AC-23) и android-сборка не гонялись —
   GitHub Actions без минут (scry-wisp-4mh), Gradle локально — по разрешению людей; e2e не прогонялись (0ow.32).
-  Замок подписи 9t0.30 и классификация MWA 9t0.33 — в работе.
 - Новые допущения M2: A-56…A-63.
 
 ## M3: Сабмит — status: active
@@ -99,7 +98,13 @@
   форма, пост в X, публичность репо, пакет dApp Store.
 - Сценарии: AC-30 … AC-32.
 - Критерии демо: судья по README ставит APK и проходит connect + sign.
-- Как запустить демо: —
+- Как запустить демо (половина naezo): README «Quick start for judges» — APK из GitHub Release (после секретов
+  подписи, scry-wisp-ivx) или локальная сборка (`pnpm android:build`, мок-режим `EXPO_PUBLIC_API_MOCK=1`);
+  Fake Wallet → Connect → Sign in → X-Ray → Buy (подпись) → итог; RU при русской локали устройства.
+- Оговорки: релиз и CI — секреты подписи, GOOGLE_SERVICES_JSON_BASE64 и минуты Actions от людей
+  (scry-wisp-ivx, scry-wisp-4mh); скриншоты README (AC-30 it.fails) — нужен запуск на эмуляторе (Gradle —
+  по разрешению людей); «Run the server» — artem (ub6.3); видео, форма, пост — люди. Арх-аудит M3 (#109): к демо — да.
+- Новые допущения M3: нет (A-63 уточнён в M2-хвостах).
 
 ## Вне дедлайна
 
