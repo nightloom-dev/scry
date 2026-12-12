@@ -112,7 +112,7 @@ class IncomingAlarmActivity : Activity() {
     style(R.id.rp_powered, mono, fg).background = box(Color.TRANSPARENT, fg, 4f)
     style(R.id.rp_computed, mono, fg)
     style(R.id.rp_dismiss, mono, fg).apply {
-      background = RippleDrawable(ColorStateList.valueOf((fg and 0x00FFFFFF) or 0x33000000), null, null)
+      background = RippleDrawable(ColorStateList.valueOf((fg and 0x00FFFFFF) or 0x33000000), null, box(Color.WHITE, radius = 8f))
       setOnClickListener { dismiss() }
     }
 
@@ -137,7 +137,8 @@ class IncomingAlarmActivity : Activity() {
 
     fun button(id: Int, label: String?, filled: Boolean, onClick: () -> Unit) {
       style(id, semi, if (filled) bg else fg).apply {
-        background = RippleDrawable(ColorStateList.valueOf((fg and 0x00FFFFFF) or 0x33000000), box(if (filled) fg else Color.TRANSPARENT, fg, 8f), null)
+        val ripple = if (filled) bg else fg
+        background = RippleDrawable(ColorStateList.valueOf((ripple and 0x00FFFFFF) or 0x33000000), box(if (filled) fg else Color.TRANSPARENT, fg, 8f), box(Color.WHITE, radius = 8f))
         if (label != null) text = label
         setOnClickListener { onClick() }
       }
@@ -177,7 +178,7 @@ class IncomingAlarmActivity : Activity() {
     var last = 0
     val t0 = SystemClock.elapsedRealtime() // аниматор — только источник кадров, время — по часам
     timerAnim = ValueAnimator.ofInt(0, MAX_TIMER_S).apply {
-      duration = MAX_TIMER_S * 1000L; interpolator = LinearInterpolator()
+      duration = MAX_TIMER_S * 1000L; interpolator = LinearInterpolator(); repeatCount = ValueAnimator.INFINITE
       addUpdateListener {
         val s = elapsedSeconds(t0, SystemClock.elapsedRealtime())
         if (s != last) { last = s; t.text = formatRingTimer(s, call) }
