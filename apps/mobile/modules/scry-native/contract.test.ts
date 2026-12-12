@@ -41,6 +41,15 @@ describe('Kotlin ↔ контракт', () => {
     expect(wire.sort()).toEqual(expected.sort());
   });
 
+  it('AlarmPayload.PUSH_KEYS = обязательные поля AlarmPush без type/signature/cluster', () => {
+    const skipped = ['type', 'signature', 'cluster'];
+    const push = listOf(kt('AlarmPayload'), /PUSH_KEYS = listOf\(([^)]*)\)/);
+    const required = Object.entries(AlarmPush.shape)
+      .filter(([k, v]) => !v.isOptional() && !skipped.includes(k))
+      .map(([k]) => k);
+    expect(push.sort()).toEqual(required.sort());
+  });
+
   it('Permissions.KINDS = PERMISSION_KINDS (порядок тоже)', () => {
     expect(listOf(kt('Permissions'), /val KINDS = listOf\(([^)]*)\)/)).toEqual([...PERMISSION_KINDS]);
   });

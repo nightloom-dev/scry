@@ -15,6 +15,16 @@ class AlarmPayloadTest {
     assertEquals(null, p.logoUrl)
   }
 
+  @Test fun pushRequiresAlarmTypeAndAllFields() {
+    val d = mapOf("type" to "alarm", "incidentId" to "i1", "level" to "3", "mint" to "M", "symbol" to "S", "reason" to "r",
+      "status" to "manual_needed", "statusText" to "st", "tts" to "t", "drill" to "0")
+    assertEquals("i1", AlarmPayload.fromPush(d)?.incidentId)
+    assertFalse(AlarmPayload.fromPush(d)!!.drill)
+    assertEquals(null, AlarmPayload.fromPush(d + ("type" to "widget")))
+    assertEquals(null, AlarmPayload.fromPush(d - "tts"))
+    assertEquals(null, AlarmPayload.fromPush(emptyMap()))
+  }
+
   @Test fun emptyMapGetsTestDefaults() {
     val p = AlarmPayload.fromMap(null, nowMs = 5)
     assertEquals("test-5", p.incidentId)
