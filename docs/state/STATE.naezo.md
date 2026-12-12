@@ -2,23 +2,23 @@
 
 > Перезаписывается лидом после каждой принятой задачи. ≤60 строк. Это «где мы сейчас», не история.
 
-- Обновлено: 2026-12-12T03:53Z
-- Веха: M0 — половина naezo готова к демо. M1 — код naezo смержен (#56 FCM, #57 скелет); 0ow.24 devices — PR
-  #67; e2e M1 blocked (память, сценарии в main #69). M2 — идёт.
-- Последние принятые: 0ow.6 (#56), 0ow.20 (#57), 9t0.14 голосовая почта (#59), 9t0.18 живой поток (#62).
-  Одобрены, ждут android CI: #60 Discover, #61 Radar, #63 квитанции, #65 share card, #66 Kotlin-грамматика,
-  #67 devices, #68 пузырь, #70 LaunchStore (0ow.41).
+- Обновлено: 2026-12-12T04:10Z
+- Веха: M0 — половина naezo готова к демо. M1 — код naezo смержен (+#67 devices), инструкция демо в
+  MILESTONES; арх-аудит M1 идёт; e2e blocked (память). M2 — финал. M3 — active (гейты scry-9mh/0gt/arb).
+- Последние принятые: 0ow.24 (#67), 9t0.7 (#66), 9t0.15 (#60), 9t0.18 (#62), 9t0.14 (#59).
+  Одобрены, ждут android CI: #61 Radar, #63 квитанции, #65 share card, #68 пузырь, #70 LaunchStore,
+  #72 Seeker Connect, #73 баннер ассистента, #75 ассистент (8 PR).
 
 ## Следующий шаг
 
-1. CI → мерж по очереди (конфликты en.ts/fixtures.ts/xray-card/native.md — ребейз лидом). Проверка CI —
-   разово `gh pr checks`, без вотчеров.
-2. На ревью: 9t0.19 Seeker Connect, 9t0.8 ассистент (база native/scry-9t0.7), 9t0.11 Pin (база
-   native/scry-9t0.10), 9t0.21 баннер «не ассистент». После мержа баз — перебазировать на main.
-3. Дальше: 9t0.9 чипы+OCR скриншота (после 9t0.8). Заблокировано: 9t0.17 чаевые SKR ← ADR-0011
-   (proposed, ack artem scry-wisp-v34) ← 9t0.20 контракт.
-4. После мержа M1: арх-аудит M1, MILESTONES (демо M1), to:human «M1 готова к демо» с оговорками.
-5. Ручные проверки на эмуляторе после зелёного CI: пузырь поверх Chrome, ассистент (сценарии в PR).
+1. CI → мерж по очереди; конфликты xray-card/en.ts/fixtures/LaunchStore — ребейз силами воркера задачи
+   (`git rebase --onto` при смене базы). Проверка CI — разово `gh pr checks`, без вотчеров.
+2. После #68: перебазировать mobile/scry-9t0.11 Pin (одобрен) → PR. После #75: native/scry-9t0.9 чипы
+   (на ревью) → PR. После #72: 9t0.22 (подтверждение префикса бандла), смержить README (ub6.1, reject 1
+   в работе) + e2e AC-30 (scratchpad ac-30.test.ts → e2e/api/).
+3. После мержа M2-PR: ub6.2 RU-локализация. Заблокировано: 9t0.17/9t0.20 ← ADR-0011 ack artem (wisp-v34).
+4. Арх-аудит M1 → to:human «M1 готова к демо» (с оговорками из MILESTONES).
+5. Ручные проверки на эмуляторе (пузырь, ассистент, чипы) — когда людям/памяти можно.
 
 ## Ждёт людей / соседа
 
@@ -26,7 +26,7 @@
 - artem: сервер ещё на M0 (2ez.8 скелет); M1/M2 задачи ему заведены (scry-wisp-feh), devices 404 до 0ow.37.
 - artem: ADR-0007 (ack по installToken), ADR-0008 (floorPct nullable), A-37 SIWS-домен, tx.exit
   params.symbol (scry-wisp-658).
-- Люди: Firebase google-services.json (0ow.6), VPS+домен (scry-wisp-oq3), CI-минуты (scry-wisp-4mh),
+- Люди: ключ подписи APK (scry-wisp-ivx), Firebase google-services.json (0ow.6), VPS+домен (scry-wisp-oq3), CI-минуты (scry-wisp-4mh),
   логотип CoinGecko (0ow.18 blocked, scry-wisp-b4c — brand.coingecko.com за Cloudflare).
 - Seeker: S3 «звонок виден» ≤5 с, TTID шторки, гарнитура/громкость TTS и логотип (A-52, S3.md).
 
