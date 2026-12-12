@@ -1,4 +1,5 @@
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { useQueryClient } from '@tanstack/react-query'
 import { useToast } from 'heroui-native/toast'
 import { useCallback } from 'react'
 
@@ -6,7 +7,7 @@ import { useNet } from '@/features/cluster/data-access/use-net'
 import { useWalletBusy, withBusy } from '@/features/wallet/data-access/wallet-busy'
 import { isWalletCanceled } from '@/features/wallet/util/is-wallet-canceled'
 import { formatError } from '@/features/wallet/util/format-error'
-import { clearSession } from '@/lib/api/client'
+import { SGT_QUERY_KEY, clearSession } from '@/lib/api/client'
 import { api, secureTokenStore } from '@/lib/api/secure-store'
 import { fromWalletUi, siwsLogin } from '@/lib/api/session'
 import { t } from '@/lib/i18n'
@@ -17,14 +18,16 @@ export function useWalletSession() {
   const { toast } = useToast()
   const busy = useWalletBusy()
   const net = useNet()
+  const qc = useQueryClient()
 
   const leave = useCallback(
     () =>
       withBusy(async () => {
         await disconnect().catch(() => {})
         await clearSession(secureTokenStore)
+        await qc.invalidateQueries({ queryKey: SGT_QUERY_KEY })
       }),
-    [disconnect],
+    [disconnect, qc],
   )
 
   const connect = useCallback(
@@ -32,6 +35,7 @@ export function useWalletSession() {
       await withBusy(async () => {
         try {
           await siwsLogin(api, net, async (input) => fromWalletUi(await signIn(input as Parameters<typeof signIn>[0])))
+          await qc.invalidateQueries({ queryKey: SGT_QUERY_KEY })
         } catch (e) {
           // Не оставляем «Connected» без JWT.
           await leave()
@@ -39,7 +43,7 @@ export function useWalletSession() {
         }
       })
     },
-    [net, signIn, leave, toast],
+    [net, signIn, leave, toast, qc],
   )
 
   return { account, busy, connect, disconnect: leave }

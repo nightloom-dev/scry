@@ -16,6 +16,7 @@ import { originalFor } from '../util/xray-views'
 import { useLiveStream } from '../data-access/use-live-stream'
 import { FactGroups } from './fact-groups'
 import { LiveBlock } from './live-block'
+import { RadarBlock } from './radar-block'
 
 function Personal({ p }: { p: NonNullable<XrayTokenResponse['personal']> }) {
   return (
@@ -73,7 +74,9 @@ export function XrayTokenCard({ mint, onArm, onOpenToken, onTrade }: { mint: str
 
       <FactGroups facts={verdict.facts} />
 
-      {data.personal ? <Personal p={data.personal} /> : null}
+      {data.radar ? <RadarBlock mint={mint} radar={data.radar} /> : null}
+
+      {data.personal ?<Personal p={data.personal} /> : null}
 
       <View className="gap-2">
         {original && onOpenToken ? (

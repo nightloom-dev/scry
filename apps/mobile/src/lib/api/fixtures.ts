@@ -16,6 +16,7 @@ import incident from '@scry/shared/fixtures/incident.json';
 import incidentAck from '@scry/shared/fixtures/incidentAck.json';
 import incidents from '@scry/shared/fixtures/incidents.json';
 import radarToken from '@scry/shared/fixtures/radarToken.json';
+import radarVote from '@scry/shared/fixtures/radarVote.json';
 import resolve from '@scry/shared/fixtures/resolve.json';
 import resolveQuick from '@scry/shared/fixtures/resolveQuick.json';
 import siwsChallenge from '@scry/shared/fixtures/siwsChallenge.json';
@@ -31,7 +32,7 @@ import xrayWallet from '@scry/shared/fixtures/xrayWallet.json';
 
 export const fixtures: Partial<Record<RouteName, unknown>> = {
   authInstall, devices, discover, drill, drillSetup, drillStart, exitPrepare, guardCancelPrepare, guardPrepare, guardUpdatePrepare, guards,
-  incident, incidentAck, radarToken, resolve, resolveQuick, siwsChallenge, siwsVerify, tradeQuote,
+  incident, incidentAck, radarToken, radarVote, resolve, resolveQuick, siwsChallenge, siwsVerify, tradeQuote,
   txConfirm, xrayRwa, xrayTicker, xrayWallet,
   // Мок: к shared-фикстуре добавлен пропущенный звонок (голосовая почта History, AC-25).
   incidents: { incidents: [...incidents.incidents, { ...incidents.incidents[0], id: 'inc_2', call: 'missed', createdAt: '2026-12-12T08:00:00.000Z' }] },
