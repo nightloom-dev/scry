@@ -1,7 +1,5 @@
-// Чистая логика экрана инцидента (§7.6): Explorer-ссылка по кластеру, точки графика, хронология.
+// Чистая логика экрана инцидента (§7.6): точки графика, хронология.
 import type { IncidentDetail, Level } from '@scry/shared';
-
-export { explorerTxUrl } from '../../../lib/explorer';
 
 type Event = IncidentDetail['events'][number];
 

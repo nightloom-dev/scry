@@ -3,7 +3,7 @@ import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native'
 
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { useNet } from '@/features/cluster/data-access/use-net'
-import { explorerTxUrl } from '@/features/incident/util/incident'
+import { explorerTxUrl } from '@/lib/explorer'
 import { TradeCard } from '@/features/trade/ui/trade-card'
 import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'

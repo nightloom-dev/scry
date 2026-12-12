@@ -8,7 +8,8 @@ import { t } from '@/lib/i18n'
 import { LEVEL_VIEW } from '@/lib/level-view'
 import { PriceChart } from '@/lib/ui/price-chart'
 import { useIncident } from '../data-access/use-incident'
-import { explorerTxUrl, incidentLevel, sortEvents } from '../util/incident'
+import { explorerTxUrl } from '@/lib/explorer'
+import { incidentLevel, sortEvents } from '../util/incident'
 
 /** Заголовок инцидента: уровень (цвет+текст+иконка), статус, звонок. Общий для экрана и строки History. */
 export function IncidentSummary({ incident }: { incident: Incident }) {
