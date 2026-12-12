@@ -1,0 +1,11 @@
+{
+ "data": {
+  "id": "solana_xw466QvBptjwLHfEf3ekBUhStoxZQbVZJz3x2QWMRUzy",
+  "type": "pool",
+  "attributes": {
+   "address": "xw466QvBptjwLHfEf3ekBUhStoxZQbVZJz3x2QWMRUzy",
+   "name": "SYNB / SOL",
+   "reserve_in_usd": "55000"
+  }
+ }
+}
