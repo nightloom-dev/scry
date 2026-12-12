@@ -12,10 +12,36 @@ const MARKET = 'onchain/networks/solana/tokens/{a}?include=top_pools';
 
 type Attrs = Record<string, unknown>;
 type Doc = { data?: { attributes?: Attrs }; included?: Array<{ type?: string; attributes?: Attrs; relationships?: { dex?: { data?: { id?: string } } } }> };
-type Src = CgResult<Doc>;
+export type Src = CgResult<Doc>;
 
-const str = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
-const num = (v: unknown): number | null => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+export const str = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
+export const num = (v: unknown): number | null => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+/** Logo URLs: GeckoTerminal sends `missing.png` for tokens without one; keep only absolute http(s) URLs (Candidate/TokenSummary logoUrl is z.url()). */
+export function logoOf(v: unknown): string | null {
+  const s = str(v);
+  if (!s) return null;
+  try { return ['http:', 'https:'].includes(new URL(s).protocol) ? s : null; } catch { return null; }
+}
+
+/** The two fast-path CoinGecko requests of a mint (shared with resolve/quick so both hit the same cache keys). */
+export function fastRequests(mint: string) {
+  const base = `/onchain/networks/solana/tokens/${mint}`;
+  return [
+    { path: `${base}/info`, query: {} as Record<string, string>, ttlSec: CG_TTL.tokenInfo },
+    { path: base, query: { include: 'top_pools' } as Record<string, string>, ttlSec: CG_TTL.tokenMarket },
+  ] as const;
+}
+
+/** The two fast-path CoinGecko sources, in parallel; a source over `ms` counts as failed (SPEC 5.5.1). */
+export function fetchFastSources(cg: CgClient, mint: string, ms: number): Promise<[PromiseSettledResult<Src>, PromiseSettledResult<Src>]> {
+  const late = () => new CgError('timeout', `fast path budget ${ms} ms`);
+  const [i, m] = fastRequests(mint);
+  return Promise.allSettled([
+    within(cg.get<Doc>(i.path, i.query, { ttlSec: i.ttlSec, priority: 1 }), ms, late),
+    within(cg.get<Doc>(m.path, m.query, { ttlSec: m.ttlSec, priority: 1 }), ms, late),
+  ]);
+}
+
 /** Documented shape: nullable status string, 'no' = revoked. Active only for 'yes' or an address; anything else is unknown: no fact. */
 const active = (v: unknown) => v === 'yes' || (typeof v === 'string' && Address.safeParse(v).success);
 
@@ -59,7 +85,7 @@ export function buildXray(mint: string, info: Src, market: Src | undefined, dexI
   return {
     token: {
       mint, name: str(ia.name) ?? str(ma.name) ?? '', symbol: str(ia.symbol) ?? str(ma.symbol) ?? '',
-      logoUrl: str(ia.image_url) ?? str(ma.image_url), priceUsd: num(ma.price_usd), change24hPct: null,
+      logoUrl: logoOf(ia.image_url) ?? logoOf(ma.image_url), priceUsd: num(ma.price_usd), change24hPct: null,
       marketCapUsd: num(ma.market_cap_usd), coingeckoCoinId: str(ia.coingecko_coin_id),
       topPool: poolAddr ? { address: poolAddr, dex, reserveUsd: num(pa.reserve_in_usd), createdAt: str(pa.pool_created_at) } : null,
       guardSupported: poolAddr !== null && dex !== 'other',
@@ -83,13 +109,7 @@ export async function xrayRoutes(app: FastifyInstance, opts: { cg?: CgClient; au
     if (!mint.success) return reply.code(400).send(apiError('invalid_mint', 'mint is not a valid address'));
     if (!query.success) return reply.code(400).send(apiError('invalid_query', 'invalid query'));
     if (!opts.cg) return reply.code(503).send(apiError('upstream_not_configured', 'market data source not configured'));
-    const base = `/onchain/networks/solana/tokens/${mint.data}`;
-    const ms = opts.budgetMs ?? FAST_PATH_BUDGET_MS;
-    const late = () => new CgError('timeout', `fast path budget ${ms} ms`); // a source over budget counts as failed
-    const [info, market] = await Promise.allSettled([
-      within(opts.cg.get<Doc>(`${base}/info`, {}, { ttlSec: CG_TTL.tokenInfo, priority: 1 }), ms, late),
-      within(opts.cg.get<Doc>(base, { include: 'top_pools' }, { ttlSec: CG_TTL.tokenMarket, priority: 1 }), ms, late),
-    ]);
+    const [info, market] = await fetchFastSources(opts.cg, mint.data, opts.budgetMs ?? FAST_PATH_BUDGET_MS);
     if (info.status === 'rejected') {
       const e = info.reason as unknown;
       const code = e instanceof CgError ? e.code : 'unknown';
