@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- RemoteViews: только FrameLayout/LinearLayout/TextView/ImageView. Шрифты системные (Geist в RemoteViews недоступен, ADR-0023). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/scry_w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="20dp"
+    android:background="@drawable/scry_widget_bg">
+
+  <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:orientation="horizontal"
+      android:gravity="center_vertical">
+    <ImageView
+        android:layout_width="16dp"
+        android:layout_height="16dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/scry_widget_logo" />
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:fontFamily="monospace"
+        android:textStyle="bold"
+        android:letterSpacing="0.08"
+        android:textSize="11sp"
+        android:textColor="@color/scry_ink"
+        android:text="@string/scry_widget_brand" />
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="horizontal"
+        android:gravity="center_vertical|end">
+      <ImageView
+          android:id="@+id/scry_w_dot"
+          android:layout_width="6dp"
+          android:layout_height="6dp"
+          android:importantForAccessibility="no"
+          android:src="@drawable/scry_widget_dot" />
+      <TextView
+          android:id="@+id/scry_w_status"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:layout_marginStart="8dp"
+          android:fontFamily="monospace"
+          android:textStyle="bold"
+          android:letterSpacing="0.08"
+          android:textAllCaps="true"
+          android:singleLine="true"
+          android:textSize="11sp"
+          android:textColor="@color/scry_ink_muted"
+          android:text="@string/scry_widget_on" />
+    </LinearLayout>
+  </LinearLayout>
+
+  <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="12dp"
+      android:orientation="horizontal"
+      android:gravity="bottom">
+    <TextView
+        android:id="@+id/scry_w_count"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFamily="monospace"
+        android:textStyle="bold"
+        android:includeFontPadding="false"
+        android:textSize="52sp"
+        android:textColor="@color/scry_ink"
+        android:text="@string/scry_widget_preview_count" />
+    <TextView
+        android:id="@+id/scry_w_label"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginBottom="6dp"
+        android:fontFamily="sans-serif-medium"
+        android:singleLine="true"
+        android:textSize="20sp"
+        android:textColor="@color/scry_ink"
+        android:text="@string/scry_widget_guards_preview" />
+  </LinearLayout>
+
+  <LinearLayout
+      android:id="@+id/scry_w_event_block"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="14dp"
+      android:orientation="vertical">
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:importantForAccessibility="no"
+        android:background="@color/scry_line" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:orientation="horizontal">
+      <TextView
+          android:layout_width="0dp"
+          android:layout_height="wrap_content"
+          android:layout_weight="1"
+          android:fontFamily="monospace"
+          android:textStyle="bold"
+          android:letterSpacing="0.08"
+          android:textAllCaps="true"
+          android:textSize="11sp"
+          android:textColor="@color/scry_ink_faint"
+          android:text="@string/scry_widget_last_event" />
+      <TextView
+          android:id="@+id/scry_w_event_time"
+          android:layout_width="wrap_content"
+          android:layout_height="wrap_content"
+          android:fontFamily="monospace"
+          android:textStyle="bold"
+          android:letterSpacing="0.08"
+          android:textSize="11sp"
+          android:textColor="@color/scry_ink_faint"
+          android:text="@string/scry_widget_preview_time" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+      <ImageView
+          android:layout_width="10dp"
+          android:layout_height="10dp"
+          android:importantForAccessibility="no"
+          android:src="@drawable/scry_widget_diamond" />
+      <TextView
+          android:id="@+id/scry_w_event"
+          android:layout_width="0dp"
+          android:layout_height="wrap_content"
+          android:layout_weight="1"
+          android:layout_marginStart="8dp"
+          android:singleLine="true"
+          android:ellipsize="end"
+          android:textSize="14sp"
+          android:textColor="@color/scry_ink"
+          android:text="@string/scry_widget_preview_event" />
+    </LinearLayout>
+  </LinearLayout>
+
+  <TextView
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="10dp"
+      android:singleLine="true"
+      android:textSize="10sp"
+      android:textColor="@color/scry_ink_faint"
+      android:text="@string/scry_powered_by" />
+</LinearLayout>

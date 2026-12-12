@@ -2,7 +2,7 @@
 // Kotlin читается как текст (Gradle не нужен); расхождение молча ломает тревогу.
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { AUTH_HEADER, AlarmPush, EntityInput, IncidentAckRequest, INSTALL_HEADER, Level, ResolveQuickRequest, routes } from '@scry/shared';
+import { AUTH_HEADER, AlarmPush, Cluster, EntityInput, GuardsResponse, GuardStatus, IncidentAckRequest, INSTALL_HEADER, Level, ResolveQuickRequest, routes, WidgetPush } from '@scry/shared';
 import {
   LAUNCH_SOURCES,
   PERMISSION_KINDS,
@@ -174,6 +174,24 @@ describe('Kotlin ↔ контракт', () => {
       expect(read.has(f) || f in exempt, `${f}.kt: нет сверки kt('${f}') и нет в исключениях`).toBe(true);
     }
     for (const f of Object.keys(exempt)) expect(risky, `исключение ${f} устарело`).toContain(f);
+  });
+
+  it('Widget: WidgetPush (type, ключи), путь и кластеры GET /v1/guards', () => {
+    const logic = kt('WidgetLogic');
+    expect(must(logic, /const val PUSH_TYPE = "(\w+)"/)).toBe(WidgetPush.shape.type.value);
+    const keys = Object.keys(WidgetPush.shape).filter((k) => k !== 'type');
+    expect(listOf(logic, /val PUSH_KEYS = listOf\(([^)]*)\)/).sort()).toEqual(keys.sort());
+    // fromPush читает ровно эти ключи провода
+    const body = /fun fromPush[\s\S]*?\n {2}}\n/.exec(logic)?.[0] ?? '';
+    const wire = [...new Set([...body.matchAll(/data\["(\w+)"\]/g)].map((m) => m[1]!))];
+    expect(wire.sort()).toEqual(['type', ...keys].sort());
+    expect(must(logic, /const val GUARDS_PATH = "([^"]*)"/)).toBe(routes.guards.path);
+    expect(listOf(logic, /val CLUSTERS = listOf\(([^)]*)\)/)).toEqual([...Cluster.options]);
+    // GuardsResponse: поля, которые парсит Kotlin, и статус ARMED
+    expect(Object.keys(GuardsResponse.shape).sort()).toEqual(['guards', 'heartbeatAt']);
+    expect(GuardStatus.options).toContain(must(logic, /"status"\\s\*:\\s\*"(\w+)"/));
+    // prefs провайдера (getString/putString) — внутренний формат, наружу не уходит
+    expect(kt('ScryWidgetProvider')).toContain('SessionStore.load');
   });
 
   it('AssistChips: resolve/quick — путь, лимит сущностей, уровни', () => {
