@@ -14,6 +14,10 @@ class WidgetLogicTest {
     assertEquals(1_797_069_600_000L, t0)
     assertEquals(t0, WidgetLogic.parseIso("2026-12-12T10:00:00Z"))
     assertEquals(t0, WidgetLogic.parseIso("2026-12-12T13:00:00+03:00"))
+    assertEquals(t0 + 120, WidgetLogic.parseIso("2026-12-12T10:00:00.12Z"))
+    assertEquals(t0 + 123, WidgetLogic.parseIso("2026-12-12T10:00:00.123456Z"))
+    assertEquals(t0 + 5, WidgetLogic.parseIso("2026-12-12T10:00:00.005-00:00"))
+    assertNull(WidgetLogic.parseIso("2026-12-12T10:00:00"))
     assertNull(WidgetLogic.parseIso("yesterday"))
     assertNull(WidgetLogic.parseIso(null))
   }
@@ -60,13 +64,24 @@ class WidgetLogicTest {
     assertNull(WidgetLogic.parseGuards("""{"guards":[]}"""))
   }
 
-  @Test fun combineSumsAndTakesFreshestHeartbeat() {
-    val parts = listOf(WidgetLogic.Snapshot(2, 100L), WidgetLogic.Snapshot(1, 300L), WidgetLogic.Snapshot(0, null))
+  @Test fun combineTakesOldestHeartbeatAmongGuardedClusters() {
+    val parts = listOf(WidgetLogic.Snapshot(2, 100L), WidgetLogic.Snapshot(1, 300L), WidgetLogic.Snapshot(0, 50L))
     val d = WidgetLogic.combine(parts, 999L)!!
     assertEquals(3, d.armed)
-    assertEquals(300L, d.heartbeatAtMs)
+    assertEquals(100L, d.heartbeatAtMs) // кластер без щитов (50) не в счёт, живой (300) не маскирует мёртвый
     assertEquals(999L, d.receivedAtMs)
     assertNull(WidgetLogic.combine(emptyList(), 1L))
+  }
+
+  @Test fun combineNullHeartbeatOfGuardedClusterWins() {
+    val d = WidgetLogic.combine(listOf(WidgetLogic.Snapshot(1, null), WidgetLogic.Snapshot(1, 300L)), 9L)!!
+    assertNull(d.heartbeatAtMs)
+  }
+
+  @Test fun combineNoGuardsTakesFreshest() {
+    val d = WidgetLogic.combine(listOf(WidgetLogic.Snapshot(0, 100L), WidgetLogic.Snapshot(0, 300L)), 9L)!!
+    assertEquals(0, d.armed)
+    assertEquals(300L, d.heartbeatAtMs)
   }
 
   @Test fun keepsPreviousEvent() {
@@ -86,10 +101,12 @@ class WidgetLogicTest {
       WidgetData(1, hbAgo?.let { t0 - recvAgo - it }, t0 - recvAgo, null, null)
     assertEquals(Monitoring.NONE, WidgetLogic.monitoring(null, t0))
     assertEquals(Monitoring.ON, WidgetLogic.monitoring(d(60_000), t0))
-    assertEquals(Monitoring.WARN, WidgetLogic.monitoring(d(60_001), t0))
-    assertEquals(Monitoring.WARN, WidgetLogic.monitoring(d(null), t0))
+    assertEquals(Monitoring.HB_OLD, WidgetLogic.monitoring(d(60_001), t0))
+    assertEquals(Monitoring.NO_HB, WidgetLogic.monitoring(d(null), t0))
     assertEquals(Monitoring.ON, WidgetLogic.monitoring(d(5_000, recvAgo = 60_000), t0))
-    assertEquals(Monitoring.WARN, WidgetLogic.monitoring(d(5_000, recvAgo = WidgetLogic.DATA_MAX_AGE_MS + 1), t0))
+    assertEquals(Monitoring.ON, WidgetLogic.monitoring(d(5_000, recvAgo = WidgetLogic.DATA_MAX_AGE_MS), t0))
+    assertEquals(Monitoring.STALE, WidgetLogic.monitoring(d(5_000, recvAgo = WidgetLogic.DATA_MAX_AGE_MS + 1), t0))
+    assertEquals(Monitoring.STALE, WidgetLogic.monitoring(d(null, recvAgo = WidgetLogic.DATA_MAX_AGE_MS + 1), t0))
     // часы сервера чуть впереди — не предупреждение
     assertEquals(Monitoring.ON, WidgetLogic.monitoring(WidgetData(1, t0 + 2_000, t0, null, null), t0))
   }

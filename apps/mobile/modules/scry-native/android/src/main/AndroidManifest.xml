@@ -101,7 +101,7 @@
     <!-- §4.11 / ADR-0023: виджет щитов (RemoteViews). -->
     <receiver
       android:name="dev.nightloom.scrynative.ScryWidgetProvider"
-      android:exported="true"
+      android:exported="false"
       android:label="@string/scry_widget_brand">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

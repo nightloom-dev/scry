@@ -180,7 +180,6 @@ describe('Kotlin ↔ контракт', () => {
     const logic = kt('WidgetLogic');
     expect(must(logic, /const val PUSH_TYPE = "(\w+)"/)).toBe(WidgetPush.shape.type.value);
     const keys = Object.keys(WidgetPush.shape).filter((k) => k !== 'type');
-    expect(listOf(logic, /val PUSH_KEYS = listOf\(([^)]*)\)/).sort()).toEqual(keys.sort());
     // fromPush читает ровно эти ключи провода
     const body = /fun fromPush[\s\S]*?\n {2}}\n/.exec(logic)?.[0] ?? '';
     const wire = [...new Set([...body.matchAll(/data\["(\w+)"\]/g)].map((m) => m[1]!))];

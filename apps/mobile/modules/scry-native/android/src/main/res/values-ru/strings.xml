@@ -30,6 +30,8 @@
   <string name="scry_widget_desc">Активные щиты, связь с мониторингом и последнее критическое событие</string>
   <string name="scry_widget_on">Мониторинг включён</string>
   <string name="scry_widget_warn">Нет heartbeat</string>
+  <string name="scry_widget_hb">Heartbeat %1$s</string>
+  <string name="scry_widget_updated">Обновлено %1$s</string>
   <string name="scry_widget_none">Данных пока нет</string>
   <string name="scry_widget_last_event">Последнее событие</string>
   <string name="scry_widget_guards_preview">щита активны</string>

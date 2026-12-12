@@ -4,5 +4,5 @@
     android:height="10dp"
     android:viewportWidth="10"
     android:viewportHeight="10">
-  <path android:fillColor="@color/scry_rp_dark_exec" android:pathData="M5,0l5,5 -5,5 -5,-5z" />
+  <path android:fillColor="@color/scry_info" android:pathData="M5,0l5,5 -5,5 -5,-5z" />
 </vector>

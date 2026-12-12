@@ -77,7 +77,6 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="12dp"
-        android:layout_marginBottom="6dp"
         android:fontFamily="sans-serif-medium"
         android:singleLine="true"
         android:textSize="20sp"
@@ -89,7 +88,7 @@
       android:id="@+id/scry_w_event_block"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:layout_marginTop="14dp"
+      android:layout_marginTop="16dp"
       android:orientation="vertical">
     <ImageView
         android:layout_width="match_parent"
@@ -99,7 +98,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
+        android:layout_marginTop="12dp"
         android:orientation="horizontal">
       <TextView
           android:layout_width="0dp"
@@ -152,6 +151,8 @@
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
       android:layout_marginTop="10dp"
+      android:fontFamily="monospace"
+      android:letterSpacing="0.08"
       android:singleLine="true"
       android:textSize="10sp"
       android:textColor="@color/scry_ink_faint"
