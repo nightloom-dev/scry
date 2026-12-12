@@ -1,0 +1,1119 @@
+{
+  "address": "EZuZWTMjKjnWLRbKCUHMQRSgzppLVWhxAA2SXBKP3jkj",
+  "metadata": {
+    "name": "scry_guard",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Created with Anchor"
+  },
+  "instructions": [
+    {
+      "name": "arm",
+      "discriminator": [
+        230,
+        51,
+        249,
+        116,
+        166,
+        65,
+        21,
+        70
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "guard",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  117,
+                  97,
+                  114,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "token_account",
+          "docs": [
+            "Must be the owner's ATA: it can be closed and recreated at the same address, a free-form account cannot."
+          ],
+          "writable": true
+        },
+        {
+          "name": "quote_mint"
+        },
+        {
+          "name": "pool"
+        },
+        {
+          "name": "quote_vault"
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "p",
+          "type": {
+            "defined": {
+              "name": "ArmParams"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "cancel",
+      "discriminator": [
+        232,
+        219,
+        223,
+        41,
+        219,
+        236,
+        220,
+        190
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "guard"
+          ]
+        },
+        {
+          "name": "guard",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  117,
+                  97,
+                  114,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              },
+              {
+                "kind": "account",
+                "path": "guard.mint",
+                "account": "Guard"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_account",
+          "writable": true,
+          "relations": [
+            "guard"
+          ]
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "close_stale",
+      "docs": [
+        "Closes a Guard that can no longer execute: the delegate is not the Guard any more, or nothing is left."
+      ],
+      "discriminator": [
+        218,
+        118,
+        243,
+        64,
+        129,
+        11,
+        182,
+        215
+      ],
+      "accounts": [
+        {
+          "name": "signer",
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "guard",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  117,
+                  97,
+                  114,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "guard.owner",
+                "account": "Guard"
+              },
+              {
+                "kind": "account",
+                "path": "guard.mint",
+                "account": "Guard"
+              }
+            ]
+          }
+        },
+        {
+          "name": "owner",
+          "writable": true,
+          "relations": [
+            "guard"
+          ]
+        },
+        {
+          "name": "token_account",
+          "relations": [
+            "guard"
+          ]
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "execute",
+      "discriminator": [
+        130,
+        221,
+        242,
+        154,
+        13,
+        193,
+        189,
+        29
+      ],
+      "accounts": [
+        {
+          "name": "keeper",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "guard",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  117,
+                  97,
+                  114,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "guard.owner",
+                "account": "Guard"
+              },
+              {
+                "kind": "account",
+                "path": "guard.mint",
+                "account": "Guard"
+              }
+            ]
+          }
+        },
+        {
+          "name": "owner",
+          "writable": true,
+          "relations": [
+            "guard"
+          ]
+        },
+        {
+          "name": "mint",
+          "relations": [
+            "guard"
+          ]
+        },
+        {
+          "name": "quote_mint",
+          "relations": [
+            "guard"
+          ]
+        },
+        {
+          "name": "token_account",
+          "writable": true,
+          "relations": [
+            "guard"
+          ]
+        },
+        {
+          "name": "temp_in",
+          "writable": true
+        },
+        {
+          "name": "temp_quote",
+          "writable": true
+        },
+        {
+          "name": "pool",
+          "writable": true,
+          "relations": [
+            "guard"
+          ]
+        },
+        {
+          "name": "base_vault",
+          "writable": true
+        },
+        {
+          "name": "quote_vault",
+          "writable": true
+        },
+        {
+          "name": "base_program"
+        },
+        {
+          "name": "quote_program"
+        },
+        {
+          "name": "dex_program"
+        },
+        {
+          "name": "owner_quote",
+          "writable": true,
+          "optional": true
+        },
+        {
+          "name": "treasury_quote",
+          "writable": true,
+          "optional": true
+        },
+        {
+          "name": "treasury"
+        },
+        {
+          "name": "associated_token_program",
+          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "stage",
+          "type": {
+            "defined": {
+              "name": "Stage"
+            }
+          }
+        },
+        {
+          "name": "min_out_b",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "init_config",
+      "docs": [
+        "Callable once (the PDA is `init`ed) and only by the program's upgrade authority."
+      ],
+      "discriminator": [
+        23,
+        235,
+        115,
+        232,
+        168,
+        96,
+        1,
+        231
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "program",
+          "address": "EZuZWTMjKjnWLRbKCUHMQRSgzppLVWhxAA2SXBKP3jkj"
+        },
+        {
+          "name": "program_data",
+          "docs": [
+            "Only the program's upgrade authority may create the Config (and so become admin)."
+          ]
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "p",
+          "type": {
+            "defined": {
+              "name": "ConfigParams"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "refresh_reference",
+      "docs": [
+        "`reference = max(reference, quote vault balance)`, signed by the Guard owner. A keeper must not call",
+        "it: an instantaneous vault balance can be inflated atomically (buy, refresh, sell back) to open Stage B."
+      ],
+      "discriminator": [
+        6,
+        28,
+        178,
+        119,
+        178,
+        26,
+        180,
+        168
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "guard"
+          ]
+        },
+        {
+          "name": "guard",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  117,
+                  97,
+                  114,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              },
+              {
+                "kind": "account",
+                "path": "guard.mint",
+                "account": "Guard"
+              }
+            ]
+          }
+        },
+        {
+          "name": "pool",
+          "relations": [
+            "guard"
+          ]
+        },
+        {
+          "name": "quote_vault"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "set_config",
+      "discriminator": [
+        108,
+        158,
+        154,
+        175,
+        212,
+        98,
+        52,
+        66
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "p",
+          "type": {
+            "defined": {
+              "name": "ConfigParams"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "update",
+      "discriminator": [
+        219,
+        200,
+        88,
+        176,
+        158,
+        63,
+        253,
+        127
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true,
+          "relations": [
+            "guard"
+          ]
+        },
+        {
+          "name": "guard",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  117,
+                  97,
+                  114,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "owner"
+              },
+              {
+                "kind": "account",
+                "path": "mint"
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint",
+          "relations": [
+            "guard"
+          ]
+        },
+        {
+          "name": "token_account",
+          "writable": true,
+          "relations": [
+            "guard"
+          ]
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "p",
+          "type": {
+            "defined": {
+              "name": "ArmParams"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "Config",
+      "discriminator": [
+        155,
+        12,
+        170,
+        224,
+        30,
+        250,
+        204,
+        130
+      ]
+    },
+    {
+      "name": "Guard",
+      "discriminator": [
+        54,
+        187,
+        84,
+        137,
+        192,
+        15,
+        74,
+        248
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "GuardArmed",
+      "discriminator": [
+        219,
+        233,
+        1,
+        7,
+        74,
+        28,
+        45,
+        12
+      ]
+    },
+    {
+      "name": "GuardCancelled",
+      "discriminator": [
+        51,
+        63,
+        250,
+        29,
+        80,
+        172,
+        100,
+        112
+      ]
+    },
+    {
+      "name": "GuardExecuted",
+      "discriminator": [
+        87,
+        112,
+        26,
+        232,
+        83,
+        170,
+        79,
+        237
+      ]
+    },
+    {
+      "name": "GuardUpdated",
+      "discriminator": [
+        70,
+        123,
+        151,
+        211,
+        24,
+        14,
+        27,
+        213
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "NotAdmin"
+    },
+    {
+      "code": 6001,
+      "name": "BadFee"
+    },
+    {
+      "code": 6002,
+      "name": "QuoteMintNotAllowed"
+    },
+    {
+      "code": 6003,
+      "name": "BadDex"
+    },
+    {
+      "code": 6004,
+      "name": "BadPool"
+    },
+    {
+      "code": 6005,
+      "name": "ZeroAmount"
+    },
+    {
+      "code": 6006,
+      "name": "BadParams"
+    },
+    {
+      "code": 6007,
+      "name": "DangerousExtension"
+    },
+    {
+      "code": 6008,
+      "name": "NotKeeper"
+    },
+    {
+      "code": 6009,
+      "name": "Paused"
+    },
+    {
+      "code": 6010,
+      "name": "DelegateMismatch"
+    },
+    {
+      "code": 6011,
+      "name": "NothingToSell"
+    },
+    {
+      "code": 6012,
+      "name": "SlippageExceeded"
+    },
+    {
+      "code": 6013,
+      "name": "StageBNotTriggered"
+    },
+    {
+      "code": 6014,
+      "name": "BadAccounts"
+    },
+    {
+      "code": 6015,
+      "name": "MathOverflow"
+    },
+    {
+      "code": 6016,
+      "name": "NotStale"
+    },
+    {
+      "code": 6017,
+      "name": "FeeTooHigh"
+    },
+    {
+      "code": 6018,
+      "name": "NotAta"
+    }
+  ],
+  "types": [
+    {
+      "name": "ArmParams",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "floor_q64",
+            "type": "u128"
+          },
+          {
+            "name": "stage_b_enabled",
+            "type": "bool"
+          },
+          {
+            "name": "b_trigger_bps",
+            "type": "u16"
+          },
+          {
+            "name": "protected_amount",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Config",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "keepers",
+            "type": {
+              "array": [
+                "pubkey",
+                2
+              ]
+            }
+          },
+          {
+            "name": "paused",
+            "type": "bool"
+          },
+          {
+            "name": "allowed_quote_mints",
+            "type": {
+              "array": [
+                "pubkey",
+                2
+              ]
+            }
+          },
+          {
+            "name": "exec_fee_bps",
+            "type": "u16"
+          },
+          {
+            "name": "treasury",
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ConfigParams",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "keepers",
+            "type": {
+              "array": [
+                "pubkey",
+                2
+              ]
+            }
+          },
+          {
+            "name": "paused",
+            "type": "bool"
+          },
+          {
+            "name": "allowed_quote_mints",
+            "type": {
+              "array": [
+                "pubkey",
+                2
+              ]
+            }
+          },
+          {
+            "name": "exec_fee_bps",
+            "type": "u16"
+          },
+          {
+            "name": "treasury",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Guard",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "version",
+            "type": "u8"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "token_account",
+            "type": "pubkey"
+          },
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "dex",
+            "type": "u8"
+          },
+          {
+            "name": "quote_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "base_is_a",
+            "type": "bool"
+          },
+          {
+            "name": "floor_q64",
+            "type": "u128"
+          },
+          {
+            "name": "stage_b_enabled",
+            "type": "bool"
+          },
+          {
+            "name": "b_trigger_bps",
+            "type": "u16"
+          },
+          {
+            "name": "reference_quote_reserve",
+            "type": "u64"
+          },
+          {
+            "name": "protected_amount",
+            "type": "u64"
+          },
+          {
+            "name": "armed_at",
+            "type": "i64"
+          },
+          {
+            "name": "updated_at",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GuardArmed",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "pool",
+            "type": "pubkey"
+          },
+          {
+            "name": "protected_amount",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GuardCancelled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "mint",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GuardExecuted",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "stage",
+            "type": "u8"
+          },
+          {
+            "name": "amount_in",
+            "type": "u64"
+          },
+          {
+            "name": "amount_out",
+            "type": "u64"
+          },
+          {
+            "name": "fee",
+            "type": "u64"
+          },
+          {
+            "name": "slot",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "GuardUpdated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "protected_amount",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Stage",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "A"
+          },
+          {
+            "name": "B"
+          }
+        ]
+      }
+    }
+  ]
+}
