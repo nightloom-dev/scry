@@ -37,7 +37,7 @@
 | A-30 | Откуда «тикер из ссылки» для A-25 | Slug CoinGecko `/coins/<slug>` (по грамматике тикера), параметры `?symbol=`/`?ticker=`; совпадение без учёта регистра, дубль с `$`-тикером не добавляется | M1 | open |
 | A-31 | §4.4 «извлечение mint/pool/wallet из пути» ссылки — на клиенте или сервере | Клиент отправляет `link{url}` целиком (только хосты §4.3.3, без двойников), разбор пути — сервер (§5.4.4) | M1 | open |
 | A-32 | Грамматика обрезанного адреса §4.4 ловит прозу (`wait...what`) | Принимаем, только если в prefix+suffix есть цифра или заглавная буква | M1 | open |
-| A-33 | §4.2 использует типы `EntityRef`, `Pin`, `AlarmPayload` без определения | `EntityRef` = `EntityInput` (@scry/shared); `Pin` = `{mint, level: Level \| null, incidentLevel}` по `PinMessage`; `AlarmPayload` = поля `AlarmPush` без `type`. События модуля — объекты (`onPushToken` → `{token}`), JS-обёртка разворачивает | M0 | open |
+| A-33 | §4.2 использует типы `EntityRef`, `Pin`, `AlarmPayload` без определения | `EntityRef` = `EntityInput` (@scry/shared); `Pin` = `{mint, level: Level \| null, incidentLevel, symbol?}` по `PinMessage` + подпись из кэша клиента (ADR-0013); `AlarmPayload` = поля `AlarmPush` без `type`. События модуля — объекты (`onPushToken` → `{token}`), JS-обёртка разворачивает | M0 | open |
 | A-34 | §4.13 Brand Kit-логотип в атрибуции к M0 | В M0 — текст «Powered by CoinGecko API» со ссылкой; логотип — scry-0ow.18 (M1) | M1 | open |
 | A-35 | §7.3–7.4: уровни инцидента L1–L3 без соответствия визуальному Level | L3 → DANGER, L1–L2 → CAUTION (цвет+текст+иконка §11.5); номер уровня выводится текстом «Alert level {n}» | M1 | open |
 | A-36 | §4.5 History: «проверки, квитанции, голосовая почта» без GET-эндпоинтов в §5.2 | History в M1 — только инциденты (GET /v1/incidents); проверки — заглушка; пропущенный звонок — статус «Missed call» в строке инцидента | M1 | open |
@@ -63,6 +63,7 @@
 | A-56 | §9.3 квитанции: memo-транзакция с recentBlockhash устаревает до подписи с экрана квитанции | Клиент перед якорением повторно зовёт `POST /v1/receipts {verdictId}` за свежим memo; сервер идемпотентен по `verdictId` (тот же `hash`, новый memo). Подпись хранится только при `confirmed` | M2 | open |
 | A-57 | §5.2:423 `WS /v1/live?pool=&token=` — как передаётся install-auth | `token` — mint токена (как в `xray/wallet?token=`); install-токен — заголовком `x-install-token` в WS-апгрейде (RN WebSocket, третий аргумент) | M2 | open |
 | A-58 | §4.11 share card: «ACTION_SEND image + текст со ссылкой» — expo-sharing не передаёт EXTRA_TEXT | Ссылка на квитанцию печатается внутри PNG; текст в интенте не шлём. Честный EXTRA_TEXT — метод `share` в scry-native (смена JS API §4.2) или новый пакет, оба через ADR, после демо | M2 | open |
+| A-59 | §4.2/§4.3.4: меню пузыря меняет состояние на нативной стороне, а у `bubble` нет обратного канала | Событие `onBubble` (`unpin {mint}` / `hidden`) и `bubble.addListener` (ADR-0013); тап по кружку — `source: 'bubble'` | M2 | open |
 
 ## Нужен спайк
 
