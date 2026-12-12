@@ -1,0 +1,55 @@
+package dev.nightloom.scrynative
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class RedPhoneLogicTest {
+  private fun payload(vararg kv: Pair<String, String>) = AlarmPayload.fromMap(mapOf(*kv))
+
+  @Test fun toneByLevel() {
+    assertEquals(RedPhoneTone.RED, redPhoneTone(payload("level" to "3")))
+    assertEquals(RedPhoneTone.DARK, redPhoneTone(payload("level" to "2")))
+    assertEquals(RedPhoneTone.DARK, redPhoneTone(payload("level" to "1")))
+    assertEquals(RedPhoneTone.RED, redPhoneTone(AlarmPayload.fromMap(null))) // тестовая тревога — level 3
+  }
+
+  @Test fun glyphByStatus() {
+    assertEquals(StatusGlyph.DIAMOND, statusGlyph(payload("status" to "auto_executed")))
+    assertEquals(StatusGlyph.TRIANGLE, statusGlyph(payload("status" to "manual_needed")))
+  }
+
+  @Test fun statusSplit() {
+    assertEquals("Auto-exit executed in 1.4 s" to "saved \$16", splitStatus("Auto-exit executed in 1.4 s · saved \$16"))
+    assertEquals("Manual exit needed" to null, splitStatus("Manual exit needed"))
+    assertEquals("A" to null, splitStatus("A · "))
+  }
+
+  @Test fun labels() {
+    assertEquals("\$TARN", tickerLabel("TARN"))
+    assertEquals("\$TARN", tickerLabel("\$TARN"))
+    assertEquals("T", avatarLetter("\$tarn"))
+    assertEquals("?", avatarLetter(""))
+    assertEquals("4mQd…t2Ze", shortMint("4mQdAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAt2Ze"))
+    assertEquals("short", shortMint("short"))
+  }
+
+  @Test fun timerFormat() {
+    assertEquals("T+00:00", formatRingTimer(0))
+    assertEquals("T+00:10", formatRingTimer(10))
+    assertEquals("T+01:05", formatRingTimer(65))
+    assertEquals("00:10", formatRingTimer(10, call = true))
+    assertEquals("T+00:00", formatRingTimer(-3))
+    assertEquals("T+99:59", formatRingTimer(1_000_000))
+  }
+
+  @Test fun voiceBarTimings() {
+    assertEquals(listOf(0L, 210L, 420L, 140L, 350L, 70L, 280L, 0L, 210L, 420L), (0..9).map { voiceBarDelayMs(it) })
+    assertEquals(listOf(600L, 840L, 1080L, 720L, 960L, 600L), (0..5).map { voiceBarDurationMs(it) })
+  }
+
+  @Test fun blinkIsStep() {
+    assertEquals(0f, blinkFraction(0.49f), 0f)
+    assertEquals(1f, blinkFraction(0.5f), 0f)
+    assertEquals(1f, blinkFraction(1f), 0f)
+  }
+}
