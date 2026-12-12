@@ -57,12 +57,13 @@ describe('проверка цены: вид OK/WARN/BLOCK', () => {
   });
   it('пояснение: BLOCK и WARN, OK и WARN без референса — без текста', () => {
     expect(priceNote(okQ)).toBeNull();
-    expect(priceNote({ check: 'WARN', deviationBps: 380, lossUsd: 0.95 })).toEqual({ key: 'trade.warn_over', params: { pct: '3.8', usd: '$0.95' } });
-    expect(priceNote({ check: 'WARN', deviationBps: 380, lossUsd: null })).toEqual({ key: 'trade.warn_over_pct', params: { pct: '3.8' } });
-    expect(priceNote({ check: 'WARN', deviationBps: -250, lossUsd: null })).toEqual({ key: 'trade.warn_off', params: { pct: '2.5' } });
-    expect(priceNote({ check: 'WARN', deviationBps: null, lossUsd: null })).toBeNull();
-    expect(priceNote({ check: 'BLOCK', deviationBps: 1420, lossUsd: 3.55 })).toEqual({ key: 'trade.block_loss', params: { usd: '$3.55' } });
-    expect(priceNote({ check: 'BLOCK', deviationBps: null, lossUsd: null })).toEqual({ key: 'trade.block' });
+    expect(priceNote({ check: 'WARN', checkReasons: [], deviationBps: 0, lossUsd: null })).toBeNull();
+    expect(priceNote({ checkReasons: [{ key: 'check.deviation', params: { bps: 1 } }], check: 'WARN', deviationBps: 380, lossUsd: 0.95 })).toEqual({ key: 'trade.warn_over', params: { pct: '3.8', usd: '$0.95' } });
+    expect(priceNote({ checkReasons: [{ key: 'check.deviation', params: { bps: 1 } }], check: 'WARN', deviationBps: 380, lossUsd: null })).toEqual({ key: 'trade.warn_over_pct', params: { pct: '3.8' } });
+    expect(priceNote({ checkReasons: [{ key: 'check.deviation', params: { bps: 1 } }], check: 'WARN', deviationBps: -250, lossUsd: null })).toEqual({ key: 'trade.warn_off', params: { pct: '2.5' } });
+    expect(priceNote({ checkReasons: [{ key: 'check.deviation', params: { bps: 1 } }], check: 'WARN', deviationBps: null, lossUsd: null })).toBeNull();
+    expect(priceNote({ checkReasons: [{ key: 'check.deviation', params: { bps: 1 } }], check: 'BLOCK', deviationBps: 1420, lossUsd: 3.55 })).toEqual({ key: 'trade.block_loss', params: { usd: '$3.55' } });
+    expect(priceNote({ checkReasons: [{ key: 'check.deviation', params: { bps: 1 } }], check: 'BLOCK', deviationBps: null, lossUsd: null })).toEqual({ key: 'trade.block' });
   });
   it('цена покупки считается только для суммы в USD', () => {
     expect(paidPriceUsd('USD', 25, 5000)).toBe(0.005);

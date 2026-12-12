@@ -76,7 +76,7 @@ function TradeResult({ exec, filled, symbol, address, onArm, onDone, locked }: {
   const sig = r.signatures[0]
   const cluster = exec.variables?.cluster
   const paid = q && filled ? paidPriceUsd(filled.unit, filled.value, q.quotedOutUi) : null
-  const closeBtn = <Button label={t('trade.close')} onPress={onDone} variant="secondary" />
+  const closeBtn = onDone ? <Button label={t('trade.close')} onPress={onDone} variant="secondary" /> : null
   if (isPendingOutcome(r) && !r.confirms.includes('failed')) {
     return (
       <SignStatus body={t(key)} kind="unknown" title={t('sign.unknown_title')}>
@@ -88,7 +88,7 @@ function TradeResult({ exec, filled, symbol, address, onArm, onDone, locked }: {
   }
   return (
     <View style={{ gap: space[4] }}>
-      <Text tone="inkFaint" variant="label">{t('trade.confirmed')}</Text>
+      {!r.confirms.includes('failed') ? <Text tone="inkFaint" variant="label">{t('trade.confirmed')}</Text> : null}
       <Text accessibilityRole="header" variant="heading">
         {done && q && filled ? t('trade.bought', { out: `${formatNum(q.quotedOutUi)}${symbol ? ` ${symbol}` : ''}`, paid: filled.unit === 'USD' ? formatUsd(filled.value) : `${filled.value} SOL` }) : t(key)}
       </Text>
@@ -106,7 +106,7 @@ function TradeResult({ exec, filled, symbol, address, onArm, onDone, locked }: {
       {!done ? <PendingExplorerLink address={address} sign={exec} /> : null}
       <View style={{ flexDirection: 'row', gap: space[2] }}>
         {r.partial && !r.confirms.includes('failed') && onArm && !locked ? <View style={{ flex: 1 }}><Button label={t('trade.arm_now_btn')} onPress={onArm} /></View> : null}
-        <View style={{ flex: 1 }}>{closeBtn}</View>
+        {closeBtn ? <View style={{ flex: 1 }}>{closeBtn}</View> : null}
       </View>
       <CoinGeckoAttribution variant="inline" />
     </View>
@@ -216,12 +216,13 @@ export function TradeCard({ mint, guardSupported, onArm, onDone }: { mint: strin
           <View style={{ marginTop: space[1] }}>
             <FactList>
               <LabelRow label={t('trade.you_receive')}><Text variant="data">{`≈ ${formatNum(shown.quotedOutUi)}${symbol ? ` ${symbol}` : ''}`}</Text></LabelRow>
-              <LabelRow label={t('trade.vs_coingecko')}><Text tone={tone} variant="data">{deviationText(shown.deviationBps) ?? '—'}</Text></LabelRow>
-              <LabelRow label={t('trade.impact_label')}><Text tone={tone} variant="data">{`${formatNum(shown.priceImpactPct)}%`}</Text></LabelRow>
+              <FactRow label={t('trade.vs_coingecko')} tone={tone} value={`${deviationText(shown.deviationBps) ?? '—'}${shown.lossUsd !== null ? ` · ${formatUsd(shown.lossUsd)}` : ''}`} />
+              <FactRow label={t('trade.impact_label')} tone={tone} value={`${formatNum(shown.priceImpactPct)}%`} />
+              {shown.floorPct !== null ? <FactRow label={t('guard.floor_title')} value={t('guard.floor_value_auto', { pct: shown.floorPct })} /> : null}
             </FactList>
           </View>
           {note ? <Text style={{ marginTop: space[3] }}>{t(note.key, note.params)}</Text> : null}
-          {shown.checkReasons.map((r) => <Text key={r.key} style={{ marginTop: space[1] }} tone="inkMuted" variant="bodySm">{t(r)}</Text>)}
+          {shown.checkReasons.filter((r) => !(note && r.key === 'check.deviation')).map((r) => <Text key={r.key} style={{ marginTop: space[1] }} tone="inkMuted" variant="bodySm">{t(r)}</Text>)}
           {fresh && txs.length ? <View style={{ marginTop: space[3] }}><TxPreview txs={txs} /></View> : null}
         </>
       ) : null}
@@ -231,7 +232,7 @@ export function TradeCard({ mint, guardSupported, onArm, onDone }: { mint: strin
         {held ? (
           <SignStatus body={t('sign.sent_body')} kind="sent" title={t('sign.sent_title')}>
             <PendingExplorerLink address={account?.address} lock={lock} />
-            <Button label={t('trade.close')} onPress={onDone} variant="secondary" />
+            {onDone ? <Button label={t('trade.close')} onPress={onDone} variant="secondary" /> : null}
           </SignStatus>
         ) : null}
         {exec.isError ? <SignErrorText error={exec.error} /> : null}

@@ -1,9 +1,6 @@
 // Чистая логика Guarded Trade §4.8: вердикт цены -> кнопка, батчи подписи, разбор bundle.
 import type { ArmRequest, TradeQuoteResponse } from '@scry/shared';
 import { formatPct, formatUsd } from '../../../lib/format';
-import { HOLD_MS } from '../../../lib/ui/controls-logic';
-
-export { HOLD_MS };
 
 type Check = TradeQuoteResponse['check'];
 
@@ -16,8 +13,6 @@ export const armDefaults = (sensitivity: ArmRequest['sensitivity']): ArmRequest 
 /** Показ порога: число (ручной, либо итог сервера при Auto) + признак авто; null — числа ещё нет. */
 export const floorView = (requested: number | null, resolved?: number | null) =>
   ({ pct: requested ?? resolved ?? null, auto: requested === null });
-
-/** WARN — подтверждение удержанием (§4.8 п.3). */
 
 export const PRESETS = { SOL: [0.1, 0.5, 1], USD: [10, 25, 50] } as const;
 
@@ -36,9 +31,10 @@ export const CHECK_TONE: Record<Check, 'ink' | 'caution' | 'danger'> = { OK: 'in
 export const deviationText = (bps: number | null) => (bps === null ? null : formatPct(Number((bps / 100).toFixed(2))));
 
 /** Пояснение под проверкой цены (BuyWarn/BuyBlocked): ключ i18n и параметры; OK и WARN без референса — null (причины даёт сервер). */
-export function priceNote(q: Pick<TradeQuoteResponse, 'check' | 'deviationBps' | 'lossUsd'>): { key: string; params?: Record<string, string> } | null {
+export function priceNote(q: Pick<TradeQuoteResponse, 'check' | 'deviationBps' | 'lossUsd' | 'checkReasons'>): { key: string; params?: Record<string, string> } | null {
+  if (q.check === 'OK' || !q.checkReasons.some((r) => r.key === 'check.deviation')) return null; // пояснение — только если причина в отклонении
   if (q.check === 'BLOCK') return q.lossUsd === null ? { key: 'trade.block' } : { key: 'trade.block_loss', params: { usd: formatUsd(q.lossUsd) } };
-  if (q.check !== 'WARN' || q.deviationBps === null) return null;
+  if (q.deviationBps === null) return null;
   const pct = String(Math.abs(Number((q.deviationBps / 100).toFixed(2))));
   if (q.deviationBps <= 0) return { key: 'trade.warn_off', params: { pct } };
   return q.lossUsd === null ? { key: 'trade.warn_over_pct', params: { pct } } : { key: 'trade.warn_over', params: { pct, usd: formatUsd(q.lossUsd) } };
