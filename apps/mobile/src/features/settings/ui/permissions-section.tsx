@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { ActivityIndicator, Pressable, View } from 'react-native'
+import { ActivityIndicator, Platform, Pressable, View } from 'react-native'
 
 import { usePermissions } from '@/features/onboarding/data-access/use-permissions'
-import { PERMISSION_ORDER, permissionUiState, type PermissionUiState } from '@/features/onboarding/util/onboarding'
+import { PERMISSION_ORDER, permissionUiState, tileState, type PermissionUiState } from '@/features/onboarding/util/onboarding'
 import { t } from '@/lib/i18n'
 import { Glyph } from '@/lib/ui/badge'
 import { Icon } from '@/lib/ui/icons'
@@ -28,6 +28,7 @@ function Status({ ui }: { ui: PermissionUiState }) {
 export function PermissionsSection() {
   const { status, request } = usePermissions()
   const [failed, setFailed] = useState(false)
+  const tile = tileState(status?.tile, Number(Platform.Version))
   const testCall = () => {
     setFailed(false)
     ScryNative.alarm.test().catch(() => setFailed(true))
@@ -62,6 +63,17 @@ export function PermissionsSection() {
               </Pressable>
             )
           })}
+          <Pressable
+            accessibilityRole="button"
+            disabled={tile !== 'allow'}
+            onPress={() => void request('tile')}
+            style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[3], height: 44, justifyContent: 'space-between' }}
+            testID={tile === 'allow' ? 'permission-tile-grant' : 'permission-tile'}
+          >
+            <Text numberOfLines={1} style={{ flexShrink: 1 }} variant="bodySm">{t('permissions.tile')}</Text>
+            {tile === 'manual' ? <Text tone="inkFaint" variant="label">{t('onboarding.perm.state.manual')}</Text> : <Status ui={tile === 'granted' ? 'granted' : 'needs_action'} />}
+          </Pressable>
+          {tile === 'manual' ? <Text tone="inkFaint" variant="bodySm">{t('permissions.tile.manual')}</Text> : null}
         </FactList>
       ) : (
         <ActivityIndicator color={color.inkFaint} testID="permissions-loading" />

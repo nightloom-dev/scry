@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { en } from '../../../lib/i18n/en';
-import { LOGO_ANIM, PERMISSION_GROUP, permissionRows, PERMISSION_ORDER, entityHref, initialHref, nextHref, parseStep, permissionUiState, bannerKind, assistantLost } from './onboarding';
+import { LOGO_ANIM, PERMISSION_GROUP, permissionRows, PERMISSION_ORDER, entityHref, initialHref, nextHref, parseStep, permissionUiState, bannerKind, assistantLost, tileState } from './onboarding';
 
 const MINT = 'So11111111111111111111111111111111111111112';
 
@@ -45,6 +45,15 @@ describe('assistantLost', () => {
   it('granted -> no', () => expect(assistantLost(true, { assistant: 'granted' })).toBe(false));
   it('unavailable -> no', () => expect(assistantLost(true, { assistant: 'unavailable' })).toBe(false));
   it('status not loaded -> no', () => expect(assistantLost(true, null)).toBe(false));
+});
+
+describe('плитка QS', () => {
+  it('добавлена — granted; API 33+ — можно запросить; ниже — вручную', () => {
+    expect(tileState('granted', 30)).toBe('granted');
+    expect(tileState('denied', 33)).toBe('allow');
+    expect(tileState('denied', 32)).toBe('manual');
+    expect(tileState(undefined, 34)).toBe('allow');
+  });
 });
 
 describe('шаг 3: права по одному', () => {
