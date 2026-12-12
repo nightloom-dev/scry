@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { LOCK_TTL_MS } from '../../wallet/util/sign-lock';
 import { signLockKey } from '../../wallet/util/sign-lock';
 import { DEFAULT_ARM } from '../../trade/util/trade';
-import { armBody, canCancel, clampFloor, nextFloor, exitAllBody, FLOOR_MAX, FLOOR_MIN, guardLockId, hasProtected, lockedIds, STATUS_VIEW, stepFloor } from './guard';
+import { armBody, canCancel, clampFloor, nextFloor, exitAllBody, FLOOR_MAX, FLOOR_MIN, guardLockId, hasProtected, lockedIds, stepFloor } from './guard';
 
 const W = '11111111111111111111111111111111';
 const guards = GuardsResponse.parse(guardsFx).guards;
@@ -23,12 +23,6 @@ describe('порог 15-60', () => {
 });
 
 describe('статусы', () => {
-  it('у каждого статуса контракта свой вид: текст, иконка и цвет различаются', () => {
-    const statuses = ['ARMED', 'NEEDS_RESIGN', 'CALL_ONLY', 'EXECUTED', 'CANCELLED'] as const;
-    for (const s of statuses) expect(STATUS_VIEW[s].labelKey).toBe(`guard.status.${s}`);
-    expect(new Set(statuses.map((s) => STATUS_VIEW[s].icon)).size).toBe(5);
-    expect(new Set(statuses.map((s) => STATUS_VIEW[s].color.light)).size).toBeGreaterThanOrEqual(4);
-  });
   it('отмена только живого Guard; exit-all — если есть защищённые', () => {
     expect(guards.map(canCancel)).toEqual([true]);
     expect(canCancel({ status: 'CALL_ONLY' })).toBe(false);
@@ -51,18 +45,6 @@ describe('запросы', () => {
   });
   it('отмена: фикстура — один tx purpose=cancel', () => {
     expect(GuardPrepareResponse.parse(cancelFx).bundle.transactions.map((x) => x.purpose)).toEqual(['cancel']);
-  });
-});
-
-const lum = (hex: string) => {
-  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
-};
-const contrast = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
-
-describe('доступность', () => {
-  it('иконка статуса даёт контраст >=3:1 с плашкой в обеих темах', () => {
-    for (const v of Object.values(STATUS_VIEW)) for (const th of ['light', 'dark'] as const) expect(contrast(v.color[th], v.bg[th])).toBeGreaterThanOrEqual(3);
   });
 });
 

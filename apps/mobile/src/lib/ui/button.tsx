@@ -10,6 +10,8 @@ import { color, font, radius, space } from './tokens';
 
 type ButtonProps = {
   label: string;
+  /** По умолчанию — label. */
+  accessibilityLabel?: string;
   onPress?: () => void;
   variant?: 'primary' | 'secondary' | 'text';
   /** small: 44 dp, body-sm (Components: «Small»); по умолчанию 48 dp, body. */
@@ -19,8 +21,8 @@ type ButtonProps = {
 };
 
 /** Кнопки макета: Primary (заливка ink), Secondary (рамка line-strong), Disabled, Small, Text button. */
-export function Button({ label, onPress, variant = 'primary', small = false, disabled = false, testID }: ButtonProps) {
-  const a11y = { accessibilityLabel: label, accessibilityRole: 'button' as const, accessibilityState: { disabled }, disabled, onPress, testID };
+export function Button({ label, accessibilityLabel, onPress, variant = 'primary', small = false, disabled = false, testID }: ButtonProps) {
+  const a11y = { accessibilityLabel: accessibilityLabel ?? label, accessibilityRole: 'button' as const, accessibilityState: { disabled }, disabled, onPress, testID };
   if (variant === 'text') {
     return (
       <Pressable {...a11y} style={{ alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', height: 44 }}>

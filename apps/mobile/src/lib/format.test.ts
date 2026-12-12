@@ -12,6 +12,7 @@ describe('форматирование', () => {
   it('суммы: 2 знака, знак перед $', () => {
     expect(formatUsd(-12.5)).toBe('\u2212$12.50');
     expect(formatUsd(1234)).toBe('$1,234.00');
+    expect(formatUsd(1284.4, 0)).toBe('$1,284');
   });
 });
 
