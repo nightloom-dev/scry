@@ -26,7 +26,8 @@ class ScryNativeModule : Module() {
       ScryMessagingService.onToken = null
     }
 
-    AsyncFunction("getLaunchPayload") { LaunchStore.payload }
+    // ponytail: awaitPending блокирует очередь AsyncFunction рантайма (в т.ч. SecureStore) до 15 с; апгрейд — AsyncFunction с Promise, resolve из publish.
+    AsyncFunction("getLaunchPayload") { LaunchStore.awaitPending(); LaunchStore.payload }
     // Закрывает шторку; фокус возвращается в исходное приложение (возврат в вызывающее приложение).
     Function("finishOverlay") { (appContext.currentActivity as? OverlayActivity)?.finish() }
     AsyncFunction("recognizeText") { uri: String -> Ocr.recognize(appContext.reactContext ?: error("no context"), uri) }
