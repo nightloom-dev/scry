@@ -195,7 +195,7 @@ export class CgClient {
       let failure: CgError;
       try {
         const res = await this.fetchFn(this.baseUrl + rel, {
-          headers: { 'x-cg-pro-api-key': this.o.apiKey!, // guarded in get() accept: 'application/json' },
+          headers: { 'x-cg-pro-api-key': this.o.apiKey!, accept: 'application/json' }, // key guarded in get()
           signal: ctl.signal,
         });
         if (res.status >= 200 && res.status < 300) return await res.json();
