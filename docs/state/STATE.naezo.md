@@ -2,38 +2,37 @@
 
 > Перезаписывается лидом после каждой принятой задачи. ≤60 строк. Это «где мы сейчас», не история.
 
-- Обновлено: 2026-12-12T13:55Z
+- Обновлено: 2026-12-12T14:47Z
 - Веха: M0–M3 — апрув naezo получен (гейты закрыты человеком 10:02Z). Гейты artem и «общая демо» — за
-  людьми/artem. M1 e2e в CI зелёные; M2 — AC-26 ждёт scry-9t0.39.
+  людьми/artem. e2e на main в CI: 7/7 зелёные (run 48985092985) — scry-0ow.32 закрыт.
 - Гейт мержа: CI (verify + android) + ревью; Kotlin мержим по CI android. Сборки и e2e — только в CI
-  (ноут 15 ГБ ОЗУ не тянет RN-сборку; локальный эмулятор scry35 остановлен по просьбе человека).
+  (ноут 15 ГБ ОЗУ не тянет RN-сборку; локальный эмулятор остановлен по просьбе человека).
 - e2e: workflow `e2e` — release x86_64 мок + Fake Wallet + Maestro; `gh workflow run e2e.yml --ref <ветка>`;
-  артефакт `maestro` (скриншоты, report.xml, logcat). Последний прогон на main: 6/7 (AC-26).
-- Сообщения artem: смотреть `bd list -t message --all --sort updated` регулярно (пропустил 3 штуки утром).
+  артефакт `maestro` (скриншоты, report.xml, logcat). PR с e2e/maestro/** запускают e2e сами.
+- Шаринг картинок — `scry-native.shareImage` (ADR-0020), expo-sharing удалён; A-58 закрыт.
+- Сообщения artem: `bd list -t message --all --sort updated` регулярно.
 
 ## В работе
 
-- scry-9t0.39 (#146): причина AC-26 найдена по logcat — expo-sharing держит pendingPromise после шаринга
-  из песочницы (OverlayActivity в другом task). Песочница теперь шарит нативно (ScryNative.shareImage, свой
-  FileProvider cache-path). Ждём: ревью (безопасность путей), CI android (перезапуск после 429 Maven
-  Central), e2e run 48981919965.
-- scry-0ow.50 (ключи ленты инцидента): ре-ревью после reject 1 (фикстура по notifier.ts из PR #139 artem;
-  n повтора = номер повтора 1–2).
-- ADR-0019 (#144, proposed): radarVote.auth → jwt, без SGT — weighted:false. Ждём ack artem
-  (scry-wisp-5ld) → правка routes.ts (лид) + mobile-задача «голосование без hasSgt, пометка unweighted»,
-  закрыть scry-40v.
+- scry-0ow.58 (#152, draft, approve): подсказки resolve тикера/tx на экране. Ждёт scry-0ow.59 artem
+  (rwas/list в resolve ticker — иначе $NVDA станет «Тикер не найден», AC-10). Мержить после неё.
+- #153: сценарий e2e readme-shots (AC-30) — PNG xray/discover/red-phone в артефакт; затем коммит в
+  docs/screenshots.
+- ADR-0019 (proposed): ждём ack artem (scry-wisp-5ld) → routes.ts radarVote auth jwt (лид) + mobile-задача
+  «голосование без hasSgt, пометка unweighted», закрыть scry-40v.
 
 ## Следующий шаг
 
-1. Мерж #146 после approve + CI + e2e AC-26 зелёный; затем полный e2e на main → закрыть scry-0ow.32.
-2. Мерж 0ow.50 после approve.
-3. Скриншоты README (AC-30) — Maestro takeScreenshot в CI e2e.
+1. Скриншоты README из артефакта #153 → docs/screenshots (лид).
+2. После ack ADR-0019 — контракт и mobile-задача.
+3. После 0ow.59 — мерж #152 (снять draft, CI).
 4. artem bx5.1: счётчик тестов не видит describe.skipIf (.longhaul/verify.toml) — не срочно.
 
 ## Ждёт людей / соседа
 
 - Гейты artem: scry-8tk, scry-880, scry-5xj, scry-0gt; «общая демо»: scry-1gn, scry-86s, scry-1he, scry-arb.
-- artem: ack ADR-0019; params сигналов S2, S4–S8 (detector 0ow.38); вторичная сортировка ленты (одинаковый ts).
+- artem: ack ADR-0019; 0ow.59 (RWA в resolve); params сигналов S2, S4–S8 (0ow.38); сверка check.* с
+  priceCheck (0ow.35); вторичная сортировка ленты инцидента (одинаковый ts).
 - Люди: ключ подписи APK + GOOGLE_SERVICES_JSON_BASE64 (scry-wisp-ivx), Firebase google-services.json (0ow.6),
   VPS+домен (scry-wisp-oq3), логотип CoinGecko (0ow.18 / scry-2zy, apps/mobile/assets/coingecko/).
 - Seeker: S3 «звонок виден» ≤5 с, TTID шторки, OCR ≤800 мс, гарнитура/громкость TTS (A-52, S3.md).
@@ -42,12 +41,13 @@
 
 - Release не debuggable: `run-as` не работает — `adb root` (образ google_apis userdebug).
 - Время в журнал — только `date -u` (UTC = local − 2 ч).
-- Worktree: agent-aaa07e28 (0ow.32, locked), agent-aa1879f8 (0ow.18, locked), lead-gradle (можно удалить).
+- bd (Dolt на longhaul-vps через tailscale DERP) иногда недоступен ~1 мин — повторить.
+- Worktree: agent-aa1879f8 (0ow.18, locked).
 
 ## Риски
 
 - Release-only баги (ассеты, шаринг) не видны в dev — e2e в CI на release перед мержем UI-правок.
-- expo-sharing: любой шаринг, уводящий в другой task, блокирует следующий shareAsync до рестарта процесса.
+- Android 10+ не показывает заголовок chooser для ACTION_SEND («Sharing image»).
 - Безопасность нативного кода: воркеры уже приносили дыры (file:// / tmp_img, декод-бомба) — ревью строго.
-- Maven Central отвечает 429 на CI — перезапуск джоба.
+- Maven Central отвечает 429 на CI android — перезапуск джоба.
 - Maestro: подстроки — `.*текст.*`; цели ниже экрана — scrollUntilVisible.
