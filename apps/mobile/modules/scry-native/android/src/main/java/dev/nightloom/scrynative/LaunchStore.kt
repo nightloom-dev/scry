@@ -14,7 +14,11 @@ object LaunchStore {
   const val MAX_IMAGE_BYTES = 10 * 1024 * 1024
   private const val STALE_MS = 60 * 60 * 1000L
 
+  const val ACTION_ASSIST = "dev.nightloom.scrynative.action.ASSIST"
+
   @Volatile var payload: Map<String, Any?>? = null
+  /** Передача из сессии ассистента (тот же процесс) в OverlayActivity: только в памяти, забирается один раз. */
+  @Volatile var pendingAssist: Map<String, Any?>? = null
   @Volatile var emit: ((Map<String, Any?>) -> Unit)? = null
   /** Activity, чей payload лежит в [payload]: шторка гасит в onDestroy только свой ([release]). Слабая ссылка: без утечки. */
   @Volatile private var owner: WeakReference<Activity>? = null
@@ -29,6 +33,15 @@ object LaunchStore {
    */
   @Synchronized
   fun set(activity: Activity, intent: Intent) {
+    if (intent.action == ACTION_ASSIST) {
+      pendingAssist?.let {
+        pendingAssist = null
+        gen++
+        pending = null
+        publish(WeakReference(activity), it, gen)
+      }
+      return
+    }
     val data = toData(intent)
     val ref = WeakReference(activity)
     if (data.streams.any { it.startsWith("content://") }) {
