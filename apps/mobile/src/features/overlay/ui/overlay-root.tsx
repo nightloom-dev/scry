@@ -1,14 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, PanResponder, Pressable, ScrollView, Text, View } from 'react-native'
 
-import { ellipsify } from '@/features/wallet/util/ellipsify'
-import { XrayRwaCard } from '@/features/xray/ui/rwa-card'
-import { XrayTickerCard } from '@/features/xray/ui/ticker-card'
-import { ArmGuardCard } from '@/features/guard/ui/arm-guard-card'
-import { TradeCard } from '@/features/trade/ui/trade-card'
-import { XrayTokenCard } from '@/features/xray/ui/xray-card'
-import { XrayWalletCard } from '@/features/xray/ui/wallet-card'
 import { t } from '@/lib/i18n'
+import { ellipsify } from '@/lib/format'
 import { ScryNative } from '../../../../modules/scry-native'
 import { useLaunchPayload, useOverlayResolve } from '../data-access/use-overlay-resolve'
 import { routeBack, targetKey, type Target } from '../util/overlay-flow'
@@ -18,8 +12,16 @@ type Frame = { name: 'xray'; target: Target } | { name: 'trade'; mint: string; g
 
 const SWIPE_CLOSE_DY = 80
 
+// Откладываем только модули карточек: zod/heroui/кошелёк остаются в старте бандла (inlineRequires выключен).
+const XrayRwaCard = lazy(() => import('@/features/xray/ui/rwa-card').then((m) => ({ default: m.XrayRwaCard })))
+const XrayTickerCard = lazy(() => import('@/features/xray/ui/ticker-card').then((m) => ({ default: m.XrayTickerCard })))
+const ArmGuardCard = lazy(() => import('@/features/guard/ui/arm-guard-card').then((m) => ({ default: m.ArmGuardCard })))
+const TradeCard = lazy(() => import('@/features/trade/ui/trade-card').then((m) => ({ default: m.TradeCard })))
+const XrayTokenCard = lazy(() => import('@/features/xray/ui/xray-card').then((m) => ({ default: m.XrayTokenCard })))
+const XrayWalletCard = lazy(() => import('@/features/xray/ui/wallet-card').then((m) => ({ default: m.XrayWalletCard })))
+
 function targetLabel(x: Target) {
-  if (x.kind === 'token') return x.symbol ?? x.name ?? x.mint.slice(0, 8)
+  if (x.kind === 'token') return x.symbol ?? x.name ?? ellipsify(x.mint, 4)
   if (x.kind === 'wallet') return ellipsify(x.address, 4)
   if (x.kind === 'rwa') return x.query
   return `$${x.symbol}`
@@ -103,7 +105,7 @@ export function OverlayRoot() {
     body = (
       <View className="gap-2">
         <Text className="text-lg font-semibold text-foreground">{t('overlay.empty.title')}</Text>
-        <Text className="text-muted">{decision?.kind === 'empty' && decision.hint ? t(decision.hint) : t('overlay.empty.hint')}</Text>
+        <Text className="text-muted">{decision?.kind === 'empty' && decision.hint ? t(decision.hint) : t(payload?.source === 'assist' ? 'overlay.empty.assist' : 'overlay.empty.hint')}</Text>
       </View>
     )
   } else body = <ActivityIndicator accessibilityLabel={t('overlay.loading')} />
@@ -121,7 +123,7 @@ export function OverlayRoot() {
               <Text className="text-muted">{t('overlay.back')}</Text>
             </Pressable>
           ) : null}
-          {body}
+          <Suspense fallback={<ActivityIndicator accessibilityLabel={t('overlay.loading')} />}>{body}</Suspense>
         </ScrollView>
       </View>
     </View>

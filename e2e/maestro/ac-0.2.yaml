@@ -6,7 +6,9 @@ name: AC-0.2 connect in Fake Wallet
 ---
 - launchApp:
     clearState: true
-- tapOn: "Settings"
+# После онбординга первый запуск — /onboarding/1; шаг 2 — подключение кошелька.
+- tapOn:
+    id: "onboarding-next"
 - tapOn:
     id: "wallet-connect"
 # Fake Wallet: connect идёт с SIWS — экран «SIGN IN WITH SOLANA», кнопка «Sign in»;

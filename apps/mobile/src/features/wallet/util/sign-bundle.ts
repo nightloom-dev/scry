@@ -1,5 +1,8 @@
-// Общая логика подписи bundle сервера (Trade, Escape Hatch): батчи, коды ошибок MWA, пары подпись/транзакция.
-import type { TxBundle } from '@scry/shared';
+// Общая логика подписи bundle сервера (Trade, Escape Hatch): батчи, пары подпись/транзакция, итог подписи.
+import type { TxBundle, TxConfirmResponse } from '@scry/shared';
+import type { WalletPath } from './wallet-path';
+import { isClientError } from '../../../lib/api/client';
+import { isStatusUnknownFor } from './wallet-error';
 
 /** Разбить на батчи не больше `max` (§4.7: max_transactions_per_request). */
 export function planBatches<T>(items: T[], max: number): T[][] {
@@ -9,30 +12,70 @@ export function planBatches<T>(items: T[], max: number): T[][] {
   return out;
 }
 
-// SolanaMobileWalletAdapterProtocolError.code — число (не строка ERROR_*): AUTHORIZATION_FAILED -1, NOT_SIGNED -3, NOT_SUBMITTED -4, TOO_MANY_PAYLOADS -5.
-const code = (e: unknown) => (e as { code?: unknown } | null)?.code;
-
-/** TOO_MANY_PAYLOADS (-5): кошелёк отказал до подписи — можно слать меньшими батчами. */
-export const isTooManyPayloads = (e: unknown) => code(e) === -5;
-
-/** Пользователь отказал в подписи в кошельке (-3 NOT_SIGNED, -1 отказ авторизации): не ошибка, нейтральный текст. */
-export const isSignDeclined = (e: unknown) => code(e) === -3 || code(e) === -1;
-
-/** NOT_SUBMITTED (-4): мост RN не отдаёт data, поэтому что ушло в сеть — неизвестно; повторять покупку нельзя. */
-export const isStatusUnknown = (e: unknown) => code(e) === -4;
-
 /** Для txConfirm: подписи — префикс bundle по индексу (меньше транзакций — частичный успех). */
 export function pairSignatures(bundle: TxBundle, sigs: string[]) {
   if (sigs.length > bundle.transactions.length) throw new Error('too many signatures');
   return sigs.map((signature, i) => ({ purpose: bundle.transactions[i].purpose, refId: bundle.transactions[i].refId, signature }));
 }
 
-type Outcome = { unknown: boolean; partial: boolean; confirms: ('confirmed' | 'failed' | 'unknown')[] };
+/** 'unconfirmed' — сервер отверг txConfirm (4xx/401): подпись ему не известна, guard не отслеживается; нужен ручной повтор. */
+export type Confirm = 'confirmed' | 'failed' | 'unknown' | 'unconfirmed';
+type Outcome = { unknown: boolean; partial: boolean; confirms: Confirm[] };
+
+/** Отказ txConfirm: 4xx/401 -> 'unconfirmed'; сеть, таймаут, 5xx, неясный ответ -> 'unknown' (pending). */
+export function confirmFailure(e: unknown): Confirm {
+  return isClientError(e) ? 'unconfirmed' : 'unknown';
+}
+
+type ConfirmFn = (p: ReturnType<typeof pairSignatures>[number]) => Promise<Pick<ReturnType<typeof TxConfirmResponse.parse>, 'status'>>;
+
+async function confirmOne(confirm: ConfirmFn, p: Parameters<ConfirmFn>[0]): Promise<Confirm> {
+  try {
+    const { status } = await confirm(p);
+    return status === 'confirmed' || status === 'failed' ? status : 'unknown';
+  } catch (e) {
+    return confirmFailure(e);
+  }
+}
+
+/** txConfirm только для известных подписей (префикс bundle); без подписей — без вызовов. Сбой/неясный ответ = 'unknown', не 'failed'. */
+export async function confirmKnown(bundle: TxBundle, sigs: string[], confirm: ConfirmFn): Promise<Confirm[]> {
+  return Promise.all(pairSignatures(bundle, sigs).map((p) => confirmOne(confirm, p)));
+}
+
+/** Ручной повтор: только txConfirm по уже известным подписям и только для нефинальных; транзакцию не отправляет. */
+export async function retryConfirm<R extends Outcome & { signatures: string[] }>(bundle: TxBundle, prev: R, confirm: ConfirmFn): Promise<R> {
+  // Финальные confirmed/failed не перезапрашиваем: идемпотентность txConfirm в контракте не описана.
+  const pairs = pairSignatures(bundle, prev.signatures);
+  const confirms = await Promise.all(prev.confirms.map((c, i) => (c === 'confirmed' || c === 'failed' ? c : confirmOne(confirm, pairs[i]))));
+  return { ...prev, confirms };
+}
+
+/** Нужна кнопка «Retry confirmation»: известного провала нет, часть подписей не принята сервером. */
+export const needsRetry = (r: Outcome) => !r.confirms.includes('failed') && r.confirms.includes('unconfirmed');
+
+/**
+ * Итог после signAndSend: `error` — что бросил кошелёк (undefined = без ошибки), `sigs` — полученные подписи.
+ * «Статус неизвестен» не прячет известные подписи: подтверждаем префикс. Отказ без подписей — бросаем. Повторов нет.
+ */
+export async function settleSign(path: WalletPath, bundle: TxBundle, sigs: string[], error: unknown, confirm: ConfirmFn) {
+  const unknown = error !== undefined && isStatusUnknownFor(path, error);
+  if (error !== undefined && !unknown && !sigs.length) throw error;
+  const confirms = await confirmKnown(bundle, sigs, confirm);
+  return {
+    signatures: sigs,
+    confirms,
+    partial: !unknown && sigs.length < bundle.transactions.length,
+    unknown,
+    walletError: error !== undefined && !unknown ? error : undefined,
+  };
+}
 
 /** Итог подписи -> ключ строки `<prefix>.partial|pending|failed|done` (Trade: `trade`, Escape Hatch: `guard`). */
 export function outcomeKey(r: Outcome, prefix: string) {
+  if (r.confirms.includes('failed')) return `${prefix}.failed`; // известный провал важнее неизвестного
+  if (r.confirms.includes('unconfirmed')) return 'sign.unconfirmed';
   if (r.unknown) return `${prefix}.pending`;
   if (r.partial) return `${prefix}.partial`;
-  if (r.confirms.includes('failed')) return `${prefix}.failed`;
   return `${prefix}.${r.confirms.includes('unknown') ? 'pending' : 'done'}`;
 }

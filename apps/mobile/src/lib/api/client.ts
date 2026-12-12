@@ -8,6 +8,8 @@ import type { TokenStore } from './storage';
 export const INSTALL_TOKEN_KEY = 'installToken';
 export const ACCESS_TOKEN_KEY = 'accessToken';
 export const REFRESH_TOKEN_KEY = 'refreshToken';
+/** Минты SGT из Session.user (JSON-массив): по ним клиент решает, показывать ли голосование Crowd Radar (§9.2). */
+export const SGT_MINTS_KEY = 'sgtMints';
 
 /** Ошибка API: `{error:{code,message}}` от сервера; не-JSON тело — code `http_error`; ответ не по схеме — `invalid_response`, нет фикстуры — `mock_missing` (оба status 0). */
 export class ApiClientError extends Error {
@@ -16,6 +18,9 @@ export class ApiClientError extends Error {
     this.name = 'ApiClientError';
   }
 }
+
+/** 4xx (включая 401): сервер получил запрос и отказал — не временная сеть. */
+export const isClientError = (e: unknown): e is ApiClientError => e instanceof ApiClientError && e.status >= 400 && e.status < 500;
 
 type Opts<N extends RouteName> = { params?: Record<string, string>; query?: RouteQuery<N>; body?: RouteBody<N> };
 
@@ -39,7 +44,7 @@ export function createApi({ baseUrl, store, mock = false, fetch: f = fetch }: Ap
     let result: RouteResponse<N>;
     if (mock) {
       if (!(name in fixtures)) throw new ApiClientError('mock_missing', `no fixture for ${name}`, 0);
-      result = parse(pickFixture(name, opts.params));
+      result = parse(pickFixture(name, { ...(opts.query as Record<string, string> | undefined), ...opts.params }));
     } else {
       const qs = new URLSearchParams(Object.entries(opts.query ?? {}).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])).toString();
       const headers: Record<string, string> = {};
@@ -102,11 +107,13 @@ export function createApi({ baseUrl, store, mock = false, fetch: f = fetch }: Ap
 const saveSession = async (store: TokenStore, s: Session) => {
   await store.set(ACCESS_TOKEN_KEY, s.accessToken);
   await store.set(REFRESH_TOKEN_KEY, s.refreshToken);
+  await store.set(SGT_MINTS_KEY, JSON.stringify(s.user.sgtMints));
 };
 
 export const clearSession = async (store: TokenStore) => {
   await store.remove(ACCESS_TOKEN_KEY);
   await store.remove(REFRESH_TOKEN_KEY);
+  await store.remove(SGT_MINTS_KEY);
 };
 
 /** Единственный источник адреса API и режима мока (api и RPC-прокси). */

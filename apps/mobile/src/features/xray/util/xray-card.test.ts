@@ -1,7 +1,7 @@
 import { FactGroup, type Fact, type Verdict } from '@scry/shared';
 import { describe, expect, it } from 'vitest';
 import { en } from '../../../lib/i18n/en';
-import { GROUP_ORDER, groupFacts, pickVerdict } from './xray-card';
+import { GROUP_ORDER, groupFacts, pickVerdict, topFacts } from './xray-card';
 import { LEVEL_VIEW } from '../../../lib/level-view';
 
 const src = [{ endpoint: '/x', fetchedAt: '2026-12-11T00:00:00Z' }];
@@ -45,5 +45,21 @@ describe('LEVEL_VIEW (§11.5)', () => {
   it('GROUP_ORDER покрывает FactGroup, ключи словаря есть', () => {
     expect(new Set(GROUP_ORDER)).toEqual(new Set(FactGroup.options));
     for (const k of FactGroup.options) expect(en).toHaveProperty([`xray.group.${k}`]);
+  });
+});
+
+describe('topFacts', () => {
+  it('3 самых серьёзных, при равенстве — порядок сервера', () => {
+    const r = topFacts([
+      fact('p1', 'context', 'positive'), fact('i1', 'flow', 'info'), fact('w1', 'crowd', 'warn'),
+      fact('c1', 'creator', 'critical'), fact('w2', 'liquidity', 'warn'),
+    ]);
+    expect(r.map((f) => f.rule)).toEqual(['c1', 'w1', 'w2']);
+  });
+  it('меньше трёх — сколько есть; дубли rule отброшены; вход не мутируется', () => {
+    const input = [fact('a', 'flow', 'info'), fact('a', 'flow', 'critical'), fact('b', 'flow', 'warn')];
+    expect(topFacts(input).map((f) => f.rule)).toEqual(['b', 'a']);
+    expect(input.map((f) => f.severity)).toEqual(['info', 'critical', 'warn']);
+    expect(topFacts([])).toEqual([]);
   });
 });

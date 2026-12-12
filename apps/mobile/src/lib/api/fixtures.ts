@@ -16,6 +16,8 @@ import incident from '@scry/shared/fixtures/incident.json';
 import incidentAck from '@scry/shared/fixtures/incidentAck.json';
 import incidents from '@scry/shared/fixtures/incidents.json';
 import radarToken from '@scry/shared/fixtures/radarToken.json';
+import radarVote from '@scry/shared/fixtures/radarVote.json';
+import receipt from '@scry/shared/fixtures/receipt.json';
 import resolve from '@scry/shared/fixtures/resolve.json';
 import resolveQuick from '@scry/shared/fixtures/resolveQuick.json';
 import siwsChallenge from '@scry/shared/fixtures/siwsChallenge.json';
@@ -31,8 +33,10 @@ import xrayWallet from '@scry/shared/fixtures/xrayWallet.json';
 
 export const fixtures: Partial<Record<RouteName, unknown>> = {
   authInstall, devices, discover, drill, drillSetup, drillStart, exitPrepare, guardCancelPrepare, guardPrepare, guardUpdatePrepare, guards,
-  incident, incidentAck, incidents, radarToken, resolve, resolveQuick, siwsChallenge, siwsVerify, tradeQuote,
+  incident, incidentAck, radarToken, radarVote, receipt, resolve, resolveQuick, siwsChallenge, siwsVerify, tradeQuote,
   txConfirm, xrayRwa, xrayTicker, xrayWallet,
+  // Мок: к shared-фикстуре добавлен пропущенный звонок (голосовая почта History, AC-25).
+  incidents: { incidents: [...incidents.incidents, { ...incidents.incidents[0], id: 'inc_2', call: 'missed', createdAt: '2026-12-12T08:00:00.000Z' }] },
   xrayToken: xrayTokenClean,
   xrayTokenDeep: xrayTokenDeepDanger,
 };
@@ -47,13 +51,26 @@ const variants: Partial<Record<RouteName, unknown[]>> = {
 };
 const mintOf = (f: unknown) => (f as { token?: { mint?: string } }).token?.mint;
 
+// Деталь пропущенного звонка (inc_2 из списка incidents): как inc_1, но call=missed.
+const incidentMissed = { ...incident, id: 'inc_2', call: 'missed' };
+
 // Мок опроса учебной тревоги (§8.2): running -> triggered -> executed (последовательность живёт только в моке).
 let drillPolls = 0;
 const drillMock = () => [drillStart, { ...drillStart, status: 'triggered' }][drillPolls++] ?? drill;
 
+// Discover по фильтрам (§5.10): базовая фикстура с подменой filter; stocks пуст (состояние «пусто»), radar без вердикта.
+const discoverBase = discover as { filter: string; items: { level: string | null }[]; updatedAt: string };
+const discoverMock = (filter = discoverBase.filter) => ({
+  ...discoverBase,
+  filter,
+  items: filter === 'stocks' ? [] : filter === 'radar' ? discoverBase.items.map((i) => ({ ...i, level: null, note: null })) : discoverBase.items,
+});
+
 export function pickFixture(name: RouteName, params?: Record<string, string>): unknown {
   if (name === 'drillStart') drillPolls = 0;
+  if (name === 'discover') return discoverMock(params?.filter);
   if (name === 'drill') return drillMock();
+  if (name === 'incident' && params?.id === 'inc_2') return incidentMissed;
   const mint = params?.mint;
   if (mint) {
     const hit = [...(variants[name] ?? []), ...(name === 'xrayTokenDeep' ? variants.xrayToken ?? [] : [])].find((f) => mintOf(f) === mint);
@@ -70,3 +87,14 @@ export const rpcTokenAccountsMock = {
   spl: { value: [rpcAcc(xrayTokenClean.token.mint, '1250.5'), rpcAcc(UNKNOWN_MINT, '42'), rpcAcc('Zero111111111111111111111111111111111111111', '0')] },
   token2022: { value: [rpcAcc(xrayTokenDanger.token.mint, '9000')] },
 };
+
+// Мок живого потока (§4.6): таймер крутит эти сообщения по кругу вместо сокета (формат LiveMessage).
+const W = (n: number) => String(n).repeat(32);
+export const liveMockMessages = [
+  { type: 'stats', buyers5m: 18, sellers5m: 7, buyUsd5m: 5200, sellUsd5m: 1900 },
+  { type: 'trade', at: '2026-12-12T12:00:01Z', side: 'buy', usd: 120, wallet: W(2), insider: false, tx: 'mocktx1' },
+  { type: 'trade', at: '2026-12-12T12:00:03Z', side: 'sell', usd: 2400, wallet: W(3), insider: true, tx: 'mocktx2' },
+  { type: 'stats', buyers5m: 15, sellers5m: 14, buyUsd5m: 4100, sellUsd5m: 4300 },
+  { type: 'trade', at: '2026-12-12T12:00:06Z', side: 'sell', usd: 35, wallet: W(4), insider: false, tx: 'mocktx3' },
+  { type: 'price', at: '2026-12-12T12:00:07Z', usd: 0.0042 },
+] as const;

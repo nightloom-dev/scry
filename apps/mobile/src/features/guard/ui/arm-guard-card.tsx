@@ -3,9 +3,11 @@ import { useState } from 'react'
 import { ActivityIndicator, Pressable, Switch, Text, View } from 'react-native'
 
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
+import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
 import { formatError } from '@/features/wallet/util/format-error'
-import { isWalletCanceled } from '@/features/wallet/util/is-wallet-canceled'
-import { isSignDeclined, outcomeKey } from '@/features/wallet/util/sign-bundle'
+import { ConfirmRetry } from '@/features/wallet/ui/confirm-retry'
+import { SignErrorText } from '@/features/wallet/ui/sign-error-text'
+import { outcomeKey } from '@/features/wallet/util/sign-bundle'
 import { t } from '@/lib/i18n'
 import { chip, chipText } from '@/lib/ui/chip'
 import { DEFAULT_ARM } from '../../trade/util/trade'
@@ -29,8 +31,6 @@ export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => vo
   const [params, setParams] = useState<ArmParams>(DEFAULT_ARM)
   const { sign, prep, prepared, arm, confirm, dismiss } = useGuardActions()
   const off = prep.isPending || !!sign.data
-  const declined = sign.isError && isSignDeclined(sign.error)
-  const failed = sign.isError && !isWalletCanceled(sign.error) && !declined
   const frozen = prep.isPending || sign.isPending // параметры не меняем, пока prepare/подпись в пути: подписывается ровно то, что на экране
   const set = (p: Partial<ArmParams>) => {
     if (frozen) return
@@ -74,9 +74,13 @@ export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => vo
       <GuardPermits />
 
       {!account ? (
-        <Pressable accessibilityRole="button" className="items-center rounded-2xl bg-neutral-900 p-4 dark:bg-white" disabled={connecting} onPress={() => void connect()}>
-          <Text className="font-bold text-white dark:text-black">{t('wallet.connect')}</Text>
-        </Pressable>
+        <WalletConnectButton
+          button={
+            <Pressable accessibilityRole="button" className="items-center rounded-2xl bg-neutral-900 p-4 dark:bg-white" disabled={connecting} onPress={() => void connect()}>
+              <Text className="font-bold text-white dark:text-black">{t('wallet.connect')}</Text>
+            </Pressable>
+          }
+        />
       ) : prepared ? (
         <BundlePreview armParams={params} busy={sign.isPending} onBack={dismiss} onConfirm={confirm} p={prepared} />
       ) : (
@@ -93,11 +97,11 @@ export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => vo
       )}
       {sign.isPending ? <Text className="text-muted">{t('trade.signing')}</Text> : null}
       {prep.isError ? <Text className="text-red-700 dark:text-red-400">{t('trade.failed_msg', { msg: formatError(prep.error) })}</Text> : null}
-      {declined ? <Text className="text-muted">{t('trade.declined')}</Text> : null}
-      {failed ? <Text className="text-red-700 dark:text-red-400">{t('trade.failed_msg', { msg: formatError(sign.error) })}</Text> : null}
+      {sign.isError ? <SignErrorText error={sign.error} /> : null}
       {sign.data ? (
         <View className="gap-2">
           <Text className="text-foreground">{t(outcomeKey(sign.data, 'guard'))}</Text>
+          <ConfirmRetry prefix="guard" sign={sign} />
           <Pressable accessibilityRole="button" onPress={onDone}>
             <Text className="font-semibold text-foreground">{t('overlay.back')}</Text>
           </Pressable>

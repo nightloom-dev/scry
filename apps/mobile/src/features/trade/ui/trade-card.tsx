@@ -4,15 +4,16 @@ import { useState } from 'react'
 import { ActivityIndicator, Pressable, Switch, Text, TextInput, View } from 'react-native'
 
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
-import { isWalletCanceled } from '@/features/wallet/util/is-wallet-canceled'
-import { formatError } from '@/features/wallet/util/format-error'
+import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
+import { ConfirmRetry } from '@/features/wallet/ui/confirm-retry'
+import { SignErrorText } from '@/features/wallet/ui/sign-error-text'
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
 import { formatNum, formatUsd } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { LEVEL_VIEW } from '@/lib/level-view'
 import { chip, chipText } from '@/lib/ui/chip'
 import { useSignBundle } from '@/features/wallet/data-access/use-sign-bundle'
-import { isSignDeclined, outcomeKey } from '@/features/wallet/util/sign-bundle'
+import { outcomeKey } from '@/features/wallet/util/sign-bundle'
 import { useTradeQuote } from '../data-access/use-trade'
 import { buttonMode, CHECK_VIEW, HOLD_MS, isAmbiguousAmount, parseAmount, PRESETS } from '../util/trade'
 
@@ -76,8 +77,6 @@ export function TradeCard({ mint, guardSupported, onArm, onDone }: { mint: strin
   const q = quote.data
   // Котировка годна только свежая, по текущей сумме и после завершённого запроса (§4.8: цена подписи = цена проверки).
   const fresh = quote.isSuccess && !quote.isFetching && settled
-  const declined = exec.isError && isSignDeclined(exec.error)
-  const failed = exec.isError && !isWalletCanceled(exec.error) && !declined
   const input = (f: () => void) => () => { f(); if (!exec.isPending) exec.reset() }
   const confirm = () => {
     if (q?.bundle) exec.mutate(q.bundle)
@@ -117,9 +116,13 @@ export function TradeCard({ mint, guardSupported, onArm, onDone }: { mint: strin
       ) : null}
 
       {!account ? (
-        <Pressable accessibilityRole="button" className="items-center rounded-2xl bg-neutral-900 p-4 dark:bg-white" disabled={connecting} onPress={() => void connect()}>
-          <Text className="font-bold text-white dark:text-black">{t('wallet.connect')}</Text>
-        </Pressable>
+        <WalletConnectButton
+          button={
+            <Pressable accessibilityRole="button" className="items-center rounded-2xl bg-neutral-900 p-4 dark:bg-white" disabled={connecting} onPress={() => void connect()}>
+              <Text className="font-bold text-white dark:text-black">{t('wallet.connect')}</Text>
+            </Pressable>
+          }
+        />
       ) : quote.isError ? <Text className="text-foreground">{t('trade.quote_error')}</Text>
         : q && settled ? <Summary q={q} />
         : quote.isFetching || !settled ? <ActivityIndicator accessibilityLabel={t('trade.quoting')} /> : null}
@@ -140,15 +143,15 @@ export function TradeCard({ mint, guardSupported, onArm, onDone }: { mint: strin
         />
       ) : null}
       {exec.isPending ? <Text className="text-muted">{t('trade.signing')}</Text> : null}
-      {declined ? <Text className="text-muted">{t('trade.declined')}</Text> : null}
-      {failed ? <Text className="text-red-700 dark:text-red-400">{t('trade.failed_msg', { msg: formatError(exec.error) })}</Text> : null}
+      {exec.isError ? <SignErrorText error={exec.error} /> : null}
       {value === null && text !== '' ? <Text className="text-muted">{t(isAmbiguousAmount(text) ? 'trade.amount_ambiguous' : 'trade.amount_invalid')}</Text> : null}
       {exec.data ? (
         <View className="gap-2">
           <Pressable accessibilityRole="button" onPress={onDone}>
             <Text className="text-foreground">{t(outcomeKey(exec.data, 'trade'))}</Text>
           </Pressable>
-          {exec.data.partial && onArm ? (
+          <ConfirmRetry prefix="trade" sign={exec} />
+          {exec.data.partial && !exec.data.confirms.includes('failed') && onArm ? (
             <Pressable accessibilityRole="button" className="items-center rounded-2xl bg-neutral-900 p-4 dark:bg-white" onPress={onArm}>
               <Text className="font-bold text-white dark:text-black">{t('trade.arm_now_btn')}</Text>
             </Pressable>

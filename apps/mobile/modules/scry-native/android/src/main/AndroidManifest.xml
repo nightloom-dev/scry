@@ -7,6 +7,9 @@
   <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
   <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
   <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+  <!-- Пузырь (§4.3.4): foreground specialUse. -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
   <application>
     <!-- §4.1: шторка поверх любого приложения. Общий ReactHost с MainActivity (ADR-0003: manifest merger). -->
     <activity
@@ -53,6 +56,39 @@
       android:showWhenLocked="true"
       android:turnScreenOn="true"
       android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+    <service android:name="dev.nightloom.scrynative.ScryMessagingService" android:exported="false">
+      <intent-filter>
+        <action android:name="com.google.firebase.MESSAGING_EVENT" />
+      </intent-filter>
+    </service>
+    <service
+      android:name="dev.nightloom.scrynative.BubbleService"
+      android:exported="false"
+      android:foregroundServiceType="specialUse">
+      <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="floating_token_monitor" />
+    </service>
+    <!-- §4.1/§4.3.1: роль цифрового ассистента -->
+    <service
+      android:name="dev.nightloom.scrynative.ScryVoiceInteractionService"
+      android:exported="true"
+      android:permission="android.permission.BIND_VOICE_INTERACTION">
+      <meta-data android:name="android.voice_interaction" android:resource="@xml/interaction_service" />
+      <intent-filter>
+        <action android:name="android.service.voice.VoiceInteractionService" />
+      </intent-filter>
+    </service>
+    <service
+      android:name="dev.nightloom.scrynative.ScrySessionService"
+      android:exported="true"
+      android:permission="android.permission.BIND_VOICE_INTERACTION" />
+    <service android:name="dev.nightloom.scrynative.ScryRecognitionService" android:exported="true">
+      <intent-filter>
+        <action android:name="android.speech.RecognitionService" />
+        <category android:name="android.intent.category.DEFAULT" />
+      </intent-filter>
+    </service>
     <receiver android:name="dev.nightloom.scrynative.AlarmActionReceiver" android:exported="false" />
   </application>
 </manifest>

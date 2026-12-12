@@ -1,0 +1,22 @@
+# AC-9: поверхность с данными (X-Ray токена) → бейджи «Powered by CoinGecko API» и «Computed by SCRY» видны.
+# Перед прогоном: APK с EXPO_PUBLIC_API_MOCK=1 (фикстура xrayToken.danger.json, GIGA).
+# Остальные поверхности AC-9 (Shields, incident, звонок, share-карточка) — отдельными шагами по мере готовности.
+# Запуск: maestro test e2e/maestro/ac-9.yaml
+appId: dev.nightloom.scry
+name: AC-9 attribution on X-Ray
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: "onboarding-entity"
+- inputText: "3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F"
+- tapOn:
+    id: "onboarding-open-xray"
+- extendedWaitUntil:
+    visible:
+      text: "Powered by CoinGecko API"
+    timeout: 15000
+- scrollUntilVisible:
+    element:
+      text: "Computed by SCRY.*"
+    direction: DOWN

@@ -1,6 +1,6 @@
 import { address } from '@solana/kit'
 import { useQueries, useQuery } from '@tanstack/react-query'
-import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { useWallet } from '@/features/wallet/data-access/use-wallet'
 
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { useNet } from '@/features/cluster/data-access/use-net'
@@ -13,7 +13,7 @@ const MIN = 60_000
 
 /** Позиции кошелька §4.5 (A-55): getTokenAccountsByOwner через kit-RPC (прокси сервера) для SPL Token и Token-2022 + вердикты X-Ray. Ошибки RPC — isError. */
 export function usePositions() {
-  const owner = useMobileWallet().account?.address
+  const owner = useWallet().account?.address
   const net = useNet()
   const { client } = useAppCluster()
   const accounts = useQuery({

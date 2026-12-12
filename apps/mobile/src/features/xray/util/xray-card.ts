@@ -19,3 +19,15 @@ export function groupFacts(facts: Fact[]): FactGroupView[] {
 export function pickVerdict(quick?: Verdict, deep?: Verdict): { verdict: Verdict | undefined; refined: boolean } {
   return deep ? { verdict: deep, refined: true } : { verdict: quick, refined: false };
 }
+
+/**
+ * «Главные» факты для share-карточки (§4.11): по серьёзности critical > warn > info > positive;
+ * при равенстве — порядок, в котором их отдал сервер (стабильная сортировка). Дубли по rule отбрасываются.
+ */
+export function topFacts(facts: Fact[], n = 3): Fact[] {
+  const seen = new Set<string>();
+  return facts
+    .filter((f) => !seen.has(f.rule) && !!seen.add(f.rule))
+    .sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity])
+    .slice(0, n);
+}

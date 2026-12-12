@@ -3,15 +3,16 @@ import type { Guard } from '@scry/shared'
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 
 import { useNet } from '@/features/cluster/data-access/use-net'
-import { PermissionBanner } from '@/features/onboarding/ui/permission-banner'
+import { AssistantLostBanner, PermissionBanner } from '@/features/onboarding/ui/permission-banner'
 import { useTheme } from '@/features/shell/data-access/use-theme'
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
-import { ellipsify } from '@/features/wallet/util/ellipsify'
+import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
 import { formatError } from '@/features/wallet/util/format-error'
-import { isWalletCanceled } from '@/features/wallet/util/is-wallet-canceled'
-import { isSignDeclined, outcomeKey } from '@/features/wallet/util/sign-bundle'
+import { ConfirmRetry } from '@/features/wallet/ui/confirm-retry'
+import { SignErrorText } from '@/features/wallet/ui/sign-error-text'
+import { outcomeKey } from '@/features/wallet/util/sign-bundle'
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
-import { formatUsd } from '@/lib/format'
+import { ellipsify, formatUsd } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { useGuardActions, useGuards } from '../data-access/use-guards'
 import { canCancel, hasProtected, STATUS_VIEW } from '../util/guard'
@@ -60,8 +61,6 @@ export function ShieldsScreen() {
   const guards = useGuards()
   const list = guards.data?.guards ?? []
   const { sign, prep, prepared, locked, cancel, resign, exitAll, confirm, dismiss } = useGuardActions(list)
-  const declined = sign.isError && isSignDeclined(sign.error)
-  const failed = sign.isError && !isWalletCanceled(sign.error) && !declined
   // Пока идёт prepare/подпись или открыт предпросмотр, новые действия закрыты.
   const idle = !prep.isPending && !sign.isPending && !prepared
   const protectedNow = hasProtected(list)
@@ -70,16 +69,22 @@ export function ShieldsScreen() {
   if (!account) {
     return (
       <View className="gap-3">
+        <AssistantLostBanner />
         <Text className="text-foreground">{t('guard.connect_first')}</Text>
-        <Pressable accessibilityRole="button" className="items-center rounded-2xl bg-neutral-900 p-4 dark:bg-white" disabled={connecting} onPress={() => void connect()}>
-          <Text className="font-bold text-white dark:text-black">{t('wallet.connect')}</Text>
-        </Pressable>
+        <WalletConnectButton
+          button={
+            <Pressable accessibilityRole="button" className="items-center rounded-2xl bg-neutral-900 p-4 dark:bg-white" disabled={connecting} onPress={() => void connect()}>
+              <Text className="font-bold text-white dark:text-black">{t('wallet.connect')}</Text>
+            </Pressable>
+          }
+        />
       </View>
     )
   }
 
   return (
     <View className="gap-4">
+      <AssistantLostBanner />
       {protectedNow ? <PermissionBanner /> : null}
       {guards.isPending ? <ActivityIndicator accessibilityLabel={t('overlay.loading')} /> : null}
       {guards.isError ? <Text className="text-foreground">{t('guard.error')}</Text> : null}
@@ -101,9 +106,9 @@ export function ShieldsScreen() {
       {prepared ? <BundlePreview busy={sign.isPending} onBack={dismiss} onConfirm={confirm} p={prepared} /> : null}
       {sign.isPending ? <Text className="text-muted">{t('trade.signing')}</Text> : null}
       {prep.isError ? <Text className="text-red-700 dark:text-red-400">{t('trade.failed_msg', { msg: formatError(prep.error) })}</Text> : null}
-      {declined ? <Text className="text-muted">{t('trade.declined')}</Text> : null}
-      {failed ? <Text className="text-red-700 dark:text-red-400">{t('trade.failed_msg', { msg: formatError(sign.error) })}</Text> : null}
+      {sign.isError ? <SignErrorText error={sign.error} /> : null}
       {sign.data ? <Text className="text-foreground">{t(outcomeKey(sign.data, 'guard'))}</Text> : null}
+      <ConfirmRetry prefix="guard" sign={sign} />
 
       <PositionsSection />
 

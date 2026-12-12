@@ -45,3 +45,7 @@ export const permissionUiState = (s: PermissionStatus | undefined): PermissionUi
 /** Баннер §4.12: первое невыданное критичное право (уведомления, полноэкранные тревоги) или null. */
 export const bannerKind = (st: Partial<Record<PermissionKind, PermissionStatus>> | null): PermissionKind | null =>
   (['notifications', 'fullScreenIntent'] as const).find((k) => st?.[k] === 'denied') ?? null;
+
+/** §4.3.1: пользователь назначал SCRY ассистентом, а роль сброшена (переустановка) → баннер «вернуть». */
+export const assistantLost = (wasAssigned: boolean, st: Partial<Record<PermissionKind, PermissionStatus>> | null): boolean =>
+  wasAssigned && st?.assistant === 'denied';

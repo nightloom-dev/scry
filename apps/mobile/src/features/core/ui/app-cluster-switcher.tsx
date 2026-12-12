@@ -4,6 +4,7 @@ import { cn } from 'heroui-native/utils'
 import { Pressable, View } from 'react-native'
 
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
+import { netOfClusterId } from '@/features/cluster/util/net-of'
 import { t } from '@/lib/i18n'
 
 export function AppClusterSwitcher() {
@@ -13,7 +14,7 @@ export function AppClusterSwitcher() {
     <View className="gap-3">
       {clusters.map((cluster) => {
         const isActive = activeCluster.id === cluster.id
-        const name = t(cluster.id === 'solana:mainnet' ? 'network.mainnet' : 'network.devnet')
+        const name = t(netOfClusterId(cluster.id) === 'mainnet' ? 'network.mainnet' : 'network.devnet')
 
         return (
           <Pressable

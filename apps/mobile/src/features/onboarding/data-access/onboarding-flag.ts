@@ -1,9 +1,10 @@
-import { createMMKV } from 'react-native-mmkv'
-
-import { APP_STORAGE_ID } from '@/features/cluster/data-access/create-cluster-props'
+import { appStorage } from '@/lib/storage'
 
 const KEY = 'scry:onboarding-done'
-const storage = createMMKV({ id: APP_STORAGE_ID })
 
-export const isOnboardingDone = () => storage.getBoolean(KEY) === true
-export const markOnboardingDone = () => storage.set(KEY, true)
+export const isOnboardingDone = () => appStorage.getBoolean(KEY) === true
+export const markOnboardingDone = () => appStorage.set(KEY, true)
+
+const ASSISTANT_KEY = 'scry:assistant-assigned'
+export const wasAssistantAssigned = () => appStorage.getBoolean(ASSISTANT_KEY) === true
+export const markAssistantAssigned = () => appStorage.set(ASSISTANT_KEY, true)

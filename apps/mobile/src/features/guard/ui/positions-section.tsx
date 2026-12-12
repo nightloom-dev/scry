@@ -4,10 +4,10 @@ import { useRouter } from 'expo-router'
 import { useState } from 'react'
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 
-import { ellipsify } from '@/features/wallet/util/ellipsify'
-import { formatNum } from '@/lib/format'
+import { ellipsify, formatNum } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { LEVEL_VIEW } from '@/lib/level-view'
+import { LevelBadge } from '@/lib/ui/level-badge'
 import { usePositions } from '../data-access/use-positions'
 import type { Position } from '../util/positions'
 
@@ -16,7 +16,7 @@ function Row({ p, name, verdict, loading }: { p: Position; name: string; verdict
   const lv = verdict ? LEVEL_VIEW[verdict.level] : undefined
   return (
     <Pressable
-      accessibilityLabel={`${t('shields.open_xray', { name })}, ${formatNum(p.amount)}${lv ? `, ${t(lv.labelKey)}` : `, ${t('shields.unrated')}`}`}
+      accessibilityLabel={`${t('shields.open_xray', { name })}, ${formatNum(p.amount)}${lv ? `, ${t(lv.labelKey)}` : `, ${t('level.unrated')}`}`}
       accessibilityRole="button"
       className="flex-row items-center justify-between gap-2 rounded-xl bg-neutral-100 p-3 dark:bg-neutral-900"
       onPress={() => router.push({ pathname: '/xray/token/[mint]', params: { mint: p.mint } })}
@@ -28,10 +28,7 @@ function Row({ p, name, verdict, loading }: { p: Position; name: string; verdict
       {loading ? (
         <ActivityIndicator accessibilityLabel={t('overlay.loading')} />
       ) : (
-        <View className={`flex-row items-center gap-1 rounded-full px-3 py-1 ${lv?.bgClass ?? 'bg-neutral-200 dark:bg-neutral-800'}`}>
-          <Ionicons color={lv?.color ?? '#737373'} name={lv?.icon ?? 'help-circle'} size={18} />
-          <Text className={`font-semibold ${lv?.textClass ?? 'text-muted'}`}>{lv ? t(lv.labelKey) : t('shields.unrated')}</Text>
-        </View>
+        <LevelBadge level={verdict?.level} />
       )}
     </Pressable>
   )
