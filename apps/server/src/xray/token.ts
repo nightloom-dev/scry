@@ -2,7 +2,7 @@
 // The remaining rules R04-R19 and the deep path are scry-0ow.34 (M1).
 import { Address, routes, type Fact, type TokenStatus, type XrayTokenResponse } from '@scry/shared';
 import type { FastifyInstance, preHandlerAsyncHookHandler } from 'fastify';
-import { apiError, within } from '../api/errors.js';
+import { fail, within } from '../api/errors.js';
 import { CgError, type CgClient, type CgResult } from '../cg/client.js';
 import { CG_TTL } from '../cg/ttl.js';
 import { DEFAULT_DEX_IDS, FAST_PATH_BUDGET_MS, LEVEL_CAUTION_BELOW, LEVEL_DANGER_BELOW, PENALTY, RULES_VERSION, type DexIds } from './rules.config.js';
@@ -106,18 +106,18 @@ export async function xrayRoutes(app: FastifyInstance, opts: { cg?: CgClient; au
   app.get<{ Params: { mint: string } }>(r.path, { preHandler: opts.auth }, async (req, reply) => {
     const mint = Address.safeParse(req.params.mint);
     const query = r.query.safeParse(req.query);
-    if (!mint.success) return reply.code(400).send(apiError('invalid_mint', 'mint is not a valid address'));
-    if (!query.success) return reply.code(400).send(apiError('invalid_query', 'invalid query'));
-    if (!opts.cg) return reply.code(503).send(apiError('upstream_not_configured', 'market data source not configured'));
+    if (!mint.success) return fail(reply, 400, 'invalid_mint', 'mint is not a valid address');
+    if (!query.success) return fail(reply, 400, 'invalid_query', 'invalid query');
+    if (!opts.cg) return fail(reply, 503, 'upstream_not_configured', 'market data source not configured');
     const [info, market] = await fetchFastSources(opts.cg, mint.data, opts.budgetMs ?? FAST_PATH_BUDGET_MS);
     if (info.status === 'rejected') {
       const e = info.reason as unknown;
       const code = e instanceof CgError ? e.code : 'unknown';
       const gone = (x: PromiseSettledResult<unknown>) => x.status === 'rejected' && x.reason instanceof CgError && x.reason.status === 404;
-      if (gone(info) && gone(market)) return reply.code(404).send(apiError('token_not_found', 'token not found'));
-      if (code === 'config') return reply.code(503).send(apiError('upstream_not_configured', 'market data source not configured'));
+      if (gone(info) && gone(market)) return fail(reply, 404, 'token_not_found', 'token not found');
+      if (code === 'config') return fail(reply, 503, 'upstream_not_configured', 'market data source not configured');
       req.log.warn({ code }, 'xray fast path: token info unavailable');
-      return reply.code(code === 'budget' ? 503 : 502).send(apiError('upstream_unavailable', 'market data unavailable'));
+      return fail(reply, code === 'budget' ? 503 : 502, 'upstream_unavailable', 'market data unavailable');
     }
     const body = buildXray(mint.data, info.value, market.status === 'fulfilled' ? market.value : undefined, opts.dexIds);
     return reply.send(r.response.parse(body));

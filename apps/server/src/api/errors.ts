@@ -1,8 +1,12 @@
 import type { ApiError } from '@scry/shared';
-import type { FastifyError, FastifyInstance } from 'fastify';
+import type { FastifyError, FastifyInstance, FastifyReply } from 'fastify';
 
 /** The one place that builds the `{ error: { code, message } }` body. */
 export const apiError = (code: string, message: string): ApiError => ({ error: { code, message } });
+
+/** Sends `{ error: { code, message } }` with the given HTTP status. */
+export const fail = (reply: FastifyReply, status: number, code: string, message: string) =>
+  reply.code(status).send(apiError(code, message));
 
 /** Race `p` against a timer; rejects with `err` (default: Error('timeout')) when `ms` pass first. */
 export function within<T>(p: Promise<T>, ms: number, err: () => Error = () => new Error('timeout')): Promise<T> {

@@ -39,3 +39,11 @@ export SCRY_TEST_DATABASE_URL=postgres://scry:scry@127.0.0.1:55432/scry_test SCR
 Миграции: правим `src/db/schema.ts`, затем `pnpm --filter @scry/server db:generate`.
 
 RPC-прокси `POST /v1/rpc/:cluster`: `HELIUS_API_KEY`, `HELIUS_MAINNET_URL`, `HELIUS_DEVNET_URL` (URL по умолчанию — хосты Helius); без ключа маршрут отвечает 503.
+
+## Устройства, инциденты, пуши (scry-0ow.37)
+
+- `installs.wallet` — сверх SPEC §10: кошелёк, с которым установка прошла SIWS verify (последний вошедший владеет установкой). Устройство и ack привязываются к кошельку только через `installs` в момент использования; `devices.wallet` не заполняется.
+- `FCM_SERVICE_ACCOUNT` — JSON сервис-аккаунта строкой, необязателен. Нет или битый: worker пишет в лог только имя ошибки и работает без отправки пушей.
+- `createIncident` (`src/incidents/notifier.ts`) — единственный писатель `incidents`: инцидент, событие `signal` и (при `ring`) событие `call` одной транзакцией, пуш после коммита. Тревога без ack 45 с — `missed`; уровень 3 без исполнения повторно звонит через 2 мин, не более 2 повторов (`sweepMissed`, `sweepRepeats` в worker).
+- `incidents.last_ring_at` и `incidents.ring_count` — сверх SPEC §10: состояние звонка живёт в строке (события — только журнал). `sweepMissed`: `call_status = 'pending' and last_ring_at <= now - 45 с`; `sweepRepeats`: в одном UPDATE ставит `pending`, `last_ring_at = now`, `ring_count + 1`, пока `ring_count < 1 + MAX_REPEATS`. Инцидент без звонка (`ring = false`) имеет `last_ring_at = null` и в API `call: null`.
+- Контракт для детектора (scry-0ow.38): повторные звонки прекращает ack пользователя (ответ или отбой), а со стороны детектора — только понижение `incidents.level`, выставленный `resolved_at` или привязанное исполнение (`execution_id`); других причин остановки нет.

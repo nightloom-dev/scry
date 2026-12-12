@@ -55,6 +55,7 @@ services:
       SIWS_DOMAIN: ${SIWS_DOMAIN:-}
       SIWS_URI: ${SIWS_URI:-}
       SOLANA_RPC_URL: ${SOLANA_RPC_URL:-}
+      CG_DEX_IDS: ${CG_DEX_IDS:-}
       TRUST_PROXY: uniquelocal # api port is unpublished: only compose-network peers (caddy) reach it
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
@@ -67,7 +68,10 @@ services:
     <<: *server
     command: ["pnpm", "run", "worker"]
     deploy: { replicas: 1 }
-    environment: *app-env
+    environment:
+      <<: *app-env
+      # worker-only (the api does not read this)
+      FCM_SERVICE_ACCOUNT: ${FCM_SERVICE_ACCOUNT:-}
 
   caddy:
     image: caddy:2
