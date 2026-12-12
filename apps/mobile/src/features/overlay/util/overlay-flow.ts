@@ -85,3 +85,37 @@ export function routeBack(canPop: boolean, pop: () => void, close: () => void) {
   if (canPop) pop()
   else close()
 }
+
+/** Границы, которые резолв дёргает наружу (в тестах подменяются только они). */
+export type ResolveDeps = {
+  recognize: (imageUri: string) => Promise<{ text: string }[]>
+  ensureInstall: () => Promise<unknown>
+  resolve: (req: ResolveRequest) => Promise<ResolveResponse>
+}
+
+/**
+ * Натив удаляет копию картинки после OCR, поэтому OCR выполняется один раз на imageUri (кэш промиса в `ocrCache`),
+ * а повтор resolve при сбое сети берёт готовый текст — recognizeText повторно не зовём.
+ */
+export async function resolvePayload(
+  p: PayloadLike & { imageUri?: string | null },
+  deps: ResolveDeps,
+  ocrCache: Map<string, Promise<string>>,
+): Promise<Decision> {
+  let ocr = ''
+  if (p.imageUri) {
+    let job = ocrCache.get(p.imageUri)
+    if (!job) {
+      job = deps.recognize(p.imageUri).then((blocks) => blocks.map((b) => b.text).join('\n'))
+      ocrCache.set(p.imageUri, job)
+    }
+    ocr = await job
+  }
+  const built = buildResolve(p, ocr)
+  if (!built) return { kind: 'empty' }
+  const { req, postTimes } = built
+  // Холодный старт через шторку: install-токен должен быть до resolve; ошибку не глотаем → error-состояние.
+  await deps.ensureInstall()
+  const res = await deps.resolve(req)
+  return decide(targetsOf(req, res, postTimes), res)
+}

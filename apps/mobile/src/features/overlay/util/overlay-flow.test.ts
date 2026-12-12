@@ -1,7 +1,7 @@
 import type { ResolveResponse, RouteBody } from '@scry/shared'
 import { describe, expect, it, vi } from 'vitest'
 
-import { buildResolve, buildResolveRequest, decide, payloadText, routeBack, targetsOf, type Target } from './overlay-flow'
+import { buildResolve, buildResolveRequest, decide, payloadText, resolvePayload, routeBack, targetsOf, type Target } from './overlay-flow'
 
 const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
 const WSOL = 'So11111111111111111111111111111111111111112'
@@ -123,5 +123,25 @@ describe('routeBack', () => {
     const pop = vi.fn(), close = vi.fn()
     routeBack(false, pop, close)
     expect([pop.mock.calls.length, close.mock.calls.length]).toEqual([0, 1])
+  })
+})
+
+describe('resolvePayload', () => {
+  it('сбой resolve после успешного OCR: повтор не зовёт recognizeText второй раз', async () => {
+    const recognize = vi.fn().mockResolvedValue([{ text: `buy ${USDC}` }])
+    const resolve = vi.fn().mockRejectedValueOnce(new Error('network')).mockResolvedValue({ results: [] })
+    const deps = { recognize, ensureInstall: vi.fn().mockResolvedValue(undefined), resolve }
+    const cache = new Map<string, Promise<string>>()
+    const p = { imageUri: 'file:///scry-share-1.png' }
+    await expect(resolvePayload(p, deps, cache)).rejects.toThrow('network')
+    await resolvePayload(p, deps, cache)
+    expect(recognize).toHaveBeenCalledTimes(1)
+    expect(resolve).toHaveBeenCalledTimes(2)
+  })
+
+  it('пустой OCR → empty без сети', async () => {
+    const deps = { recognize: vi.fn().mockResolvedValue([]), ensureInstall: vi.fn(), resolve: vi.fn() }
+    expect(await resolvePayload({ imageUri: 'u' }, deps, new Map())).toEqual({ kind: 'empty' })
+    expect(deps.resolve).not.toHaveBeenCalled()
   })
 })

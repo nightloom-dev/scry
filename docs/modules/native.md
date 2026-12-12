@@ -22,7 +22,7 @@ RN-точка входа `ScryOverlay`), точки входа (PROCESS_TEXT, SE
 типы `LaunchPayload`, `LaunchSource`, `PermissionKind`, `EntityRef`, `Pin`, `AlarmPayload` — `src/types.ts` (A-33).
 
 Состояние после M1-задач в main: работают `getLaunchPayload`/`addLaunchListener`/`finishOverlay` (PROCESS_TEXT,
-SEND text), `permissions`, `setSession`, `alarm.test`, `recognizeText` (ML Kit, даунскейл 1600 px, удаление своей копии `scry-share-*`); заглушки — `push` (scry-0ow.6),
+SEND text), `permissions`, `setSession`, `alarm.test`, `recognizeText` (ML Kit, даунскейл 1600 px, удаление своей копии `scry-share-*`; ML Kit bundled отправляет Google анонимную статистику использования API — без изображений и текста); заглушки — `push` (scry-0ow.6),
 `bubble` (M2). Манифест: `OverlayActivity`, `IncomingAlarmActivity`, `AlarmActionReceiver`; в debug — `DebugAlarmReceiver`.
 
 ## Зависит от
