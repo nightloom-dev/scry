@@ -3,6 +3,8 @@ export interface TokenStore {
   get(key: string): Promise<string | null>;
   set(key: string, value: string): Promise<void>;
   remove(key: string): Promise<void>;
+  /** Повторно отправить текущую сессию в натив (есть только у обёртки syncNativeSession). */
+  sync?(): Promise<void>;
 }
 
 export const memoryStore = (): TokenStore => {
