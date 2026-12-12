@@ -83,7 +83,7 @@ Android / Seeker                                   SCRY backend (VPS, docker com
 2. **Сделка + взвод.** `POST /v1/trade/quote` (порог Arm: ADR-0008, proposed; до accept — 30%, A-45)
    → проверка цены, `[buyTx, armTx]` → замок подписи mint (`use-sign-lock`) → `use-sign-bundle` → кошелёк
    `signAndSendTransactions` → `POST /v1/tx/confirm` (только известные подписи; «статус неизвестен» — без повтора, A-60;
-   4xx — `unconfirmed` и ручной «Retry confirmation», повтор по ADR-0015, proposed) → Guard в `GET /v1/guards`
+   4xx — `unconfirmed` и ручной «Retry confirmation», повтор по ADR-0015) → Guard в `GET /v1/guards`
    (инвалидация guards/positions — `lib/refresh-guards` через `onSigned`/`onRetried` в guard, trade, exit).
 3. **Тревога.** Helius `accountSubscribe` на vault пула → detector (S1–S8) → keeper `execute`
    (`scry_guard` → CPI DAMM v2/PumpSwap → SOL владельцу) → FCM `type=alarm` → `ScryMessagingService` →
@@ -114,6 +114,7 @@ A `native` → B `mobile` — naezo; C `server` → D `guard` — artem. Сты�
 См. `adr/`. Accepted: ADR-0001 (ADR), ADR-0002 (TS-тулчейн), ADR-0003 (монорепо, стек, verify),
 ADR-0004 (Gradle-зависимости `scry-native`), ADR-0005 (JUnit в `scry-native`), ADR-0006 (`expo-asset`),
 ADR-0009 («назад» шторки нативно), ADR-0010 (Kotlin-копии контракта, INV-11), ADR-0012 (Seeker Connect),
-ADR-0013 (события пузыря, `Pin.symbol`), ADR-0014 (машинные проверки границ: кошелёк, классификатор ошибок, граф фич). Proposed, ждут artem (меняют контракт): ADR-0007 (ack инцидента
-по installToken), ADR-0008 (порог Arm считает сервер), ADR-0011 (`RadarSummary.savingFlagIds`), ADR-0015 (идемпотентный `tx/confirm`), ADR-0016 (`ago` — секунды).
+ADR-0013 (события пузыря, `Pin.symbol`), ADR-0014 (машинные проверки границ: кошелёк, классификатор ошибок, граф фич),
+ADR-0015 (идемпотентный `tx/confirm`), ADR-0016 (`ago` — целые секунды, форматирует клиент). Proposed, ждут artem (меняют контракт): ADR-0007 (ack инцидента
+по installToken), ADR-0008 (порог Arm считает сервер), ADR-0011 (`RadarSummary.savingFlagIds`).
 До accept `routes.ts`/`trade.ts`/`xray.ts` по этим ADR не меняются.
