@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
-  test: { name: 'mobile', setupFiles: ['./vitest.setup.ts'] },
+  test: { setupFiles: ['./vitest.setup.ts'] },
 });
