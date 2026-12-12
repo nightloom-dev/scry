@@ -23,6 +23,10 @@ const schema = z.object({
   DEVNET_DAMM_POOLS: z.string().transform((v, ctx) => {
     try { return JSON.parse(v) as unknown; } catch { ctx.addIssue({ code: 'custom', message: 'not JSON' }); return z.NEVER; }
   }).pipe(z.record(z.string(), z.string())).optional(),
+  // SKR (SPEC 9.5): mint, the cluster it lives on, and the balance that gives premium (whole SKR; unset = no balance-based premium)
+  SKR_MINT: z.string().min(32).default('SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3'),
+  SKR_CLUSTER: z.enum(['mainnet', 'devnet']).default('mainnet'),
+  SKR_PREMIUM_MIN: z.coerce.number().positive().optional(),
   HOST: z.string().default('0.0.0.0'),
   HELIUS_API_KEY: z.string().optional(),
   HELIUS_MAINNET_URL: z.string().default('https://mainnet.helius-rpc.com'),

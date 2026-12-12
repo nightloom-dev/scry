@@ -10,7 +10,8 @@ import { CG_TTL } from '../cg/ttl.js';
 import { PoolError, WSOL } from '../dex/damm-v2.js';
 import { armIx, cancelIx, guardPda, guardProgramId, readGuard, updateIx, type GuardParams, type Idl } from '../guard/ix.js';
 import { auditLog, drills, executions, tokenIndex, watches } from '../db/schema.js';
-import type { Rpc } from '../rpc/client.js';
+import { RPC_BUDGET_MS, timedRpc, type Rpc } from '../rpc/client.js';
+import { confirmTip, type SkrConfig } from '../skr/skr.js';
 import { exitRoutes, settleExit } from './exit.js';
 import { cancelIfClosed, FINISHED, rowOf as findRow } from './watches.js';
 import { buyInstructions, bytesOf, floorQ64, loadMarket, quoteBuy, type Market, type PoolLookup } from './market.js';
@@ -22,7 +23,6 @@ export const DEFAULT_SLIPPAGE_BPS = 100;
 export const B_TRIGGER_BPS = 3000; // SPEC 6.2 default
 export const CONFIRM_WAIT_MS = 20_000; // after this tx/confirm answers `pending` and the client retries (ADR-0015)
 export const CONFIRM_POLL_MS = 1_000;
-export const RPC_BUDGET_MS = 8_000; // per RPC call in tx/confirm; a timeout answers 502 rpc_unavailable
 export const MAX_AMOUNT = (1n << 63n) - 1n; // watches.protected_amount is a signed bigint
 
 export type TradeDeps = {
@@ -40,6 +40,8 @@ export type TradeDeps = {
   exitDeadlineMs?: number;
   exitMaxTxs?: number;
   rpcBudgetMs?: number;
+  /** SKR config: needed for `tx/confirm` with purpose `tip` (absent = 503 skr_unavailable). */
+  skr?: SkrConfig;
 };
 
 const tx = (purpose: UnsignedTx['purpose'], b64: string, refId?: string): UnsignedTx => ({ purpose, tx: b64, description: { key: `tx.${purpose}`, params: {} }, ...(refId ? { refId } : {}) });
@@ -89,7 +91,7 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
   };
   const bounded = <T,>(p: Promise<T>): Promise<T> =>
     within(p, d.rpcBudgetMs ?? RPC_BUDGET_MS, () => Object.assign(new Error('rpc timeout'), { name: 'TimeoutError' }));
-  const timed = <T,>(call: { send(): Promise<T> }): Promise<T> => bounded(call.send());
+  const timed = <T,>(call: { send(): Promise<T> }): Promise<T> => timedRpc(call, d.rpcBudgetMs ?? RPC_BUDGET_MS);
   const amountOf = (a: string | undefined): bigint | undefined | null => {
     if (a === undefined) return undefined;
     const x = BigInt(a);
@@ -294,6 +296,11 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
     const stateful = purpose === 'arm' || purpose === 'update' || purpose === 'cancel';
     const wallet = req.wallet!;
     if (stateful && (!refId || !AddressSchema.safeParse(refId).success)) return fail(reply, 400, 'bad_request', `refId (a guard address) is required for ${purpose}`);
+    if (purpose === 'tip') {
+      if (!d.skr) return fail(reply, 503, 'skr_unavailable', 'SKR is not configured');
+      if (!refId) return fail(reply, 400, 'bad_request', 'refId (the flag id) is required for tip');
+      if (cluster !== d.skr.cluster) return fail(reply, 400, 'bad_request', 'cluster does not match the SKR cluster');
+    }
     const guardId = refId!;
     let done = false; // this exact (wallet, guard, signature) was already recorded: a repeat is a plain 200
     let prep: Record<string, any> | undefined; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -329,6 +336,15 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
       }
     } catch (e) {
       return upstreamError(req, reply, e, 'tx confirm');
+    }
+    if (purpose === 'tip' && status === 'confirmed') {
+      try {
+        const r = await confirmTip({ db: d.db, rpc, cfg: d.skr!, budgetMs: d.rpcBudgetMs }, wallet, signature, refId!);
+        if (r === 'pending') status = 'pending';
+        else if (r) return fail(reply, r.status, r.code, r.message);
+      } catch (e) {
+        return upstreamError(req, reply, e, 'tip confirm');
+      }
     }
     const answer = () => reply.send(rt.response.parse({ status, refId: refId ?? null }));
     if (status === 'confirmed' && purpose === 'exit' && refId) {
