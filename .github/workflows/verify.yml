@@ -99,6 +99,16 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+      - name: Зеркало Maven Central первым (Central отвечает раннерам 429)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/scry-maven-mirror.gradle <<'EOF'
+          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          allprojects {
+            buildscript { repositories { maven { url mirror } } }
+            repositories { maven { url mirror } }
+          }
+          EOF
       - run: pnpm install --frozen-lockfile
       - name: Prebuild + assemble + JUnit
         if: hashFiles('apps/mobile/app.json', 'apps/mobile/app.config.ts', 'apps/mobile/app.config.js') != ''
