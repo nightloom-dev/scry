@@ -25,4 +25,5 @@ name: AC-25 voicemail (mock)
     timeout: 15000
 - tapOn:
     id: "history-voicemail-item"
-- assertVisible: "Missed call"
+# Подпись «Auto-exit executed · Missed call» — совпадение по подстроке (Maestro сравнивает текст целиком).
+- assertVisible: ".*Missed call.*"
