@@ -1,12 +1,15 @@
 // Чистая логика Guarded Trade §4.8: вердикт цены -> кнопка, батчи подписи, разбор bundle.
-import type { ArmParams, TradeQuoteResponse } from '@scry/shared';
+import type { ArmRequest, TradeQuoteResponse } from '@scry/shared';
 import { LEVEL_VIEW } from '../../../lib/level-view';
 
 type Check = TradeQuoteResponse['check'];
 
-/** Дефолты взвода (§4.9 «от волатильности» — до scry-0ow.13 фиксированные; середина диапазона 15–60). */
-// ponytail: фиксированный дефолт; порог от волатильности — decision лида (до него UI порога в 0ow.13).
-export const DEFAULT_ARM: ArmParams = { floorPct: 30, stageB: false, sensitivity: 'normal' };
+/** Дефолты взвода: floorPct null — «Auto», порог считает сервер (ADR-0008). */
+export const DEFAULT_ARM: ArmRequest = { floorPct: null, stageB: false, sensitivity: 'normal' };
+
+/** Показ порога: число (ручной, либо итог сервера при Auto) + признак авто; null — числа ещё нет. */
+export const floorView = (requested: number | null, resolved?: number | null) =>
+  ({ pct: requested ?? resolved ?? null, auto: requested === null });
 
 /** WARN — подтверждение удержанием (§4.8 п.3). */
 export const HOLD_MS = 1500;
