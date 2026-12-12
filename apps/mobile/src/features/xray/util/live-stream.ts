@@ -6,8 +6,10 @@ export const LIVE_MAX_TRADES = 20
 
 type Stats = Extract<LiveMessage, { type: 'stats' }>
 export type LiveTrade = Extract<LiveMessage, { type: 'trade' }>
-export type LiveState = { stats: Stats | null; trades: LiveTrade[] }
-export const LIVE_EMPTY: LiveState = { stats: null, trades: [] }
+/** closed: поток закрыт (обрыв, бездействие) — данные заморожены, «Live» не показываем. */
+export type LiveState = { stats: Stats | null; trades: LiveTrade[]; closed: boolean }
+export const LIVE_EMPTY: LiveState = { stats: null, trades: [], closed: false }
+export type LiveAction = LiveMessage | { type: 'reset' } | { type: 'closed' }
 
 /** Сообщение сервера → LiveMessage; мусор (не JSON, не по схеме) → null. */
 export function parseLive(raw: unknown): LiveMessage | null {
@@ -20,7 +22,9 @@ export function parseLive(raw: unknown): LiveMessage | null {
 }
 
 /** stats заменяет полосу, trade идёт в начало ленты (≤ N), price блоку не нужен. */
-export function reduceLive(s: LiveState, m: LiveMessage): LiveState {
+export function reduceLive(s: LiveState, m: LiveAction): LiveState {
+  if (m.type === 'reset') return LIVE_EMPTY
+  if (m.type === 'closed') return s.closed ? s : { ...s, closed: true }
   if (m.type === 'stats') return { ...s, stats: m }
   if (m.type === 'trade') return { ...s, trades: [m, ...s.trades].slice(0, LIVE_MAX_TRADES) }
   return s
@@ -38,7 +42,7 @@ export const buyerShare = (s: Stats | null) => {
  * Жизненный цикл потока: `connect` открывает источник и возвращает его закрытие.
  * close() — отписка (размонтирование); само закрывается через idleMs после последнего touch().
  */
-export function openLive(connect: () => () => void, idleMs = LIVE_IDLE_MS, onIdle?: () => void) {
+export function openLive(connect: () => () => void, idleMs = LIVE_IDLE_MS) {
   const disconnect = connect()
   let timer: ReturnType<typeof setTimeout>
   let done = false
@@ -51,7 +55,7 @@ export function openLive(connect: () => () => void, idleMs = LIVE_IDLE_MS, onIdl
   const touch = () => {
     if (done) return
     clearTimeout(timer)
-    timer = setTimeout(() => { close(); onIdle?.() }, idleMs)
+    timer = setTimeout(close, idleMs)
   }
   touch()
   return { touch, close }

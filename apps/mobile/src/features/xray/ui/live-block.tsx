@@ -7,7 +7,7 @@ import { buyerShare, isInsiderSelling, type LiveState } from '../util/live-strea
 /** Полоса баланса покупателей/продавцов m5 и лента сделок (§4.6); пока нет ни статистики, ни сделок — пусто. */
 export function LiveBlock({ state }: { state: LiveState }) {
   const { stats, trades } = state
-  if (!stats && !trades.length) return null
+  if (state.closed || (!stats && !trades.length)) return null
   const share = buyerShare(stats)
   return (
     <View className="gap-2 rounded-xl bg-neutral-100 p-3 dark:bg-neutral-900" testID="xray-live">

@@ -37,7 +37,7 @@ export function XrayTokenCard({ mint, onArm, onOpenToken, onTrade }: { mint: str
   // §4.6 п.4: у клона ищем оригинал по тикеру; для остальных запрос не уходит.
   const isClone = verdict?.status === 'CLONE'
   const ticker = useXrayTicker(data?.token.symbol ?? '', isClone && !!data)
-  const live = useLiveStream(data?.token.topPool?.address)
+  const live = useLiveStream(data?.token.topPool?.address, mint)
   const original = isClone && ticker.data ? originalFor(ticker.data, mint) : null
 
   if (isLoading) return <ActivityIndicator />

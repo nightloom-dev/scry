@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { liveMockMessages } from '../../../lib/api/fixtures'
 import { LIVE_IDLE_MS, LIVE_MAX_TRADES, LIVE_EMPTY, buyerShare, isInsiderSelling, openLive, parseLive, reduceLive, type LiveTrade } from './live-stream'
 
 const W = '11111111111111111111111111111111'
@@ -35,6 +36,18 @@ describe('parseLive', () => {
   })
 })
 
+describe('reduce reset/closed', () => {
+  it('closed замораживает, reset (смена пула) чистит', () => {
+    const st = reduceLive(reduceLive(LIVE_EMPTY, trade()), { type: 'closed' })
+    expect(st.closed).toBe(true)
+    expect(st.trades).toHaveLength(1)
+    expect(reduceLive(st, { type: 'reset' })).toBe(LIVE_EMPTY)
+  })
+  it('мок-фикстура валидна по LiveMessage', () => {
+    for (const m of liveMockMessages) expect(parseLive(m)).not.toBeNull()
+  })
+})
+
 describe('openLive', () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
@@ -47,15 +60,14 @@ describe('openLive', () => {
     expect(disconnect).toHaveBeenCalledTimes(1)
   })
   it('через 10 мин без касаний отписывается; касание сдвигает срок', () => {
-    const disconnect = vi.fn(); const onIdle = vi.fn()
-    const live = openLive(() => disconnect, LIVE_IDLE_MS, onIdle)
+    const disconnect = vi.fn()
+    const live = openLive(() => disconnect)
     vi.advanceTimersByTime(LIVE_IDLE_MS - 1000)
     live.touch()
     vi.advanceTimersByTime(LIVE_IDLE_MS - 1000)
     expect(disconnect).not.toHaveBeenCalled()
     vi.advanceTimersByTime(1000)
     expect(disconnect).toHaveBeenCalledTimes(1)
-    expect(onIdle).toHaveBeenCalledTimes(1)
     live.touch() // после закрытия не оживает
     vi.advanceTimersByTime(LIVE_IDLE_MS)
     expect(disconnect).toHaveBeenCalledTimes(1)
