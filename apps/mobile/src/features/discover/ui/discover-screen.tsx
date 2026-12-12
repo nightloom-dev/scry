@@ -7,7 +7,7 @@ import { formatPct, formatPrice } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { LEVEL_VIEW } from '@/lib/level-view'
 import { chip, chipText } from '@/lib/ui/chip'
-import { LevelBadge } from '@/lib/ui/level-badge'
+import { VerdictBadge } from '@/lib/ui/badge'
 import { useDiscover } from '../data-access/use-discover'
 import { DEFAULT_FILTER, FILTERS, toRows, type Filter } from '../util/discover'
 
@@ -55,7 +55,7 @@ export function DiscoverScreen() {
               </Text>
               {r.note ? <Text className="text-muted">{t(r.note)}</Text> : null}
             </View>
-            <LevelBadge level={r.level} />
+            <VerdictBadge level={r.level} />
           </Pressable>
         )
       })}

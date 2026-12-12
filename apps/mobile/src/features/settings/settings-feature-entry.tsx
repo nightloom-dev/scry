@@ -3,7 +3,6 @@ import { Text, View } from 'react-native'
 
 import { AppClusterSwitcher } from '@/features/core/ui/app-cluster-switcher'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
-import { ShellUiThemeSwitcher } from '@/features/shell/ui/shell-ui-theme-switcher'
 import { PermissionsList } from '@/features/onboarding/ui/permissions-list'
 import { BubbleToggle } from '@/features/bubble/ui/bubble-toggle'
 import { SkrStatus } from '@/features/settings/ui/skr-status'
@@ -25,7 +24,6 @@ export function SettingsFeatureEntry() {
         <PermissionsList />
         <BubbleToggle />
         <Text className="text-muted">{t('screen.settings.desc')}</Text>
-        <ShellUiThemeSwitcher />
       </View>
       <Text className="w-full py-3 text-center text-muted">{`${appName} v${packageJson.version}`}</Text>
     </ShellUiPage>

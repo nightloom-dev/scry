@@ -5,6 +5,7 @@ import type { ComponentProps } from 'react'
 import { useTheme } from '@/features/shell/data-access/use-theme'
 import { NetworkBadge } from '@/features/shell/ui/network-badge'
 import { t } from '@/lib/i18n'
+import { color } from '@/lib/ui/tokens'
 
 type IconName = ComponentProps<typeof Ionicons>['name']
 
@@ -16,7 +17,7 @@ const TABS: { icon: IconName; name: string }[] = [
 ]
 
 export default function TabsLayout() {
-  const { backgroundColor, isDark, mutedColor, navigationHeaderOptions, tintColor } = useTheme()
+  const { backgroundColor, mutedColor, navigationHeaderOptions, tintColor } = useTheme()
 
   return (
     <Tabs
@@ -27,7 +28,7 @@ export default function TabsLayout() {
         tabBarActiveTintColor: tintColor,
         tabBarHideOnKeyboard: true,
         tabBarInactiveTintColor: mutedColor,
-        tabBarStyle: { backgroundColor, borderTopColor: isDark ? '#1F2937' : '#E5E7EB' },
+        tabBarStyle: { backgroundColor, borderTopColor: color.line },
       }}
     >
       {TABS.map(({ icon, name }) => (
