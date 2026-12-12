@@ -1,0 +1,61 @@
+# Дизайн v2 (ADR-0021): скриншоты экранов мок-сборки для сверки с эталонами docs/design/v2/png/<имя>.png.
+# Имена снимков = имена макетов. Артефакт maestro: debug/.maestro/tests/*/Design v2 screenshots (mock)/takeScreenshot/.
+# Экраны переносятся задачами эпика scry-edi, поэтому всё после онбординга — optional: флоу не валит e2e.
+appId: dev.nightloom.scry
+name: Design v2 screenshots (mock)
+---
+- launchApp:
+    clearState: true
+- takeScreenshot: Wordmark
+- tapOn:
+    id: "onboarding-skip"
+- takeScreenshot: Onboard2
+- tapOn:
+    id: "onboarding-skip"
+- takeScreenshot: Permissions
+- scrollUntilVisible:
+    element:
+      id: "onboarding-next"
+    direction: DOWN
+    optional: true
+- tapOn:
+    id: "onboarding-next"
+- takeScreenshot: Shields
+- tapOn:
+    text: "(?i)discover"
+    optional: true
+- takeScreenshot: Discover
+- tapOn:
+    text: "(?i)stocks"
+    optional: true
+- takeScreenshot: DiscoverStocks
+- tapOn:
+    text: "(?i)history"
+    optional: true
+- takeScreenshot: History
+- tapOn:
+    text: "(?i)settings"
+    optional: true
+- takeScreenshot: Settings
+- openLink: "scry://design"
+- takeScreenshot: Components
+- openLink: "scry://sandbox"
+- takeScreenshot: SandboxChat
+- openLink: "scry://drill"
+- takeScreenshot: DrillSetup
+- openLink: "scry://xray/token/3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F"
+- extendedWaitUntil:
+    visible: "(?i).*coingecko.*"
+    timeout: 15000
+    optional: true
+- takeScreenshot: TokenCard
+- openLink: "scry://xray/wallet/GV5TqxnZEY6L73DbejRPf8ZcGBq4rEEoh2Vqa9fqbmCc"
+- takeScreenshot: XRayWallet
+- openLink: "scry://xray/ticker/GIGA"
+- takeScreenshot: XRayTicker
+- openLink: "scry://incident/inc_1"
+- takeScreenshot: Incident
+- openLink: "scry://exit?incident=inc_1&pct=100"
+- takeScreenshot: Exit
+- openLink: "scry://receipt/rc_BPSNNGDx92"
+- takeScreenshot: Receipt
