@@ -389,6 +389,18 @@ describe.skipIf(!DB)('exit prepare (Postgres)', () => {
     expect(await eventsOf(inc.id)).toHaveLength(1);
   });
 
+  it('a failed or sent keeper row does not count as executed: a confirmed exit that closed the Guard cancels the watch', async () => {
+    const t = token();
+    const { wallet, app, rows, c } = await world([t], { armed: [t] });
+    await db.insert(executions).values([
+      { watchId: rows[0]!.id, stage: 'A', signature: 'f'.repeat(40) + rnd(), status: 'failed' },
+      { watchId: rows[0]!.id, stage: 'B', signature: 'g'.repeat(40) + rnd(), status: 'sent' },
+    ]);
+    c.accounts.delete(rows[0]!.guardPda!);
+    expect((await confirmAs(app, wallet, rows[0]!.guardPda!)).statusCode).toBe(200);
+    expect(await statusOf(rows[0]!.id)).toBe('CANCELLED');
+  });
+
   it('an executed Guard is never rewritten as a cancel by an exit confirm', async () => {
     const t = token();
     const { wallet, app, rows, c } = await world([t], { armed: [t] });

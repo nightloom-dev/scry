@@ -43,13 +43,17 @@ export const closeAccount = (account: Address, dest: Address, owner: Address): I
   data: new Uint8Array([9]),
 });
 
-/** Unsigned v0 transaction, base64, `payer` as the only signer slot owner (signatures stay empty). */
-export function unsignedV0(payer: Address, blockhash: Blockhash, instructions: Instruction[]): string {
+/** Compiled v0 transaction, `payer` as the only signer slot owner (signatures stay empty). */
+export function compileV0(payer: Address, blockhash: Blockhash, instructions: Instruction[]) {
   const msg = pipe(
     createTransactionMessage({ version: 0 }),
     (m) => setTransactionMessageFeePayer(payer, m),
     (m) => setTransactionMessageLifetimeUsingBlockhash(blockhash, m),
     (m) => appendTransactionMessageInstructions(instructions, m),
   );
-  return getBase64EncodedWireTransaction(compileTransaction(msg));
+  return compileTransaction(msg);
 }
+
+/** Unsigned v0 transaction, base64. */
+export const unsignedV0 = (payer: Address, blockhash: Blockhash, instructions: Instruction[]): string =>
+  getBase64EncodedWireTransaction(compileV0(payer, blockhash, instructions));
