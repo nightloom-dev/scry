@@ -67,6 +67,8 @@ export const receipts = pgTable('receipts', {
 export const votes = pgTable('votes', {
   sgtMint: text('sgt_mint').notNull(), mint: text('mint').notNull(), label: text('label').notNull(),
   wallet: text('wallet').notNull(), priceAtVote: text('price_at_vote'), createdAt: created(),
+  // public flag id (SKR tips, ADR-0011); liquidity_at_vote: USD reserve of the token when the vote was cast (SPEC 9.4)
+  id: text('id').notNull().unique().default(sql`gen_random_uuid()::text`), liquidityAtVote: doublePrecision('liquidity_at_vote'),
   updatedAt: ts('updated_at').notNull().defaultNow(), confirmedAt: ts('confirmed_at'),
 }, (t) => [primaryKey({ columns: [t.sgtMint, t.mint] })]);
 

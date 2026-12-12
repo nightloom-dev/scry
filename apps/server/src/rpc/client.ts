@@ -1,6 +1,7 @@
 import type { Cluster } from '@scry/shared';
 import { createSolanaRpc } from '@solana/kit';
 import type { Config } from '../config.js';
+import { within } from '../api/errors.js';
 import { heliusUrl } from './routes.js';
 
 export type Rpc = ReturnType<typeof createSolanaRpc>;
@@ -19,3 +20,10 @@ export function createClusterRpc(cfg: Pick<Config, 'SOLANA_RPC_URL' | 'HELIUS_AP
     return rpc;
   };
 }
+
+/** Time budget of one server-side RPC call (tx/confirm, SKR); a timeout answers 502 rpc_unavailable. */
+export const RPC_BUDGET_MS = 8_000;
+
+/** Runs an RPC call with a time budget; a timeout rejects with a `TimeoutError`. */
+export const timedRpc = <T>(call: { send(): Promise<T> }, ms: number): Promise<T> =>
+  within(call.send(), ms, () => Object.assign(new Error('rpc timeout'), { name: 'TimeoutError' }));

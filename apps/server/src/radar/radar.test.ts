@@ -13,6 +13,9 @@ import { installs, sgtClaims, votes, xrayViews } from '../db/schema.js';
 import fixture from '@scry/shared/fixtures/radarToken.json';
 import { UNWEIGHTED_PREFIX } from './config.js';
 import { radarRoutes, radarSummary } from './radar.js';
+import { confirmFlags } from './confirm.js';
+import { CgClient, CreditGovernor, type CgFetch } from '../cg/client.js';
+import { getAddressDecoder } from '@solana/kit';
 
 const DB = process.env.SCRY_TEST_DATABASE_URL;
 const REDIS = process.env.SCRY_TEST_REDIS_URL;
@@ -231,5 +234,58 @@ describe.skipIf(!DB || !REDIS)('Crowd Radar (Postgres + Redis)', () => {
     const r = await vote(W_A, { mint: M2, label: 'safe' });
     expect([r.statusCode, ApiError.parse(r.json()).error.code]).toEqual([429, 'rate_limited']);
     await redis.del(key);
+  });
+});
+
+describe.skipIf(!DB || !REDIS)('Crowd Radar vote baseline (fake CoinGecko)', () => {
+  const jwt = generateKeyPairSync('ed25519').privateKey;
+  const prefix = `t${randomBytes(4).toString('hex')}:`;
+  const mint = getAddressDecoder().decode(randomBytes(32));
+  let tdb: Awaited<ReturnType<typeof createTestDb>>, redis: Redis, db: PostgresJsDatabase, app: FastifyInstance;
+  const quote = { price: 100, reserve: 1000 };
+  const cache = new Map<string, string>();
+  const fetch: CgFetch = async () => ({ status: 200, headers: { get: () => null }, json: async () => ({ data: [{ attributes: { address: mint, price_usd: String(quote.price), total_reserve_in_usd: String(quote.reserve) } }] }) });
+  const cg = new CgClient({ apiKey: 'k', cache: { get: async (k) => cache.get(k) ?? null, set: async (k, v) => { cache.set(k, v); } }, governor: new CreditGovernor(100_000), fetch, sleep: async () => {} });
+  const vote = async (label = 'danger') => {
+    const t = await new SignJWT({}).setProtectedHeader({ alg: 'EdDSA' }).setSubject(W_A).setExpirationTime('5m').sign(jwt);
+    return app.inject({ method: 'POST', url: '/v1/radar/votes', headers: { authorization: `Bearer ${t}` }, payload: { mint, label } });
+  };
+  const row = async () => (await tdb.pg`select price_at_vote, liquidity_at_vote, updated_at, confirmed_at from votes where mint = ${mint}`)[0]!;
+
+  beforeAll(async () => {
+    tdb = await createTestDb(DB!);
+    db = drizzle(tdb.pg);
+    redis = new Redis(REDIS!);
+    await db.insert(sgtClaims).values({ sgtMint: SGT_A, wallet: W_A });
+    app = buildApp({ pingDb: async () => 1, pingRedis: async () => 1, cg, auth: { db, redis, jwtKey: jwt, domain: 'd', uri: 'u', prefix, sgtMints: async () => [] } });
+  });
+  afterAll(async () => {
+    await app.close();
+    const keys = await redis.keys(`${prefix}*`);
+    if (keys.length) await redis.del(...keys);
+    await tdb.drop(); redis.disconnect();
+  });
+
+  it('a weighted danger vote stores the price and liquidity at vote time; a safe vote stores none', async () => {
+    expect((await vote()).statusCode).toBe(200);
+    expect(await row()).toMatchObject({ price_at_vote: '100', liquidity_at_vote: 1000 });
+    await vote('safe');
+    expect(await row()).toMatchObject({ price_at_vote: null, liquidity_at_vote: null });
+  });
+
+  it('a re-vote after a crash reads fresh (not the cached pre-crash value), resets the baseline and the window, and is not confirmed', async () => {
+    await vote();
+    await confirmFlags({ db, cg }); // primes the 60 s cache with the pre-crash price
+    expect(cache.size).toBeGreaterThan(0);
+    await tdb.pg`update votes set updated_at = now() - interval '23 hours' where mint = ${mint}`;
+    const before = new Date((await row()).updated_at as string);
+    quote.price = 10; quote.reserve = 100; // the crash; the cache still holds price 100
+    await vote();
+    const after = await row();
+    expect(after).toMatchObject({ price_at_vote: '10', liquidity_at_vote: 100 });
+    expect(new Date(after.updated_at as string).getTime()).toBeGreaterThan(before.getTime() + 20 * 3600_000);
+    cache.clear();
+    await confirmFlags({ db, cg });
+    expect((await row()).confirmed_at).toBeNull();
   });
 });

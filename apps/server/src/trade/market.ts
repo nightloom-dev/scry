@@ -8,7 +8,7 @@ export type PoolLookup = (cluster: Cluster, mint: string) => Promise<string | nu
 
 const b64 = getBase64Encoder();
 export const bytesOf = (d: readonly [string, string]) => new Uint8Array(b64.encode(d[0]));
-const amountAt64 = (d: Uint8Array) => new DataView(d.buffer, d.byteOffset).getBigUint64(64, true);
+export const amountAt64 = (d: Uint8Array) => new DataView(d.buffer, d.byteOffset).getBigUint64(64, true);
 
 export type Market = {
   pool: Address; state: PoolState; mint: Address; tokenProgram: Address; decimals: number;

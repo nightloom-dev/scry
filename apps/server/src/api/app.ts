@@ -12,6 +12,7 @@ import type { RwaStore } from '../xray/rwa.store.js';
 import { radarRoutes } from '../radar/radar.js';
 import { resolveRoutes, type ResolveOpts } from '../resolve/resolve.js';
 import { xrayRoutes } from '../xray/token.js';
+import { skrRoutes, type SkrConfig } from '../skr/skr.js';
 import { tradeRoutes, type TradeDeps } from '../trade/routes.js';
 import { rpcRoutes, type RpcUpstream } from '../rpc/routes.js';
 import { fail, installErrorHandlers, within } from './errors.js';
@@ -21,6 +22,8 @@ export type Deps = {
   pingDb: () => Promise<unknown>; pingRedis: () => Promise<unknown>; rpcUpstream?: RpcUpstream; auth?: AuthDeps; cg?: CgClient; discover?: { cache?: CgCache; store?: DiscoverStore; now?: () => number }; resolve?: Pick<ResolveOpts, 'rpc' | 'rpcTimeoutMs' | 'quickDeadlineMs' | 'db'>;
   xray?: { dexIds?: DexIds; budgetMs?: number; deepBudgetMs?: number; rwa?: RwaStore; mintAccount?: MintAccount; now?: () => number };
   trade?: TradeDeps;
+  /** SKR mint and cluster (SPEC 9.5). The routes need `auth` and `trade` (database, RPC) as well. */
+  skr?: SkrConfig;
 };
 
 const denyAll: preHandlerAsyncHookHandler = async (_req, reply) => {
@@ -40,11 +43,14 @@ export function buildApp(deps: Deps, opts: { logger?: boolean | { level: string;
   void app.register(xrayMoreRoutes, { cg: deps.cg, ...deps.xray, guard: (k) => (auth ? auth.guard[k] : denyAll) });
   void app.register(discoverRoutes, { cg: deps.cg, ...deps.discover, dexIds: deps.xray?.dexIds, auth: auth ? auth.guard[routes.discover.auth] : denyAll });
   void app.register(radarRoutes, {
-    installAuth: auth ? auth.guard[routes.radarToken.auth] : denyAll, voteAuth: auth ? auth.guard[routes.radarVote.auth] : denyAll, resolveSgt: auth ? auth.resolveSgt : async () => ({ ok: false }),
+    installAuth: auth ? auth.guard[routes.radarToken.auth] : denyAll, voteAuth: auth ? auth.guard[routes.radarVote.auth] : denyAll, resolveSgt: auth ? auth.resolveSgt : async () => ({ ok: false }), cg: deps.cg,
     deps: deps.auth && { db: deps.auth.db, redis: deps.auth.redis, prefix: deps.auth.prefix },
   });
   // like the other jwt routes: without auth deps nothing is served (denyAll)
-  if (deps.trade) void app.register(tradeRoutes, { ...deps.trade, auth: auth ? auth.guard[routes.tradeQuote.auth] : denyAll });
+  if (deps.trade) void app.register(tradeRoutes, { skr: deps.skr, ...deps.trade, auth: auth ? auth.guard[routes.tradeQuote.auth] : denyAll });
+  if (auth && deps.auth && deps.trade) {
+    void app.register(skrRoutes, { jwtAuth: auth.guard[routes.skrStatus.auth], resolveSgt: auth.resolveSgt, db: deps.auth.db, redis: deps.auth.redis, keyPrefix: deps.auth.prefix, rpc: deps.trade.rpc, cfg: deps.skr, budgetMs: deps.trade.rpcBudgetMs });
+  }
   void app.register(resolveRoutes, { cg: deps.cg, ...deps.resolve, dexIds: deps.xray?.dexIds, rwa: deps.xray?.rwa, budgetMs: deps.xray?.budgetMs, auth: auth ? auth.guard[routes.resolve.auth] : denyAll, quickAuth: auth ? auth.guard[routes.resolveQuick.auth] : denyAll });
   const counts = new Map<string, number>();
 

@@ -1,13 +1,15 @@
 // Crowd Radar: POST /v1/radar/votes, GET /v1/radar/token/:mint (SPEC 9.2, AC-24).
 import { Address, routes } from '@scry/shared';
 import type { z } from 'zod';
-import { and, count, eq, gte, isNotNull, notLike, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gte, isNotNull, notLike, sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { FastifyInstance, FastifyReply, FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
 import type { Redis } from 'ioredis';
 import { fail } from '../api/errors.js';
+import type { CgClient } from '../cg/client.js';
 import { hourlyHit } from '../api/rate-limit.js';
 import { votes, xrayViews } from '../db/schema.js';
+import { voteBaseline } from './confirm.js';
 import { CHECKS_LONG_MS, SYNTHETIC_SGT_KEY_LIKE, UNWEIGHTED_PREFIX, VOTES_PER_SGT_HOUR } from './config.js';
 
 const publicVotes = (mint: string) => and(eq(votes.mint, mint), notLike(votes.sgtMint, SYNTHETIC_SGT_KEY_LIKE));
@@ -23,17 +25,21 @@ export async function radarSummary(db: PostgresJsDatabase, mint: string): Promis
   // so the counter does not fall to zero at the start of every hour
   const prevBucket = sql`date_trunc('hour', now() - interval '1 hour')`;
   const views = and(eq(xrayViews.mint, mint), notLike(xrayViews.sgtMint, SYNTHETIC_SGT_KEY_LIKE));
-  const [byLabel, [saving], [h1], [h24]] = await Promise.all([
+  const [byLabel, [saving], [h1], [h24], flags] = await Promise.all([
     db.select({ label: votes.label, n: count() }).from(votes).where(publicVotes(mint)).groupBy(votes.label),
     db.select({ n: count() }).from(votes).where(and(publicVotes(mint), eq(votes.label, 'danger'), isNotNull(votes.confirmedAt))),
     db.select({ n: count() }).from(xrayViews).where(and(views, gte(xrayViews.hourBucket, prevBucket))),
     db.select({ n: sql<number>`count(distinct ${xrayViews.sgtMint})`.mapWith(Number), rows: count() }).from(xrayViews).where(and(views, gte(xrayViews.hourBucket, since(CHECKS_LONG_MS)))),
+    // ADR-0011: the latest confirmed flags, for tips; the author stays hidden
+    db.select({ id: votes.id, confirmedAt: votes.confirmedAt }).from(votes)
+      .where(and(publicVotes(mint), eq(votes.label, 'danger'), isNotNull(votes.confirmedAt))).orderBy(desc(votes.confirmedAt)).limit(5),
   ]);
   const n = (label: string) => byLabel.find((r) => r.label === label)?.n ?? 0;
-  // ponytail: savingFlagIds stay unset until votes get a public id (ADR-0011 follow-up, scry-9t0.4)
   return routes.radarToken.response.parse({
     mint, checks1h: h1!.n, checks24h: h24!.rows, sgtCheckers24h: h24!.n,
     votes: { danger: n('danger'), clone: n('clone'), safe: n('safe') }, savingFlags: saving!.n,
+    // absent (not empty) when there is none, as before ADR-0011
+    ...(flags.length ? { savingFlagIds: flags.map((f) => ({ id: f.id, confirmedAt: f.confirmedAt!.toISOString() })) } : {}),
   });
 }
 
@@ -44,6 +50,8 @@ export type RadarOpts = {
   resolveSgt: (wallet: string, log: FastifyRequest['log']) => Promise<{ ok: true; mint: string | null } | { ok: false }>;
   /** Absent = no database wired: both routes refuse everything. */
   deps?: { db: PostgresJsDatabase; redis: Redis; prefix?: string };
+  /** Optional: with it a danger vote stores the token's price and liquidity at vote time (SPEC 9.4 baseline). */
+  cg?: CgClient;
 };
 
 export async function radarRoutes(app: FastifyInstance, opts: RadarOpts) {
@@ -74,14 +82,19 @@ export async function radarRoutes(app: FastifyInstance, opts: RadarOpts) {
       const key = sgtMint ?? `${UNWEIGHTED_PREFIX}${wallet}`;
       const k = `${deps.prefix ?? 'scry:'}rl:vote:${key}`;
       if (await hourlyHit(deps.redis, k) > VOTES_PER_SGT_HOUR) return fail(reply, 429, 'rate_limited', 'too many votes');
+      // the baseline of flag confirmation; unknown (null) is filled by the job's first reading
+      const base = body.data.label === 'danger' && weighted ? await voteBaseline(opts.cg, body.data.mint) : { price: null, liquidity: null };
       // one row per (sgt_mint, mint): the primary key plus an upsert, so parallel repeats cannot add rows
-      await deps.db.insert(votes).values({ sgtMint: key, mint: body.data.mint, label: body.data.label, wallet })
+      await deps.db.insert(votes).values({ sgtMint: key, mint: body.data.mint, label: body.data.label, wallet,
+        priceAtVote: base.price === null ? null : String(base.price), liquidityAtVote: base.liquidity })
         .onConflictDoUpdate({
           target: [votes.sgtMint, votes.mint],
           // a changed label is a new vote: an earlier confirmation does not carry over
           set: {
             confirmedAt: sql`case when ${votes.label} = excluded.label then ${votes.confirmedAt} else null end`,
             label: sql`excluded.label`, wallet: sql`excluded.wallet`, updatedAt: sql`now()`,
+            // every vote restarts the 24 h window, so its baseline restarts too
+            priceAtVote: sql`excluded.price_at_vote`, liquidityAtVote: sql`excluded.liquidity_at_vote`,
           },
         });
       return reply.send(rv.response.parse({ weighted }));
