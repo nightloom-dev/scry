@@ -55,3 +55,13 @@ export function FactRow({ label, value, tone = 'ink', source, onPressValue, test
 export function FactList({ children }: { children: ReactNode }) {
   return <View style={{ borderBottomColor: color.line, borderBottomWidth: 1 }}>{children}</View>;
 }
+
+/** Строка 44 dp: подпись label слева, значение (children) справа; строки склеены линиями 1 px. */
+export function LabelRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <View style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[4], justifyContent: 'space-between', minHeight: 44 }}>
+      <Text style={{ flexShrink: 1 }} tone="inkFaint" variant="label">{label}</Text>
+      {children}
+    </View>
+  );
+}

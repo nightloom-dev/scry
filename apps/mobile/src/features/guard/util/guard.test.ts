@@ -4,8 +4,8 @@ import cancelFx from '@scry/shared/fixtures/guardCancelPrepare.json';
 import { describe, expect, it } from 'vitest';
 import { LOCK_TTL_MS } from '../../wallet/util/sign-lock';
 import { signLockKey } from '../../wallet/util/sign-lock';
-import { DEFAULT_ARM } from '../../trade/util/trade';
-import { armBody, canCancel, clampFloor, nextFloor, exitAllBody, FLOOR_MAX, FLOOR_MIN, guardLockId, hasProtected, lockedIds, stepFloor } from './guard';
+import { armDefaults, DEFAULT_ARM } from '../../trade/util/trade';
+import { armBody, canCancel, clampFloor, exitAllBody, FLOOR_MAX, FLOOR_MIN, guardLockId, hasProtected, lockedIds } from './guard';
 
 const W = '11111111111111111111111111111111';
 const guards = GuardsResponse.parse(guardsFx).guards;
@@ -16,9 +16,6 @@ describe('порог 15-60', () => {
     expect(clampFloor(99)).toBe(FLOOR_MAX);
     expect(clampFloor(30.4)).toBe(30);
     expect(clampFloor(NaN)).toBe(30);
-    expect(stepFloor(15, -1)).toBe(15);
-    expect(stepFloor(60, 1)).toBe(60);
-    expect(stepFloor(30, 1)).toBe(35);
   });
 });
 
@@ -72,15 +69,15 @@ describe('lockedIds', () => {
 describe('floor Auto (ADR-0008)', () => {
   it('тело prepare: null по умолчанию, число после ручного выбора, снова null после Auto', () => {
     expect(armBody('m', 'devnet', W, DEFAULT_ARM).params.floorPct).toBeNull();
-    const manual = { ...DEFAULT_ARM, floorPct: nextFloor(DEFAULT_ARM.floorPct, 27, -1) };
+    const manual = { ...DEFAULT_ARM, floorPct: 22 };
     expect(armBody('m', 'devnet', W, manual).params.floorPct).toBe(22);
     expect(armBody('m', 'devnet', W, { ...manual, floorPct: null }).params.floorPct).toBeNull();
   });
-  it('первый шаг от итога сервера, иначе от 30; дальше от числа', () => {
-    expect(nextFloor(null, 27, 1)).toBe(32);
-    expect(nextFloor(null, undefined, 1)).toBe(35);
-    expect(nextFloor(null, undefined, -1)).toBe(25);
-    expect(nextFloor(25, 27, -1)).toBe(20);
-    expect(nextFloor(60, null, 1)).toBe(60);
+});
+
+describe('armDefaults', () => {
+  it('чувствительность из настройки, порог Auto, Stage B как в DEFAULT_ARM', () => {
+    expect(armDefaults('combat')).toEqual({ ...DEFAULT_ARM, sensitivity: 'combat' });
+    expect(armDefaults('quiet').floorPct).toBeNull();
   });
 });
