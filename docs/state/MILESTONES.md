@@ -44,7 +44,20 @@
   с TTS и ссылкой на Explorer; песочница и режим судьи; атрибуция везде.
 - Сценарии: AC-1 … AC-21.
 - Критерии демо: сценарий §8.2 от установки APK до Explorer ≤ 3 мин на эмуляторе API 35 + Fake Wallet.
-- Как запустить демо: —
+- Как запустить демо (половина naezo, мок-режим — сервер artem ещё на M0):
+  1. `pnpm i`; APK: `cd apps/mobile && npx expo prebuild -p android` (если нет android/), затем
+     `cd android && EXPO_PUBLIC_API_MOCK=1 ./gradlew assembleRelease -x lint -PreactNativeArchitectures=x86_64`
+     (одна сборка за раз — ОЗУ 15 ГБ); `adb install -r app/build/outputs/apk/release/app-release.apk`.
+  2. Эмулятор API 35, `adb install ~/Android/apks/fakewallet-v1-debug.apk` (MWA + SIWS).
+  3. Онбординг → песочница: долгий тап по скриншоту → «Поделиться» → SCRY (OCR → X-Ray); выделение текста →
+     «Scan with SCRY» (PROCESS_TEXT); режим судьи (devnet, учебная тревога); Connect → Fake Wallet → Sign in;
+     X-Ray → `Buy + Arm` (бандл-мок) → кошелёк; Drill → звонок Red Phone поверх блокировки (alarm.test) →
+     Explorer. Шторка «назад», голосовая почта (History).
+  4. Maestro: `maestro test e2e/maestro/ac-21.yaml` (и ac-0.2, 3, 9, 19, 25, 26).
+- Оговорки: e2e ещё не прогонялись (scry-0ow.32 blocked — нехватка ОЗУ, запуск по команде человека); реальный
+  devnet-сценарий — после сервера artem (0ow.33…40); FCM — нужен google-services.json от людей (Firebase);
+  логотип CoinGecko — scry-0ow.18 (Brand Kit за Cloudflare); OCR-приёмка 0ow.4 — по ac-3.
+- Новые допущения M1: A-50…A-55.
 
 ## M2: Should и урезанное Must — status: active
 
@@ -60,9 +73,12 @@
 - Критерии демо: эпизод AC-D4; ассистент над Chrome на эмуляторе.
 - Как запустить демо: —
 
-## M3: Сабмит — status: planned
+## M3: Сабмит — status: active
 
 - Эпик: scry-ub6
+- Гейты: scry-9mh (апрув naezo), scry-0gt (апрув artem), scry-arb (общая демо)
+- Задачи: naezo ub6.1 README + .env.example, ub6.2 RU-локализация (после мержа M2); artem ub6.3 README
+  сервер + infra/.env.example + деплой; лид — release workflow (AC-31, ключ подписи — люди).
 - Срок: **15 Dec 12:00 UTC** (сдача формы — не позже 15 Dec 18:00 UTC, запас ~6 ч)
 - Цель: README (запуск, `.env.example`, «How CoinGecko API is used», «How Solana Mobile is used»,
   скриншоты), подписанный release APK в GitHub Release, RU-локализация, полировка; люди — видео ≤ 3 мин,
