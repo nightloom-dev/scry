@@ -2,18 +2,21 @@ import { createHash, createPublicKey, randomBytes, type KeyObject } from 'node:c
 import { AUTH_HEADER, INSTALL_HEADER, routes, type AuthKind, type SiwsInput } from '@scry/shared';
 import type { SolanaSignInInput, SolanaSignInOutput } from '@solana/wallet-standard-features';
 import { verifySignIn } from '@solana/wallet-standard-util';
-import { and, eq, gt, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Redis } from 'ioredis';
 import { jwtVerify, SignJWT } from 'jose';
-import { fail } from '../api/errors.js';
+import { fail, within } from '../api/errors.js';
+import { hourlyHit } from '../api/rate-limit.js';
 import { installs, sessions, sgtClaims, users } from '../db/schema.js';
+import { DEV_SGT_PREFIX, SGT_RECHECK_MS } from '../radar/config.js';
 
 const JWT_TTL_S = 15 * 60;
 const REFRESH_TTL_MS = 30 * 24 * 3600 * 1000; // SPEC §4.7
 const CHALLENGE_TTL_S = 5 * 60;
 const INSTALL_PER_IP_HOUR = 30;
+const SGT_RECHECK_TIMEOUT_MS = 3000;
 
 export type AuthDeps = {
   db: PostgresJsDatabase;
@@ -29,10 +32,12 @@ export type AuthDeps = {
   now?: () => Date;
   /** Override of the install-token lookup (unit tests without Postgres). Default: the `installs` table. */
   installExists?: (token: string) => Promise<boolean>;
+  /** Development wallets (SGT_DEV_ALLOWLIST): they act as holders of a synthetic dev SGT, the emulator has none. */
+  devWallets?: string[];
 };
 
 declare module 'fastify' {
-  interface FastifyRequest { wallet?: string }
+  interface FastifyRequest { wallet?: string; sgt?: { mint: string; dev: boolean } }
 }
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -68,6 +73,31 @@ export function createAuth(d: AuthDeps) {
     }
   };
 
+  /** preHandler for `jwt_sgt`: a valid JWT whose wallet holds a verified SGT; sets `req.sgt` (SPEC 9.2). */
+  const jwtSgt = async (req: FastifyRequest, reply: FastifyReply) => {
+    await jwtAuth(req, reply);
+    if (reply.sent) return;
+    const wallet = req.wallet!;
+    if (d.devWallets?.includes(wallet)) { req.sgt = { mint: `${DEV_SGT_PREFIX}${wallet}`, dev: true }; return; }
+    const claims = await d.db.select().from(sgtClaims).where(eq(sgtClaims.wallet, wallet)).orderBy(sgtClaims.sgtMint);
+    let live = claims;
+    if (claims.some((c) => now().getTime() - c.verifiedAt.getTime() > SGT_RECHECK_MS)) {
+      let held: Set<string>;
+      try { held = new Set(await within(d.sgtMints(wallet), SGT_RECHECK_TIMEOUT_MS)); } catch (err) {
+        req.log.warn({ errName: (err as { name?: string }).name }, 'sgt lookup failed');
+        return fail(reply, 503, 'rpc_unavailable', 'could not read SGT mints');
+      }
+      live = claims.filter((c) => held.has(c.sgtMint));
+      // a wallet that no longer holds the SGT loses the claim (it signs in again to claim a new one); no repeat RPC calls
+      const gone = claims.filter((c) => !held.has(c.sgtMint));
+      if (gone.length) await d.db.delete(sgtClaims).where(and(eq(sgtClaims.wallet, wallet), inArray(sgtClaims.sgtMint, gone.map((c) => c.sgtMint))));
+      if (live.length) await d.db.update(sgtClaims).set({ verifiedAt: now() }).where(inArray(sgtClaims.sgtMint, live.map((c) => c.sgtMint)));
+    }
+    // ponytail: a wallet with several SGTs votes as the lowest mint; per-SGT choice needs a client field
+    if (!live[0]) return fail(reply, 403, 'forbidden', 'a Seeker Genesis Token is required');
+    req.sgt = { mint: live[0].sgtMint, dev: false };
+  };
+
   async function issue(wallet: string, sgtMintList: string[]) {
     const iat = Math.floor(now().getTime() / 1000);
     const accessToken = await new SignJWT({}).setProtectedHeader({ alg: 'EdDSA' })
@@ -86,8 +116,7 @@ export function createAuth(d: AuthDeps) {
   const noop = async () => {};
   const guard: Record<AuthKind, (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>> = {
     none: noop, refresh: noop, install: installAuth, jwt: jwtAuth,
-    // fail closed until the SGT check exists (task scry-9t0.2): a valid JWT is required, then 403
-    jwt_sgt: async (req, reply) => (await jwtAuth(req, reply)) ?? (reply.sent ? undefined : fail(reply, 403, 'forbidden', 'SGT check not available')),
+    jwt_sgt: async (req, reply) => jwtSgt(req, reply),
   };
 
   const plugin = async (app: FastifyInstance) => {
@@ -98,9 +127,7 @@ export function createAuth(d: AuthDeps) {
         const body = r1.body.safeParse(req.body);
         if (!body.success) return fail(reply, 400, 'bad_request', 'invalid body');
         const k = `${pre}rl:install:${req.ip}`;
-        // one atomic step: the key can never exist without a TTL
-        const res = await d.redis.multi().incr(k).expire(k, 3600, 'NX').exec();
-        if (Number(res?.[0]?.[1]) > INSTALL_PER_IP_HOUR) return fail(reply, 429, 'rate_limited', 'too many installs');
+        if (await hourlyHit(d.redis, k) > INSTALL_PER_IP_HOUR) return fail(reply, 429, 'rate_limited', 'too many installs');
         const installToken = token();
         await d.db.insert(installs).values({ installToken, platform: body.data.platform, appVersion: body.data.appVersion });
         return r1.response.parse({ installToken });
@@ -158,7 +185,7 @@ export function createAuth(d: AuthDeps) {
         await d.db.update(installs).set({ wallet }).where(eq(installs.installToken, it));
         for (const sgtMint of mints) {
           await d.db.insert(sgtClaims).values({ sgtMint, wallet })
-            .onConflictDoUpdate({ target: sgtClaims.sgtMint, set: { wallet: sql`excluded.wallet` } });
+            .onConflictDoUpdate({ target: sgtClaims.sgtMint, set: { wallet: sql`excluded.wallet`, verifiedAt: now() } });
         }
         return r3.response.parse(await issue(wallet, mints));
       },

@@ -1,4 +1,5 @@
 import { isIP } from 'node:net';
+import { Address } from '@scry/shared';
 import { z } from 'zod';
 
 const schema = z.object({
@@ -17,6 +18,8 @@ const schema = z.object({
   CG_DEX_IDS: z.string().transform((v, ctx) => {
     try { return JSON.parse(v) as unknown; } catch { ctx.addIssue({ code: 'custom', message: 'not JSON' }); return z.NEVER; }
   }).pipe(z.object({ pumpswap: z.string().min(1).optional(), damm_v2: z.string().min(1).optional() }).strict()).optional(),
+  // comma-separated wallets that vote as development SGT holders (emulator has no SGT); their votes never reach the public radar
+  SGT_DEV_ALLOWLIST: z.string().transform((v) => v.split(',').map((x) => x.trim()).filter(Boolean)).pipe(z.array(Address)).optional(),
   SCRY_GUARD_PROGRAM_ID: z.string().min(32).optional(), // default: the address in the committed IDL
   // JSON object {"<mint>":"<DAMM v2 pool>"}: devnet training pools not (yet) recorded in `drills`
   DEVNET_DAMM_POOLS: z.string().transform((v, ctx) => {
