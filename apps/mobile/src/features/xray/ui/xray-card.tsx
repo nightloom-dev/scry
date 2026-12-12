@@ -87,7 +87,7 @@ export function XrayTokenCard({ mint, armed = false, onArm, onOpenToken, onTrade
           <Button onPress={() => onOpenToken(original)} variant="secondary"><Button.Label>{t('ticker.switch_original')}</Button.Label></Button>
         ) : null}
         {onArm && token.guardSupported && !armed ? <Button onPress={onArm} variant="secondary"><Button.Label>{t('guard.arm')}</Button.Label></Button> : null}
-        <ShareCardButton name={`${token.name} (${token.symbol})`} verdict={verdict} />
+        <ShareCardButton symbol={token.symbol} verdict={verdict} />
         <PinButton level={verdict.level} mint={mint} symbol={token.symbol} />
         {onTrade ? <Button onPress={() => onTrade(token.guardSupported)}><Button.Label>{t('xray.action.buy_arm')}</Button.Label></Button> : null}
         <SaveReceiptButton key={verdict.id} verdictId={verdict.id} />
