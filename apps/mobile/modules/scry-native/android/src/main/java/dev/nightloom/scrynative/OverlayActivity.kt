@@ -16,7 +16,7 @@ class OverlayActivity : ReactActivity() {
     DefaultReactActivityDelegate(this, mainComponentName, true)
 
   override fun onCreate(savedInstanceState: Bundle?) {
-    own = LaunchStore.set(intent)
+    own = LaunchStore.set(this, intent)
     super.onCreate(null)
     setResult(RESULT_CANCELED) // текст в исходном поле не меняем (§4.3.2)
   }
@@ -25,7 +25,7 @@ class OverlayActivity : ReactActivity() {
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
-    own = LaunchStore.set(intent) ?: own
+    own = LaunchStore.set(this, intent) ?: own
   }
 
   // Payload живёт, пока жива шторка (общий процесс: следующий вход не должен увидеть старый текст).

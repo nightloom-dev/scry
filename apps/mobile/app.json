@@ -24,6 +24,7 @@
     "name": "SCRY",
     "orientation": "portrait",
     "plugins": [
+      "./modules/scry-native/app.plugin.js",
       [
         "expo-dev-client",
         {
