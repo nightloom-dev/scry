@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Нативный скелет шторки до первого кадра RN (scry-0ow.20): форма как в overlay-root.tsx. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+  <FrameLayout
+      android:layout_width="match_parent"
+      android:layout_height="240dp"
+      android:layout_gravity="bottom"
+      android:background="@drawable/scry_sheet_bg">
+    <View
+        android:layout_width="40dp"
+        android:layout_height="6dp"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/scry_sheet_handle" />
+    <ProgressBar
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:indeterminate="true" />
+  </FrameLayout>
+</FrameLayout>

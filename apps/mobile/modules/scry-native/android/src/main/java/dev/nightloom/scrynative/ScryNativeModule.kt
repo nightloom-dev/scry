@@ -18,7 +18,7 @@ class ScryNativeModule : Module() {
     OnCreate { LaunchStore.emit = { sendEvent("onLaunch", it) } }
     OnDestroy { LaunchStore.emit = null; OverlayBack.emit = null }
 
-    AsyncFunction("getLaunchPayload") { LaunchStore.payload }
+    AsyncFunction("getLaunchPayload") { LaunchStore.awaitPending(); LaunchStore.payload }
     // Закрывает шторку; фокус возвращается в исходное приложение (возврат в вызывающее приложение).
     Function("finishOverlay") { (appContext.currentActivity as? OverlayActivity)?.finish() }
     AsyncFunction("recognizeText") { uri: String -> Ocr.recognize(appContext.reactContext ?: error("no context"), uri) }

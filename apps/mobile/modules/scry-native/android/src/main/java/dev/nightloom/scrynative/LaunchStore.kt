@@ -1,5 +1,6 @@
 package dev.nightloom.scrynative
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -14,15 +15,39 @@ object LaunchStore {
 
   @Volatile var payload: Map<String, Any?>? = null
   @Volatile var emit: ((Map<String, Any?>) -> Unit)? = null
+  /** Activity, чей payload лежит в [payload]: шторка гасит в onDestroy только свой, не более свежий вход. */
+  @Volatile var owner: Any? = null
+  @Volatile private var pending: Thread? = null
+  @Volatile private var gen = 0 // инкремент только в главном потоке; устаревшая копия не публикуется
 
-  /** Возвращает свой payload входа: шторка гасит в onDestroy только его, а не более свежий. */
-  fun set(context: Context, intent: Intent): Map<String, Any?>? {
-    // Грант на content-URI живёт, пока жива Activity — копируем сразу, синхронно, до первого кадра шторки.
-    // ponytail: копия ≤10 МБ в главном потоке; вынести в поток, если шторка заметно залипает.
-    val p = LaunchParser.parse(toData(intent)) { uri, type -> copyToCache(context, uri, type) } ?: return null
+  /**
+   * Разбирает вход. Текст/deeplink — сразу; картинка (content://) копируется в фоне: грант на URI живёт, пока жива
+   * Activity, а openInputStream облачного фото ходит в сеть — в главном потоке это задержка скелета и ANR.
+   * Готовый payload уходит в [emit] (addLaunchListener); [awaitPending] ждёт копию для getLaunchPayload.
+   */
+  fun set(activity: Activity, intent: Intent) {
+    val data = toData(intent)
+    val g = if (data.streams.any { it.startsWith("content://") }) ++gen else 0
+    if (g == 0) {
+      LaunchParser.parse(data) { _, _ -> null }?.let { gen++; publish(activity, it, gen) }
+      return
+    }
+    pending = Thread {
+      LaunchParser.parse(data) { uri, type -> copyToCache(activity, uri, type) }?.let { publish(activity, it, g) }
+    }.also { it.start() }
+  }
+
+  /** Ждёт фоновую копию (вызывать не из главного потока). */
+  fun awaitPending() { pending?.join(15_000) }
+
+  private fun publish(activity: Activity, p: Map<String, Any?>, g: Int) {
+    if (g != gen || activity.isDestroyed) { // шторку закрыли или пришёл новый вход, пока копировали
+      (p["imageUri"] as? String)?.removePrefix("file://")?.let { File(it).delete() }
+      return
+    }
+    owner = activity
     payload = p
     emit?.invoke(p)
-    return p
   }
 
   @Suppress("DEPRECATION")
