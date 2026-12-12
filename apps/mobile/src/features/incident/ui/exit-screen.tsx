@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query'
-import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { useRouter } from 'expo-router'
 import { useEffect } from 'react'
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
@@ -8,6 +7,7 @@ import { useNet } from '@/features/cluster/data-access/use-net'
 import { BundlePreview } from '@/features/guard/ui/bundle-preview'
 import { useSignBundle } from '@/features/wallet/data-access/use-sign-bundle'
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
+import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
 import { formatError } from '@/features/wallet/util/format-error'
 import { isWalletCanceled } from '@/features/wallet/util/is-wallet-canceled'
 import { isSignDeclined, outcomeKey } from '@/features/wallet/util/sign-bundle'
@@ -23,8 +23,8 @@ import { exitIncidentBody, parseExitParams } from '../util/exit'
 export function ExitScreen({ incident, pct }: { incident?: string | string[]; pct?: string | string[] }) {
   const parsed = parseExitParams(incident, pct)
   const net = useNet()
-  const wallet = useMobileWallet().account?.address
-  const { busy: connecting, connect } = useWalletSession()
+  const { account, busy: connecting, connect } = useWalletSession()
+  const wallet = account?.address
   const router = useRouter()
   const sign = useSignBundle()
   const prep = useQuery({
@@ -46,9 +46,13 @@ export function ExitScreen({ incident, pct }: { incident?: string | string[]; pc
   if (!parsed) return <Text className="text-foreground">{t('exit.invalid')}</Text>
   if (!wallet) {
     return (
-      <Pressable accessibilityRole="button" accessibilityState={{ disabled: connecting }} className="items-center rounded-2xl bg-neutral-900 p-4 dark:bg-white" disabled={connecting} onPress={() => void connect()}>
-        <Text className="font-bold text-white dark:text-black">{t('wallet.connect')}</Text>
-      </Pressable>
+      <WalletConnectButton
+        button={
+          <Pressable accessibilityRole="button" accessibilityState={{ disabled: connecting }} className="items-center rounded-2xl bg-neutral-900 p-4 dark:bg-white" disabled={connecting} onPress={() => void connect()}>
+            <Text className="font-bold text-white dark:text-black">{t('wallet.connect')}</Text>
+          </Pressable>
+        }
+      />
     )
   }
   const declined = sign.isError && isSignDeclined(sign.error)
