@@ -1,0 +1,29 @@
+{
+  "hash": "rc_BPSNNGDx92",
+  "url": "https://scry.example/r/rc_BPSNNGDx92",
+  "payload": {
+    "v": 1,
+    "mint": "BPSNNGDxoCyzDn29YgroS3MV4dqku18a2gAkKciiWyNL",
+    "level": "CLEAN",
+    "score": 92,
+    "headlineKey": "headline.healthy",
+    "factsDigest": "f4c1a9d2",
+    "verdictHash": "b7e03c5a91d4",
+    "dataAsOf": "2026-12-11T19:30:00.000Z",
+    "issuedAt": "2026-12-11T19:31:00.000Z"
+  },
+  "signature": "5VERvXa1mockSignatureBase58",
+  "memo": {
+    "cluster": "devnet",
+    "transactions": [
+      {
+        "purpose": "receipt_memo",
+        "tx": "AQAB",
+        "description": {
+          "key": "tx.receipt_memo",
+          "params": {}
+        }
+      }
+    ]
+  }
+}
