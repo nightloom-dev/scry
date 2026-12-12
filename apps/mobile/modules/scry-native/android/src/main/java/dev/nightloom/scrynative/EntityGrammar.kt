@@ -27,8 +27,10 @@ object EntityGrammar {
   private const val NO_ALNUM_BEFORE = "(?<![A-Za-z0-9])"
   private const val NO_ALNUM_AFTER = "(?![A-Za-z0-9])"
 
-  // JS \s — юникодные пробелы, Java \s — только ASCII.
-  private const val WS = "\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff"
+  // Android: java.util.regex = ICU, \w\d\s там юникодные — только явные ASCII-классы.
+  // ponytail: CASE_INSENSITIVE на ICU сворачивает ſ->s, K(U+212A)->k (гомоглиф, сервер увидит другой хост);
+  // полный путь — LINK_RE без флага по ASCII-lowercase копии той же длины.
+  private const val WS = " \\t\\n\\u000b\\f\\r\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff"
   private const val NOT_WS = "[^$WS]"
 
   /** Base58 -> ровно 32 байта (ведущие «1» = нулевые байты). */
@@ -75,19 +77,19 @@ object EntityGrammar {
 
   // 1 — solana:/solana-action:; 2 — схема; 3 — хост; 4 — путь/запрос.
   private val LINK_RE = Pattern.compile(
-    "((?<![\\w.-])solana(?:-action)?:$NOT_WS+)|(?<![\\w@.-])(https?://)?((?:[a-z0-9-]+\\.)*(?:$HOSTS))(?![\\w-]|\\.\\w)([/?#]$NOT_WS*)?",
+    "((?<![A-Za-z0-9_.-])solana(?:-action)?:$NOT_WS+)|(?<![A-Za-z0-9_@.-])(https?://)?((?:[a-z0-9-]+\\.)*(?:$HOSTS))(?![A-Za-z0-9_-]|\\.[A-Za-z0-9_])([/?#]$NOT_WS*)?",
     Pattern.CASE_INSENSITIVE,
   )
   private val TRAIL = Pattern.compile("[.,;:!?)\\]}'\"»…]+\\z")
   private val TRUNC_RE = Pattern.compile("$NO_ALNUM_BEFORE($B58_RE{3,8})(…|\\.{2,3}|\\*{2,})($B58_RE{3,8})$NO_ALNUM_AFTER")
   private val CAND_RE = Pattern.compile("$NO_ALNUM_BEFORE[A-Za-z0-9]{32,44}$NO_ALNUM_AFTER")
-  private val TICKER_RE = Pattern.compile("(?<![\\w$])\\$([A-Za-z][A-Za-z0-9]{1,14})(?![A-Za-z0-9_])")
+  private val TICKER_RE = Pattern.compile("(?<![A-Za-z0-9_$])\\$([A-Za-z][A-Za-z0-9]{1,14})(?![A-Za-z0-9_])")
   private val TIME_RES = listOf(
-    Pattern.compile("(?<![\\d:])(?:[01]?\\d|2[0-3]):[0-5]\\d(?![\\d:])"),
-    Pattern.compile("(?<![\\p{L}\\p{N}])\\d+[$WS]?(?:m|min|h|hr|d)(?![\\p{L}\\p{N}])", Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE),
+    Pattern.compile("(?<![0-9:])(?:[01]?[0-9]|2[0-3]):[0-5][0-9](?![0-9:])"),
+    Pattern.compile("(?<![\\p{L}\\p{N}])[0-9]+[$WS]?(?:m|min|h|hr|d)(?![\\p{L}\\p{N}])", Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE),
     Pattern.compile("(?<![\\p{L}\\p{N}])(?:вчера|yesterday)(?![\\p{L}\\p{N}])", Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE),
   )
-  private val AMOUNT = Pattern.compile("\\$\\d[\\w.,]*")
+  private val AMOUNT = Pattern.compile("\\$[0-9][A-Za-z0-9_.,]*")
   private val COINS_SLUG = Pattern.compile("/coins/([A-Za-z][A-Za-z0-9]{1,14})(?=[/?#]|\\z)")
   private val QUERY_TICKER = Pattern.compile("[?&](?:symbol|ticker)=([A-Za-z][A-Za-z0-9]{1,14})(?![A-Za-z0-9])", Pattern.CASE_INSENSITIVE)
   private val COINGECKO = Pattern.compile("coingecko\\.com", Pattern.CASE_INSENSITIVE)
