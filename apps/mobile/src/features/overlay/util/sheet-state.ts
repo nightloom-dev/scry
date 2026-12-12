@@ -8,8 +8,12 @@ export type SheetKind = 'ocr' | 'loading' | 'result' | 'choose' | 'tx' | 'empty'
 
 type PendingPayload = (PayloadLike & { imageUri?: string | null }) | null | undefined
 
-/** Сетевой сбой fetch в RN — TypeError; ответ сервера (ApiClientError) сюда не попадает. */
-export const isOffline = (e: unknown) => e instanceof TypeError
+/** Сетевой сбой fetch в RN — TypeError «Network request failed»; ответ сервера (ApiClientError) сюда не попадает. */
+export const isOffline = (e: unknown) => e instanceof TypeError && /network request/i.test(e.message)
+
+/** hint resolve без кандидатов: «не найдено» (ticker_not_found, not_found, truncated_none) — повтор; *_unavailable и failed — ошибка с повтором; остальное — пустое состояние с текстом hint. */
+const NOT_FOUND_HINTS = new Set(['resolve.ticker_not_found', 'resolve.not_found', 'resolve.truncated_none'])
+const FAILED_HINT = /^resolve\.(failed|\w+_unavailable)$/
 
 /** payload === null — запуск без данных; undefined — payload ещё не пришёл (скелет с первого кадра, без задержки). */
 export function sheetKind(i: { payload: PendingPayload; decision?: Decision; error?: unknown; hasFrame: boolean }): SheetKind {
@@ -19,33 +23,24 @@ export function sheetKind(i: { payload: PendingPayload; decision?: Decision; err
   if (d) {
     if (d.kind === 'open') return 'result'
     if (d.kind === 'choose') return d.hint ? 'tx' : 'choose'
-    return d.hint ? 'notfound' : 'empty'
+    if (d.hint && NOT_FOUND_HINTS.has(d.hint.key)) return 'notfound'
+    return d.hint && FAILED_HINT.test(d.hint.key) ? 'error' : 'empty'
   }
   if (i.payload === null) return 'empty'
   return i.payload?.imageUri ? 'ocr' : 'loading'
 }
 
-/** Проявление результата за линией скана, `p` 0..1 (CSS макета: clamp(0, (p - 0.975) * 40, 1) и т. д.). */
+/** Линия скана гаснет к концу прохода, `p` 0..1 (CSS макета: clamp(0, (1 - p) * 40, 1)). */
 const clamp01 = (x: number) => {
   'worklet'
   return Math.min(1, Math.max(0, x))
 }
-// 'worklet': вызываются из useAnimatedStyle на UI-потоке.
+// 'worklet': вызывается из useAnimatedStyle на UI-потоке.
 export const revealOpacity = {
   /** подпись «Scanning» гаснет к концу прохода */
   scanning: (p: number) => {
     'worklet'
     return clamp01((1 - p) * 40)
-  },
-  /** поля шапки результата (цена, бейдж) появляются в самом конце */
-  fields: (p: number) => {
-    'worklet'
-    return clamp01((p - 0.975) * 40)
-  },
-  /** линия под шапкой */
-  line: (p: number) => {
-    'worklet'
-    return clamp01(p * 30)
   },
 }
 

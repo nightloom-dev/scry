@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import type { XrayTokenResponse } from '@scry/shared'
 import { useWallet } from '@/features/wallet/data-access/use-wallet'
@@ -33,7 +34,7 @@ function Personal({ p }: { p: NonNullable<XrayTokenResponse['personal']> }) {
 }
 
 /** Карточка X-Ray токена §4.6: общая для маршрута xray/token/[mint] и шторки overlay. */
-export function XrayTokenCard({ mint, armed = false, onArm, onOpenToken, onTrade }: { mint: string; armed?: boolean; onArm?: () => void; onOpenToken?: (mint: string) => void; onTrade?: (guardSupported: boolean) => void }) {
+export function XrayTokenCard({ mint, armed = false, onArm, onOpenToken, onTrade, onReady }: { mint: string; armed?: boolean; onReady?: () => void; onArm?: () => void; onOpenToken?: (mint: string) => void; onTrade?: (guardSupported: boolean) => void }) {
   const wallet = useWallet().account?.address
   const { data, verdict, refined, refining, isLoading } = useXrayToken(mint, wallet)
   // §4.6 п.4: у клона ищем оригинал по тикеру; для остальных запрос не уходит.
@@ -42,6 +43,7 @@ export function XrayTokenCard({ mint, armed = false, onArm, onOpenToken, onTrade
   const live = useLiveStream(data?.token.topPool?.address, mint)
   const original = isClone && ticker.data ? originalFor(ticker.data, mint) : null
 
+  useEffect(() => { if (!isLoading) onReady?.() }, [isLoading, onReady])
   if (isLoading) return <ActivityIndicator />
   if (!data || !verdict) return <Text className="text-foreground">{t('xray.error')}</Text>
 

@@ -33,7 +33,7 @@ function FactSkeleton({ label, w }: { label: string; w: number }) {
 /** Тело скелета (SheetLoading): блоки bg-200, линейка делений, строки фактов с «i», атрибуция внизу. 560 dp. */
 function SkeletonBody() {
   return (
-    <View style={{ height: BODY_H, paddingBottom: space[6], paddingHorizontal: space[6], paddingTop: 20 }}>
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={{ height: BODY_H, paddingBottom: space[6], paddingHorizontal: space[6], paddingTop: 20 }}>
       <View style={{ alignItems: 'center', flexDirection: 'row', height: 24, justifyContent: 'space-between' }}>
         <Bar h={24} w={88} />
         <Bar w={104} />
@@ -89,16 +89,18 @@ export function SheetSkeleton({ label }: { label: string | null }) {
 }
 
 /**
- * Проявление результата (s-scan): результат лежит под скелетом, линия скана идёт сверху вниз один проход (2.07 с, linear)
- * и по пути открывает результат (clip-path макета), сама гаснет к p=1 (revealOpacity.scanning). Reduced motion — результат сразу.
+ * Проявление результата (s-scan): результат лежит под скелетом. Пока `ready` false — скелет со сканом в цикле (k-scan);
+ * когда данные карточки готовы, линия идёт сверху вниз один проход (2.07 с, linear) и по пути открывает результат
+ * (clip-path макета), сама гаснет к p=1 (revealOpacity.scanning). Reduced motion — результат сразу.
  */
-export function SheetReveal({ label, children }: { label: string | null; children: ReactNode }) {
+export function SheetReveal({ label, ready, children }: { label: string | null; ready: boolean; children: ReactNode }) {
   const reduced = useReducedMotion()
-  const p = useSharedValue(reduced ? 1 : 0)
+  const p = useSharedValue(0)
   const h = useSharedValue(SKELETON_H)
   useEffect(() => {
-    if (!reduced) p.set(withTiming(1, { duration: REVEAL_MS, easing: Easing.linear }))
-  }, [reduced, p])
+    if (!ready) return
+    p.set(reduced ? 1 : withTiming(1, { duration: REVEAL_MS, easing: Easing.linear }))
+  }, [ready, reduced, p])
 
   const cover = useAnimatedStyle(() => ({ height: (1 - p.get()) * h.get(), top: p.get() * h.get() }))
   const inner = useAnimatedStyle(() => ({ height: h.get(), top: -p.get() * h.get() }))
@@ -106,19 +108,16 @@ export function SheetReveal({ label, children }: { label: string | null; childre
   const fill = { left: 0, position: 'absolute', right: 0 } as const
 
   return (
-    <View onLayout={(e) => h.set(e.nativeEvent.layout.height)} style={{ overflow: 'hidden' }}>
+    <View accessibilityLabel={ready ? undefined : t('overlay.loading')} accessibilityLiveRegion="polite" onLayout={(e) => h.set(e.nativeEvent.layout.height)} style={{ minHeight: ready ? 0 : SKELETON_H, overflow: 'hidden' }}>
       {children}
-      {reduced ? null : (
-        <>
-          <Animated.View pointerEvents="none" style={[fill, { backgroundColor: color.bg100, overflow: 'hidden' }, cover]}>
-            <Animated.View style={[fill, inner]}>
-              <SkeletonHeader label={label} scanning={<Scanning />} />
-              <SkeletonBody />
-            </Animated.View>
-          </Animated.View>
-          <Animated.View pointerEvents="none" style={[fill, { backgroundColor: color.ink, height: 1 }, line]} />
-        </>
-      )}
+      <Animated.View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={[fill, { backgroundColor: color.bg100, overflow: 'hidden' }, cover]}>
+        <Animated.View style={[fill, inner]}>
+          <SkeletonHeader label={label} scanning={<Scanning />} />
+          <SkeletonBody />
+          {ready ? null : <ScanLine seconds={1.6} />}
+        </Animated.View>
+      </Animated.View>
+      {ready && !reduced ? <Animated.View pointerEvents="none" style={[fill, { backgroundColor: color.ink, height: 1 }, line]} /> : null}
     </View>
   )
 }

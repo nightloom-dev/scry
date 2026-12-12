@@ -26,19 +26,37 @@ const XrayWalletCard = lazy(() => import('@/features/xray/ui/wallet-card').then(
 
 const tokenTarget = (mint: string): Target => ({ kind: 'token', mint, symbol: null, name: null })
 
-function FrameView({ frame, push, back }: { frame: Frame; push: (f: Frame) => void; back: () => void }) {
+function FrameView({ frame, push, back, onReady }: { frame: Frame; push: (f: Frame) => void; back: () => void; onReady: () => void }) {
   if (frame.name === 'armguard') return <ArmGuardCard mint={frame.mint} onDone={back} />
   if (frame.name === 'trade') return <TradeCard guardSupported={frame.guardSupported} mint={frame.mint} onArm={() => push({ name: 'armguard', mint: frame.mint })} onDone={back} />
   const { target } = frame
   const open = (x: Target) => push({ name: 'xray', target: x })
   switch (target.kind) {
     case 'token':
-      return <TokenFrame mint={target.mint} onArm={() => push({ name: 'armguard', mint: target.mint })} onOpenToken={(mint) => open(tokenTarget(mint))} onTrade={(guardSupported) => push({ name: 'trade', mint: target.mint, guardSupported })} />
-    case 'wallet': return <XrayWalletCard address={target.address} postTimes={target.postTimes} token={target.token} />
-    case 'rwa': return <XrayRwaCard onOpenToken={(mint) => open(tokenTarget(mint))} query={target.query} />
+      return <TokenFrame mint={target.mint} onReady={onReady} onArm={() => push({ name: 'armguard', mint: target.mint })} onOpenToken={(mint) => open(tokenTarget(mint))} onTrade={(guardSupported) => push({ name: 'trade', mint: target.mint, guardSupported })} />
+    case 'wallet': return <XrayWalletCard address={target.address} onReady={onReady} postTimes={target.postTimes} token={target.token} />
+    case 'rwa': return <XrayRwaCard onReady={onReady} onOpenToken={(mint) => open(tokenTarget(mint))} query={target.query} />
     case 'ticker':
-      return <XrayTickerCard onOpenRwa={(query) => open({ kind: 'rwa', query })} onOpenToken={(mint) => open(tokenTarget(mint))} symbol={target.symbol} />
+      return <XrayTickerCard onReady={onReady} onOpenRwa={(query) => open({ kind: 'rwa', query })} onOpenToken={(mint) => open(tokenTarget(mint))} symbol={target.symbol} />
   }
+}
+
+/** Результат под скелетом: проявление стартует, когда карточка сообщила о готовности данных (или ошибке); trade/armguard готовы сразу. */
+function ResultSheet({ frame, label, canPop, back, push }: { frame: Frame; label: string | null; canPop: boolean; back: () => void; push: (f: Frame) => void }) {
+  const [ready, setReady] = useState(frame.name !== 'xray')
+  const onReady = useCallback(() => setReady(true), [])
+  return (
+    <SheetReveal label={label} ready={ready}>
+      <View style={{ paddingBottom: space[6], paddingHorizontal: space[6], paddingTop: 20 }}>
+        {canPop ? (
+          <View style={{ marginBottom: space[2] }}>
+            <Button label={t('overlay.back')} onPress={back} variant="text" />
+          </View>
+        ) : null}
+        <Suspense fallback={null}><FrameView back={back} frame={frame} onReady={onReady} push={push} /></Suspense>
+      </View>
+    </SheetReveal>
+  )
 }
 
 export function OverlayRoot() {
@@ -73,8 +91,10 @@ export function OverlayRoot() {
     return () => sub.remove()
   }, [])
 
-  const kind = sheetKind({ payload, decision, error: resolved.isError ? resolved.error : undefined, hasFrame: !!top })
-  const label = pendingLabel(payload)
+  // Повтор (refetch) — снова скелет, а не прошлая ошибка.
+  const fetching = resolved.isFetching
+  const kind = sheetKind({ payload, decision: fetching ? undefined : decision, error: !fetching && resolved.isError ? resolved.error : undefined, hasFrame: !!top })
+  const label = useMemo(() => pendingLabel(payload), [payload])
   const retry = () => void resolved.refetch()
   const pick = (x: Target) => setStack([{ name: 'xray', target: x }])
   const src = sourceHeader(payload)
@@ -91,18 +111,7 @@ export function OverlayRoot() {
       body = <OcrBody onCancel={close} />
       break
     case 'result':
-      body = (
-        <SheetReveal label={label}>
-          <View style={{ paddingBottom: space[6], paddingHorizontal: space[6], paddingTop: 20 }}>
-            {canPop ? (
-              <View style={{ marginBottom: space[2] }}>
-                <Button label={t('overlay.back')} onPress={back} variant="text" />
-              </View>
-            ) : null}
-            <Suspense fallback={null}>{top ? <FrameView back={back} frame={top} push={push} /> : null}</Suspense>
-          </View>
-        </SheetReveal>
-      )
+      body = top ? <ResultSheet back={back} canPop={canPop} frame={top} label={label} push={push} /> : null
       break
     case 'choose':
     case 'tx': {
@@ -116,11 +125,11 @@ export function OverlayRoot() {
     }
     case 'empty':
       header = <SheetHeader glyph={src.glyph} status={<SheetStatus>{t('overlay.status.nothing')}</SheetStatus>} sub={srcSub} title={t(src.titleKey)} />
-      body = <EmptyBody assist={payload?.source === 'assist'} onSubmit={setManual} />
+      body = <EmptyBody assist={payload?.source === 'assist'} hint={decision?.kind === 'empty' && decision.hint ? t(decision.hint) : undefined} onSubmit={setManual} />
       break
     case 'notfound':
       header = <SheetHeader glyph="?" status={<SheetStatus>{t('overlay.status.not_found')}</SheetStatus>} sub={label ?? undefined} title={t('overlay.unknown_token')} />
-      body = <MessageBody action={{ label: t('overlay.notfound.retry'), onPress: retry, testID: 'overlay-retry' }} body={t('overlay.notfound.body')} title={decision?.kind === 'empty' && decision.hint ? t(decision.hint) : t('overlay.notfound.title')} />
+      body = <MessageBody action={{ label: t('overlay.notfound.retry'), onPress: retry, testID: 'overlay-retry' }} body={t('overlay.notfound.body')} title={decision?.kind === 'empty' && decision.hint ? t(decision.hint) : ''} />
       break
     case 'offline':
       header = <SheetHeader glyph="–" status={<SheetStatus>{t('overlay.status.offline')}</SheetStatus>} sub={label ?? undefined} title={t('overlay.not_scanned')} />
@@ -128,7 +137,7 @@ export function OverlayRoot() {
       break
     case 'error':
       header = <SheetHeader glyph="–" sub={label ?? undefined} title={t('overlay.not_scanned')} />
-      body = <Body><ErrorState body={t('overlay.error.body')} onRetry={retry} testID="overlay-error" title={t('overlay.error')} /></Body>
+      body = <Body><ErrorState body={t('overlay.error.body')} onRetry={retry} testID="overlay-error" title={decision?.kind === 'empty' && decision.hint ? t(decision.hint) : t('overlay.error')} /></Body>
       break
   }
 
