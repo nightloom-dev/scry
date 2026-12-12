@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import quick from '@scry/shared/fixtures/xrayToken.quick.json';
 import { en } from './en';
 import { pickLang, shortAgo, t } from './index';
 import { ru } from './ru';
@@ -11,6 +12,11 @@ describe('i18n', () => {
   });
   it('плейсхолдеры {x} совпадают по каждому ключу', () => {
     for (const k of Object.keys(en) as (keyof typeof en)[]) expect([k, ph(ru[k])]).toEqual([k, ph(en[k])]);
+  });
+  it('быстрый X-Ray: факты и headline сервера (headline.<суффикс главного факта>) есть в словаре', () => {
+    const keys = quick.verdict.facts.flatMap((f) => (f.severity === 'critical' || f.severity === 'warn' ? [f.title.key, f.title.key.replace(/^fact\./, 'headline.')] : [f.title.key]));
+    expect(keys).toContain(quick.verdict.headline.key);
+    for (const k of keys) expect([k, (en as Record<string, string>)[k]]).toEqual([k, expect.any(String)]);
   });
   it('ago: секунды → короткий формат; строка как есть', () => {
     expect([shortAgo(30), shortAgo(240), shortAgo(7200), shortAgo(3 * 86400)]).toEqual(['30s', '4m', '2h', '3d']);

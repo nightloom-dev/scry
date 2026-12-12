@@ -2,49 +2,57 @@
 
 > Перезаписывается лидом после каждой принятой задачи. ≤60 строк. Это «где мы сейчас», не история.
 
-- Обновлено: 2026-12-12T07:10Z
-- Веха: M0 — фундамент (срок 12 Dec 08:00 UTC сорван по половине artem: ночь простояла на лимите сессии)
-- Последняя принятая задача: scry-2ez.10 (#122, auth); до неё scry-2ez.9 (#119, клиент CoinGecko), scry-2ez.11 (#117)
+- Обновлено: 2026-12-12T13:19Z
+- Веха: M1, срок 14 Dec 06:00 UTC (M0 по половине artem закрыта с опозданием на сутки). Параллельно начат M2.
+- Последние принятые задачи: scry-0ow.33 (#141, resolve), scry-2ez.13 (#136, infra), scry-2ez.12 (#135, быстрый X-Ray)
 - Лид работает из основной сессии Claude (без хуков проекта): после компакта — `python3 scripts/hydrate lead`
-  и заметки `~/docs/scry/lead-notes.md` (вне репо: тулчейн, порты, правила секретов и коммитов); бриф
-  воркеров и ревьюеров — `~/docs/scry/worker-brief.md`.
+  и заметки `~/docs/scry/lead-notes.md` (вне репо); бриф воркеров и ревьюеров — `~/docs/scry/worker-brief.md`.
+- Гейт мержа: approve ревьюера + verify на актуальном main + зелёный CI; пуш одним squash-коммитом.
 
 ## Следующий шаг
 
-Принять scry-2ez.13 (infra: reject 1, правки у воркера → ревью 2), scry-2ez.15 (S5 — главный риск Escape Hatch),
-scry-2ez.12 (X-Ray минимальный, AC-0.4). Затем scry-g9b (`ago` числом, повтор tx/confirm), scry-2ez.16 (S4, нужен
-ключ). После M0 — M1: scry-0ow.39, .37, .35, .33, .34, .36, .38, .40; M2 scry-9t0.1…6; M3 scry-ub6.3.
+Снять два блокера CI (ниже) → влить #139 и #140 → scry-0ow.40 → scry-0ow.35 → scry-0ow.38 (detector + keeper) →
+scry-0ow.39 (drill) → scry-0ow.36 (exit). Параллельно: scry-0ow.34, M2 scry-9t0.1/.2, потом .3, .5, scry-0ow.54/.56.
 
-## Активные задачи (воркеры)
+## Активные задачи
 
-- scry-2ez.13 — ветка `infra/scry-2ez.13`, worktree `.longhaul/tmp/wt-scry-2ez.13`
-- scry-2ez.15 — ветка `guard/scry-2ez.15`, worktree `.longhaul/tmp/wt-scry-2ez.15`
-- scry-2ez.12 — ветка `server/scry-2ez.12`, worktree `.longhaul/tmp/wt-scry-2ez.12`
+- scry-0ow.37 — PR #139, approve, verify зелёный; CI красный (блокер 1)
+- scry-2ez.15 (S5) — PR #140, approve, verify зелёный; CI красный (блокер 2). Бинарники DEX в репо — с согласия человека artem
+- scry-0ow.40 (программа Guard) — reject 1, правки; ветка поверх S5, пушится после #140
+- scry-0ow.35 (сделка, Guard, tx/confirm) — approve; ждёт #139 и scry-0ow.40 (IDL берётся оттуда), потом короткий заход по заметкам ревью
+- scry-0ow.34 (X-Ray deep, ticker, wallet, rwa) — reject 1, правки
+- scry-9t0.1 (discover) — на ревью; scry-9t0.2 (Crowd Radar) — на ревью
 
 ## Блокеры
 
-- CI не запускает джобы с 2026-12-12T04:30Z (биллинг org nightloom-dev, чинят люди). Гейт до починки:
-  локальный `scripts/verify` на ветке с актуальным main + approve ревьюера; в теле PR пометка «CI down».
-  Красные `changes`/`gitleaks` с 0 шагов — это биллинг, не находка: смотреть аннотацию джобы.
-- scry-2ez.16 (S4): нужен ключ CoinGecko в `~/.config/scry/server.env` (кладёт Артём).
-- Program ID scry_guard: keypair генерирует человек; до этого — ID из сборки (только LiteSVM).
-- Devnet-деплой, keeper/drill-ключи, ключи Helius/Jupiter/FCM, VPS и домен — люди (scry-wisp-oq3).
+1. CI: `pnpm install --frozen-lockfile` падает на `ERR_PNPM_IGNORED_BUILDS` (`@firebase/util`, `protobufjs` из firebase-admin).
+   Нужны две строки в `allowBuilds` корневого `pnpm-workspace.yaml` — scry-0ow.51 (machine naezo, P0).
+2. CI: шаг toolchain ставит anchor-cli 1.1.2, программе нужен 1.2.2 (шаг `program` в CI раньше не выполнялся).
+   Нужны `avm install 1.2.2`, `avm use 1.2.2` в `.github/workflows/verify.yml` — scry-0ow.52 (machine naezo, P0).
+3. scry-2ez.16 (S4) и `it.todo` X-Ray в `e2e/api/ac-0.4.test.ts`: нужен ключ CoinGecko (кладёт человек artem). Все формы
+   ответов CoinGecko в resolve, X-Ray deep и discover написаны по ТЗ, не записаны с живого API.
+4. Program ID scry_guard (keypair — человек), devnet-деплой, ключи keeper/drill/Helius/Jupiter/FCM, VPS и домен — люди (scry-wisp-oq3).
 
-## Договорённости с лидом naezo (12 Dec, треды bd)
+## Договорённости с лидом naezo (треды bd)
 
-SIWS domain/uri `scry.nightloom.dev` (env SIWS_DOMAIN/SIWS_URI, A-37); ADR-0007 ack по installToken;
-ADR-0008 floorPct nullable — считает сервер; ADR-0011 savingFlagIds (контракт этих трёх в main, #123);
-`description.params.symbol` для exit/cancel/update; ADR-0015 tx/confirm идемпотентен по подписи;
-ADR-0016 `ago` в секундах; `TxBundle.transactions[].refId` = guard id для exit/disarm.
+SIWS domain/uri `scry.nightloom.dev` (A-37); ADR-0007 ack по installToken; ADR-0008 floorPct nullable; ADR-0011
+savingFlagIds; ADR-0015 tx/confirm идемпотентен по подписи; ADR-0016 `ago` в секундах; `refId` = guard id.
+Ключи для словарей mobile: scry-0ow.48 (быстрый X-Ray), .50 (события инцидента), .53 (check.*), .55 (resolve.*).
+Открытый вопрос к naezo (scry-wisp-65h): `radarVote.auth = jwt_sgt` делает голос без SGT (SPEC 9.2, AC-24) недостижимым.
+
+## Решения лида в работе (уйдут в ADR/допущения при мерже)
+
+- Сервер кодирует инструкции scry_guard из закоммиченного IDL `programs/scry-guard/idl/scry_guard.json`; тест в guard
+  сверяет его со свежей сборкой. После `confirmed` источник истины для строки Guard — аккаунт в сети (scry-0ow.35).
+- `tradeQuote` с arm отдаёт две независимые транзакции `[buy, arm]` (§4.8 п.4, фикстура), не одну.
+- A-71 (refresh_reference подписывает владелец, потолок комиссии 1%, только ATA) — войдёт в main с scry-0ow.40.
 
 ## Хвосты из ревью (не потерять)
 
-- `watches.pool` NOT NULL, а `Guard.pool` в контракте nullable — миграция в scry-0ow.35.
 - У pin-режима нет значения в `GuardStatus`, активный ключ общий с guard — решить в задаче пинов.
-- Leader-lock воркера в Redis (§5.1) — в scry-0ow.38.
-- Auth: маршруты `jwt_sgt` отвечают 403, пока проверка SGT не подключена к маршруту (scry-9t0.2);
-  отзыва всей цепочки refresh при повторе старого токена нет (A-67) — до mainnet.
-- CgClient: запись в кеш не должна задерживать ответ, governor считает на процесс — scry-2ez.12.
+- Leader-lock воркера в Redis (§5.1) и уровень звонка — scry-0ow.38; `chart` инцидента — scry-0ow.49.
+- Таблицу `rwa_mints` никто не заполняет — scry-0ow.54; чтение кеша в CgClient без таймаута — scry-0ow.56.
+- Governor CoinGecko считает на процесс (A-65); отзыва цепочки refresh нет (A-67); проверку `TRUST_PROXY` — в `loadConfig`.
 
 ## Машина artem
 

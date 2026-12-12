@@ -1,0 +1,93 @@
+{
+  "token": {
+    "mint": "3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F",
+    "name": "GIGA",
+    "symbol": "GIGA",
+    "logoUrl": null,
+    "priceUsd": null,
+    "change24hPct": null,
+    "marketCapUsd": null,
+    "coingeckoCoinId": null,
+    "topPool": null,
+    "guardSupported": false
+  },
+  "verdict": {
+    "id": "v_3ssjFWv3",
+    "mint": "3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F",
+    "level": "DANGER",
+    "score": 0,
+    "status": "LAUNCHPAD",
+    "headline": {
+      "key": "headline.freeze_authority_active",
+      "params": {}
+    },
+    "facts": [
+      {
+        "rule": "R02",
+        "severity": "critical",
+        "group": "creator",
+        "title": {
+          "key": "fact.freeze_authority_active",
+          "params": {}
+        },
+        "sources": [
+          {
+            "endpoint": "onchain/networks/solana/tokens/{a}/info",
+            "fetchedAt": "2026-12-11T19:30:00.000Z"
+          }
+        ]
+      },
+      {
+        "rule": "R03",
+        "severity": "critical",
+        "group": "flow",
+        "title": {
+          "key": "fact.honeypot",
+          "params": {}
+        },
+        "sources": [
+          {
+            "endpoint": "onchain/networks/solana/tokens/{a}/info",
+            "fetchedAt": "2026-12-11T19:30:00.000Z"
+          }
+        ]
+      },
+      {
+        "rule": "R01",
+        "severity": "warn",
+        "group": "creator",
+        "title": {
+          "key": "fact.mint_authority_active",
+          "params": {}
+        },
+        "sources": [
+          {
+            "endpoint": "onchain/networks/solana/tokens/{a}/info",
+            "fetchedAt": "2026-12-11T19:30:00.000Z"
+          }
+        ]
+      },
+      {
+        "rule": "R21",
+        "severity": "info",
+        "group": "context",
+        "title": {
+          "key": "fact.launchpad",
+          "params": {}
+        },
+        "sources": [
+          {
+            "endpoint": "onchain/networks/solana/tokens/{a}/info",
+            "fetchedAt": "2026-12-11T19:30:00.000Z"
+          }
+        ]
+      }
+    ],
+    "partial": true,
+    "computedBy": "SCRY",
+    "dataAsOf": "2026-12-11T19:30:00.000Z",
+    "rulesVersion": "r0-fast"
+  },
+  "radar": null,
+  "personal": null
+}
