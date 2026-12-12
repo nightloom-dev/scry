@@ -18,6 +18,7 @@ class ScryNativeModule : Module() {
     OnCreate { LaunchStore.emit = { sendEvent("onLaunch", it) } }
     OnDestroy { LaunchStore.emit = null; OverlayBack.emit = null }
 
+    // ponytail: awaitPending блокирует очередь AsyncFunction рантайма (в т.ч. SecureStore) до 15 с; апгрейд — AsyncFunction с Promise, resolve из publish.
     AsyncFunction("getLaunchPayload") { LaunchStore.awaitPending(); LaunchStore.payload }
     // Закрывает шторку; фокус возвращается в исходное приложение (возврат в вызывающее приложение).
     Function("finishOverlay") { (appContext.currentActivity as? OverlayActivity)?.finish() }

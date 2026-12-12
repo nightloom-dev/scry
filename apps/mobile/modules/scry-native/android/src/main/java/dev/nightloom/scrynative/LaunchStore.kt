@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import java.io.File
+import java.lang.ref.WeakReference
 import java.util.UUID
 
 // Последний payload входа + канал событий к модулю (шторка может открыться до старта JS).
@@ -15,39 +16,68 @@ object LaunchStore {
 
   @Volatile var payload: Map<String, Any?>? = null
   @Volatile var emit: ((Map<String, Any?>) -> Unit)? = null
-  /** Activity, чей payload лежит в [payload]: шторка гасит в onDestroy только свой, не более свежий вход. */
-  @Volatile var owner: Any? = null
+  /** Activity, чей payload лежит в [payload]: шторка гасит в onDestroy только свой ([release]). Слабая ссылка: без утечки. */
+  @Volatile private var owner: WeakReference<Activity>? = null
   @Volatile private var pending: Thread? = null
-  @Volatile private var gen = 0 // инкремент только в главном потоке; устаревшая копия не публикуется
+  private var pendingFor: WeakReference<Activity>? = null
+  private var gen = 0 // под монитором объекта: устаревшая копия не публикуется
 
   /**
    * Разбирает вход. Текст/deeplink — сразу; картинка (content://) копируется в фоне: грант на URI живёт, пока жива
    * Activity, а openInputStream облачного фото ходит в сеть — в главном потоке это задержка скелета и ANR.
    * Готовый payload уходит в [emit] (addLaunchListener); [awaitPending] ждёт копию для getLaunchPayload.
    */
+  @Synchronized
   fun set(activity: Activity, intent: Intent) {
     val data = toData(intent)
-    val g = if (data.streams.any { it.startsWith("content://") }) ++gen else 0
-    if (g == 0) {
-      LaunchParser.parse(data) { _, _ -> null }?.let { gen++; publish(activity, it, gen) }
-      return
+    val ref = WeakReference(activity)
+    if (data.streams.any { it.startsWith("content://") }) {
+      val g = ++gen
+      val ctx = activity.applicationContext // не Activity: поток не держит её; грант по UID приложения
+      pendingFor = ref
+      pending = Thread {
+        LaunchParser.parse(data) { uri, type -> copyToCache(ctx, uri, type) }?.let { publish(ref, it, g) }
+      }.also { it.start() }
+    } else {
+      LaunchParser.parse(data) { _, _ -> null }?.let {
+        gen++ // новый вход обесценивает копию, что ещё идёт
+        pending = null // getLaunchPayload не должен ждать заведомо устаревшую копию
+        publish(ref, it, gen)
+      }
     }
-    pending = Thread {
-      LaunchParser.parse(data) { uri, type -> copyToCache(activity, uri, type) }?.let { publish(activity, it, g) }
-    }.also { it.start() }
   }
 
-  /** Ждёт фоновую копию (вызывать не из главного потока). */
+  /**
+   * Ждёт фоновую копию (вызывать не из главного потока; join вне монитора).
+   * ponytail: блокирует очередь AsyncFunction всего рантайма (в т.ч. SecureStore) до 15 с; апгрейд — AsyncFunction с Promise, resolve из publish.
+   */
   fun awaitPending() { pending?.join(15_000) }
 
-  private fun publish(activity: Activity, p: Map<String, Any?>, g: Int) {
-    if (g != gen || activity.isDestroyed) { // шторку закрыли или пришёл новый вход, пока копировали
-      (p["imageUri"] as? String)?.removePrefix("file://")?.let { File(it).delete() }
+  @Synchronized
+  private fun publish(ref: WeakReference<Activity>, p: Map<String, Any?>, g: Int) {
+    val a = ref.get()
+    if (g != gen || a == null || a.isDestroyed) { // шторку закрыли или пришёл новый вход, пока копировали
+      deleteCopy(p)
       return
     }
-    owner = activity
+    owner = ref
     payload = p
     emit?.invoke(p)
+  }
+
+  /** onDestroy шторки: гасит payload, только если он её (быстрый повторный Scan не трёт свежий), и отменяет её копию. */
+  @Synchronized
+  fun release(activity: Activity) {
+    if (pendingFor?.get() === activity) gen++
+    if (owner?.get() === activity) {
+      payload?.let(::deleteCopy) // OCR уже удалил файл, если успел; иначе чистим сами
+      payload = null
+      owner = null
+    }
+  }
+
+  private fun deleteCopy(p: Map<String, Any?>) {
+    (p["imageUri"] as? String)?.removePrefix("file://")?.let { File(it).delete() }
   }
 
   @Suppress("DEPRECATION")

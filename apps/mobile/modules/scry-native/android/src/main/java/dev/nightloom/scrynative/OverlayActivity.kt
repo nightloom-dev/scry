@@ -2,7 +2,6 @@ package dev.nightloom.scrynative
 
 import android.content.Intent
 import android.os.Bundle
-import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import androidx.activity.OnBackPressedCallback
@@ -17,8 +16,6 @@ object OverlayBack {
 
 // Второй вход в тот же ReactHost, что и MainActivity (§4.5). Компонент ScryOverlay регистрирует JS.
 class OverlayActivity : ReactActivity() {
-  private var skeleton: View? = null
-
   override fun getMainComponentName() = "ScryOverlay"
 
   override fun createReactActivityDelegate(): ReactActivityDelegate =
@@ -48,8 +45,9 @@ class OverlayActivity : ReactActivity() {
     val rn = content.getChildAt(0)
     val sk = layoutInflater.inflate(R.layout.scry_overlay_skeleton, content, false)
     content.addView(sk)
-    skeleton = sk
-    val drop = Runnable { content.removeView(sk); skeleton = null }
+    val drop = object : Runnable {
+      override fun run() { sk.removeCallbacks(this); content.removeView(sk) }
+    }
     sk.postDelayed(drop, 10_000)
     sk.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
       override fun onPreDraw(): Boolean {
@@ -71,7 +69,7 @@ class OverlayActivity : ReactActivity() {
   override fun onBackPressed() = back()
 
   override fun onDestroy() {
-    if (isFinishing && LaunchStore.owner === this) { LaunchStore.payload = null; LaunchStore.owner = null }
+    if (isFinishing) LaunchStore.release(this)
     super.onDestroy()
   }
 }

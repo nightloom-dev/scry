@@ -12,7 +12,7 @@ type Frame = { name: 'xray'; target: Target } | { name: 'trade'; mint: string; g
 
 const SWIPE_CLOSE_DY = 80
 
-// Тяжёлые экраны (zod, heroui, графики) тянем после первого кадра шторки, а не в бандл-старте (scry-0ow.20).
+// Откладываем только модули карточек (scry-0ow.20): zod/heroui/кошелёк остаются в старте бандла (inlineRequires выключен).
 const XrayRwaCard = lazy(() => import('@/features/xray/ui/rwa-card').then((m) => ({ default: m.XrayRwaCard })))
 const XrayTickerCard = lazy(() => import('@/features/xray/ui/ticker-card').then((m) => ({ default: m.XrayTickerCard })))
 const ArmGuardCard = lazy(() => import('@/features/guard/ui/arm-guard-card').then((m) => ({ default: m.ArmGuardCard })))
