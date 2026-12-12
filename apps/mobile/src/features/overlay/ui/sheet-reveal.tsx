@@ -1,5 +1,6 @@
-import { type ReactNode, useEffect } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { View } from 'react-native'
+import { scheduleOnRN } from 'react-native-worklets'
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
 
 import { CoinGeckoAttribution } from '@/lib/attribution'
@@ -97,9 +98,14 @@ export function SheetReveal({ label, ready, children }: { label: string | null; 
   const reduced = useReducedMotion()
   const p = useSharedValue(0)
   const h = useSharedValue(SKELETON_H)
+  // minHeight держим до конца прохода, иначе высота прыгает, пока открывается результат.
+  const [done, setDone] = useState(false)
   useEffect(() => {
     if (!ready) return
-    p.set(reduced ? 1 : withTiming(1, { duration: REVEAL_MS, easing: Easing.linear }))
+    if (reduced) {
+      p.set(1)
+      setDone(true)
+    } else p.set(withTiming(1, { duration: REVEAL_MS, easing: Easing.linear }, (f) => { if (f) scheduleOnRN(setDone, true) }))
   }, [ready, reduced, p])
 
   const cover = useAnimatedStyle(() => ({ height: (1 - p.get()) * h.get(), top: p.get() * h.get() }))
@@ -108,7 +114,7 @@ export function SheetReveal({ label, ready, children }: { label: string | null; 
   const fill = { left: 0, position: 'absolute', right: 0 } as const
 
   return (
-    <View accessibilityLabel={ready ? undefined : t('overlay.loading')} accessibilityLiveRegion="polite" onLayout={(e) => h.set(e.nativeEvent.layout.height)} style={{ minHeight: ready ? 0 : SKELETON_H, overflow: 'hidden' }}>
+    <View accessibilityLabel={ready ? undefined : t('overlay.loading')} accessibilityLiveRegion="polite" onLayout={(e) => h.set(e.nativeEvent.layout.height)} style={{ minHeight: done ? 0 : SKELETON_H, overflow: 'hidden' }}>
       {children}
       <Animated.View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={[fill, { backgroundColor: color.bg100, overflow: 'hidden' }, cover]}>
         <Animated.View style={[fill, inner]}>
