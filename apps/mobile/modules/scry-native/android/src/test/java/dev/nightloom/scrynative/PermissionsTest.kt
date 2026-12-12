@@ -8,6 +8,6 @@ class PermissionsTest {
     assertEquals("granted", Permissions.status(true))
     assertEquals("denied", Permissions.status(false))
     assertEquals("unavailable", Permissions.status(null))
-    assertEquals(7,Permissions.KINDS.size)
+    assertEquals(7, Permissions.KINDS.size)
   }
 }
