@@ -4,35 +4,30 @@
     "name": "GIGA",
     "symbol": "GIGA",
     "logoUrl": null,
-    "priceUsd": 0.00042,
-    "change24hPct": -61.5,
+    "priceUsd": null,
+    "change24hPct": null,
     "marketCapUsd": null,
     "coingeckoCoinId": null,
-    "topPool": {
-      "address": "5LnuAUg83ZoeP82vtWuYHZdDkyYavfnbdqV2KJTre9gC",
-      "dex": "damm_v2",
-      "reserveUsd": 43000,
-      "createdAt": "2026-12-11T19:30:00.000Z"
-    },
-    "guardSupported": true
+    "topPool": null,
+    "guardSupported": false
   },
   "verdict": {
     "id": "v_3ssjFWv3",
     "mint": "3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F",
     "level": "DANGER",
-    "score": 12,
+    "score": 0,
     "status": "LAUNCHPAD",
     "headline": {
-      "key": "headline.honeypot",
+      "key": "headline.freeze_authority_active",
       "params": {}
     },
     "facts": [
       {
-        "rule": "R03",
+        "rule": "R02",
         "severity": "critical",
-        "group": "context",
+        "group": "creator",
         "title": {
-          "key": "fact.honeypot",
+          "key": "fact.freeze_authority_active",
           "params": {}
         },
         "sources": [
@@ -43,11 +38,11 @@
         ]
       },
       {
-        "rule": "R02",
+        "rule": "R03",
         "severity": "critical",
-        "group": "creator",
+        "group": "flow",
         "title": {
-          "key": "fact.freeze_authority_active",
+          "key": "fact.honeypot",
           "params": {}
         },
         "sources": [
@@ -88,28 +83,11 @@
         ]
       }
     ],
-    "partial": false,
+    "partial": true,
     "computedBy": "SCRY",
     "dataAsOf": "2026-12-11T19:30:00.000Z",
-    "rulesVersion": "r1"
+    "rulesVersion": "r0-fast"
   },
-  "radar": {
-    "mint": "3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F",
-    "checks1h": 12,
-    "checks24h": 214,
-    "sgtCheckers24h": 214,
-    "votes": {
-      "danger": 31,
-      "clone": 5,
-      "safe": 2
-    },
-    "savingFlags": 1,
-    "savingFlagIds": [
-      {
-        "id": "flag_demo_1",
-        "confirmedAt": "2026-12-11T18:30:00Z"
-      }
-    ]
-  },
+  "radar": null,
   "personal": null
 }
