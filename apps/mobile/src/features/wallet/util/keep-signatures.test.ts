@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { keepSignatures } from './keep-signatures';
+import { releasesOnError } from './sign-lock';
 import { classifyWalletError } from './wallet-error';
 
 describe('keepSignatures', () => {
@@ -29,6 +30,20 @@ describe('keepSignatures', () => {
     expect(classifyWalletError(await fail('something else'))).toBe('status-unknown');
     expect(classifyWalletError(await fail(-5))).toBe('too-many');
     expect(classifyWalletError(await fail(-3))).toBe('declined');
+  });
+  const failWith = (make: () => unknown, sendFirst: boolean) =>
+    keepSignatures(async (_c, markSent) => { if (sendFirst) markSent(); throw make(); }).catch((x) => x);
+  it('frozen/sealed ошибка после markSent: code сохранён, классификация верна', async () => {
+    expect(classifyWalletError(await failWith(() => Object.freeze({ code: 'X' }), true))).toBe('status-unknown');
+    expect(classifyWalletError(await failWith(() => Object.freeze({ code: -3 }), true))).toBe('declined');
+    expect(classifyWalletError(await failWith(() => Object.seal({ code: -3 }), true))).toBe('declined');
+    const e = await failWith(() => Object.freeze({ code: 'X' }), true);
+    expect(e).toMatchObject({ message: 'X', code: 'X', sent: true });
+  });
+  it('строка до markSent: sent=false, замок снимается', async () => {
+    const e = (await failWith(() => 'boom', false)) as { sent?: boolean };
+    expect(e.sent).toBe(false);
+    expect(releasesOnError(e)).toBe(true);
   });
   it('без метки (старый путь) — по кодам', () => {
     expect(classifyWalletError({ code: 'EUNSPECIFIED' })).toBe('status-unknown');
