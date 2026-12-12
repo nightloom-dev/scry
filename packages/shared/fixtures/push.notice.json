@@ -1,0 +1,13 @@
+{
+  "type": "notice",
+  "incidentId": "inc_2",
+  "level": "2",
+  "style": "headsup",
+  "mint": "GMMthHrj6JBSHntQHCDy2NdAAVy3EY797bC7nU1zyZdT",
+  "symbol": "VESSEL",
+  "reason": "Insiders are selling now",
+  "detail": "Early buyers sold 9% in 10 min. Guard is call-only.",
+  "exit": "1",
+  "cluster": "devnet",
+  "drill": "0"
+}
