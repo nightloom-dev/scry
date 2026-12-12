@@ -1,9 +1,10 @@
 import { useSyncExternalStore } from 'react'
+import { AppState } from 'react-native'
 import { createMMKV } from 'react-native-mmkv'
 
 import { APP_STORAGE_ID } from '@/features/cluster/data-access/create-cluster-props'
 import { ScryNative, type Pin } from '../../../../modules/scry-native'
-import { MAX_PINS } from '../util/pins'
+import { MAX_PINS, applyBubbleEvent, bubbleCommand } from '../util/pins'
 
 const PINS_KEY = 'scry:bubble-pins'
 const ON_KEY = 'scry:bubble-enabled'
@@ -23,7 +24,8 @@ export function getPins(): Pin[] {
   if (raw !== cachedRaw) {
     cachedRaw = raw
     try {
-      cachedPins = raw ? (JSON.parse(raw) as Pin[]).slice(0, MAX_PINS) : []
+      const v: unknown = raw ? JSON.parse(raw) : []
+      cachedPins = Array.isArray(v) ? (v as Pin[]).slice(0, MAX_PINS) : []
     } catch {
       cachedPins = []
     }
@@ -50,14 +52,16 @@ export function startBubbleSync() {
   started = true
   const apply = () => {
     const pins = getPins()
-    // show идемпотентен; без права/сервиса промис отклоняется — переключатель не трогаем.
-    const p = isBubbleEnabled() && pins.length ? ScryNative.bubble.show(pins) : ScryNative.bubble.hide()
+    // show идемпотентен; без права/сервиса промис отклоняется — повтор при возврате в приложение.
+    const p = bubbleCommand(isBubbleEnabled(), pins) === 'show' ? ScryNative.bubble.show(pins) : ScryNative.bubble.hide()
     p.catch(() => {})
   }
   ScryNative.bubble.addListener((e) => {
-    if (e.type === 'unpin') setPins(getPins().filter((p) => p.mint !== e.mint))
-    else setBubbleEnabled(false)
+    const next = applyBubbleEvent({ pins: getPins(), enabled: isBubbleEnabled() }, e)
+    setPins(next.pins)
+    setBubbleEnabled(next.enabled)
   })
+  AppState.addEventListener('change', (s) => s === 'active' && apply())
   subscribe(apply)
   apply()
 }

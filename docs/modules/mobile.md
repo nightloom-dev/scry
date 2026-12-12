@@ -23,7 +23,7 @@ SPEC: §4.5–4.9, §4.11–4.14 (285–387), §8.1–8.2 (858–897), §9 UI (9
 (`features/core/data-access/app-providers.tsx`): один QueryClient, кластер и кошелёк на рантайм, `overlay` — прозрачный фон.
 
 Внутренняя раскладка (шаблон, ASSUMPTIONS A-27): `src/app/` — экраны expo-router; `src/features/<f>/{data-access,ui,util}`:
-`overlay` (шторка: свой лист на View + PanResponder, `@gorhom/bottom-sheet` не используется), `xray`, `incident`,
+`bubble` (Pin в X-Ray, закреплённые ≤5 в MMKV, переключатель пузыря в настройках, события `ScryNative.bubble`; `startBubbleSync` один раз на рантайм из `AppProviders`), `overlay` (шторка: свой лист на View + PanResponder, `@gorhom/bottom-sheet` не используется), `xray`, `incident`,
 `history`, `sandbox`, `wallet` (`use-wallet`: Seeker Connect на Seeker, иначе MWA, ADR-0012; SIWS; `wallet-identity` общий для обеих Activity), `cluster` (devnet/mainnet, MMKV),
 `settings`, `shell`, `core`, `trade`, `guard` (ArmGuard, Shields, позиции), `drill`, `onboarding`, `discover`; `radar` — M2.
 `src/lib/`: `api/` (`client.ts` — клиент по таблице `routes` из `@scry/shared`, auth и refresh по 401, `apiBase`;

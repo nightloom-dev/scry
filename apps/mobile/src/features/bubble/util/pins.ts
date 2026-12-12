@@ -10,3 +10,19 @@ export function togglePin(pins: Pin[], pin: Pin): TogglePinResult {
   if (pins.length >= MAX_PINS) return { pins, action: 'full' }
   return { pins: [...pins, pin], action: 'pinned' }
 }
+
+export type BubbleState = { pins: Pin[]; enabled: boolean };
+export type BubbleEventLike = { type: 'unpin'; mint: string } | { type: 'hidden' };
+
+/** Что делать с пузырём при данном состоянии: показать (идемпотентно) или скрыть. */
+export const bubbleCommand = (enabled: boolean, pins: Pin[]): 'show' | 'hide' => (enabled && pins.length ? 'show' : 'hide');
+
+/** Событие пузыря (ADR-0013): unpin снимает mint, hidden выключает переключатель. */
+export function applyBubbleEvent(s: BubbleState, e: BubbleEventLike): BubbleState {
+  return e.type === 'unpin' ? { ...s, pins: s.pins.filter((p) => p.mint !== e.mint) } : { ...s, enabled: false };
+}
+
+/** Обновляет level закреплённого mint; без изменений возвращает тот же массив. */
+export function refreshPin(pins: Pin[], mint: string, level: Pin['level']): Pin[] {
+  return pins.some((p) => p.mint === mint && p.level !== level) ? pins.map((p) => (p.mint === mint ? { ...p, level } : p)) : pins;
+}

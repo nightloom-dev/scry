@@ -305,6 +305,7 @@ export const en = {
   'wallet.disconnect': 'Disconnect',
   'pin.pin': 'Pin to bubble',
   'pin.unpin': 'Unpin from bubble',
+  'pin.enable_hint': 'Pinned. Turn on the floating bubble in Settings.',
   'pin.full': 'Bubble holds up to 5 tokens. Unpin one first.',
   'bubble.title': 'Floating bubble',
   'bubble.desc': 'Show your pinned tokens over other apps.',

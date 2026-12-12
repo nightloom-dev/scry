@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_PINS, togglePin } from './pins';
+import { MAX_PINS, applyBubbleEvent, bubbleCommand, refreshPin, togglePin } from './pins';
 
 const pin = (mint: string) => ({ mint, level: 'CLEAN' as const, incidentLevel: 0 });
 
@@ -23,5 +23,23 @@ describe('togglePin', () => {
   });
   it('при полном списке открепить можно', () => {
     expect(togglePin(['a', 'b', 'c', 'd', 'e'].map(pin), pin('c')).action).toBe('unpinned');
+  });
+});
+
+describe('bubble', () => {
+  it('bubbleCommand: show только при включённом и непустом списке', () => {
+    expect(bubbleCommand(true, [pin('a')])).toBe('show');
+    expect(bubbleCommand(true, [])).toBe('hide');
+    expect(bubbleCommand(false, [pin('a')])).toBe('hide');
+  });
+  it('applyBubbleEvent: unpin фильтрует, hidden выключает и оставляет пины', () => {
+    const s = { pins: [pin('a'), pin('b')], enabled: true };
+    expect(applyBubbleEvent(s, { type: 'unpin', mint: 'a' })).toEqual({ pins: [pin('b')], enabled: true });
+    expect(applyBubbleEvent(s, { type: 'hidden' })).toEqual({ pins: s.pins, enabled: false });
+  });
+  it('refreshPin: меняет level, без изменений — тот же массив', () => {
+    const ps = [pin('a')];
+    expect(refreshPin(ps, 'a', 'CLEAN')).toBe(ps);
+    expect(refreshPin(ps, 'a', 'DANGER')[0]!.level).toBe('DANGER');
   });
 });
