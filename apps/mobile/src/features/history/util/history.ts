@@ -2,12 +2,6 @@ import type { Incident } from '@scry/shared'
 
 import type { StoredReceipt } from '../../receipt/util/receipts'
 
-/** История: новые сверху. */
-export const sortIncidents = (list: Incident[]): Incident[] => [...list].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
-
-/** Голосовая почта §4.10 п.6: инциденты, где звонок пропущен (`call === 'missed'`), новые сверху. */
-export const missedCalls = (list: Incident[]): Incident[] => sortIncidents(list.filter((i) => i.call === 'missed'))
-
 export type HistoryFilter = 'all' | 'receipts' | 'incidents' | 'voicemail'
 export const HISTORY_FILTERS: HistoryFilter[] = ['all', 'receipts', 'incidents', 'voicemail']
 
@@ -18,7 +12,7 @@ export type HistoryEntry =
 
 const FILTER_KIND = { receipts: 'receipt', incidents: 'incident', voicemail: 'voicemail' } as const
 
-/** Лента по фильтру, новые сверху. Пропущенный звонок — `voicemail`, не `incident`. */
+/** Лента по фильтру, новые сверху. Голосовая почта §4.10 п.6: пропущенный звонок (`call === 'missed'`) — `voicemail`, не `incident`. */
 export function buildEntries(incidents: Incident[], receipts: StoredReceipt[], filter: HistoryFilter): HistoryEntry[] {
   const out: HistoryEntry[] = [
     ...incidents.map((i): HistoryEntry => ({ kind: i.call === 'missed' ? 'voicemail' : 'incident', id: i.id, at: Date.parse(i.createdAt), incident: i })),

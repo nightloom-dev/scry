@@ -11,8 +11,8 @@ import { useIncident } from '../data-access/use-incident'
 import { explorerTxUrl } from '@/lib/explorer'
 import { incidentLevel, sortEvents } from '../util/incident'
 
-/** Заголовок инцидента: уровень (цвет+текст+иконка), статус, звонок. Общий для экрана и строки History. */
-export function IncidentSummary({ incident }: { incident: Incident }) {
+/** Заголовок инцидента: уровень (цвет+текст+иконка), статус, звонок. */
+function IncidentSummary({ incident }: { incident: Incident }) {
   const lv = LEVEL_VIEW[incidentLevel(incident.level)]
   return (
     <View className="gap-1">
