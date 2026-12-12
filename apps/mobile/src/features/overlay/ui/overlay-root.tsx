@@ -33,7 +33,7 @@ function FrameView({ frame, push, back }: { frame: Frame; push: (f: Frame) => vo
   switch (target.kind) {
     case 'token':
       return <XrayTokenCard mint={target.mint} onOpenToken={(mint) => open(tokenTarget(mint))} onTrade={(guardSupported) => push({ name: 'trade', mint: target.mint, guardSupported })} />
-    case 'wallet': return <XrayWalletCard address={target.address} postTs={target.postTs} token={target.token} />
+    case 'wallet': return <XrayWalletCard address={target.address} postTimes={target.postTimes} postTs={target.postTs} token={target.token} />
     case 'rwa': return <XrayRwaCard onOpenToken={(mint) => open(tokenTarget(mint))} query={target.query} />
     case 'ticker':
       return <XrayTickerCard onOpenRwa={(query) => open({ kind: 'rwa', query })} onOpenToken={(mint) => open(tokenTarget(mint))} symbol={target.symbol} />

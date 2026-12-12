@@ -1,7 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import type { XrayWalletResponse } from '@scry/shared'
-import { ActivityIndicator, Text, View } from 'react-native'
+import { useState } from 'react'
+import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native'
 
+import { parseManualPostTime } from '@/features/overlay/util/overlay-flow'
 import { ellipsify } from '@/features/wallet/util/ellipsify'
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
 import { formatUsd } from '@/lib/format'
@@ -63,8 +65,55 @@ function PnlList({ titleKey, items }: { titleKey: string; items: XrayWalletRespo
   )
 }
 
-/** Shiller X-Ray кошелька §5.6: PnL, «получил бесплатно», выравнивание по времени поста, мусорные активы. */
-export function XrayWalletCard({ address, token, postTs }: { address: string; token?: string; postTs?: string }) {
+/** §5.6 п.5: чипы кандидатов времени поста + ручной ввод; выбор → перезапрос X-Ray с новым postTs. */
+function PostTimePicker({ times, value, onPick }: { times: string[]; value?: string; onPick: (ts: string) => void }) {
+  const [text, setText] = useState('')
+  const [bad, setBad] = useState(false)
+  const apply = () => {
+    const ts = parseManualPostTime(text)
+    setBad(!ts)
+    if (ts) { onPick(ts); setText('') }
+  }
+  return (
+    <View className="gap-2">
+      <Text className="font-semibold text-foreground">{t('wallet_xray.post_time.title')}</Text>
+      <View className="flex-row flex-wrap gap-2">
+        {times.map((ts) => {
+          const label = t('wallet_xray.post_time.chip', { at: new Date(ts).toLocaleString() })
+          const on = ts === value
+          return (
+            <Pressable accessibilityLabel={label} accessibilityRole="button" accessibilityState={{ selected: on }} className={`rounded-full border px-3 py-1 ${on ? 'border-foreground bg-neutral-200 dark:bg-neutral-800' : 'border-neutral-400'}`} hitSlop={6} key={ts} onPress={() => onPick(ts)}>
+              <Text className="text-foreground">{new Date(ts).toLocaleString()}</Text>
+            </Pressable>
+          )
+        })}
+      </View>
+      <View className="flex-row items-center gap-2">
+        <TextInput accessibilityLabel={t('wallet_xray.post_time.input')} autoCapitalize="none" autoCorrect={false} className="flex-1 rounded-lg border border-neutral-400 px-3 py-2 text-foreground" onChangeText={(x) => { setText(x); setBad(false) }} onSubmitEditing={apply} placeholder={t('wallet_xray.post_time.input')} value={text} />
+        <Pressable accessibilityLabel={t('wallet_xray.post_time.apply')} accessibilityRole="button" className="rounded-lg border border-neutral-400 px-3 py-2" onPress={apply}>
+          <Text className="text-foreground">{t('wallet_xray.post_time.apply')}</Text>
+        </Pressable>
+      </View>
+      {bad ? <Text accessibilityLiveRegion="polite" className="text-xs text-muted">{t('wallet_xray.post_time.error')}</Text> : null}
+    </View>
+  )
+}
+
+/** Shiller X-Ray кошелька §5.6: PnL, «получил бесплатно», выравнивание по времени поста (подтверждает пользователь), мусорные активы. */
+export function XrayWalletCard({ address, token, postTs, postTimes }: { address: string; token?: string; postTs?: string; postTimes?: string[] }) {
+  const [picked, setPicked] = useState(postTs ?? postTimes?.[0])
+  const [manual, setManual] = useState<string[]>([])
+  const times = [...new Set([...(postTimes ?? (postTs ? [postTs] : [])), ...manual])]
+  const pick = (ts: string) => { setPicked(ts); setManual((m) => (m.includes(ts) ? m : [...m, ts])) }
+  return (
+    <View className="gap-5">
+      <PostTimePicker onPick={pick} times={times} value={picked} />
+      <WalletBody address={address} postTs={picked} token={token} />
+    </View>
+  )
+}
+
+function WalletBody({ address, token, postTs }: { address: string; token?: string; postTs?: string }) {
   const { data, isLoading } = useXrayWallet(address, token, postTs)
   if (isLoading) return <ActivityIndicator />
   if (!data) return <Text className="text-foreground">{t('xray.error')}</Text>
