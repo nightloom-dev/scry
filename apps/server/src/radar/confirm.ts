@@ -8,6 +8,7 @@ import type { CgClient } from '../cg/client.js';
 import { parseMulti, type MultiRow } from '../cg/parse.js';
 import { CG_TTL } from '../cg/ttl.js';
 import { votes } from '../db/schema.js';
+import { excludedVoters } from './exclude.js';
 import {
   CONFIRM_LIQUIDITY_LOSS_PCT, CONFIRM_MAX_MINTS, CONFIRM_PRICE_FALL_PCT, CONFIRM_WINDOW_MS, MULTI_BATCH, SYNTHETIC_SGT_KEY_LIKE,
 } from './config.js';
@@ -68,10 +69,12 @@ export async function confirmFlags(d: { db: PostgresJsDatabase; cg: CgClient; no
   if (!mints.length) return { open: 0, confirmed: 0 };
   const open = await d.db.select().from(votes).where(and(openFlags, inArray(votes.mint, mints)));
   const read = await readTokens(d.cg, mints);
+  // SPEC 9.2: a flag of the token's creator or of an insider is never confirmed (and so never offered for tips)
+  const excluded = new Map(await Promise.all(mints.map(async (m) => [m, new Set(await excludedVoters(d.db, m))] as const)));
   let confirmed = 0;
   for (const v of open) {
     const t = read.get(v.mint);
-    if (!t) continue;
+    if (!t || excluded.get(v.mint)?.has(v.wallet)) continue;
     // the row is only touched if it is still the same vote (a re-vote changes updated_at)
     const same = and(eq(votes.sgtMint, v.sgtMint), eq(votes.mint, v.mint), eq(votes.updatedAt, v.updatedAt), isNull(votes.confirmedAt));
     const basePrice = v.priceAtVote === null ? null : Number(v.priceAtVote);
