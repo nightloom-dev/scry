@@ -26,7 +26,7 @@ import { BlinkDot } from '@/lib/ui/motion'
 import { Text } from '@/lib/ui/text'
 import { color, font, radius, space, typography } from '@/lib/ui/tokens'
 import { useTradeQuote } from '../data-access/use-trade'
-import { buttonMode, CHECK_TONE, deviationText, isAmbiguousAmount, paidPriceUsd, parseAmount, priceNote, PRESETS } from '../util/trade'
+import { buttonMode, CHECK_TONE, deviationText, doneView, isAmbiguousAmount, paidPriceUsd, parseAmount, priceNote, PRESETS } from '../util/trade'
 
 type Unit = 'SOL' | 'USD'
 type Sign = ReturnType<typeof useSignBundle>
@@ -47,11 +47,14 @@ function UnitToggle({ unit, onChange }: { unit: Unit; onChange: (u: Unit) => voi
 }
 
 /** Предпросмотр транзакций (§4.7): подписывается именно этот список. */
-function TxPreview({ txs }: { txs: NonNullable<TradeQuoteResponse['bundle']>['transactions'] }) {
+function TxPreview({ txs, feeUsd }: { txs: NonNullable<TradeQuoteResponse['bundle']>['transactions']; feeUsd?: number | null }) {
   const line = { ...typography.data, fontFamily: font.monoRegular, fontSize: 12, lineHeight: 18 }
   return (
     <View style={{ backgroundColor: color.bg000, borderColor: color.line, borderRadius: radius.sm, borderWidth: 1, paddingHorizontal: space[3], paddingVertical: 10 }}>
-      <Text tone="inkFaint" variant="label">{t('trade.preview')}</Text>
+      <View style={{ columnGap: space[2], flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+        <Text tone="inkFaint" variant="label">{t('trade.preview')}</Text>
+        {feeUsd != null ? <Text tone="inkFaint" variant="label">{`${t('trade.fee')} ≈ ${formatPrice(feeUsd)}`}</Text> : null}
+      </View>
       <View style={{ marginTop: 6 }}>
         {txs.map((x, i) => (
           <View key={`${x.purpose}${i}`} style={{ flexDirection: 'row', gap: space[3] }}>
@@ -75,7 +78,7 @@ function TradeResult({ exec, filled, symbol, address, onArm, onDone, locked }: {
   const sym = symbol ? `$${symbol}` : t('trade.token_fallback')
   const sig = r.signatures[0]
   const cluster = exec.variables?.cluster
-  const paid = q && filled ? paidPriceUsd(filled.unit, filled.value, q.quotedOutUi) : null
+  const view = q && filled ? doneView(q.quotedOutUi, paidPriceUsd(filled.unit, filled.value, q.quotedOutUi), r.fill) : null
   const closeBtn = onDone ? <Button label={t('trade.close')} onPress={onDone} variant="secondary" /> : null
   if (isPendingOutcome(r) && !r.confirms.includes('failed')) {
     return (
@@ -90,11 +93,11 @@ function TradeResult({ exec, filled, symbol, address, onArm, onDone, locked }: {
     <View style={{ gap: space[4] }}>
       {!r.confirms.includes('failed') ? <Text tone="inkFaint" variant="label">{t('trade.confirmed')}</Text> : null}
       <Text accessibilityRole="header" variant="heading">
-        {done && q && filled ? t('trade.bought', { out: `${formatNum(q.quotedOutUi)}${symbol ? ` ${symbol}` : ''}`, paid: filled.unit === 'USD' ? formatUsd(filled.value) : `${filled.value} SOL` }) : t(key)}
+        {done && q && filled ? t(r.fill ? 'trade.bought_fill' : 'trade.bought', { out: `${formatNum(view?.out ?? q.quotedOutUi)}${symbol ? ` ${symbol}` : ''}`, paid: filled.unit === 'USD' ? formatUsd(filled.value) : `${filled.value} SOL` }) : t(key)}
       </Text>
       {done && q ? (
         <FactList>
-          {paid !== null ? <FactRow label={t('trade.paid')} value={formatPrice(paid)} /> : null}
+          {view?.price != null ? <FactRow label={t(view.executed ? 'trade.paid_fill' : 'trade.paid')} value={formatPrice(view.price)} /> : null}
           {q.refPriceUsd !== null ? <FactRow label={t('trade.cg_quote')} value={formatPrice(q.refPriceUsd)} /> : null}
           {sig && cluster ? <FactRow label={t('trade.tx')} onPressValue={() => void Linking.openURL(explorerTxUrl(sig, cluster))} value={ellipsify(sig, 4)} /> : null}
           {armed ? <LabelRow label={t('trade.hatch')}><GuardBadge status="ARMED" /></LabelRow> : null}
@@ -223,7 +226,7 @@ export function TradeCard({ mint, guardSupported, onArm, onDone }: { mint: strin
           </View>
           {note ? <Text style={{ marginTop: space[3] }}>{t(note.key, note.params)}</Text> : null}
           {shown.checkReasons.filter((r) => !(note && r.key === 'check.deviation')).map((r) => <Text key={r.key} style={{ marginTop: space[1] }} tone="inkMuted" variant="bodySm">{t(r)}</Text>)}
-          {fresh && txs.length ? <View style={{ marginTop: space[3] }}><TxPreview txs={txs} /></View> : null}
+          {fresh && txs.length ? <View style={{ marginTop: space[3] }}><TxPreview feeUsd={shown.feeUsd} txs={txs} /></View> : null}
         </>
       ) : null}
 

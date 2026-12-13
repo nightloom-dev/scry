@@ -3,6 +3,7 @@ import json
 import os
 import re
 import subprocess
+import time
 import tomllib
 from pathlib import Path
 
@@ -15,14 +16,17 @@ PROFILE_DEFAULTS = {
     "review": "each",
     "review_batch": 5,
     "wake": True,
+    "verify_lock": False,  # true: verify runs one at a time on this machine (timing tests flaky under load)
     "wake_interval": 20,
+    "notify_url": "",  # ntfy-style URL: P0 messages and to:human are pushed to phones
     "models": {"lead": "opus", "worker": "sonnet", "reviewer": "opus"},
     "beads": {"host": "", "port": 3306, "user": ""},
 }
 
 # Paths a worker branch (<module>/<bd-id>) must not touch. Directories end with "/".
+# e2e/ is not here: a worker may fix the scenarios its UI change breaks; verify flags it for the reviewer.
 WORKER_PROTECTED = [
-    "docs/spec/SPEC.md", "docs/spec/ACCEPTANCE.md", "e2e/", "scripts/",
+    "docs/spec/SPEC.md", "docs/spec/ACCEPTANCE.md", "scripts/",
     "docs/architecture/adr/", "docs/architecture/deps.allow", "docs/architecture/INVARIANTS.md",
     "docs/architecture/contracts/", "OWNERS", "AGENTS.md", "CLAUDE.md",
     ".github/", ".claude/", ".longhaul/",
@@ -77,12 +81,30 @@ def bd_env(profile):
         env.setdefault("BEADS_DOLT_SERVER_HOST", str(b["host"]))
         env.setdefault("BEADS_DOLT_SERVER_PORT", str(b.get("port", 3306)))
     env.setdefault("BD_NON_INTERACTIVE", "1")
+    env.setdefault("LC_ALL", "C.UTF-8")  # Cyrillic in grep/sort works the same on every machine
     return env
 
 
+# Network hiccups between a machine and the Dolt server: worth a retry, not a failure.
+TRANSIENT = re.compile(r"circuit breaker|connection refused|connection reset|broken pipe|i/o timeout|"
+                       r"bad connection|invalid connection|unexpected EOF|timeout|no route to host|"
+                       r"server has gone away|lost connection", re.I)
+
+
+def bd_run(profile, args, timeout=30, tries=3):
+    """Run `bd <args>`; retry transient network errors (2s, 6s). Returns (rc, output)."""
+    rc, out = 1, ""
+    for n in range(tries):
+        rc, out = run(["bd", *args], env=bd_env(profile), timeout=timeout)
+        if rc == 0 or not TRANSIENT.search(out) or n == tries - 1:
+            return rc, out
+        time.sleep(2 * 3 ** n)
+    return rc, out
+
+
 def bd_json(profile, *args, timeout=30):
-    """Run `bd <args> --json`; return (data, error_text)."""
-    rc, out = run(["bd", *args, "--json"], env=bd_env(profile), timeout=timeout)
+    """Run `bd <args> --json` (with retries); return (data, error_text)."""
+    rc, out = bd_run(profile, [*args, "--json"], timeout=timeout)
     if rc != 0:
         return None, out.strip().splitlines()[-1] if out.strip() else f"bd exit {rc}"
     try:
@@ -90,6 +112,21 @@ def bd_json(profile, *args, timeout=30):
         return json.loads(out[start:]), None
     except json.JSONDecodeError as e:
         return None, f"bd: bad json ({e})"
+
+
+def common_dir():
+    """Git dir shared by all worktrees of the repo (evidence and locks live there)."""
+    d = git("rev-parse", "--path-format=absolute", "--git-common-dir")
+    return Path(d) if d else ROOT / ".git"
+
+
+def project_conf():
+    """Project-level settings: `[process]` in .longhaul/verify.toml (gates, limits, unique numbers, gc)."""
+    f = ROOT / ".longhaul" / "verify.toml"
+    conf = tomllib.loads(f.read_text()) if f.is_file() else {}
+    proc = {"gates": True, "max_agents": 0, "state_chars": 4000}
+    proc.update(conf.get("process", {}))
+    return conf, proc
 
 
 def owners():

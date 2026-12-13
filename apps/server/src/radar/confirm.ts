@@ -1,7 +1,7 @@
 // Flag confirmation job (SPEC 9.4): a danger vote is confirmed when the token lost >= 30% of its liquidity
 // or fell >= 70% within 24 h after the vote. Runs every CONFIRM_INTERVAL_MS from the worker.
 import { isBase58Pubkey } from '@scry/shared';
-import { and, desc, eq, gt, inArray, isNull, max, notLike } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, gt, inArray, isNull, max, notLike, sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { within } from '../api/errors.js';
 import type { CgClient } from '../cg/client.js';
@@ -67,7 +67,9 @@ export async function confirmFlags(d: { db: PostgresJsDatabase; cg: CgClient; no
   if (found.length > CONFIRM_MAX_MINTS) d.log?.warn({ max: CONFIRM_MAX_MINTS }, 'flag confirmation: more open tokens than one pass reads; the oldest wait');
   const mints = found.slice(0, CONFIRM_MAX_MINTS).map((r) => r.mint).filter(isBase58Pubkey);
   if (!mints.length) return { open: 0, confirmed: 0 };
-  const open = await d.db.select().from(votes).where(and(openFlags, inArray(votes.mint, mints)));
+  // `updated_at` is read as epoch microseconds: a JavaScript Date keeps only milliseconds, so it could never match the column again
+  const micros = sql<string>`(extract(epoch from ${votes.updatedAt}) * 1000000)::bigint::text`;
+  const open = await d.db.select({ ...getTableColumns(votes), micros }).from(votes).where(and(openFlags, inArray(votes.mint, mints)));
   const read = await readTokens(d.cg, mints);
   // SPEC 9.2: a flag of the token's creator or of an insider is never confirmed (and so never offered for tips)
   const excluded = new Map(await Promise.all(mints.map(async (m) => [m, new Set(await excludedVoters(d.db, m))] as const)));
@@ -76,17 +78,16 @@ export async function confirmFlags(d: { db: PostgresJsDatabase; cg: CgClient; no
     const t = read.get(v.mint);
     if (!t || excluded.get(v.mint)?.has(v.wallet)) continue;
     // the row is only touched if it is still the same vote (a re-vote changes updated_at)
-    const same = and(eq(votes.sgtMint, v.sgtMint), eq(votes.mint, v.mint), eq(votes.updatedAt, v.updatedAt), isNull(votes.confirmedAt));
+    const same = and(eq(votes.sgtMint, v.sgtMint), eq(votes.mint, v.mint), sql`(extract(epoch from ${votes.updatedAt}) * 1000000)::bigint::text = ${v.micros}`, isNull(votes.confirmedAt));
     const basePrice = v.priceAtVote === null ? null : Number(v.priceAtVote);
     if (basePrice === null && v.liquidityAtVote === null) {
       if (t.priceUsd !== null || t.reserveUsd !== null) {
-        await d.db.update(votes).set({ priceAtVote: t.priceUsd === null ? null : String(t.priceUsd), liquidityAtVote: t.reserveUsd }).where(same);
+        await d.db.update(votes).set({ priceAtVote: t.priceUsd === null ? null : String(t.priceUsd), liquidityAtVote: t.reserveUsd }).where(same).returning({ id: votes.id });
       }
       continue;
     }
     if (liquidityPulled(v.liquidityAtVote, basePrice, t.reserveUsd, t.priceUsd) || fellBy(basePrice, t.priceUsd, CONFIRM_PRICE_FALL_PCT)) {
-      await d.db.update(votes).set({ confirmedAt: now }).where(same);
-      confirmed++;
+      confirmed += (await d.db.update(votes).set({ confirmedAt: now }).where(same).returning({ id: votes.id })).length; // rows really updated
     }
   }
   return { open: open.length, confirmed };

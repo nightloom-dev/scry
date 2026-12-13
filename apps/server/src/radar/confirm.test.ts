@@ -16,8 +16,10 @@ describe.skipIf(!DB)('flag confirmation job (Postgres, fake CoinGecko)', () => {
   let tdb: Awaited<ReturnType<typeof createTestDb>>, db: PostgresJsDatabase;
   const market = new Map<string, { price: number | null; reserve: number | null }>();
   const urls: string[] = [];
+  let onFetch: (() => Promise<void>) | null = null; // runs between the job's read of the votes and its update
   const fetch: CgFetch = async (url) => {
     urls.push(url);
+    await onFetch?.();
     const list = decodeURIComponent(url.split('/tokens/multi/')[1]!.split('?')[0]!).split(',');
     const data = list.flatMap((a) => { const m = market.get(a); return m ? [{ attributes: { address: a, price_usd: m.price === null ? null : String(m.price), total_reserve_in_usd: m.reserve === null ? null : String(m.reserve) } }] : []; });
     return { status: 200, headers: { get: () => null }, json: async () => ({ data }) };
@@ -94,6 +96,35 @@ describe.skipIf(!DB)('flag confirmation job (Postgres, fake CoinGecko)', () => {
     market.set(f.mint, { price: 14, reserve: 500 });
     await run();
     expect(await confirmed(f)).toBe(true);
+  });
+
+  /** Gives the vote a sub-millisecond part, as the vote route's database `now()` does (a JavaScript Date cannot hold it). */
+  const withMicros = async (f: { mint: string; sgt: string }) => {
+    await tdb.pg`update votes set updated_at = date_trunc('milliseconds', updated_at) + interval '457 microseconds' where mint = ${f.mint} and sgt_mint = ${f.sgt}`;
+    const [r] = await tdb.pg`select (extract(microseconds from updated_at)::bigint % 1000) as us from votes where mint = ${f.mint} and sgt_mint = ${f.sgt}`;
+    expect(Number(r!.us)).toBeGreaterThan(0); // the test cannot pass by luck
+  };
+
+  it('a vote with microseconds in updated_at is confirmed and counted once', async () => {
+    const f = await flag({ price: 10, reserve: 1000 });
+    await withMicros(f);
+    expect(await run()).toMatchObject({ confirmed: 1 });
+    expect(await confirmed(f)).toBe(true);
+  });
+
+  it('the baseline of a vote with microseconds is written', async () => {
+    const f = await flag({ price: 50, reserve: 500 }, { base: false });
+    await withMicros(f);
+    await run();
+    expect(Number((await tdb.pg`select price_at_vote from votes where mint = ${f.mint}`)[0]!.price_at_vote)).toBe(50);
+  });
+
+  it('a re-vote between the read and the update: the row is not confirmed and the count is 0', async () => {
+    const f = await flag({ price: 10, reserve: 1000 });
+    await withMicros(f);
+    onFetch = async () => { onFetch = null; await tdb.pg`update votes set updated_at = updated_at + interval '1 microsecond' where mint = ${f.mint} and sgt_mint = ${f.sgt}`; };
+    expect(await run()).toMatchObject({ confirmed: 0 });
+    expect(await confirmed(f)).toBe(false);
   });
 
   it('a token CoinGecko does not know, or a missing price, confirms nothing', async () => {

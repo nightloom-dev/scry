@@ -13,7 +13,7 @@ import { color, space } from './tokens';
 const top = space[4] + space[1];
 
 /** График цены макета (Incident.dc.html): линия ink 1.5, подпись и изменение за период слева сверху, нижняя линия line. */
-export function PriceChart({ chart, label, height = 120 }: { chart: [number, number][]; label: string; height?: number }) {
+export function PriceChart({ chart, label, height = 120, value, valueTone }: { chart: [number, number][]; label: string; height?: number; value?: string; valueTone?: keyof typeof color }) {
   const [w, setW] = useState(0);
   const { points, changePct } = chartView(chart);
   if (!points.length) return <Text tone="inkFaint" variant="bodySm">{t('chart.empty')}</Text>;
@@ -26,7 +26,7 @@ export function PriceChart({ chart, label, height = 120 }: { chart: [number, num
       ) : null}
       <View style={{ flexDirection: 'row', gap: space[3], left: 0, position: 'absolute', top: 0 }}>
         <Text tone="inkFaint" variant="label">{label}</Text>
-        {changePct !== null ? <Text tone={changePct < 0 ? 'danger' : 'ink'} variant="label">{formatPct(changePct)}</Text> : null}
+        {value !== undefined ? <Text tone={valueTone ?? 'ink'} variant="label">{value}</Text> : changePct !== null ? <Text tone={changePct < 0 ? 'danger' : 'ink'} variant="label">{formatPct(changePct)}</Text> : null}
       </View>
     </View>
   );

@@ -11,7 +11,7 @@ import { type FlowTrade, type FlowView, isInsiderSelling, tradeAgeSec } from '..
 const rowStyle = { alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[3], height: 44 } as const
 
 /** Строка ленты сделок; сумма — в SOL, если известна, иначе USD. */
-function TradeRow({ trade }: { trade: FlowTrade }) {
+export function TradeRow({ trade }: { trade: FlowTrade }) {
   const age = shortAgo(tradeAgeSec(trade.at, Date.now()))
   const buy = trade.side === 'buy'
   const side = t(buy ? 'xray.live.side_buy' : 'xray.live.side_sell')
@@ -26,7 +26,7 @@ function TradeRow({ trade }: { trade: FlowTrade }) {
           </View>
           <View style={{ flexDirection: 'row', gap: space[3] }}>
             <Text variant="data">{`${side} ${amount}`}</Text>
-            <Text tone="inkMuted" variant="data">{ellipsify(trade.wallet, 4)}</Text>
+            <Text tone="inkMuted" variant="data">{trade.label ?? ellipsify(trade.wallet, 4)}</Text>
           </View>
         </View>
         <Text tone="caution" variant="label">{age}</Text>
@@ -37,7 +37,7 @@ function TradeRow({ trade }: { trade: FlowTrade }) {
     <View style={rowStyle}>
       <Text style={{ width: 36 }} tone={buy ? 'ink' : 'inkMuted'} variant="label">{side}</Text>
       <Text style={{ flex: 1 }} variant="data">{amount}</Text>
-      <Text tone="inkMuted" variant="data">{ellipsify(trade.wallet, 4)}</Text>
+      <Text tone="inkMuted" variant="data">{trade.label ?? ellipsify(trade.wallet, 4)}</Text>
       <Text style={{ textAlign: 'right', width: 40 }} tone="inkFaint" variant="label">{age}</Text>
     </View>
   )
@@ -71,6 +71,19 @@ export function LiveBlock({ view }: { view: FlowView | null }) {
         </>
       ) : null}
       <View style={{ borderBottomColor: color.line, borderBottomWidth: trades.length ? 1 : 0, marginTop: space[2] }}>
+        {trades.map((tr) => <TradeRow key={tr.key} trade={tr} />)}
+      </View>
+    </View>
+  )
+}
+
+/** «Recent trades» кошелька (XRayWallet): та же лента сделок, без метки Live. */
+export function RecentTrades({ trades }: { trades: FlowTrade[] }) {
+  if (!trades.length) return null
+  return (
+    <View testID="xray-recent-trades">
+      <Text tone="inkFaint" variant="label">{t('xray.recent_trades')}</Text>
+      <View style={{ borderBottomColor: color.line, borderBottomWidth: 1, marginTop: space[2] }}>
         {trades.map((tr) => <TradeRow key={tr.key} trade={tr} />)}
       </View>
     </View>

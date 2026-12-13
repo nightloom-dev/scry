@@ -2,7 +2,7 @@ import { TradeQuoteResponse } from '@scry/shared';
 import ok from '@scry/shared/fixtures/tradeQuote.json';
 import block from '@scry/shared/fixtures/tradeQuote.block.json';
 import { describe, expect, it } from 'vitest';
-import { buttonMode, CHECK_TONE, DEFAULT_ARM, deviationText, floorView, paidPriceUsd, parseAmount, isAmbiguousAmount, priceNote } from './trade';
+import { buttonMode, CHECK_TONE, DEFAULT_ARM, deviationText, doneView, floorView, paidPriceUsd, parseAmount, isAmbiguousAmount, priceNote } from './trade';
 
 const okQ = TradeQuoteResponse.parse(ok);
 const blockQ = TradeQuoteResponse.parse(block);
@@ -69,5 +69,16 @@ describe('проверка цены: вид OK/WARN/BLOCK', () => {
     expect(paidPriceUsd('USD', 25, 5000)).toBe(0.005);
     expect(paidPriceUsd('SOL', 1, 5000)).toBeNull();
     expect(paidPriceUsd('USD', 25, 0)).toBeNull();
+  });
+});
+
+describe('doneView (ADR-0024)', () => {
+  it('нет fill — как по котировке', () => {
+    expect(doneView(100, 0.25, undefined)).toEqual({ out: 100, price: 0.25, executed: false });
+    expect(doneView(100, null, null)).toEqual({ out: 100, price: null, executed: false });
+  });
+  it('fill: получено и цена исполнения; без цены в fill — цена котировки', () => {
+    expect(doneView(100, 0.25, { outUi: 98, priceUsd: 0.26 })).toEqual({ out: 98, price: 0.26, executed: true });
+    expect(doneView(100, 0.25, { outUi: 98, priceUsd: null })).toEqual({ out: 98, price: 0.25, executed: false });
   });
 });

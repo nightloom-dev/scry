@@ -11,8 +11,7 @@ codex exec -C .longhaul/tmp/wt-<id> -s workspace-write -c sandbox_workspace_writ
 git -C .longhaul/tmp/wt-<id> add -A && git -C .longhaul/tmp/wt-<id> commit -m "<id>: ..."   # коммит за Codex
 
 # ревьюер другой модели
-codex exec --sandbox read-only "$(cat .longhaul/prompts/reviewer.md)
-Задача <id>, ветка <модуль>/<id>." < /dev/null
+(cd .longhaul/tmp/wt-<id> && codex exec --sandbox read-only "$(scripts/hydrate review <id>)" < /dev/null)
 ```
 
 Песочница `workspace-write` пишет только в worktree, `.git` для неё только на чтение — коммит делает лид
