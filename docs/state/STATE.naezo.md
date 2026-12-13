@@ -2,37 +2,36 @@
 
 > Перезаписывается лидом после каждой принятой задачи. ≤60 строк. Это «где мы сейчас», не история.
 
-- Обновлено: 2026-12-13T00:09Z
+- Обновлено: 2026-12-13T00:37Z
 - Веха: M0–M3 — апрув naezo получен. Гейты artem и «общая демо» — за людьми/artem.
-- Текущая работа: перенос дизайна v2 (решение человека) — эпик scry-edi, макеты docs/design/v2, ADR-0021.
+- Перенос дизайна v2 (эпик scry-edi, ADR-0021) завершён и закрыт; ADR-0022 (NoticePush) accepted, натив в main.
   Параллельно 2–4 агента (решение человека), сборки/e2e — только в CI (минуты ограничены — e2e на пачку).
 - Гейт мержа: CI (verify + android) + ревью; Kotlin мержим по CI android; UI — e2e перед мержем пачки.
 - e2e: `gh workflow run e2e.yml --ref <ветка>`; артефакт `maestro`; design-shots.yaml — экраны с именами макетов.
 
-## В main (scry-edi)
+## В main (scry-edi — закрыт)
 
-- Перенесены все экраны макетов v2: примитивы lib/ui, онбординг/Judge, Shields, Discover/History, Settings,
-  шторка (#188), share card, Incident/Exit/Receipt, полный X-Ray токена (#180) и кошелька/тикера/RWA (#194,
-  e2e run 49040395132), ArmGuard и подпись (#183), сделка (#191), песочница и Drill (#184), уведомления/
-  пузырь/чипы (#178), плитка QS (#181, #185). e2e: #182 — ждать xray-buy и прокрутка к атрибуции в футере.
+- Все макеты v2: примитивы lib/ui, онбординг/Judge, Shields, Discover/History, Settings, шторка, share card,
+  Incident/Exit/Receipt, X-Ray (токен, кошелёк, тикер, RWA), ArmGuard/подпись, сделка, песочница/Drill,
+  уведомления/пузырь/чипы, виджет, плитка QS. heroui-native и tailwind-* удалены (#198, #202).
+- ADR-0022 accepted (#168); натив NoticePush и повторный alarm без второго звонка (#203, CI android + JUnit).
 
 ## В работе
 
-- Перенос дизайна v2 завершён: все задачи эпика scry-edi закрыты, кроме edi.18. heroui-native удалён (#198,
-  e2e run 49042438900), deps.allow и A-27 — этот PR.
+- Нет. Агенты не запущены.
 
 ## Следующий шаг
 
-1. edi.18 (NoticePush) — после ack ADR-0022 (#168, scry-wisp-wqj); после неё закрыть эпик scry-edi.
-2. decision scry-qtf (поля макетов вне контракта, A-97) — решают люди/artem.
-3. Кандидат на чистку: uniwind/tailwindcss (className в src нет) — отдельной задачей, правка metro.
+1. scry-5vh (P3, натив): тон Red Phone при эскалации 2→3, «Exit 100%» снимает notice, notice при звонке.
+2. scry-8b8 (P3): убрать uniwind/tailwindcss (className в src нет), правка metro; e2e перед мержем.
+3. decision scry-qtf (поля макетов вне контракта, A-97) — решают люди/artem.
 4. Скриншоты README (docs/screenshots) — пересобрать из e2e на дизайне v2, по желанию людей.
 
 ## Ждёт людей / соседа
 
 - Гейты artem: scry-8tk, scry-880, scry-5xj, scry-0gt; «общая демо»: scry-1gn, scry-86s, scry-1he, scry-arb.
-- artem: DELETE /v1/me (scry-wisp-qh5), heartbeatAt в GET /v1/guards (scry-wisp-5vt), тесты radar для
-  #165 (scry-wisp-qff), ack ADR-0022 #168 (scry-wisp-wqj), PublicReceipt и суффикс push (scry-wisp-9h6),
+- artem: notice с сервера (scry-9t0.49), DELETE /v1/me (scry-wisp-qh5), heartbeatAt в GET /v1/guards (scry-wisp-5vt), тесты radar для
+  #165 (scry-wisp-qff), PublicReceipt и суффикс push (scry-wisp-9h6),
   WidgetPush §4.11 (scry-wisp-p2p).
 - Люди: ключ подписи APK + GOOGLE_SERVICES_JSON_BASE64 (scry-wisp-ivx), Firebase (0ow.6), VPS+домен
   (scry-wisp-oq3), логотип CoinGecko (0ow.18 / scry-2zy).
