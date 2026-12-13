@@ -33,8 +33,8 @@ export const RWA_ASSET_QUERY = { tokens: true, tokenized_market_data: true } as 
 /** Attributes of a `rwas/{id}` document (JSON:API or flat); null when it is neither. */
 export const rwaAttrsOf = (doc: unknown): Obj | null => attrsOf(doc) ?? (isObj(doc) ? doc : null);
 /** Solana tokens named by a `rwas/{id}` document. */
-export const rwaTokensOf = (aa: Obj): Array<{ mint: string; issuer: string | null; symbol: string | null }> =>
-  (Array.isArray(aa.tokens) ? aa.tokens.filter(isObj) : []).flatMap((t) => { const m = solanaMint(t); return m ? [{ mint: m, issuer: isObj(t.issuer_details) ? str(t.issuer_details.name) ?? str(t.issuer_details.id) : null, symbol: txt(t.symbol)?.toUpperCase() ?? null }] : []; });
+export const rwaTokensOf = (aa: Obj): Array<{ mint: string; issuer: string | null; issuerId: string | null; symbol: string | null }> =>
+  (Array.isArray(aa.tokens) ? aa.tokens.filter(isObj) : []).flatMap((t) => { const m = solanaMint(t); return m ? [{ mint: m, issuer: isObj(t.issuer_details) ? str(t.issuer_details.name) ?? str(t.issuer_details.id) : null, issuerId: isObj(t.issuer_details) ? str(t.issuer_details.id) ?? str(t.issuer_details.name) : null, symbol: txt(t.symbol)?.toUpperCase() ?? null }] : []; });
 
 export async function xrayRwaRoutes(app: FastifyInstance, opts: { cg?: CgClient; auth: preHandlerAsyncHookHandler; rwa?: RwaStore; budgetMs?: number; now?: () => number }) {
   const r = routes.xrayRwa;

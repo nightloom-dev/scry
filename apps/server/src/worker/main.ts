@@ -45,7 +45,7 @@ const drillChain = cfg.DRILL_AUTHORITY_KEYPAIR
   : null;
 if (!drillChain) log.warn('no DRILL_AUTHORITY_KEYPAIR: the drill is off');
 log.info({ drillPacks: drillPacks.map((p) => p.slug) }, 'drill packs');
-const { detector, startJobs, stopJobs } = composeWorker({ db, redis, cg, rpc, idl: loadIdl(), programId: cfg.SCRY_GUARD_PROGRAM_ID, signer, send, log,
+const { detector, startJobs, stopJobs } = composeWorker({ db, redis, cg, rpc, idl: loadIdl(), programId: cfg.SCRY_GUARD_PROGRAM_ID, signer, send, log, rwa: { redis },
   drill: drillChain ? { chain: drillChain, packs: drillPacks, reread, feedHolds: (o) => feed.holds(o), log } : undefined });
 let solUsd: number | undefined;
 const hub = new StreamHub({ url: (c) => clusterWsUrl(cfg, c), factory: (u) => new WebSocket(u) as unknown as WsLike, onNotify: (...a) => feed.onNotify(...a), onOpen: (c) => feed.onReopen(c) });
