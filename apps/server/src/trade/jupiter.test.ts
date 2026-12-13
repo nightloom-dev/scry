@@ -2,14 +2,15 @@ import { ApiError, routes } from '@scry/shared';
 import { address, getAddressEncoder, getCompiledTransactionMessageDecoder, getTransactionDecoder, getBase64EncodedWireTransaction, getBase64Encoder, getBase64Decoder, type Address } from '@solana/kit';
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../api/app.js';
 import type { CgClient } from '../cg/client.js';
 import { WSOL } from '../dex/damm-v2.js';
 import { loadIdl } from '../guard/ix.js';
 import { hasMainnetRpc, type Rpc } from '../rpc/client.js';
 import { createTestDb } from '../testdb.js';
-import { ADDRESS_LOOKUP_TABLE_PROGRAM, NETWORK_FEE_LAMPORTS, MAX_WRITABLE } from './swapsim.js';
+import { ADDRESS_LOOKUP_TABLE_PROGRAM, FEE_SLACK_LAMPORTS, NETWORK_FEE_LAMPORTS, MAX_WRITABLE, simulateSwap } from './swapsim.js';
+import { MAX_PRIORITY_FEE_LAMPORTS } from './jupiter.js';
 import { createJupiter, JupiterError, priorityFeeLamports, swapTxProblem, type JupiterFetch } from './jupiter.js';
 import { acc, authDeps, BLOCKHASH, cgWith, decode, jwtFor, mintAcc, rnd } from './testkit.js';
 import { ata, compileV0, SYSTEM_PROGRAM, TOKEN_2022_PROGRAM, TOKEN_PROGRAM, transferSol } from './tx.js';
@@ -56,7 +57,7 @@ const tokAcc = (t: { mint: string; owner?: string; amount: bigint; delegate?: st
   return rawAcc(lamports, program, d);
 };
 type World = { pre: Map<string, unknown>; post: Map<string, unknown> };
-type Sim = { err?: unknown; units?: bigint | null; spent?: bigint; got?: bigint | null; program?: Address; walletPost?: null; malformed?: boolean; mut?: (w: World) => void };
+type Sim = { err?: unknown; units?: bigint | null; spent?: bigint; got?: bigint | null; program?: Address; walletPost?: null; malformed?: boolean; fee?: bigint | null; preSlot?: bigint | null; simSlot?: bigint | null; retrySlot?: bigint; mut?: (w: World) => void };
 /**
  * A fake mainnet RPC: the mint account, getMultipleAccounts (state before) and simulateTransaction (state after) answer from a world of
  * accounts by address, so a hostile case is a post-state; `calls` records what was asked. Default: the wallet spends `spent` (all of it into
@@ -74,9 +75,9 @@ const mintRpc = (v: unknown = acc(mintAcc(), TOKEN_PROGRAM), o: Sim & { pre?: bi
   const read = (m: Map<string, unknown>, addrs: string[]) => addrs.map((a) => m.get(a) ?? null);
   return {
     getAccountInfo: () => ({ send: async () => ({ value: v }) }),
-    getMultipleAccounts: (addrs: string[], ...a: unknown[]) => (rec('getMultipleAccounts', addrs, ...a), o.hang ? { send: () => new Promise(() => {}) } : sent({ value: read(w.pre, addrs) })),
-    simulateTransaction: (tx: string, cfg: { accounts: { addresses: string[] } }) => (rec('simulateTransaction', tx, cfg), sent({ value: o.malformed ? null : {
-      err: o.err ?? null, unitsConsumed: o.units === undefined ? 150_000n : o.units, accounts: read(w.post, cfg.accounts.addresses),
+    getMultipleAccounts: (addrs: string[], ...a: unknown[]) => (rec('getMultipleAccounts', addrs, ...a), o.hang ? { send: () => new Promise(() => {}) } : sent({ context: o.preSlot === null ? undefined : { slot: o.preSlot ?? 100n }, value: read(w.pre, addrs) })),
+    simulateTransaction: (tx: string, cfg: { minContextSlot?: bigint; accounts: { addresses: string[] } }) => (rec('simulateTransaction', tx, cfg), sent({ context: o.simSlot === null ? undefined : { slot: cfg.minContextSlot !== undefined && o.retrySlot !== undefined ? o.retrySlot : o.simSlot ?? 100n }, value: o.malformed ? null : {
+      err: o.err ?? null, ...(o.fee === undefined ? {} : { fee: o.fee }), unitsConsumed: o.units === undefined ? 150_000n : o.units, accounts: read(w.post, cfg.accounts.addresses),
     } })),
   } as unknown as Rpc;
 };
@@ -477,6 +478,105 @@ describe.skipIf(!DB)('mainnet quote (Postgres)', () => {
     expect((await quote(mk({ rpc: run(10n) }), body())).statusCode).toBe(200);
     expect((await quote(mk({ rpc: run(9n) }), body())).statusCode).toBe(200);
     expect(await err(mk({ rpc: run(11n) }), body())).toEqual([502, 'swap_unavailable']);
+  });
+
+  // ---- review follow-ups (scry-9t0.87): general key rule, the fee of the simulation, the slot of the read
+  const heldBy = (w: string, at: number, size = 200) => { const d = new Uint8Array(size); d.set(getAddressEncoder().encode(address(w)), at); return d; };
+  const keyed = (pre: Uint8Array<ArrayBuffer>, post: Uint8Array<ArrayBuffer> | null, o: { owner?: string; postOwner?: string } = {}) => (w: World) => {
+    w.pre.set(OTHER_TOK, rawAcc(1_000_000n, o.owner ?? STRANGER, pre));
+    if (post) w.post.set(OTHER_TOK, rawAcc(1_000_000n, o.postOwner ?? o.owner ?? STRANGER, post));
+  };
+  const ok200 = async (rpc: Rpc) => expect((await quote(mk({ rpc }), body())).statusCode).toBe(200);
+  const refused = async (rpc: Rpc) => expect(await err(mk({ rpc }), body())).toEqual([502, 'swap_unavailable']);
+
+  it('an account that held the wallet key keeps it at every offset, its owner and its existence; growing, new and keyless accounts pass', async () => {
+    const two = heldBy(WALLET, 8); two.set(getAddressEncoder().encode(address(WALLET)), 100);
+    const mutated = (d: Uint8Array<ArrayBuffer>, at: number) => { const c = d.slice(); c[at] = c[at]! ^ 1; return c; };
+    await ok200(mintRpc(undefined, { mut: keyed(two, two.slice()) })); // unchanged
+    await ok200(mintRpc(undefined, { mut: keyed(two, mutated(two, 7)) })); // other bytes may change
+    await ok200(mintRpc(undefined, { mut: keyed(two, new Uint8Array([...two, ...new Uint8Array(50)])) })); // grows
+    await ok200(mintRpc(undefined, { mut: keyed(new Uint8Array(100).fill(3), null) })); // never held the key: may be closed
+    await ok200(mintRpc(undefined, { mut: (w) => w.post.set(OTHER_TOK, rawAcc(1n, STRANGER, heldBy(WALLET, 4))) })); // new account
+    await refused(mintRpc(undefined, { mut: keyed(two, mutated(two, 8)) })); // first copy changed (a stake account's authority)
+    await refused(mintRpc(undefined, { mut: keyed(two, mutated(two, 131)) })); // second copy changed
+    await refused(mintRpc(undefined, { mut: keyed(two, new Uint8Array(50)) })); // shrunk past an offset
+    await refused(mintRpc(undefined, { mut: keyed(two, null) })); // closed
+    await refused(mintRpc(undefined, { mut: keyed(two, two.slice(), { postOwner: OTHER }) })); // reassigned
+    await refused(mintRpc(undefined, { mut: keyed(heldBy(WALLET, 4, 82), heldBy(STRANGER, 4, 82), { owner: TOKEN_PROGRAM }) })); // a mint whose authority is handed over
+  });
+
+  it('an account of the answer that cannot be decoded after the simulation is refused, not skipped', async () => {
+    await refused(mintRpc(undefined, { mut: (w) => { w.pre.set(OTHER_TOK, rawAcc(1n, STRANGER, heldBy(WALLET, 4))); w.post.set(OTHER_TOK, { ...rawAcc(1n, STRANGER), data: ['AAAA', 'base58'] }); } }));
+  });
+
+  it('the fee comes from the simulation answer: the priority estimate is no allowance for a stranger; a route without builtin instructions is not refused on the estimate', async () => {
+    const ceiling = build({ computeBudgetInstructions: [price(25_000_000n)] }); // estimate: 5 000 000 lamports of priority fee
+    const real = 5_200n, taken = 3_500_000n; // the runtime charges 5200; the wallet loses 3.5M more
+    const loses = { spent: IN + real + taken, fee: real };
+    expect(await err(mk({ fetch: okFetch(ceiling), rpc: mintRpc(undefined, loses) }), body())).toEqual([502, 'swap_unavailable']);
+    expect((await quote(mk({ fetch: okFetch(ceiling), rpc: mintRpc(undefined, { spent: IN + real, fee: real }) }), body())).statusCode).toBe(200);
+    expect((await quote(mk({ fetch: okFetch(ceiling), rpc: mintRpc(undefined, { spent: IN + real + 1n, fee: real }) }), body())).statusCode).toBe(502);
+    // no builtin instructions: the estimate is 5000, the simulation reports 8000 (and the wallet pays it)
+    const bare = okFetch(build({ computeBudgetInstructions: [] }));
+    expect((await quote(mk({ fetch: bare, rpc: mintRpc(undefined, { spent: IN + 8_000n, fee: 8_000n }) }), body())).statusCode).toBe(200);
+    // no fee in the answer (null or absent): the estimate stays as the fallback
+    expect((await quote(mk({ fetch: bare, rpc: mintRpc(undefined, { spent: IN + 5_000n, fee: null }) }), body())).statusCode).toBe(200);
+    expect(await err(mk({ fetch: bare, rpc: mintRpc(undefined, { spent: IN + 8_000n }) }), body())).toEqual([502, 'swap_unavailable']);
+    await refused(mintRpc(undefined, { fee: -1n })); // not a fee
+  });
+
+  it('the simulation must not be older than the read of the state before: retried once with minContextSlot, then refused', async () => {
+    const calls: { m: string; args: unknown[] }[] = [];
+    await ok200(mintRpc(undefined, { preSlot: 100n, simSlot: 100n })); // same slot
+    await ok200(mintRpc(undefined, { preSlot: 100n, simSlot: 105n })); // the simulation is newer
+    await ok200(mintRpc(undefined, { preSlot: 100n, simSlot: 99n, retrySlot: 101n, calls })); // older: one retry, which the node answers from a newer slot
+    const sims = calls.filter((c) => c.m === 'simulateTransaction');
+    expect(sims).toHaveLength(2);
+    expect((sims[0]!.args[1] as { minContextSlot?: bigint }).minContextSlot).toBeUndefined();
+    expect((sims[1]!.args[1] as { minContextSlot?: bigint }).minContextSlot).toBe(100n);
+    await refused(mintRpc(undefined, { preSlot: 100n, simSlot: 99n })); // the retry is still older
+    await refused(mintRpc(undefined, { preSlot: 100n, simSlot: 99n, retrySlot: 99n }));
+    await refused(mintRpc(undefined, { preSlot: null })); // no slot on the read
+    await refused(mintRpc(undefined, { simSlot: null })); // no slot on the simulation
+  });
+
+  it('an account that held the wallet key may not lose lamports: drained with its data intact (stake, nonce) is refused as closed, one lamport less is refused, equal or more passes', async () => {
+    const stake = heldBy(WALLET, 12, 200); stake.set(getAddressEncoder().encode(address(WALLET)), 44);
+    const nonce = heldBy(WALLET, 8, 80);
+    const withLamports = (d: Uint8Array<ArrayBuffer>, before: bigint, after: bigint, dataAfter: Uint8Array<ArrayBuffer> = d.slice()) => mintRpc(undefined, { mut: (w) => { w.pre.set(OTHER_TOK, rawAcc(before, STRANGER, d)); w.post.set(OTHER_TOK, rawAcc(after, STRANGER, dataAfter)); } });
+    for (const d of [stake, nonce]) {
+      await refused(withLamports(d, 5_000_000_000n, 0n)); // whole withdraw: the bytes stay, the lamports are gone
+      await refused(withLamports(d, 5_000_000_000n, 4_999_999_999n)); // one lamport
+      await ok200(withLamports(d, 5_000_000_000n, 5_000_000_000n));
+      await ok200(withLamports(d, 5_000_000_000n, 5_000_000_001n));
+    }
+    const grown = new Uint8Array([...nonce.slice(0, 60), 9, 9, ...nonce.slice(62)]); // a pool-like account: data changes, lamports grow
+    await ok200(withLamports(nonce, 1_000_000n, 2_000_000n, grown));
+  });
+
+  it('the fee of the answer is bounded: base fee + priority ceiling + slack passes, one lamport above is refused', async () => {
+    const top = NETWORK_FEE_LAMPORTS + MAX_PRIORITY_FEE_LAMPORTS + FEE_SLACK_LAMPORTS;
+    await ok200(mintRpc(undefined, { fee: top, spent: IN + top }));
+    await refused(mintRpc(undefined, { fee: top + 1n, spent: IN + top + 1n }));
+    await refused(mintRpc(undefined, { fee: 10_000_000_000n, spent: IN + 5_000_000_000n }));
+  });
+
+  it('the retry shares the one budget of the read and the simulation: a slow first simulation leaves the retry only what is left', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      const base = mintRpc(undefined, { preSlot: 100n, simSlot: 99n }) as unknown as Record<string, unknown>;
+      let n = 0;
+      const rpc = { ...base, simulateTransaction: (...a: unknown[]) => (n++ === 0
+        ? { send: () => new Promise((res) => setTimeout(() => res((base.simulateTransaction as (...x: unknown[]) => { send(): Promise<unknown> })(...a).send()), 2_000)) }
+        : { send: () => new Promise(() => {}) }) } as unknown as Rpc;
+      const run = simulateSwap(rpc, { tx: GOOD, wallet: WALLET, mint: MINT, tokenProgram: TOKEN_PROGRAM, inLamports: IN, minOut: MIN_OUT, priorityFee: PRIO, writable: [WALLET, ATA1], lookups: [], budgetMs: 3_000 });
+      let done = false;
+      void run.then(() => { done = true; });
+      while (n === 0) await new Promise((r) => setImmediate(r)); // the address derivation is real async work: the timers start after it
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(done).toBe(true); // 2000 for the first answer + 1000 left for the retry, not another 3000
+      expect(await run).toMatchObject({ ok: false });
+    } finally { vi.useRealTimers(); }
   });
 });
 
