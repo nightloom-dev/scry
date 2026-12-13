@@ -1,6 +1,7 @@
 // CoinGecko Pro client (SPEC 5.3): Redis cache, single-flight, retries, 4 s timeout, credit governor.
 // Plain fetch (not the SDK): every HTTP call must pass through our cache key, timeout and credit accounting.
 
+import { randomBytes } from 'node:crypto';
 import { within } from '../api/errors.js';
 import { backoffMs } from '../backoff.js';
 import { CG_CACHE_KEEP_SEC } from './ttl.js';
@@ -21,6 +22,8 @@ export type CgFetch = (url: string, init: { headers: Record<string, string>; sig
   headers: { get(name: string): string | null };
   body?: { cancel(): Promise<unknown> } | null;
   json(): Promise<unknown>;
+  /** Only needed for `raw` gets (real fetch responses have it). */
+  arrayBuffer?(): Promise<ArrayBuffer>;
 }>;
 
 /** The slice of ioredis we use; a Redis instance satisfies it. */
@@ -43,8 +46,56 @@ export class CgError extends Error {
   }
 }
 
-/** Tracks credits per UTC day and tells which priorities may still spend. In memory: one per process. */
-// ponytail: per-process counter (api and worker count separately); move to a Redis INCRBY if the 15k budget drifts.
+/** The slice of ioredis the shared governor needs (one Lua call per sync). */
+export interface GovernorRedis { eval(script: string, numKeys: number, ...args: (string | number)[]): Promise<unknown> }
+
+/** How often a shared governor pushes its unpushed spend and reads the shared total back. */
+export const CG_SYNC_MS = 5000;
+/** A sync (and the first one at start) that Redis does not answer within this is treated as failed. */
+export const CG_SYNC_TIMEOUT_MS = 500;
+const SHARED_TTL_MS = 2 * DAY_MS;
+// Hash `<prefix>cg:credits:<utc day number>`, fields p0..p3 = tenths of a credit (integers: HINCRBY is exact, a WS message
+// is 0.1 and float increments would drift). Push the deltas, refresh the TTL, return the four totals: one round trip.
+const SYNC_LUA = `local k=KEYS[1]
+local f='s:'..ARGV[6]
+local seq=tonumber(ARGV[7])
+if seq>tonumber(redis.call('HGET',k,f) or '0') then
+  for i=1,4 do local d=tonumber(ARGV[i]) if d~=0 then redis.call('HINCRBY',k,'p'..(i-1),d) end end
+  redis.call('HSET',k,f,seq)
+end
+redis.call('PEXPIRE',k,ARGV[5])
+return redis.call('HMGET',k,'p0','p1','p2','p3')`;
+
+export interface SharedGovernorOptions { redis: GovernorRedis; prefix?: string; syncMs?: number; timeoutMs?: number }
+type Tenths = [number, number, number, number];
+interface Job { seq: number; day: number; t: Tenths }
+
+/**
+ * Tracks credits per UTC day and tells which priorities may still spend.
+ *
+ * Plain `new CreditGovernor(budget, clock)` is purely local. With `shared` (api and worker pass it) the day's spend of all
+ * processes lives in Redis (`<prefix>cg:credits:<day>`, TTL 2 days) and `byPriority`/`spent`/`level()` use a local view:
+ * last known shared total + this process's spend not yet pushed. The hot path (`charge`, `allows`, `level`) never touches
+ * Redis; a timer every CG_SYNC_MS pushes the unpushed delta and reads the total back (`start()` also syncs once, bounded by
+ * the timeout, so a restart continues from the day's spend; `stop()` pushes a last time).
+ *
+ * Staleness and overshoot: a process sees the others' spend up to CG_SYNC_MS + CG_SYNC_TIMEOUT_MS (5.5 s) late, so with N
+ * processes one threshold can be passed by at most (N-1) x (one process's spend in 5.5 s). At the budget's average pace
+ * (16 000/day = 0.19 credit/s) that is about 1 credit per process; even at an assumed 500 calls/min CoinGecko rate limit
+ * it is about 46 credits per other process (0.3% of 16 000, against a 5% = 800 credit P3 threshold). Redis down: every
+ * process counts locally as before the sync existed (no bound), and pushes its delta when Redis is back (exactly once).
+ * Exactly-once push: every push is a job (process id, seq, day, delta). A job whose reply did not come (lost, timed out, Redis
+ * down) is kept whole and retried with the SAME seq before any newer job is sent; the Lua script applies a job only if its seq
+ * is greater than the hash field `s:<id>` and stores it, so a retry, or a timed-out command that ioredis delivers later, changes
+ * nothing: an ambiguous push is counted exactly once. The `s:<id>` fields are not read as credits (the reader takes p0..p3
+ * only); there is one per process start per day (about 12 bytes each; 100 restarts a day add 100 fields), gone with the key
+ * after 2 days. What can still be miscounted: a process that dies with unpushed spend loses it. While Redis answers that is at most one sync
+ * period of its own spend (about 1 credit at the average pace of 0.19/s, up to ~42 at the 500 calls/min limit); if Redis is down
+ * at shutdown, all spend since the outage began is lost to the shared count.
+ * Rollover: spend is keyed by the process's own UTC day; at midnight the unpushed delta of the old day is pushed to the OLD
+ * day's key (dropped if that day is more than one day old) and never to the new day; clock skew between processes only
+ * moves a few seconds of spend between two day keys.
+ */
 // The spec gives no numbers for "ahead of the spending pace": shares of the daily budget (assumptions A-64, A-65).
 export const P3_OFF_AHEAD = 0.05;
 export const P2_POLL_AHEAD = 0.1;
@@ -52,19 +103,31 @@ export const P2_POLL_AHEAD = 0.1;
 export class CreditGovernor {
   readonly byPriority: Record<Priority, number> = { 0: 0, 1: 0, 2: 0, 3: 0 };
   private day = -1;
+  private readonly unpushed: Tenths = [0, 0, 0, 0]; // credits of the current day not in Redis yet
+  private pending: Job[] = []; // jobs not acknowledged yet, in seq order; retried whole, oldest first
+  private seq = 0;
+  private readonly id = randomBytes(6).toString('hex');
+  private syncing: Promise<void> | undefined;
+  private timer: NodeJS.Timeout | undefined;
+  private stopped = false;
 
   constructor(
     private readonly budget: number,
     private readonly now: () => number = Date.now,
-    // spend allowed ahead of the linear pace before degrading, as a share of the budget
+    private readonly shared?: SharedGovernorOptions,
   ) {}
 
   private roll(): number {
     const t = this.now();
     const d = Math.floor(t / DAY_MS);
     if (d !== this.day) {
+      if (this.shared && this.day >= 0) {
+        const job = this.take(this.day);
+        if (job) this.pending = [...this.pending, job].sort((x, y) => x.seq - y.seq);
+        this.pending = this.pending.filter((j) => j.day >= d - 1);
+      }
       this.day = d;
-      for (const p of [0, 1, 2, 3] as const) this.byPriority[p] = 0;
+      for (const p of [0, 1, 2, 3] as const) { this.byPriority[p] = 0; this.unpushed[p] = 0; }
     }
     return (t - d * DAY_MS) / DAY_MS;
   }
@@ -99,6 +162,72 @@ export class CreditGovernor {
   charge(p: Priority, credits = 1): void {
     this.roll();
     this.byPriority[p] += credits;
+    this.unpushed[p] += credits;
+  }
+
+  /** Shared mode: learn today's total (bounded wait) and start the periodic sync. No-op without `shared`. */
+  async start(): Promise<void> {
+    if (!this.shared || this.timer || this.stopped) return;
+    this.timer = setInterval(() => void this.sync(), this.shared.syncMs ?? CG_SYNC_MS);
+    this.timer.unref();
+    await this.sync();
+  }
+
+  /** Stop the timer and push once more. */
+  async stop(): Promise<void> {
+    this.stopped = true;
+    if (this.timer) clearInterval(this.timer);
+    this.timer = undefined;
+    if (!this.shared) return;
+    await this.syncing;
+    await this.sync();
+  }
+
+  /** Push the unpushed delta and read the shared total. Never rejects; a failed push keeps the delta. */
+  sync(): Promise<void> {
+    if (!this.shared) return Promise.resolve();
+    this.syncing ??= this.doSync().finally(() => { this.syncing = undefined; });
+    return this.syncing;
+  }
+
+  /** The unpushed spend of `day` as a job with the next seq, or undefined when there is none. */
+  private take(day: number): Job | undefined {
+    const t = [0, 0, 0, 0] as Tenths;
+    for (const p of [0, 1, 2, 3] as const) { t[p] = Math.round(this.unpushed[p] * 10); this.unpushed[p] -= t[p] / 10; }
+    return t.some((x) => x) ? { seq: ++this.seq, day, t } : undefined;
+  }
+
+  private async doSync(): Promise<void> {
+    this.roll();
+    // Unacknowledged jobs first, whole and oldest first; a failure stops here, so a newer job is never sent before an older one
+    // is acknowledged. A second job for one day exists only after a rollover (the old day's last delta): the seq order covers it.
+    while (this.pending[0]) {
+      const job = this.pending[0];
+      let total: Tenths;
+      try { total = await this.push(job); } catch { return; }
+      this.pending = this.pending.filter((j) => j !== job); // roll() may have added a job meanwhile: do not shift blindly
+      this.view(job, total);
+    }
+    const job = this.take(this.day) ?? { seq: 0, day: this.day, t: [0, 0, 0, 0] as Tenths }; // seq 0 = read only
+    try { this.view(job, await this.push(job)); } catch {
+      if (job.seq > 0) this.pending = [...this.pending, job].sort((x, y) => x.seq - y.seq); // keep it whole for the retry
+    }
+  }
+
+  /** The reply is the shared total of the job's day: today's becomes the local view (shared total + spend since the take). */
+  private view(job: Job, total: Tenths): void {
+    if (job.day === this.day) for (const p of [0, 1, 2, 3] as const) this.byPriority[p] = total[p] / 10 + this.unpushed[p];
+  }
+
+  private async push(job: Job): Promise<Tenths> {
+    const sh = this.shared!;
+    const key = `${sh.prefix ?? 'scry:'}cg:credits:${job.day}`;
+    let to: NodeJS.Timeout | undefined;
+    const timeout = new Promise<never>((_, rej) => { to = setTimeout(() => rej(new Error('cg sync timeout')), sh.timeoutMs ?? CG_SYNC_TIMEOUT_MS); });
+    try {
+      const r = (await Promise.race([sh.redis.eval(SYNC_LUA, 1, key, ...job.t, SHARED_TTL_MS, this.id, job.seq), timeout])) as unknown[];
+      return [0, 1, 2, 3].map((i) => Number(r[i] ?? 0)) as Tenths;
+    } finally { clearTimeout(to); }
   }
 }
 
@@ -120,11 +249,16 @@ export interface CgGetOptions {
   /** TTL of the cached response in seconds; 0 disables the cache. */
   ttlSec: number;
   priority: Priority;
+  /** Per-attempt timeout for this call only (default: the client's). */
+  timeoutMs?: number;
+  /** Resolve the body bytes exactly as received (a Buffer: no decoding, parsing or re-serialising); never cached. For recording tools. */
+  raw?: boolean;
 }
 
 const realFetch: CgFetch = (url, init) => fetch(url, init);
 
 export class CgClient {
+  private active = 0; // upstream fetches (with retries) in progress
   private readonly inflight = new Map<string, Promise<unknown>>();
   private readonly fetchFn: CgFetch;
   private readonly sleep: (ms: number) => Promise<void>;
@@ -158,6 +292,12 @@ export class CgClient {
     return { rel, key: this.prefix + rel };
   }
 
+  /** Resolves when no `get` is in flight (or after `maxMs`): shutdown waits for retries that still charge credits. */
+  async drain(maxMs: number): Promise<void> {
+    const end = Date.now() + maxMs;
+    while (this.active > 0 && Date.now() < end) await new Promise((r) => setTimeout(r, 50));
+  }
+
   /** Cache-only read: no network, no credits, no governor. An entry older than `ttlSec` is a miss. */
   peek<T = unknown>(path: string, query: Record<string, string | number | boolean | undefined>, ttlSec: number): Promise<CgResult<T> | undefined> {
     return this.cacheGet<T>(this.keyOf(path, query).key, ttlSec);
@@ -170,16 +310,17 @@ export class CgClient {
       return Promise.reject(new CgError('config', 'COINGECKO_API_KEY is not set'));
     }
     if (!this.o.governor.allows(opts.priority)) return this.denied<T>(key, opts);
-    const running = this.inflight.get(key);
+    const fkey = opts.raw ? `${key}#raw` : key;
+    const running = this.inflight.get(fkey);
     if (running) return running as Promise<CgResult<T>>;
-    const p = this.load<T>(key, rel, opts).finally(() => this.inflight.delete(key));
-    this.inflight.set(key, p);
+    const p = this.load<T>(key, rel, opts).finally(() => this.inflight.delete(fkey));
+    this.inflight.set(fkey, p);
     return p;
   }
 
   /** Governor refused: no flight slot is created; a cached answer is still free, otherwise `budget` error. */
   private async denied<T>(key: string, opts: CgGetOptions): Promise<CgResult<T>> {
-    const hit = opts.ttlSec > 0 ? await this.cacheGet<T>(key, opts.ttlSec) : undefined;
+    const hit = opts.ttlSec > 0 && !opts.raw ? await this.cacheGet<T>(key, opts.ttlSec) : undefined;
     if (hit !== undefined) return hit;
     throw new CgError('budget', `credit budget: P${opts.priority} call denied (${this.o.governor.level()})`);
   }
@@ -198,13 +339,16 @@ export class CgClient {
   }
 
   private async load<T>(key: string, rel: string, opts: CgGetOptions): Promise<CgResult<T>> {
-    if (opts.ttlSec > 0) {
+    const cached = opts.ttlSec > 0 && !opts.raw;
+    if (cached) {
       const hit = await this.cacheGet<T>(key, opts.ttlSec);
       if (hit !== undefined) return hit;
     }
-    const body = await this.fetchWithRetry(rel, opts.priority);
+    this.active++;
+    let body: unknown;
+    try { body = await this.fetchWithRetry(rel, opts.priority, opts.timeoutMs ?? this.timeoutMs, opts.raw); } finally { this.active--; }
     const fetchedAt = new Date(this.now()).toISOString();
-    if (opts.ttlSec > 0) {
+    if (cached) {
       // Not awaited: a slow or dead Redis must not delay an answer we already paid for.
       void Promise.resolve()
         .then(() => this.o.cache.set(key, JSON.stringify({ d: body, t: fetchedAt }), 'PX', Math.max(opts.ttlSec, CG_CACHE_KEEP_SEC) * 1000))
@@ -213,20 +357,24 @@ export class CgClient {
     return { data: body as T, fetchedAt };
   }
 
-  private async fetchWithRetry(rel: string, priority: Priority): Promise<unknown> {
+  private async fetchWithRetry(rel: string, priority: Priority, timeoutMs: number, raw = false): Promise<unknown> {
     let last: CgError | undefined;
     for (let attempt = 1; attempt <= CG_MAX_RETRIES + 1; attempt++) {
       if (attempt > 1) await this.sleep(this.backoff(attempt, last));
       this.o.governor.charge(priority); // every HTTP attempt is billed, conservatively
       const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), this.timeoutMs);
+      const timer = setTimeout(() => ctl.abort(), timeoutMs);
       let failure: CgError;
       try {
         const res = await this.fetchFn(this.baseUrl + rel, {
           headers: { 'x-cg-pro-api-key': this.o.apiKey!, accept: 'application/json' }, // key guarded in get()
           signal: ctl.signal,
         });
-        if (res.status >= 200 && res.status < 300) return await res.json();
+        if (res.status >= 200 && res.status < 300) {
+          if (!raw) return await res.json();
+          if (!res.arrayBuffer) throw new CgError('network', 'fetch response has no arrayBuffer()');
+          return Buffer.from(await res.arrayBuffer());
+        }
         void res.body?.cancel().catch(() => {}); // release the socket before retrying
         const ra = Number(res.headers.get('retry-after'));
         failure = new CgError('http', `coingecko ${res.status} for ${rel.split('?')[0]}`, res.status);
@@ -238,7 +386,7 @@ export class CgClient {
           failure = e;
         } else {
           failure = ctl.signal.aborted
-            ? new CgError('timeout', `coingecko timeout after ${this.timeoutMs} ms`)
+            ? new CgError('timeout', `coingecko timeout after ${timeoutMs} ms`)
             : new CgError('network', 'coingecko network error'); // original message dropped: may carry URL/headers
         }
       } finally {

@@ -383,6 +383,18 @@ describe.skipIf(!DB)('exit prepare (Postgres)', () => {
     expect([other.statusCode, other.json().error.code]).toEqual([404, 'unknown_ref']);
   });
 
+  it('confirm by the id of an incident that is already closed (cancel, quiet, executed) answers 200, adds the event and does not reopen it', async () => {
+    const t = token();
+    const { wallet, app, rows, c } = await world([t], { armed: [t] });
+    const inc = await incidentOf(rows[0]!.id);
+    const closedAt = new Date('2026-01-01T00:00:00Z');
+    await db.update(incidents).set({ resolvedAt: closedAt }).where(eq(incidents.id, inc.id));
+    c.accounts.delete(rows[0]!.guardPda!); await c.setBalance(t, 0n);
+    expect((await confirmAs(app, wallet, inc.id)).json()).toEqual({ status: 'confirmed', refId: inc.id });
+    expect((await db.select().from(incidents).where(eq(incidents.id, inc.id)))[0]!.resolvedAt).toEqual(closedAt);
+    expect((await eventsOf(inc.id)).map((e) => e.kind)).toEqual(['tx']);
+  });
+
   it('a repeated confirm by Guard address after the row was cancelled answers 200 with the same refId', async () => {
     const t = token();
     const { wallet, app, rows, c } = await world([t], { armed: [t] });

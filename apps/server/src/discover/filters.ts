@@ -4,6 +4,9 @@ import type { CgClient } from '../cg/client.js';
 import { arr, obj, parsePools as parsePoolDoc, parseMulti, type PoolRow } from '../cg/parse.js';
 import { CG_TTL } from '../cg/ttl.js';
 import { DEFAULT_DEX_IDS, FAST_PATH_BUDGET_MS, type DexIds } from '../xray/rules.config.js';
+import type { Slot } from '../xray/sink.js';
+import type { CrowdVotes } from '../xray/crowd.js';
+import { within } from '../api/errors.js';
 import { buildXray, fetchFastSources, num, str } from '../xray/token.js';
 import * as C from './discover.config.js';
 import { StoreError, type DiscoverStore } from './store.js';
@@ -15,7 +18,9 @@ export interface Feed { items: Item[]; fetched: string[]; complete: boolean }
 const P = C.DISCOVER_PRIORITY;
 const SOL = '/onchain/networks/solana';
 /** Upstream addresses go into URL paths and the response: only real 32-byte public keys pass. */
-const parsePools = (doc: unknown): PoolRow[] => parsePoolDoc(doc, isBase58Pubkey);
+const parsePools = (doc: unknown, side: 'base' | 'quote' = 'base'): PoolRow[] => parsePoolDoc(doc, isBase58Pubkey, side);
+/** Without `include` the live megafilter answer has no `included` block: no names, logos or DEX data. */
+const INCLUDE = 'base_token,quote_token,dex';
 const item = (r: { address: string; symbol: string | null; name: string | null; logoUrl: string | null; priceUsd: number | null; change24hPct: number | null }, extra: Partial<Item> = {}): Item => ({
   mint: r.address, symbol: r.symbol ?? '', name: r.name ?? r.symbol ?? '', logoUrl: r.logoUrl, priceUsd: r.priceUsd, change24hPct: r.change24hPct, level: null, note: null, ...extra,
 });
@@ -24,7 +29,7 @@ const dexList = (ids: DexIds) => { const m = { ...DEFAULT_DEX_IDS, ...ids }; ret
 /** Fresh graduates: 1 call (megafilter). */
 export async function fresh(c: Ctx): Promise<Feed> {
   const r = await c.cg.get('/onchain/pools/megafilter', {
-    networks: 'solana', dexes: dexList(c.dexIds).join(','), pool_created_hour_max: C.FRESH_MAX_AGE_HOURS, sort: C.TRENDING_SORT, checks: 'good_gt_score',
+    networks: 'solana', dexes: dexList(c.dexIds).join(','), pool_created_hour_max: C.FRESH_MAX_AGE_HOURS, sort: C.TRENDING_SORT, checks: 'good_gt_score', include: INCLUDE,
   }, { ttlSec: CG_TTL.megafilter, priority: P });
   return { items: dedupe(parsePools(r.data)).slice(0, C.DISCOVER_LIMIT).map((p) => item(p)), fetched: [r.fetchedAt], complete: true };
 }
@@ -34,16 +39,23 @@ const dedupe = <T>(rows: T[], key: (r: T) => string = (r) => (r as unknown as Po
 
 /**
  * Clean gainers: 1 megafilter call, then the real fast verdict (info + market, 2 calls) for each of the top GAINERS_CANDIDATES.
+ * R19 (Crowd Radar) is in the verdict: one batched database read for all candidates; a failed read makes the verdicts partial, so the feed is incomplete.
  * Only a CLEAN, non-partial verdict counts. A candidate whose sources fail, are late or are malformed is left out and the feed is incomplete (not cached).
  */
 export async function cleanGainers(c: Ctx): Promise<Feed> {
   const r = await c.cg.get('/onchain/pools/megafilter', {
     networks: 'solana', sort: 'h24_price_change_percentage_desc', reserve_in_usd_min: C.GAINERS_MIN_RESERVE_USD,
-    h24_volume_usd_min: C.GAINERS_MIN_VOLUME_24H_USD, checks: 'good_gt_score',
+    h24_volume_usd_min: C.GAINERS_MIN_VOLUME_24H_USD, checks: 'good_gt_score', include: INCLUDE,
   }, { ttlSec: CG_TTL.megafilter, priority: P });
   const cands = dedupe(parsePools(r.data)).slice(0, C.GAINERS_CANDIDATES);
   const fetched = [r.fetchedAt];
   let complete = true;
+  const at = new Date(c.now()).toISOString();
+  // started with the candidates' fetches and joined at the end: a slow database does not delay them
+  const crowdP = c.store.radarVotes
+    ? within(Promise.resolve().then(() => c.store.radarVotes!(cands.map((p) => p.address))), FAST_PATH_BUDGET_MS).then((m) => m, () => 'failed' as const)
+    : Promise.resolve(undefined); // no database wired: R19 is not asked for
+  const slotOf = (crowd: Awaited<typeof crowdP>, mint: string): Slot<CrowdVotes> => (crowd === undefined ? undefined : crowd === 'failed' || !crowd.has(mint) ? 'failed' : { v: { votes: crowd.get(mint)! }, at });
   const clean = await Promise.all(cands.map(async (p): Promise<boolean> => {
     try {
       const [info, market] = await fetchFastSources(c.cg, p.address, FAST_PATH_BUDGET_MS, P);
@@ -51,7 +63,7 @@ export async function cleanGainers(c: Ctx): Promise<Feed> {
       // An info document without an attributes object is not "no risk": it is no data. The X-Ray module rejects this shape itself later.
       const attrs = obj(obj(info.value.data).data).attributes;
       if (typeof attrs !== 'object' || attrs === null || Array.isArray(attrs)) throw new Error('info without attributes');
-      const v = buildXray(p.address, info.value, market.value, c.dexIds).verdict;
+      const v = buildXray(p.address, info.value, market.value, c.dexIds, { crowd: slotOf(await crowdP, p.address) }).verdict;
       if (v.partial) throw new Error('partial verdict');
       fetched.push(info.value.fetchedAt, market.value.fetchedAt);
       return v.level === 'CLEAN';
@@ -67,7 +79,7 @@ export async function cleanGainers(c: Ctx): Promise<Feed> {
 /** LP dumps: 1 megafilter call (PumpSwap and DAMM v2, trending order, top LP_POOLS pools, one per pool) + 1 liquidity_events call per pool. */
 export async function lpDumps(c: Ctx): Promise<Feed> {
   const r = await c.cg.get('/onchain/pools/megafilter', {
-    networks: 'solana', dexes: dexList(c.dexIds).join(','), sort: C.TRENDING_SORT,
+    networks: 'solana', dexes: dexList(c.dexIds).join(','), sort: C.TRENDING_SORT, include: INCLUDE,
   }, { ttlSec: CG_TTL.megafilter, priority: P });
   const pools = parsePools(r.data).filter((p) => p.pool).slice(0, C.LP_POOLS);
   const now = c.now();
@@ -100,10 +112,15 @@ export async function lpDumps(c: Ctx): Promise<Feed> {
   };
 }
 
-/** Tokenized stocks: 1 megafilter call with the rwa_stock quote preset, by 24 h volume. */
+/** Tokenized stocks: 1 megafilter call with the rwa_stock quote preset, by 24 h volume. The preset filters the QUOTE token, so the stock is the quote side of each pool (live answer, S4). */
 export async function stocks(c: Ctx): Promise<Feed> {
-  const r = await c.cg.get('/onchain/pools/megafilter', { networks: 'solana', quote_token_preset: 'rwa_stock', sort: C.STOCKS_SORT }, { ttlSec: CG_TTL.megafilter, priority: P });
-  return { items: dedupe(parsePools(r.data)).slice(0, C.DISCOVER_LIMIT).map((p) => item(p)), fetched: [r.fetchedAt], complete: true };
+  const r = await c.cg.get('/onchain/pools/megafilter', { networks: 'solana', quote_token_preset: 'rwa_stock', sort: C.STOCKS_SORT, include: INCLUDE }, { ttlSec: CG_TTL.megafilter, priority: P });
+  // a stock listed in several pools: the pool with the largest reserve (liquidity) represents it, not the busiest one
+  // the feed keeps the API order (24 h volume): each stock sits where it first appears, with its largest-reserve pool
+  const rows = parsePools(r.data, 'quote');
+  const best = new Map<string, PoolRow>();
+  for (const p of rows) if ((p.reserveUsd ?? -1) > (best.get(p.address)?.reserveUsd ?? -2)) best.set(p.address, p);
+  return { items: dedupe(rows).map((p) => best.get(p.address)!).slice(0, C.DISCOVER_LIMIT).map((p) => item(p)), fetched: [r.fetchedAt], complete: true };
 }
 
 /** `token_price` `{data:{attributes:{h24_price_change_percentage:{mint:pct}}}}` as a map mint -> pct. */

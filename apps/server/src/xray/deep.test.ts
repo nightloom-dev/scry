@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { ApiError, routes } from '@scry/shared';
 import { describe, expect, it } from 'vitest';
 import type { CgCache } from '../cg/client.js';
+import { RANGE_FROM_SLACK_SEC, RANGE_LAG_MARGIN_SEC, RANGE_WINDOW_SEC } from './rules.config.js';
 import { DEV, MINT, NOW, OTHER, TOKEN, addr, ago, appWith, chartDoc, getJson, holdersDoc, infoDoc, liqDoc, marketDoc, memRwa, pnlDoc, poolAttrs, poolDoc, priceDoc, searchDoc, splMint, tradersDoc, tradesDoc, withOver, healthy, type Table } from './testkit.js';
 import type { RwaStore } from './rwa.store.js';
 import { authMint, token22 } from './token2022.fixture.js';
@@ -101,6 +102,16 @@ describe('deep rules: each fires and does not fire', () => {
     expect(rules(await run([[re('top_holders'), holdersDoc([40, 10], (i) => (i === 0 ? 'Raydium Pool' : null))]]))).not.toContain('R04');
   });
 
+  it('R04: the live pool label "LP" is not a person; lookalike labels are', async () => {
+    const lp = (label: string) => run([[re('top_holders'), holdersDoc([89.9, 1.5, 1.2, 1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4], (i) => (i === 0 ? label : null))]]);
+    // live shape: the pool holds 89.9%, the people below hold 7.6% together
+    for (const l of ['LP', 'lp', 'Raydium LP']) expect(rules(await lp(l))).not.toContain('R04');
+    for (const l of ['help', 'Kelp', 'ALPHA', 'LP2']) expect(rules(await lp(l))).toContain('R04');
+    // a truly concentrated distribution still fires next to an LP row
+    const conc = await run([[re('top_holders'), holdersDoc([80, 30, 25, 5], (i) => (i === 0 ? 'LP' : null))]]);
+    expect(fact(conc, 'R04')!.title.params.pct).toBe(60);
+  });
+
   it('R05 creator holding: > 10% -15, > 5% -7, otherwise nothing', async () => {
     expect((await run([[re('/info'), infoDoc({ developer_holding_percentage: 12 })]])).v.score).toBe(85);
     expect((await run([[re('/info'), infoDoc({ developer_holding_percentage: 6 })]])).v.score).toBe(93);
@@ -186,9 +197,9 @@ describe('deep rules: each fires and does not fire', () => {
 
   it('R14 sellers at least 2.5x buyers with net outflow; missing breakdown skips the rule and says partial', async () => {
     const tx = { transactions: { m5: { buyers: 4, sellers: 12 } } };
-    expect(rules(await run([[re('/pools/[^/?]+\\?'), poolDoc({ ...tx, volume_breakdown: { m5: { buy_volume_usd: '10', sell_volume_usd: '90' } } })]]))).toContain('R14');
-    expect(rules(await run([[re('/pools/[^/?]+\\?'), poolDoc({ ...tx, volume_breakdown: { m5: { buy_volume_usd: '90', sell_volume_usd: '10' } } })]]))).not.toContain('R14');
-    const noBreakdown = await run([[re('/pools/[^/?]+\\?'), poolDoc({ ...tx, volume_breakdown: undefined })]]);
+    expect(rules(await run([[re('/pools/[^/?]+\\?'), poolDoc({ ...tx, buy_volume_usd: { m5: '10' }, sell_volume_usd: { m5: '90' } })]]))).toContain('R14');
+    expect(rules(await run([[re('/pools/[^/?]+\\?'), poolDoc({ ...tx, buy_volume_usd: { m5: '90' }, sell_volume_usd: { m5: '10' } })]]))).not.toContain('R14');
+    const noBreakdown = await run([[re('/pools/[^/?]+\\?'), poolDoc({ ...tx, buy_volume_usd: undefined, sell_volume_usd: undefined })]]);
     expect(rules(noBreakdown)).not.toContain('R14');
     expect(noBreakdown.v.partial).toBe(true);
   });
@@ -418,10 +429,11 @@ describe('round 2: a null input never reads as "no problem" (rule skipped, verdi
     expect(await partial([[re('/info'), infoDoc({ developer_holding_percentage: null })]])).toBe(true);
     expect(await partial([[re('/info'), infoDoc({ gt_score: null })]])).toBe(true);
     expect(await partial([[re('/info'), infoDoc({ is_honeypot: null })]])).toBe(true);
+    expect(await partial([[re('/info'), infoDoc({ is_honeypot: 'maybe' })]])).toBe(true);
   });
   it('R14 buyers or sellers missing', async () => {
-    expect(await partial([[re('/pools/[^/?]+\\?'), poolDoc({ transactions: { m5: { buyers: 3 } }, volume_breakdown: { m5: { buy_volume_usd: '100', sell_volume_usd: '600' } } })]])).toBe(true);
-    expect(await partial([[re('/pools/[^/?]+\\?'), poolDoc({ transactions: {}, volume_breakdown: { m5: { buy_volume_usd: '100', sell_volume_usd: '600' } } })]])).toBe(true);
+    expect(await partial([[re('/pools/[^/?]+\\?'), poolDoc({ transactions: { m5: { buyers: 3 } }, buy_volume_usd: { m5: '100' }, sell_volume_usd: { m5: '600' } })]])).toBe(true);
+    expect(await partial([[re('/pools/[^/?]+\\?'), poolDoc({ transactions: {}, buy_volume_usd: { m5: '100' }, sell_volume_usd: { m5: '600' } })]])).toBe(true);
   });
   it('R16 a creator pnl row without counts', async () => {
     const row = (i: number, o: Record<string, unknown> = {}) => ({ token_address: addr(i), total_buy_count: 0, total_sell_count: 3, ...o });
@@ -512,10 +524,96 @@ describe('round 3: skip only when the outcome depends on the missing data', () =
   });
   it('R14 with no sellers is decided; R12 and R16 are skipped only when unknown rows could change the result', async () => {
     expect(await partialOf([[re('/pools/[^/?]+\\?'), poolDoc({ transactions: { m5: { sellers: 0 } } })]])).toBe(false);
-    expect(await partialOf([[re('/pools/[^/?]+\\?'), poolDoc({ transactions: { m5: { buyers: 4 } }, volume_breakdown: { m5: { buy_volume_usd: '100', sell_volume_usd: '600' } } })]])).toBe(true); // net -$500: could fire
-    const net = (buy: string, sell: string) => poolDoc({ transactions: { m5: { buyers: 4 } }, volume_breakdown: { m5: { buy_volume_usd: buy, sell_volume_usd: sell } } });
+    expect(await partialOf([[re('/pools/[^/?]+\\?'), poolDoc({ transactions: { m5: { buyers: 4 } }, buy_volume_usd: { m5: '100' }, sell_volume_usd: { m5: '600' } })]])).toBe(true); // net -$500: could fire
+    const net = (buy: string, sell: string) => poolDoc({ transactions: { m5: { buyers: 4 } }, buy_volume_usd: { m5: buy }, sell_volume_usd: { m5: sell } });
     expect(await partialOf([[re('/pools/[^/?]+\\?'), net('1000', '500')]])).toBe(false); // net +$500: cannot fire
   });
 });
 const partialOf = async (over: Table) => (await run(over)).v.partial;
 const ADDR_ANY = addr(1);
+
+describe('live CoinGecko shapes (spike S4)', () => {
+  it('honeypot read from a string: "unknown" (live) is complete and silent, "yes" fires R03, "no" is silent, a boolean still works', async () => {
+    const hp = (v: unknown) => run([[re('/info'), infoDoc({ is_honeypot: v })]]);
+    const unknown = await hp('unknown');
+    expect([rules(unknown).includes('R03'), unknown.v.partial]).toEqual([false, false]);
+    expect(fact(await hp('yes'), 'R03')).toMatchObject({ severity: 'critical' });
+    expect(rules(await hp(true))).toContain('R03');
+    for (const v of ['no', false]) expect([rules(await hp(v)).includes('R03'), (await hp(v)).v.partial]).toEqual([false, false]);
+  });
+
+  it('pool volumes: buy_volume_usd / sell_volume_usd maps by window feed R14 from the m5 entry', async () => {
+    const live = (m5: [string, string]) => poolDoc({ transactions: { m5: { buyers: 4, sellers: 12 } }, buy_volume_usd: { m5: m5[0], h1: '99999' }, sell_volume_usd: { m5: m5[1], h1: '0' } });
+    expect(rules(await run([[re('/pools/[^/?]+\\?'), live(['10', '90'])]]))).toContain('R14');
+    expect(rules(await run([[re('/pools/[^/?]+\\?'), live(['90', '10'])]]))).not.toContain('R14');
+  });
+
+  const page = (n: number, secAgo: number, next?: string) => ({ ...tradesDoc(Array.from({ length: n }, (_, i) => ({ kind: 'buy', secAgo: secAgo - i, from: addr(1 + (i % 3)), out: 120_000_000, slot: 100 + i }))), meta: next ? { next_cursor: next } : {} });
+  it('trades/range follows next_cursor to the window start and merges the pages (R18 sees the earliest trades)', async () => {
+    // newest page first (slots 500+, not the bundle), the oldest page holds the first-slot bundle
+    const newest = { ...tradesDoc([{ kind: 'buy', secAgo: 800_000, from: addr(5), out: 120_000_000, slot: 900 }]), meta: { next_cursor: 'c2' } };
+    const oldest = tradesDoc([{ kind: 'buy', secAgo: 800_000, from: addr(1), out: 120_000_000, slot: 100 }, { kind: 'buy', secAgo: 800_000, from: addr(2), out: 120_000_000, slot: 100 }, { kind: 'buy', secAgo: 800_000, from: addr(3), out: 120_000_000, slot: 101 }]);
+    const r = await run([[re('trades/range.*cursor=c2'), oldest], [re('trades/range'), newest]]);
+    expect(fact(r, 'R18')).toMatchObject({ title: { params: { wallets: 3 } } });
+    expect(r.urls.filter((u) => u.includes('trades/range')).length).toBe(2);
+  });
+
+  it('trades/range: a window not exhausted within RANGE_MAX_PAGES (3) is a failed source (partial), never the newest trades read as the earliest', async () => {
+    const r = await run([[re('trades/range'), page(3, 800_000, 'again')]]);
+    expect(r.urls.filter((u) => u.includes('trades/range')).length).toBe(3);
+    expect([rules(r).includes('R18'), r.v.partial]).toEqual([false, true]);
+  });
+
+  it('trades/range: a normal launch is one call, the request carries only the first RANGE_WINDOW_SEC seconds of the pool', async () => {
+    const r = await run([[re('trades/range'), page(3, 800_000)]]);
+    const calls = r.urls.filter((u) => u.includes('trades/range'));
+    const created = Math.floor((NOW - 10 * 86_400_000) / 1000); // testkit pool age
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain(`from=${created - RANGE_FROM_SLACK_SEC}&to=${created + RANGE_WINDOW_SEC}`);
+    expect(r.v.partial).toBe(false);
+  });
+
+  it('trades/range: once the short window is closed a repeated X-Ray is served from cache (0 calls)', async () => {
+    const mem = new Map<string, string>();
+    const cache = { get: async (k: string) => mem.get(k) ?? null, set: async (k: string, v: string) => { mem.set(k, v); } } as unknown as CgCache;
+    const { app, urls } = appWith(withOver([[re('trades/range'), page(3, 800_000)]]), { mintAccount: splMint }, true, cache);
+    await getJson(app, url);
+    await new Promise((r) => setTimeout(r, 20)); // the cache write is not awaited by the client
+    const before = urls.filter((u) => u.includes('trades/range')).length;
+    await getJson(app, url);
+    expect([before, urls.filter((u) => u.includes('trades/range')).length]).toEqual([1, 1]);
+  });
+
+  it('trades/range: inside the lag margin after the window the answer is not cached, after it it is', async () => {
+    const calls = async (ageSec: number) => {
+      const mem = new Map<string, string>();
+      const cache = { get: async (k: string) => mem.get(k) ?? null, set: async (k: string, v: string) => { mem.set(k, v); } } as unknown as CgCache;
+      const over = withOver([[re('trades/range'), page(3, ageSec)], [new RegExp(`/tokens/${MINT}\\?`), marketDoc({}, { pool_created_at: ago(ageSec) })]]);
+      const { app, urls } = appWith(over, { mintAccount: splMint }, true, cache);
+      await getJson(app, url);
+      await new Promise((r) => setTimeout(r, 20));
+      await getJson(app, url);
+      return urls.filter((u) => u.includes('trades/range')).length;
+    };
+    expect([await calls(RANGE_WINDOW_SEC + RANGE_LAG_MARGIN_SEC - 5), await calls(RANGE_WINDOW_SEC + RANGE_LAG_MARGIN_SEC + 5)]).toEqual([2, 1]);
+  });
+
+  it('trades/range hanging: the route still answers inside the deep budget as partial, and no second page is started', async () => {
+    const t0 = Date.now();
+    const r = await run([[re('trades/range'), 'hang']], { deepBudgetMs: 300 });
+    expect(Date.now() - t0).toBeLessThan(1000);
+    expect(r.v.partial).toBe(true);
+    expect(r.urls.filter((u) => u.includes('trades/range'))).toHaveLength(1);
+  });
+
+  it('top_traders: a row with token_balance null (live) is accepted, verdict complete', async () => {
+    const r = await run([[re('top_traders'), tradersDoc([[100, 10], [100, 10], [100, 10], [100, 10], [100, 10]])]]); // testkit row 0 has token_balance null
+    expect(r.v.partial).toBe(false);
+  });
+
+  it('requests respect live limits: top_holders asks for at most 40', async () => {
+    const r = await run();
+    const asked = r.urls.filter((u) => u.includes('top_holders')).map((u) => Number(new URL(u, 'http://x').searchParams.get('holders')));
+    expect(asked).toEqual([40]);
+  });
+});

@@ -120,10 +120,12 @@ describe('POST /v1/resolve', () => {
     expect((await resolve(m, [{ kind: 'address', value: GIGA }, { kind: 'address', value: OTHER }])).map((x) => x.type)).toEqual(['token', 'unknown']);
   });
 
-  it('a missing account is a wallet only with a non-zero CoinGecko balance', async () => {
-    const m = mk({}, { cg: () => res(200, { data: [{ attributes: { balance: '0' } }, { attributes: { balance: '2.5' } }] }) });
+  it('a missing account is a wallet only with a non-zero CoinGecko balance (live shape: data is an object with attributes.balances)', async () => {
+    const row = (balance: string) => ({ network: 'solana', address: '11111111111111111111111111111111', token_type: 'native', symbol: 'SOL', decimals: 9, balance_raw: '1', balance, price_usd: '58.2', value_usd: null });
+    const doc = (...rows: unknown[]) => ({ data: { id: 'w', type: 'wallet_balance', attributes: { wallet_address: 'w', total_holdings: rows.length, balances: rows } } });
+    const m = mk({}, { cg: () => res(200, doc(row('0'), row('0.086623313'))) });
     expect((await resolve(m, [{ kind: 'address', value: WALLET }]))[0]).toMatchObject({ type: 'wallet', confidence: 'medium' });
-    const zero = mk({}, { cg: () => res(200, { data: [{ attributes: { balance: '0' } }] }) });
+    const zero = mk({}, { cg: () => res(200, doc(row('0'))) });
     expect((await resolve(zero, [{ kind: 'address', value: WALLET }]))[0]).toMatchObject({ type: 'unknown', hint: { key: 'resolve.not_found' } });
     const down = mk({}, { cg: () => res(500) });
     expect((await resolve(down, [{ kind: 'address', value: WALLET }]))[0]).toMatchObject({ type: 'unknown', hint: { key: 'resolve.market_data_unavailable' } });
@@ -275,7 +277,7 @@ describe('POST /v1/resolve', () => {
 
   it('chunks RPC keys by the 100-key limit and fans out at most 64 variants per entity', async () => {
     const L = 'abcdefghijkmnopqrstuvwxyz';
-    const many = Array.from({ length: 3 }, (_, e) => ({ kind: 'address', value: GIGA, ocrVariants: Array.from({ length: 40 }, (_, i) => GIGA.slice(0, 4) + L[e * 5 + (i % 5)]! + L[Math.floor(i / 5)]! + GIGA.slice(6)) }));
+    const many = Array.from({ length: 3 }, (_, e) => ({ kind: 'address', value: GIGA, ocrVariants: Array.from({ length: 50 }, (_, i) => GIGA.slice(0, 4) + L[e * 5 + (i % 5)]! + L[Math.floor(i / 5)]! + GIGA.slice(6)) }));
     const m = mk({}, { noCg: true });
     const keys = many.flatMap((e) => [e.value, ...e.ocrVariants]).filter((k) => isBase58Pubkey(k));
     await resolve(m, many);
@@ -365,14 +367,23 @@ describe('limits, failures and links', () => {
     expect(r.map((x) => x.hint?.key)).toEqual([...Array(6).fill('resolve.ticker_not_found'), 'resolve.limit_reached', 'resolve.limit_reached', 'resolve.limit_reached', 'resolve.limit_reached']);
   });
 
-  it('metadata of many candidates uses tokens/multi, at most 30 per call', async () => {
+  it('metadata of many candidates uses tokens/multi, at most 50 per call', async () => {
     const L = 'abcdefghijkmnopqrstuvwxyz';
-    const many = Array.from({ length: 40 }, (_, i) => GIGA.slice(0, 4) + L[i % 25]! + L[Math.floor(i / 25)]! + GIGA.slice(6));
+    const many = Array.from({ length: 50 }, (_, i) => GIGA.slice(0, 4) + L[i % 25]! + L[Math.floor(i / 25)]! + GIGA.slice(6));
     const chain = Object.fromEntries(many.map((k) => [k, mint]));
     const m = mk(chain);
     await resolve(m, many.map((value) => ({ kind: 'address', value })));
-    expect(m.urls.filter((u) => u.includes('/tokens/multi/'))).toHaveLength(2);
-    expect(m.urls).toHaveLength(2);
+    expect(m.urls.filter((u) => u.includes('/tokens/multi/'))).toHaveLength(1); // 50 candidates fit one call
+    expect(m.urls).toHaveLength(1);
+  });
+
+  it('56 candidates (7 entities of 8 variants) split into tokens/multi calls of 50 and 6 addresses', async () => {
+    const L = 'abcdefghijkmnopqrstuvwxyz';
+    const many = Array.from({ length: 56 }, (_, i) => GIGA.slice(0, 4) + L[i % 25]! + L[Math.floor(i / 25)]! + GIGA.slice(6));
+    const m = mk(Object.fromEntries(many.map((k) => [k, mint])));
+    await resolve(m, Array.from({ length: 7 }, (_, e) => ({ kind: 'address', value: many[e * 8]!, ocrVariants: many.slice(e * 8 + 1, e * 8 + 8) })));
+    const multi = m.urls.filter((u) => u.includes('/tokens/multi/')).map((u) => new URL(u, 'http://x').pathname.split('/tokens/multi/')[1]!.split(',').length);
+    expect(multi.sort((a, b) => b - a)).toEqual([50, 6]);
   });
 
   it('body limits: 413 above the size of 50 / 20 maximal entities', async () => {

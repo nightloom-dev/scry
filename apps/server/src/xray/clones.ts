@@ -2,7 +2,7 @@
 import { CgError, type CgClient } from '../cg/client.js';
 import { CG_TTL } from '../cg/ttl.js';
 import { EP, NET } from './endpoints.js';
-import { addrOf, attrsOf, isObj, iso, logoOf, ms, num, rowsAt, str, type Obj } from './parse.js';
+import { addrOf, attrsOf, isObj, iso, logoOf, ms, num, rowsAt, str, txt, type Obj } from './parse.js';
 import { CLONE_SCORE, PENALTY, RULE } from './rules.config.js';
 import { ref, type Sink, type Slot, type SrcRef } from './sink.js';
 
@@ -48,12 +48,12 @@ export function parseSearch(doc: unknown, symbol: string): Cand[] | null {
     if (!isObj(p) || !isObj(p.attributes)) continue;
     const base = isObj(p.relationships) ? addrOf(tokenId(p.relationships.base_token)) : null;
     const t = base ? incl.get(`solana_${base}`) : undefined;
-    if (!base || !t || str(t.symbol)?.toLowerCase() !== symbol.toLowerCase()) continue;
+    if (!base || !t || txt(t.symbol)?.toLowerCase() !== symbol.toLowerCase()) continue;
     const reserve = num(p.attributes.reserve_in_usd);
     const created = ms(p.attributes.pool_created_at);
     const prev = out.get(base);
     out.set(base, {
-      address: base, symbol: str(t.symbol)!, name: str(t.name), logoUrl: logoOf(t.image_url), coinId: str(t.coingecko_coin_id) ?? prev?.coinId ?? null,
+      address: base, symbol: txt(t.symbol)!, name: txt(t.name), logoUrl: logoOf(t.image_url), coinId: str(t.coingecko_coin_id) ?? prev?.coinId ?? null,
       reserveUsd: Math.max(reserve ?? 0, prev?.reserveUsd ?? 0) || (reserve ?? prev?.reserveUsd ?? null),
       createdAtMs: created !== null && prev?.createdAtMs != null ? Math.min(created, prev.createdAtMs) : created ?? prev?.createdAtMs ?? null,
       priceUsd: null, holders: null, gtVerified: null,

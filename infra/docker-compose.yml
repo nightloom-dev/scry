@@ -9,6 +9,10 @@ x-app-env: &app-env
   HELIUS_DEVNET_URL: ${HELIUS_DEVNET_URL:-}
   COINGECKO_API_KEY: ${COINGECKO_API_KEY:-}
   CG_DAILY_CREDIT_BUDGET: ${CG_DAILY_CREDIT_BUDGET:-}
+  DRILL_PACK: ${DRILL_PACK:-}
+
+# drill-packs/ is not in the image (infra/Dockerfile.dockerignore): both services read it from the checkout, where the server looks for it (<repo root>/drill-packs = /app/drill-packs).
+x-packs: &packs ["../drill-packs:/app/drill-packs:ro"]
 
 x-server: &server
   build: { context: .., dockerfile: infra/Dockerfile }
@@ -48,6 +52,7 @@ services:
     <<: *server
     command: ["pnpm", "run", "api"]
     deploy: { replicas: 2 }
+    volumes: *packs
     environment:
       <<: *app-env
       # api-only (the worker does not read these)
@@ -70,11 +75,14 @@ services:
   worker:
     <<: *server
     command: ["pnpm", "run", "worker"]
+    stop_grace_period: 30s # cg.drain waits up to 20 s for in-flight CoinGecko calls (Docker default is 10 s)
     deploy: { replicas: 1 }
+    volumes: *packs
     environment:
       <<: *app-env
       # worker-only (the api does not read this)
       FCM_SERVICE_ACCOUNT: ${FCM_SERVICE_ACCOUNT:-}
+      DRILL_AUTHORITY_KEYPAIR: ${DRILL_AUTHORITY_KEYPAIR:-}
 
   caddy:
     image: caddy:2

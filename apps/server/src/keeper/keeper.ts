@@ -88,14 +88,17 @@ export function createKeeper(d: KeeperDeps) {
   let warnedUnfunded = false;
 
   /** Marks the row confirmed and writes everything that belongs to the exit in one database transaction. */
-  async function finalize(w: Watch, row: Exec, incidentId: string, latencyMs: number, rpc: Rpc): Promise<AutoExitResult> {
+  async function finalize(w: Watch, row: Exec, incidentId: string, latencyMs: number, rpc: Rpc, sentAtMs?: number): Promise<AutoExitResult> {
     const stage = row.stage as 'A' | 'B';
-    let ev: ReturnType<typeof readGuardExecuted> = null;
+    let ev: ReturnType<typeof readGuardExecuted> = null, blockMs: number | undefined;
     for (let i = 0; i < 4 && !ev; i++) {
       const t = await timed(rpc.getTransaction(row.signature as Signature, { encoding: 'json', commitment: 'confirmed', maxSupportedTransactionVersion: 0 })).catch(() => null);
       ev = t?.meta?.logMessages ? readGuardExecuted(d.idl, t.meta.logMessages) : null;
+      if (t?.blockTime != null) blockMs = Number(t.blockTime) * 1000;
       if (!ev) await sleep(200);
     }
+    // a row settled later (resolvePrior): the time to the confirmation on chain, not to the moment this pass noticed it; no blockTime = as given
+    if (sentAtMs !== undefined && blockMs !== undefined && blockMs > sentAtMs) latencyMs = blockMs - sentAtMs; // not later than the send (clock skew, 1 s resolution): the old value stays
     const home = row.incidentId ?? incidentId; // the incident this execution belongs to
     // watches before incidents: the order settleExit uses, so the two cannot deadlock
     // lock order of one keeper transaction: advisory lock (per watch), the executions row, watches, incidents, the event
@@ -106,7 +109,7 @@ export function createKeeper(d: KeeperDeps) {
       const upd = await tx.update(executions).set({ status: CONFIRMED, amountIn: ev?.amountIn ?? null, amountOut: ev?.amountOut ?? null, latencyMs }).where(eq(executions.id, row.id)).returning({ id: executions.id });
       if (!upd.length) return 'gone' as const; // the row was deleted meanwhile (account deletion): nothing to finish
       await tx.update(watches).set({ status: 'EXECUTED' }).where(eq(watches.id, w.id)); // EXECUTED wins over CANCELLED
-      await tx.update(incidents).set({ executionId: row.id }).where(inArray(incidents.id, [...new Set([home, incidentId])]));
+      await tx.update(incidents).set({ executionId: row.id, resolvedAt: sql`coalesce(${incidents.resolvedAt}, now())` }).where(inArray(incidents.id, [...new Set([home, incidentId])]));
       await tx.execute(sql`
         insert into incident_events (incident_id, kind, data)
         select ${home}::uuid, 'tx', ${JSON.stringify({ text: { key: 'event.auto_exit', params: { sec: Math.round(latencyMs / 1000) } }, tx: row.signature })}::jsonb
@@ -155,7 +158,7 @@ export function createKeeper(d: KeeperDeps) {
   async function answerConfirmed(rowId: string, incidentId: string): Promise<AutoExitResult> {
     const [row] = await d.db.select().from(executions).where(eq(executions.id, rowId));
     if (!row) return manual('execution_removed');
-    await keeperTx(d.db, row.watchId, (tx) => tx.update(incidents).set({ executionId: row.id }).where(eq(incidents.id, incidentId))); // same timeouts and lock order as finalize
+    await keeperTx(d.db, row.watchId, (tx) => tx.update(incidents).set({ executionId: row.id, resolvedAt: sql`coalesce(${incidents.resolvedAt}, now())` }).where(eq(incidents.id, incidentId))); // same timeouts and lock order as finalize
     const [i] = await d.db.select({ s: incidents.savedUsdEst }).from(incidents).where(eq(incidents.id, row.incidentId ?? incidentId));
     return { status: 'executed', stage: row.stage as 'A' | 'B', signature: row.signature, executionId: row.id, amountOut: row.amountOut, latencyMs: row.latencyMs ?? 0, savedUsdEst: i?.s == null ? null : Number(i.s) };
   }
@@ -170,7 +173,7 @@ export function createKeeper(d: KeeperDeps) {
       const v = (await timed(rpc.getSignatureStatuses([row.signature as Signature], { searchTransactionHistory: true }))).value[0];
       if (v && (v.confirmationStatus === 'confirmed' || v.confirmationStatus === 'finalized')) {
         if (v.err) { await d.db.update(executions).set({ status: FAILED }).where(eq(executions.id, row.id)); return null; }
-        return await finalize(w, row, incidentId, a ? clock() - a.ts.getTime() : clock() - start, rpc); // from that send, not from this call
+        return await finalize(w, row, incidentId, a ? clock() - a.ts.getTime() : clock() - start, rpc, a?.ts.getTime()); // from that send, not from this call
       }
       const lv = (a?.data as { lastValidBlockHeight?: string } | undefined)?.lastValidBlockHeight;
       if (lv === undefined) return manual('execution_pending'); // no record of the blockhash: it may still land, never call it expired

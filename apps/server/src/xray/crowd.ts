@@ -5,6 +5,8 @@ import { EP } from './endpoints.js';
 import { ref, type Got, type Sink, type Slot } from './sink.js';
 
 export type RadarSummary = NonNullable<XrayTokenResponse['radar']>;
+/** All R19 needs: the votes. The overlay and Discover read only this (`radarVotes`). */
+export type CrowdVotes = Pick<RadarSummary, 'votes'>;
 
 /** Reads the radar of a token without the votes of the creator and of insiders (budget in ms, `now` for the fetch time); wired in `app.ts`. */
 export type RadarReader = (mint: string, budgetMs: number, now: number) => Promise<Slot<RadarSummary>>;
@@ -13,8 +15,8 @@ export type RadarReader = (mint: string, budgetMs: number, now: number) => Promi
  * R19: at least R19_MIN_VOTES votes and at least R19_DANGER_SHARE of them `danger`. The summary counts only votes of real SGTs,
  * so unweighted votes never reach it. A radar that could not be read skips the rule and marks the verdict partial.
  */
-export function crowdRule(s: Sink, radar: Slot<RadarSummary>): void {
-  const g: Got<RadarSummary> | null = s.take(radar);
+export function crowdRule(s: Sink, radar: Slot<CrowdVotes>): void {
+  const g: Got<CrowdVotes> | null = s.take(radar);
   if (!g) return;
   const { danger, clone, safe } = g.v.votes;
   const total = danger + clone + safe;

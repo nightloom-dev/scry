@@ -27,13 +27,14 @@ const CHART_LIMIT = 300; // 65 min of 15 s candles = 260 rows
 
 type PricePoint = IncidentDetail['chart'][number];
 
-/** Plug-in point of the drill packs: the series of a drill incident comes from its drill pack. Empty until then. */
-export const drillChart = (incidentId: string): PricePoint[] => (void incidentId, []);
+/** The series of a drill incident comes from its drill pack (`createDrillChart` in drill/view.ts, wired in api/app.ts). Empty without one. */
+export type DrillChart = (incidentId: string) => Promise<PricePoint[]>;
+export const drillChart: DrillChart = async () => [];
 
 /** Price of the watched token in USD; [] (never a throw) when there is no source, no data, or the read is late or fails. */
-async function loadChart(cg: CgClient | undefined, row: Row, drill: boolean, nowMs: number, log: (e: unknown) => void): Promise<PricePoint[]> {
+async function loadChart(cg: CgClient | undefined, row: Row, drill: DrillChart | false, nowMs: number, log: (e: unknown) => void): Promise<PricePoint[]> {
   const { pool, mint, cluster } = row.w;
-  if (drill) return drillChart(row.i.id);
+  if (drill) return drill(row.i.id).catch((e) => (log(e), []));
   if (!cg || !pool || cluster !== 'mainnet') return []; // CoinGecko has no devnet data
   const start = row.i.startedAt.getTime();
   const from = start - CHART_BEFORE_MS, windowEnd = start + CHART_AFTER_MS;
@@ -60,14 +61,14 @@ function toIncident({ i, w, tx }: Row): Incident {
   const s = Signals.safeParse(i.signals).data ?? { codes: [], symbol: null, drill: false }; // one odd row must not 500 the list
   return Incident.parse({
     id: i.id, mint: w.mint, symbol: s.symbol, level: Number(i.level), signal: s.codes[0] ?? 'S1',
-    status: i.resolvedAt ? 'resolved' : i.executionId ? 'auto_executed' : 'manual_needed',
+    status: i.executionId ? 'auto_executed' : i.resolvedAt ? 'resolved' : 'manual_needed', // a confirmed execution wins: resolved is for incidents closed without one
     drill: s.drill, cluster: w.cluster, headline: i.headline, executionTx: tx ?? null,
     savedUsd: i.savedUsdEst === null ? null : Number(i.savedUsdEst), call: i.lastRingAt ? CallStatus.parse(i.callStatus) : null, // never rang: no call
     createdAt: i.startedAt.toISOString(),
   });
 }
 
-export async function incidentRoutes(app: FastifyInstance, o: { db: PostgresJsDatabase; install: Hook; jwt: Hook; cg?: CgClient; now?: () => number }) {
+export async function incidentRoutes(app: FastifyInstance, o: { db: PostgresJsDatabase; install: Hook; jwt: Hook; cg?: CgClient; now?: () => number; drillChart?: DrillChart }) {
   const { db } = o;
   const installOf = (req: FastifyRequest) => req.headers[INSTALL_HEADER] as string;
 
@@ -102,7 +103,7 @@ export async function incidentRoutes(app: FastifyInstance, o: { db: PostgresJsDa
       return { at: e.ts.toISOString(), kind: e.kind, text: d.text ?? { key: `event.${e.kind}` }, tx: d.tx ?? null };
     });
     const inc = toIncident(row);
-    const chart = await loadChart(o.cg, row, inc.drill, (o.now ?? Date.now)(), (e) => req.log.debug({ err: e instanceof Error ? e.message : String(e) }, 'incident chart unavailable'));
+    const chart = await loadChart(o.cg, row, inc.drill && (o.drillChart ?? drillChart), (o.now ?? Date.now)(), (e) => req.log.debug({ err: e instanceof Error ? e.message : String(e) }, 'incident chart unavailable'));
     return r3.response.parse(IncidentDetail.parse({ ...inc, events, chart }));
   } });
 

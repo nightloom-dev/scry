@@ -5,7 +5,7 @@ import { fail, within } from '../api/errors.js';
 import { CgError, type CgClient } from '../cg/client.js';
 import { CG_TTL } from '../cg/ttl.js';
 import { EP, NET } from './endpoints.js';
-import { attrsOf, iso, isObj, ms, num, rowsAt, str, type Obj } from './parse.js';
+import { attrsOf, iso, isObj, ms, num, rowsAt, str, txt, type Obj } from './parse.js';
 import { MULTI_BATCH, NYSE, RWA_BUDGET_MS } from './rules.config.js';
 import type { RwaRow, RwaStore } from './rwa.store.js';
 import { ref, type SrcRef } from './sink.js';
@@ -33,8 +33,8 @@ export const RWA_ASSET_QUERY = { tokens: true, tokenized_market_data: true } as 
 /** Attributes of a `rwas/{id}` document (JSON:API or flat); null when it is neither. */
 export const rwaAttrsOf = (doc: unknown): Obj | null => attrsOf(doc) ?? (isObj(doc) ? doc : null);
 /** Solana tokens named by a `rwas/{id}` document. */
-export const rwaTokensOf = (aa: Obj): Array<{ mint: string; issuer: string | null; symbol: string | null }> =>
-  (Array.isArray(aa.tokens) ? aa.tokens.filter(isObj) : []).flatMap((t) => { const m = solanaMint(t); return m ? [{ mint: m, issuer: str(t.issuer_name) ?? str(t.issuer) ?? str(t.name), symbol: str(t.symbol) }] : []; });
+export const rwaTokensOf = (aa: Obj): Array<{ mint: string; issuer: string | null; issuerId: string | null; symbol: string | null }> =>
+  (Array.isArray(aa.tokens) ? aa.tokens.filter(isObj) : []).flatMap((t) => { const m = solanaMint(t); return m ? [{ mint: m, issuer: isObj(t.issuer_details) ? str(t.issuer_details.name) ?? str(t.issuer_details.id) : null, issuerId: isObj(t.issuer_details) ? str(t.issuer_details.id) ?? str(t.issuer_details.name) : null, symbol: txt(t.symbol)?.toUpperCase() ?? null }] : []; });
 
 export async function xrayRwaRoutes(app: FastifyInstance, opts: { cg?: CgClient; auth: preHandlerAsyncHookHandler; rwa?: RwaStore; budgetMs?: number; now?: () => number }) {
   const r = routes.xrayRwa;
@@ -86,12 +86,12 @@ export async function xrayRwaRoutes(app: FastifyInstance, opts: { cg?: CgClient;
       }
       sources.push(...ref(EP.multi, multi.fetchedAt));
     }
-    const rawPts = chart && isObj(chart.data) ? ([chart.data.prices, isObj(chart.data.data) ? chart.data.data.prices : undefined].find(Array.isArray) as unknown[] | undefined) : undefined;
+    const rawPts = chart && isObj(chart.data) && Array.isArray(chart.data.tokenized_prices) ? (chart.data.tokenized_prices as unknown[]) : undefined;
     const points = (rawPts ?? []).flatMap((p) => { const t = Array.isArray(p) ? ms(p[0]) : null; const v = Array.isArray(p) ? num(p[1]) : null; return t !== null && v !== null ? [[t, v] as [number, number]] : []; });
     if (chart && rawPts) sources.push(...ref(EP.rwaChart, chart.fetchedAt));
     const now = (opts.now ?? Date.now)();
     const body: XrayRwaResponse = {
-      query, asset: { id: assetId, name: str(aa.name) ?? assetId, symbol: str(aa.symbol) ?? query.toUpperCase() },
+      query, asset: { id: assetId, name: txt(aa.name) ?? assetId, symbol: txt(aa.symbol)?.toUpperCase() ?? query.toUpperCase() },
       aggregatedPriceUsd: aggregated, marketClosed: marketClosed(now),
       tokens: mints.map((m) => {
         const row = rows.find((x) => x.mint === m);
@@ -99,7 +99,7 @@ export async function xrayRwaRoutes(app: FastifyInstance, opts: { cg?: CgClient;
         const mk = byMint.get(m);
         const price = mk?.price ?? null;
         return {
-          mint: m, issuer: api?.issuer ?? row?.issuerId ?? '', symbol: row?.symbol ?? api?.symbol ?? '', priceUsd: price,
+          mint: m, issuer: api?.issuer ?? row?.issuerId ?? '', symbol: (row?.symbol ?? api?.symbol ?? '').toUpperCase(), priceUsd: price,
           premiumPct: price !== null && aggregated ? Math.round(((price - aggregated) / aggregated) * 10_000) / 100 : null, topPoolReserveUsd: mk?.reserve ?? null,
         };
       }),

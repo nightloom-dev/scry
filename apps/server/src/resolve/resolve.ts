@@ -13,14 +13,19 @@ import { CG_TTL } from '../cg/ttl.js';
 import { SYSTEM_PROGRAM, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from '../trade/tx.js';
 import { tokenIndex } from '../db/schema.js';
 import type { Rpc } from '../rpc/client.js';
-import { FAST_PATH_BUDGET_MS, type DexIds } from '../xray/rules.config.js';
+import { R19_PTS } from '../radar/config.js';
+import { FAST_PATH_BUDGET_MS, LEVEL_DANGER_BELOW, type DexIds } from '../xray/rules.config.js';
 import { RWA_ASSET_QUERY, rwaAttrsOf, rwaTokensOf } from '../xray/rwa.js';
 import type { RwaStore } from '../xray/rwa.store.js';
 import { rwaIdOf } from '../xray/ticker.js';
+import { parseBalances } from '../xray/wallet.parse.js';
 import { buildXray, fastRequests, num, type Src } from '../xray/token.js';
+import type { CrowdVotes } from '../xray/crowd.js';
+import { crowdSlots } from '../xray/crowd.db.js';
+import type { Slot } from '../xray/sink.js';
 
 export const RPC_BATCH = 100; // getMultipleAccounts key limit
-export const MULTI_BATCH = 30; // tokens/multi address limit (SPEC 5.3)
+export const MULTI_BATCH = 50; // tokens/multi address limit (SPEC 5.3)
 export const MAX_CHOICES = 8; // candidates offered when several OCR variants / index rows match
 /** Per-request budgets: entities past them come back `unknown` with `resolve.limit_reached`. */
 export const MAX_RPC_KEYS = 400;
@@ -29,6 +34,8 @@ export const RPC_TIMEOUT_MS = 3000; // one deadline for the account fetch and th
 export const MAX_TX_LOOKUPS = 3; // getTransaction calls per /v1/resolve; /resolve/quick makes none
 /** The mobile overlay gives up after 1 s and never retries: quick answers by then with whatever has arrived. */
 export const QUICK_DEADLINE_MS = 700;
+/** The answer itself must still fit: a chip waits for the radar until the deadline minus this. */
+export const QUICK_MARGIN_MS = 50;
 export const PEEK_TIMEOUT_MS = 200; // a cache read that is slower counts as a miss
 /** Largest legitimate bodies: 50 entities x (value + 64 variants, ~3.1 KB) for resolve; 20 for quick. */
 export const RESOLVE_BODY_LIMIT = 192 * 1024;
@@ -92,8 +99,8 @@ export function parseLink(url: string): { tx: string | true } | { address: strin
 const isMint = (a: NonNullable<Acct>) =>
   (a.owner === TOKEN_PROGRAM && a.data.length === 82) || (a.owner === TOKEN_2022_PROGRAM && (a.data.length === 82 || (a.data.length === SLICE && a.data[165] === 1)));
 const kindOf = (a: Acct): Kind | 'none' => !a ? 'none' : isMint(a) ? 'token' : a.owner === SYSTEM_PROGRAM ? 'wallet' : POOL_PROGRAMS.has(a.owner) ? 'pool' : 'unknown';
-/** Row of a CoinGecko balances answer counts when some amount field is a non-zero number. Fields unconfirmed (SPEC 5.4.1). */
-const nonZero = (r: Row) => ['balance', 'amount', 'token_amount', 'value_in_usd', 'value_usd'].some((k) => (num(r.attributes?.[k]) ?? 0) > 0);
+/** A wallet when the balances answer (live: `data.attributes.balances`, S4) holds a non-zero amount; the xray parser reads both shapes. */
+const hasBalance = (doc: unknown) => (parseBalances(doc) ?? []).some((b) => (b.amount ?? 0) > 0);
 
 export async function resolveRoutes(app: FastifyInstance, opts: ResolveOpts) {
   const budget = opts.budgetMs ?? FAST_PATH_BUDGET_MS;
@@ -143,7 +150,7 @@ export async function resolveRoutes(app: FastifyInstance, opts: ResolveOpts) {
   const tokensOf = (d: Doc): Map<string, Cand> => includedTokens(d);
   const byLiquidity = (c: Cand[]) => [...c].sort((a, b) => (b.reserveUsd ?? 0) - (a.reserveUsd ?? 0)).slice(0, MAX_CHOICES);
 
-  /** Fills name, symbol, logo and liquidity of bare candidates through tokens/multi (<= 30 per call); failures leave nulls. */
+  /** Fills name, symbol, logo and liquidity of bare candidates through tokens/multi (<= 50 per call); failures leave nulls. */
   async function describe(s: Session, results: Res[]) {
     const need = [...new Set(results.flatMap((r) => r.candidates).filter((c) => c.symbol === null && c.name === null).map((c) => c.address))];
     const meta = new Map<string, Cand>();
@@ -184,7 +191,7 @@ export async function resolveRoutes(app: FastifyInstance, opts: ResolveOpts) {
     if (k === 'none' && enrich) { // no account: a wallet only if CoinGecko knows a non-zero balance there (5.4.1)
       try {
         const d = (await s.cgGet<Doc>(`/onchain/wallets/${addr}/balances`, { networks: 'solana' }, CG_TTL.wallet)).data;
-        return Array.isArray(d.data) && d.data.some(nonZero) ? { type: 'wallet', confidence: 'medium', candidates: [] } : unknown('resolve.not_found');
+        return hasBalance(d) ? { type: 'wallet', confidence: 'medium', candidates: [] } : unknown('resolve.not_found');
       } catch (err) { return unknown(err instanceof LimitError ? 'resolve.limit_reached' : 'resolve.market_data_unavailable'); }
     }
     return unknown(k === 'none' ? 'resolve.not_found' : 'resolve.unknown_account');
@@ -347,12 +354,40 @@ export async function resolveRoutes(app: FastifyInstance, opts: ResolveOpts) {
     return reply.send(r.response.parse(out));
   });
 
-  /** Level from the fast verdict (the same two CoinGecko requests as GET /v1/xray/token); null = no answer. */
-  async function levelOf(s: Session, mint: string, cacheOnly: boolean): Promise<Level | null> {
+  /**
+   * R19 for the overlay: ONE batched read (`crowdSlots`) for every mint of a request that was not asked for yet, memoized per mint.
+   * No database wired = not asked (undefined). A failed or late read is 'failed' for each of its mints.
+   */
+  const crowdReader = () => {
+    const memo = new Map<string, Promise<Slot<CrowdVotes>>>();
+    const preload = (mints: string[]) => {
+      const need = [...new Set(mints)].filter((m) => !memo.has(m));
+      if (!opts.db || !need.length) return;
+      const all = crowdSlots(opts.db, need, opts.quickDeadlineMs ?? QUICK_DEADLINE_MS, Date.now()); // never longer than the deadline
+      for (const m of need) memo.set(m, all.then((x) => x.get(m)!));
+    };
+    return { preload, get: (m: string) => { preload([m]); return memo.get(m); } };
+  };
+  type Crowd = ReturnType<typeof crowdReader>;
+
+  /**
+   * Level from the fast verdict (the same two CoinGecko requests as GET /v1/xray/token, plus R19 from the database); null = no answer.
+   * The radar read runs beside the lookups and nothing waits for it until a level is known. R19 is one `warn` fact (R19_PTS, xray/crowd.ts),
+   * so it can only add penalty: DANGER never changes, CAUTION changes only when its score is under LEVEL_DANGER_BELOW + R19_PTS, CLEAN can become CAUTION.
+   * Only those levels wait, and only until `until` (an absolute time: the quick deadline minus a margin). The overlay has no partial flag:
+   * an unreadable or late radar never gives a confident CLEAN, it gives null (grey chip); a level it cannot change is kept.
+   */
+  async function levelOf(s: Session, crowd: Crowd, mint: string, cacheOnly: boolean, until: number): Promise<Level | null> {
     const [i, m] = fastRequests(mint).map((q) => s.cgGet<Src['data']>(q.path, q.query, q.ttlSec, { cacheOnly }));
     const [info, market] = await Promise.allSettled([i!, m!]);
     if (info.status === 'rejected') return null;
-    return buildXray(mint, info.value, market.status === 'fulfilled' ? market.value : undefined, opts.dexIds).verdict.level;
+    const mk = market.status === 'fulfilled' ? market.value : undefined;
+    const base = buildXray(mint, info.value, mk, opts.dexIds).verdict;
+    const slotP = crowd.get(mint);
+    if (!slotP || base.level === 'DANGER' || (base.level === 'CAUTION' && base.score >= LEVEL_DANGER_BELOW + R19_PTS)) return base.level;
+    const radar = await within(slotP, Math.max(0, until - Date.now())).catch(() => 'failed' as const);
+    const v = buildXray(mint, info.value, mk, opts.dexIds, { crowd: radar }).verdict;
+    return radar === 'failed' && v.level === 'CLEAN' ? null : v.level;
   }
 
   const q = routes.resolveQuick;
@@ -361,23 +396,32 @@ export async function resolveRoutes(app: FastifyInstance, opts: ResolveOpts) {
     if (!body.success) return reply.code(400).send(apiError('invalid_request', 'at most 20 entities, at least 1, each a valid entity'));
     const ents = body.data.entities;
     const s = session(false);
+    const crowd = crowdReader();
+    const deadline = opts.quickDeadlineMs ?? QUICK_DEADLINE_MS;
+    const until = Date.now() + deadline - Math.min(QUICK_MARGIN_MS, deadline / 4); // a level that waits for the radar stops waiting here
     const results = ents.map((_, index) => ({ index, mint: null as string | null, level: null as Level | null }));
     const work = (async () => {
       // a cached verdict answers without RPC: a slow upstream never greys out cached chips
       const skip = new Set<number>();
-      await Promise.all(ents.map(async (e, i) => {
+      const oneOf = (e: EntityInput): string | null => {
         const l = e.kind === 'link' ? parseLink(e.url) : null;
         const one = e.kind === 'address' && !e.ocrVariants?.length ? e.value : l && 'address' in l ? l.address : null;
-        if (!one || !isBase58Pubkey(one)) return;
-        const level = await levelOf(s, one, true).catch(() => null);
+        return one && isBase58Pubkey(one) ? one : null;
+      };
+      crowd.preload(ents.flatMap((e) => oneOf(e) ?? [])); // one database read for the mints known up front
+      await Promise.all(ents.map(async (e, i) => {
+        const one = oneOf(e);
+        if (!one) return;
+        const level = await levelOf(s, crowd, one, true, until).catch(() => null);
         if (level) { results[i] = { index: i, mint: one, level }; skip.add(i); }
       }));
       const res = await run(ents, [], s, { enrich: false, allowTx: false, skip });
+      crowd.preload(res.flatMap((x, i) => (skip.has(i) || x.type !== 'token' || x.candidates.length !== 1 ? [] : [x.candidates[0]!.address]))); // mints found by the lookup: one more read, only for those not asked yet
       await Promise.all(res.map(async (x, i) => {
         if (skip.has(i) || x.type !== 'token' || x.candidates.length !== 1) return;
         const mint = x.candidates[0]!.address;
         results[i]!.mint = mint; // known before the colour arrives
-        results[i]!.level = await levelOf(s, mint, false).catch(() => null);
+        results[i]!.level = await levelOf(s, crowd, mint, false, until).catch(() => null);
       }));
     })().catch((err) => app.log.warn({ errName: (err as Error)?.name }, 'resolve/quick failed'));
     let timer: NodeJS.Timeout | undefined;

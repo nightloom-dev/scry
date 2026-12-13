@@ -1,6 +1,8 @@
 import { routes } from '@scry/shared';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest, type FastifyServerOptions, type preHandlerAsyncHookHandler } from 'fastify';
 import { createAuth, type AuthDeps } from '../auth/index.js';
+import { drillRoutes, type DrillRouteDeps } from '../drill/routes.js';
+import { createDrillChart } from '../drill/view.js';
 import { incidentRoutes } from '../incidents/routes.js';
 import type { CgCache, CgClient } from '../cg/client.js';
 import { discoverRoutes } from '../discover/routes.js';
@@ -28,6 +30,8 @@ export type Deps = {
   trade?: TradeDeps;
   /** SKR mint and cluster (SPEC 9.5). The routes need `auth` and `trade` (database, RPC) as well. */
   skr?: SkrConfig;
+  /** Rug Drill routes (SPEC 8.2); need `auth`. */
+  drill?: Omit<DrillRouteDeps, 'db' | 'redis' | 'auth'>;
   /** Receipt signing key (absent = POST /v1/receipts answers 503) and the public base URL of the receipt links. Needs `auth` and `trade`. */
   receipts?: ReceiptConfig;
 };
@@ -44,7 +48,7 @@ export function buildApp(deps: Deps, opts: { logger?: boolean | { level: string;
   if (auth) void app.register(auth.plugin);
   // no auth deps = no way to check install tokens: the route refuses everything rather than being open
   void app.register(rpcRoutes, { upstream: deps.rpcUpstream, auth: auth ? auth.installAuth : denyAll });
-  if (auth && deps.auth) void app.register(incidentRoutes, { db: deps.auth.db, install: auth.installAuth, jwt: auth.jwtAuth, cg: deps.cg, now: deps.xray?.now });
+  if (auth && deps.auth) void app.register(incidentRoutes, { db: deps.auth.db, install: auth.installAuth, jwt: auth.jwtAuth, cg: deps.cg, now: deps.xray?.now, drillChart: deps.drill && createDrillChart(deps.auth.db, deps.drill.packs) });
   // the X-Ray routes only require an install token; a valid session JWT, when sent, names the wallet (a failure is not an error)
   const sessionWallet = auth && (async (req: FastifyRequest) => {
     const refuse = { code: () => refuse, send: () => refuse, sent: false }; // swallows jwtAuth's 401
@@ -53,6 +57,7 @@ export function buildApp(deps: Deps, opts: { logger?: boolean | { level: string;
   });
   // Crowd Radar and view recording need the database: without auth deps the X-Ray answers carry `radar: null` and record nothing
   const crowd = auth && deps.auth?.db ? {
+    db: deps.auth.db,
     radar: deps.xray?.radar ?? radarFromDb(deps.auth.db),
     views: createViewRecorder({ db: deps.auth.db, wallet: sessionWallet! }),
     wallet: sessionWallet,
@@ -70,6 +75,7 @@ export function buildApp(deps: Deps, opts: { logger?: boolean | { level: string;
   if (auth && deps.auth && deps.trade) {
     void app.register(skrRoutes, { jwtAuth: auth.guard[routes.skrStatus.auth], resolveSgt: auth.resolveSgt, db: deps.auth.db, redis: deps.auth.redis, keyPrefix: deps.auth.prefix, rpc: deps.trade.rpc, cfg: deps.skr, budgetMs: deps.trade.rpcBudgetMs });
   }
+  if (auth && deps.auth && deps.drill) void app.register(drillRoutes, { ...deps.drill, db: deps.auth.db, redis: deps.auth.redis, auth: auth.guard[routes.drill.auth] });
   if (auth && deps.auth && deps.trade) {
     void app.register(receiptRoutes, { jwtAuth: auth.guard[routes.receipt.auth], db: deps.auth.db, rpc: deps.trade.rpc, cfg: deps.receipts ?? { baseUrl: 'http://localhost', cluster: 'mainnet' }, budgetMs: deps.trade.rpcBudgetMs });
   }

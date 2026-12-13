@@ -3,7 +3,7 @@ import { CG_TTL } from '../cg/ttl.js';
 // Every number of Discover (SPEC 5.10) lives here. "SPEC" = given by the spec; "ASSUMED" = our choice (listed in the task report).
 export const DISCOVER_PRIORITY = 3 as const; // SPEC 5.3: P3 = Discover and background jobs
 export const DISCOVER_LIMIT = 20; // ASSUMED: items per feed
-export const DISCOVER_CACHE_PREFIX = 'discover:v1:';
+export const DISCOVER_CACHE_PREFIX = 'discover:v2:';
 /** Feed refresh period per filter, seconds (lead decision: only fresh graduates every 5 minutes, the rest every 15). */
 export const FEED_TTL_SEC = {
   fresh: CG_TTL.discoverFresh, clean_gainers: CG_TTL.discoverCleanGainers, lp_dumps: CG_TTL.discoverLpDumps, stocks: CG_TTL.discoverStocks, radar: CG_TTL.discoverRadar,
@@ -22,7 +22,7 @@ export const LP_EVENTS_PER_PAGE = 50; // SPEC 5.3 liquidity_events row
 export const LP_MIN_PCT = 20; // ASSUMED: smallest removed share of liquidity worth listing
 export const LP_DANGER_PCT = 40; // ASSUMED: at or above this the item is DANGER, below it CAUTION
 
-export const ENRICH_MAX_MINTS = 30; // SPEC 5.3: tokens/multi takes up to 30
+export const ENRICH_MAX_MINTS = 50; // live limit of tokens/multi (S4: 80 addresses answer 400)
 export const RADAR_WINDOW_SEC = 3600; // SPEC: checks and votes "per hour"
 export const RADAR_MIN_ACTIVITY = 1; // ASSUMED: checks + votes needed to appear
 

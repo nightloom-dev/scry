@@ -6,6 +6,22 @@ export const LEVEL_DANGER_BELOW = 40;
 export const LEVEL_CAUTION_BELOW = 70;
 export const PENALTY = { R01: 25, critical: 65 } as const; // one critical rule alone lands below LEVEL_DANGER_BELOW
 export const FAST_PATH_BUDGET_MS = 2000; // SPEC 5.5.1: a source slower than this counts as failed
+/** trades/range (R18) is read newest first, 100 rows per page, following `meta.next_cursor`. R18 (rules.smart.ts, the only consumer of these trades)
+ *  looks at the first RULE.R18.slots slots after the earliest buy, so only the first RANGE_WINDOW_SEC seconds of the pool are requested:
+ *  10 s: block_number advances about 46 per 10 s (live pages), a margin over the 2 slots read in case the first buy comes a few seconds after the pool is created.
+ *  A normal launch fits in one page = 1 credit (the whole 600 s window needed 12-26 pages). A busier window follows the cursor up to
+ *  RANGE_MAX_PAGES (worst case 3 credits per X-Ray, ~+2 on the ~17 calls of a deep X-Ray); a window not exhausted by then, or by the
+ *  end of the deep budget, is a failed source (partial): R18 must never judge the newest trades as if they were the earliest. */
+export const RANGE_WINDOW_SEC = 10;
+export const RANGE_MAX_PAGES = 3;
+/** CoinGecko's indexer lags 1-10 s: a window counts as closed (long cache TTL) only this long after its `to`. */
+export const RANGE_LAG_MARGIN_SEC = 60;
+/** `from` starts this many seconds before pool_created_at: if the endpoint treats `from` as exclusive, buys in the creation second (the typical bundle)
+ *  would drop out. No trade can precede the creation, so nothing else changes and R18 still takes the lowest slots of what it gets. */
+export const RANGE_FROM_SLACK_SEC = 5;
+/** CoinGecko limits (spike S4): top_holders above 40 answers 401; tokens/multi takes 50 addresses. */
+export const TOP_HOLDERS_MAX = 40;
+export const MULTI_MAX_ADDRESSES = 50;
 export const DEEP_PATH_BUDGET_MS = 4000; // SPEC 5.5.2: "2-4 s"; the whole deep path, sources included
 export const WALLET_BUDGET_MS = 4000; // assumed: the spec gives no budget for the wallet route
 export const RWA_BUDGET_MS = 4000; // assumed
@@ -16,7 +32,7 @@ export type DexIds = { pumpswap?: string; damm_v2?: string };
 
 /** Deep rules R04-R18 (SPEC 5.5.3). `pts` are penalty points taken from the score of 100. */
 export const RULE = {
-  R04: { topN: 10, highPct: 50, midPct: 30, highPts: 20, midPts: 10, poolLabelRe: /pool|liquidity|amm|vault|raydium|meteora|orca|pump/i /* assumed */ },
+  R04: { topN: 10, highPct: 50, midPct: 30, highPts: 20, midPts: 10, poolLabelRe: /pool|liquidity|amm|vault|raydium|meteora|orca|pump|\blp\b/i /* assumed; "LP" is the live label of a pool */ },
   R05: { highPct: 10, midPct: 5, highPts: 15, midPts: 7 },
   R06: { windowSec: 1800, sharePct: 20 }, // critical
   R07: { windowSec: 3600, criticalPct: 20, warnPct: 10, warnPts: 15, eventsPerPage: 50 },
@@ -28,7 +44,7 @@ export const RULE = {
   R14: { sellersToBuyers: 2.5, pts: 10 },
   R15: { gtBelow: 50, pts: 10 },
   R16: { minTokens: 3, pts: 20 },
-  R18: { windowSec: 600, slots: 2, supplyPct: 20, pts: 15 }, // first 10 minutes of the pool (SPEC 5.5.2)
+  R18: { slots: 2, supplyPct: 20, pts: 15 }, // the first slots of the pool (SPEC 5.5.2), see RANGE_WINDOW_SEC
   R11: { ambiguousGap: 10 },
 } as const;
 
@@ -39,7 +55,7 @@ export const CLONE_SCORE = {
   searchPages: 5, // SPEC 5.4.2: pages 1-5 (ticker route)
   searchPagesDeep: 2, // the clone rule of the deep verdict reads at most this many pages (credits)
   searchPageSize: 20, // assumed: a page with fewer results is the last one, paging stops
-  multiMax: 30, // SPEC 5.3: tokens/multi takes up to 30
+  multiMax: 50, // = MULTI_MAX_ADDRESSES (declared above, live limit 50)
   infoTopN: 3, // assumed: gt_verified and holders cost one /info call per candidate; only the top by reserve get it
   clonesMax: 20, // assumed: size cap of the clones list in the ticker response
 } as const;
@@ -62,5 +78,5 @@ export const NYSE = {
   ],
   earlyClose: ['2026-11-27', '2026-12-24', '2027-11-26'],
 } as const;
-export const MULTI_BATCH = 30; // SPEC 5.3: tokens/multi takes up to 30 addresses
+export const MULTI_BATCH = MULTI_MAX_ADDRESSES; // tokens/multi takes up to 50 addresses (spike S4)
 export const WALLET_FREE_TRANSFERS_MAX = 10; // assumed: size cap of the free-transfers list in the response

@@ -28,10 +28,10 @@ export const CONFIRM_WINDOW_MS = 24 * 3600 * 1000;
 export const CONFIRM_LIQUIDITY_LOSS_PCT = 30;
 /** Price fall since the vote, in percent, that confirms a flag. */
 export const CONFIRM_PRICE_FALL_PCT = 70;
-/** Distinct tokens looked at per pass, newest flag first (4 calls of MULTI_BATCH); every open flag of a fetched token is evaluated. */
+/** Distinct tokens looked at per pass, newest flag first (3 calls of MULTI_BATCH); every open flag of a fetched token is evaluated. */
 export const CONFIRM_MAX_MINTS = 120;
 /** Addresses per `tokens/multi` call (CoinGecko limit). */
-export const MULTI_BATCH = 30;
+export const MULTI_BATCH = 50;
 
 // Crowd Radar in the X-Ray verdict (SPEC 5.5.3 R19)
 /** R19: at least this many votes of real SGTs ... */

@@ -1,7 +1,7 @@
 // Crowd Radar: POST /v1/radar/votes, GET /v1/radar/token/:mint (SPEC 9.2, AC-24).
 import { Address, routes } from '@scry/shared';
 import type { z } from 'zod';
-import { and, count, desc, eq, gte, isNotNull, notInArray, notLike, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gte, isNotNull, notInArray, notLike, or, sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { FastifyInstance, FastifyReply, FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
 import type { Redis } from 'ioredis';
@@ -10,7 +10,7 @@ import type { CgClient } from '../cg/client.js';
 import { hourlyHit } from '../api/rate-limit.js';
 import { votes, xrayViews } from '../db/schema.js';
 import { voteBaseline } from './confirm.js';
-import { excludedVoters, isCreator } from './exclude.js';
+import { excludedVoters, excludedVotersMany, isCreator } from './exclude.js';
 import { CHECKS_LONG_MS, SYNTHETIC_SGT_KEY_LIKE, UNWEIGHTED_PREFIX, VOTES_PER_SGT_HOUR } from './config.js';
 
 const publicVotes = (mint: string, excluded: string[] = []) =>
@@ -46,6 +46,22 @@ export async function radarSummary(db: PostgresJsDatabase, mint: string): Promis
     // absent (not empty) when there is none, as before ADR-0011
     ...(flags.length ? { savingFlagIds: flags.map((f) => ({ id: f.id, confirmedAt: f.confirmedAt!.toISOString() })) } : {}),
   });
+}
+
+/**
+ * Votes of real SGTs for a LIST of mints, the same rules as `radarSummary` (same `publicVotes`, same `excludedVoters` rule):
+ * two statements for the whole list (insider sets, then votes), however many mints. Every asked mint is in the map (zeros when no votes).
+ */
+export async function radarVotes(db: PostgresJsDatabase, mints: string[]): Promise<Map<string, { danger: number; clone: number; safe: number }>> {
+  const list = [...new Set(mints)];
+  const out = new Map(list.map((m) => [m, { danger: 0, clone: 0, safe: 0 }]));
+  if (!list.length) return out;
+  const ex = await excludedVotersMany(db, list);
+  const rows = await db.select({ mint: votes.mint, label: votes.label, n: count() }).from(votes)
+    .where(or(...list.map((m) => publicVotes(m, ex.get(m)))))
+    .groupBy(votes.mint, votes.label);
+  for (const r of rows) if (r.label === 'danger' || r.label === 'clone' || r.label === 'safe') out.get(r.mint)![r.label] = r.n;
+  return out;
 }
 
 export type RadarOpts = {

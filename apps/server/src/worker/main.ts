@@ -2,11 +2,13 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
 import postgres from 'postgres';
-import { CgClient, CreditGovernor } from '../cg/client.js';
+import { CG_TIMEOUT_MS, CgClient, CreditGovernor } from '../cg/client.js';
 import { loadConfig, REDIS_OPTIONS } from '../config.js';
 import { INSIDER_SET_MS, POLL_MS, WATCH_REREAD_MS } from '../detector/detector.config.js';
 import { SWEEP_INTERVAL_MS, fcmTransport, sweepMissed, sweepRepeats } from '../incidents/notifier.js';
 import { loadIdl } from '../guard/ix.js';
+import { devnetDrillChain } from '../drill/chain-devnet.js';
+import { loadDrillPacks, packsDir } from '../drill/packs.js';
 import { loadKeeperSigner } from '../keeper/keeper.js';
 import { clusterWsUrl, createClusterRpc } from '../rpc/client.js';
 import { composeWorker, makeGuarded } from './compose.js';
@@ -27,12 +29,24 @@ log.info('worker up');
 
 const db = drizzle(pg);
 const send = await fcmTransport(cfg.FCM_SERVICE_ACCOUNT, log);
-const cg = new CgClient({ apiKey: cfg.COINGECKO_API_KEY, cache: redis, governor: new CreditGovernor(cfg.CG_DAILY_CREDIT_BUDGET), log: (m, e) => log.warn({ errName: (e as Error)?.name }, m) });
+const governor = new CreditGovernor(cfg.CG_DAILY_CREDIT_BUDGET, Date.now, { redis }); // one daily counter for api and worker (Redis)
+await governor.start();
+const cg = new CgClient({ apiKey: cfg.COINGECKO_API_KEY, cache: redis, governor, log: (m, e) => log.warn({ errName: (e as Error)?.name }, m) });
 const rpc = createClusterRpc(cfg);
 // The keeper key is read once, from the file KEEPER_KEYPAIR names. Without it (or if the file is unreadable) the detector runs and every auto-exit alarm is manual.
 const signer = await loadKeeperSigner(cfg.KEEPER_KEYPAIR).catch(() => { log.error('KEEPER_KEYPAIR file is unreadable: auto-exit is off'); return null; });
 if (!signer) log.warn('no keeper key: every auto-exit answers manual');
-const { detector, startJobs, stopJobs } = composeWorker({ db, redis, cg, rpc, idl: loadIdl(), programId: cfg.SCRY_GUARD_PROGRAM_ID, signer, send, log });
+// Rug Drill: the packs are read here; the chain is built only when DRILL_AUTHORITY_KEYPAIR names a key file (devnet only, the factory refuses a non-devnet RPC).
+// Without a chain the drill jobs do not start and the "drill is up" marker is never written, so POST /v1/drill/setup answers 503.
+const drillPacks = loadDrillPacks(packsDir(cfg.DRILL_PACKS_DIR), { allowSynthetic: cfg.DRILL_ALLOW_SYNTHETIC === '1', log });
+// A set but unusable DRILL_AUTHORITY_KEYPAIR is a startup error (names the variable, never the file content or path).
+const drillChain = cfg.DRILL_AUTHORITY_KEYPAIR
+  ? await devnetDrillChain(cfg, rpc('devnet'), log).catch((e: Error) => { throw new Error(`DRILL_AUTHORITY_KEYPAIR: ${e.message}`); })
+  : null;
+if (!drillChain) log.warn('no DRILL_AUTHORITY_KEYPAIR: the drill is off');
+log.info({ drillPacks: drillPacks.map((p) => p.slug) }, 'drill packs');
+const { detector, startJobs, stopJobs } = composeWorker({ db, redis, cg, rpc, idl: loadIdl(), programId: cfg.SCRY_GUARD_PROGRAM_ID, signer, send, log, rwa: { redis },
+  drill: drillChain ? { chain: drillChain, packs: drillPacks, reread, feedHolds: (o) => feed.holds(o), log } : undefined });
 let solUsd: number | undefined;
 const hub = new StreamHub({ url: (c) => clusterWsUrl(cfg, c), factory: (u) => new WebSocket(u) as unknown as WsLike, onNotify: (...a) => feed.onNotify(...a), onOpen: (c) => feed.onReopen(c) });
 const seen = new Seen(); // transaction signatures ingested by either source
@@ -85,6 +99,7 @@ const leader = leaderLock(redis, { onLead: lead, onLose: lose });
 await leader.start();
 
 // open connections keep the process alive
-const stop = async () => { await leader.stop(); redis.disconnect(); await pg.end(); };
+// Shutdown order: leader.stop() stops the jobs; drain waits for in-flight CoinGecko calls (they charge per attempt); only then the last push.
+const stop = async () => { await leader.stop(); await cg.drain(5 * CG_TIMEOUT_MS); await governor.stop(); redis.disconnect(); await pg.end(); };
 process.once('SIGTERM', () => void stop());
 process.once('SIGINT', () => void stop());

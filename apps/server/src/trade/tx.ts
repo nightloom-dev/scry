@@ -57,3 +57,33 @@ export function compileV0(payer: Address, blockhash: Blockhash, instructions: In
 /** Unsigned v0 transaction, base64. */
 export const unsignedV0 = (payer: Address, blockhash: Blockhash, instructions: Instruction[]): string =>
   getBase64EncodedWireTransaction(compileV0(payer, blockhash, instructions));
+
+// ---- Classic SPL Token mint setup (drill training token).
+
+/** Rent-exempt minimum for `space` bytes (the cluster's fixed rent parameters: 3480 lamports per byte-year x 2 years, 128 bytes of overhead). */
+export const rentExempt = (space: number): bigint => BigInt(space + 128) * 6960n;
+export const MINT_SPACE = 82;
+
+/** System `CreateAccount`: `account` (signs) is created with `space` bytes, owned by `owner`. */
+export const createAccountIx = (payer: Address, account: Address, lamports: bigint, space: number, owner: Address): Instruction => ({
+  programAddress: SYSTEM_PROGRAM,
+  accounts: [{ address: payer, role: WS }, { address: account, role: WS }],
+  data: new Uint8Array([0, 0, 0, 0, ...u64le(lamports), ...u64le(BigInt(space)), ...enc.encode(owner)]),
+});
+
+/** Token `InitializeMint2` without a freeze authority. */
+export const initializeMint2 = (mint: Address, decimals: number, authority: Address): Instruction => ({
+  programAddress: TOKEN_PROGRAM, accounts: [{ address: mint, role: W }], data: new Uint8Array([20, decimals, ...enc.encode(authority), 0]),
+});
+
+export const mintTo = (mint: Address, dest: Address, authority: Address, amount: bigint): Instruction => ({
+  programAddress: TOKEN_PROGRAM,
+  accounts: [{ address: mint, role: W }, { address: dest, role: W }, { address: authority, role: AccountRole.READONLY_SIGNER }],
+  data: new Uint8Array([7, ...u64le(amount)]),
+});
+
+export const burn = (account: Address, mint: Address, authority: Address, amount: bigint): Instruction => ({
+  programAddress: TOKEN_PROGRAM,
+  accounts: [{ address: account, role: W }, { address: mint, role: W }, { address: authority, role: AccountRole.READONLY_SIGNER }],
+  data: new Uint8Array([8, ...u64le(amount)]),
+});

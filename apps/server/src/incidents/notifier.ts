@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { AlarmPush, type I18n } from '@scry/shared';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { AlarmPush, NoticePush, type I18n } from '@scry/shared';
+import { and, eq, isNull, max, ne, sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import { devices, incidentEvents, incidents, installs, watches } from '../db/schema.js';
+import { FINISHED } from '../trade/watches.js';
+import { devices, executions, incidentEvents, incidents, installs, watches } from '../db/schema.js';
 
 /** SPEC §4.10 item 6: no ack within 45 s means the call was missed. */
 export const MISSED_CALL_MS = 45_000;
@@ -10,6 +11,8 @@ export const SWEEP_INTERVAL_MS = 5_000;
 /** SPEC §4.10 item 6: manual mode at level 3 rings again 2 minutes after the previous ring, at most twice. */
 export const REPEAT_AFTER_MS = 120_000;
 export const MAX_REPEATS = 2;
+/** An open incident with no execution whose last signal and last ring are both older than this is closed by the next signal, which opens a new one. */
+export const INCIDENT_QUIET_MS = 6 * 3_600_000;
 
 /** The one place that talks to FCM; tests pass a fake. */
 export type PushTransport = (fcmToken: string, data: Record<string, string>) => Promise<void>;
@@ -45,7 +48,7 @@ async function pushTo(d: NotifierDeps, wallet: string, data: Record<string, stri
   }
   return pushed;
 }
-const flat = (push: AlarmPush) => Object.fromEntries(Object.entries(push).filter(([, v]) => v !== undefined)) as Record<string, string>;
+const flat = (push: AlarmPush | NoticePush) => Object.fromEntries(Object.entries(push).filter(([, v]) => v !== undefined)) as Record<string, string>;
 
 /**
  * Marks pushed, un-acked incidents as missed. One statement, idempotent; a concurrent second sweep re-checks
@@ -104,19 +107,31 @@ type Tx = Pick<PostgresJsDatabase, 'select' | 'update' | 'insert'>;
 
 /**
  * One call per signal: the open incident of the watch gets the signal (timeline event, level raised to the maximum, code added, the
- * headline follows a level at least as high), or a new incident is opened (no call, no push). The detector never resolves an incident
- * for being idle: it stays open until the exit settlement resolves it. The row is read FOR UPDATE inside the transaction, so a row
+ * headline follows a level at least as high), or a new incident is opened (no call, no push); a finished (EXECUTED / CANCELLED) watch gets neither and the answer is null. An incident with no execution that has been quiet for INCIDENT_QUIET_MS is closed here and a new one opened; otherwise it stays open until the exit settlement, a cancel or the keeper resolves it. The row is read FOR UPDATE inside the transaction, so a row
  * resolved by someone else is never joined; a concurrent open (another process, a restart racing the old one) hits the partial unique
  * index (SPEC 5.1) and joins the winner.
  */
-export async function openOrJoinIncident(d: NotifierDeps, n: OpenIncident): Promise<OpenState> {
+export async function openOrJoinIncident(d: NotifierDeps, n: OpenIncident): Promise<OpenState | null> {
   const at = (d.now ?? (() => new Date()))();
   const signal = n.signals[0]!;
   const event = { incidentId: '', ts: at, kind: 'signal' as const, data: { text: { key: `event.signal.${signal}`, params: n.headline.params } } };
-  for (let attempt = 0; ; attempt++) {
+  for (let attempt = 0; ; attempt++) { // a lost race on the unique index joins the winner on the retry
     try {
       return await d.db.transaction(async (tx: Tx) => {
-        const [row] = await tx.select().from(incidents).where(and(eq(incidents.watchId, n.watchId), isNull(incidents.resolvedAt))).for('update');
+        // The watch row is read FOR SHARE first (watches before incidents, like every writer): the keeper's finalize and a cancel hold it
+        // until they commit, so a signal that follows sees EXECUTED / CANCELLED and opens nothing. A finished watch gets no incident.
+        const [w] = await tx.select({ status: watches.status }).from(watches).where(eq(watches.id, n.watchId)).for('share');
+        if (!w || (FINISHED as readonly string[]).includes(w.status)) return null;
+        let [row] = await tx.select().from(incidents).where(and(eq(incidents.watchId, n.watchId), isNull(incidents.resolvedAt))).for('update');
+        if (row && row.executionId === null) {
+          // quiet: no execution (finished or in flight), and nothing for INCIDENT_QUIET_MS: close it, a new one opens below
+          const [s] = await tx.select({ t: max(incidentEvents.ts) }).from(incidentEvents).where(and(eq(incidentEvents.incidentId, row.id), eq(incidentEvents.kind, 'signal')));
+          const last = Math.max(row.startedAt.getTime(), s?.t?.getTime() ?? 0, row.lastRingAt?.getTime() ?? 0);
+          if (at.getTime() - last > INCIDENT_QUIET_MS && !(await tx.select({ id: executions.id }).from(executions).where(and(eq(executions.incidentId, row.id), ne(executions.status, 'failed'))).limit(1)).length) {
+            await tx.update(incidents).set({ resolvedAt: at }).where(eq(incidents.id, row.id));
+            row = undefined;
+          }
+        }
         if (row) {
           const sig = row.signals as { codes: string[]; symbol: string | null; drill: boolean };
           const level = Math.max(n.level, Number(row.level)) as 1 | 2 | 3;
@@ -135,7 +150,7 @@ export async function openOrJoinIncident(d: NotifierDeps, n: OpenIncident): Prom
         await tx.insert(incidentEvents).values({ ...event, incidentId: id });
         return { id, level: n.level, executed: false, joined: false };
       });
-    } catch (e) { if (!isUnique(e) || attempt > 0) throw e; }
+    } catch (e) { if (!isUnique(e) || attempt > 1) throw e; }
   }
 }
 
@@ -204,7 +219,8 @@ export async function raiseAlarm(d: NotifierDeps, id: string, a: Alarm, opts: { 
 /**
  * Follow-up alarm (the keeper finished after the call went out): replaces the stored push of the last `call` event and sends it; no new ring.
  * Once per outcome, whoever asks and however many race: an `auto_executed` push replaces anything but another `auto_executed`, a
- * `manual_needed` one only a different text. The check and the write are one statement, so a loser sends nothing.
+ * `manual_needed` one only a different text, and never over an `auto_executed` one (the exit happened: a late "did not run" is wrong). Once a "did not run" text
+ * is stored, only `auto_executed` replaces it: a second, different reason (the user exited by hand, the next pass says `watch_not_armed`) must not ring again. The check and the write are one statement, so a loser sends nothing.
  */
 export async function updateAlarm(d: NotifierDeps, id: string, a: Alarm): Promise<{ pushed: number }> {
   const { push, wallet } = await pushOf(d, id, a);
@@ -212,7 +228,34 @@ export async function updateAlarm(d: NotifierDeps, id: string, a: Alarm): Promis
     update incident_events set data = jsonb_set(data, '{push}', ${JSON.stringify(push)}::jsonb)
     where id = (select e.id from incident_events e where e.incident_id = ${id}::uuid and e.data ? 'push' order by e.ts desc, e.seq desc limit 1)
       and not (data->'push'->>'status' = ${push.status}::text and (${push.status}::text = 'auto_executed' or data->'push'->>'statusText' = ${push.statusText}::text))
+      and not (${push.status}::text = 'manual_needed' and data->'push'->>'status' = 'auto_executed')
+      and not (${push.status}::text = 'manual_needed' and data->'push'->>'status' = 'manual_needed' and data->'push'->>'statusText' like 'Auto-exit did not run%')
     returning id`);
   if (!done.length) return { pushed: 0 };
   return { pushed: await pushTo(d, wallet, flat(push)) };
+}
+
+export type Notice = { level: 1 | 2; style: 'quiet' | 'headsup'; symbol: string | null; drill: boolean; logoUrl?: string; reason: string; detail?: string; exit: boolean };
+
+/**
+ * Notification-only push (ADR-0022) for a silent / heads-up action. The "last sent" state is `incidents.signals.notice` ({level, reason}); the
+ * check and the write are ONE statement, so of two racing passes only one sends. It sends when nothing was sent yet, the level rose, or the
+ * reason changed at the same level. Never after a ring (`ring_count > 0`: the app removes the notice itself), an execution, or a resolve.
+ * The quiet style never carries the exit button (the ADR shows it on the heads-up only). Returns the number of devices reached.
+ */
+export async function raiseNotice(d: NotifierDeps, id: string, n: Notice): Promise<{ pushed: number }> {
+  const claimed = await d.db.execute(sql`
+    update incidents set signals = signals || jsonb_build_object('notice', jsonb_build_object('level', ${n.level}::int, 'reason', ${n.reason}::text))
+    where id = ${id}::uuid and resolved_at is null and execution_id is null and ring_count = 0
+      and (signals -> 'notice' is null or (signals #>> '{notice,level}')::int < ${n.level}::int
+        or ((signals #>> '{notice,level}')::int = ${n.level}::int and signals #>> '{notice,reason}' <> ${n.reason}::text))
+    returning id`);
+  if (!claimed.length) return { pushed: 0 };
+  const [r] = await d.db.select({ w: watches }).from(incidents).innerJoin(watches, eq(watches.id, incidents.watchId)).where(eq(incidents.id, id));
+  if (!r) throw new Error('unknown incident');
+  const push = NoticePush.parse({
+    type: 'notice', incidentId: id, level: String(n.level), style: n.style, mint: r.w.mint, symbol: n.symbol ?? '', logoUrl: n.logoUrl,
+    reason: n.reason, detail: n.detail, exit: n.exit && n.style === 'headsup' ? '1' : '0', cluster: r.w.cluster, drill: n.drill ? '1' : '0',
+  });
+  return { pushed: await pushTo(d, r.w.wallet, flat(push)) };
 }

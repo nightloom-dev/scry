@@ -14,7 +14,7 @@ const schema = z.object({
   SOLANA_RPC_URL: z.string().optional(), // explicit override for the SGT lookup; else Helius if keyed, else the public endpoint
   TRUST_PROXY: z.string().optional(), // Fastify trustProxy: comma-separated IPs, CIDRs or loopback/linklocal/uniquelocal; unset = never trust forwarded headers
   COINGECKO_API_KEY: z.string().optional(),
-  CG_DAILY_CREDIT_BUDGET: z.coerce.number().int().positive().default(15000),
+  CG_DAILY_CREDIT_BUDGET: z.coerce.number().int().positive().default(16000),
   FCM_SERVICE_ACCOUNT: z.string().optional(), // Firebase service-account JSON as a string; unset = pushes are skipped
   // JSON object {"pumpswap":"<id>","damm_v2":"<id>"} overriding the default CoinGecko DEX ids (SPEC 5.3)
   CG_DEX_IDS: z.string().transform((v, ctx) => {
@@ -26,6 +26,12 @@ const schema = z.object({
   DEVNET_DAMM_POOLS: z.string().transform((v, ctx) => {
     try { return JSON.parse(v) as unknown; } catch { ctx.addIssue({ code: 'custom', message: 'not JSON' }); return z.NEVER; }
   }).pipe(z.record(z.string(), z.string())).optional(),
+  // Rug Drill (SPEC 8): packs directory (unset = <repo root>/drill-packs), the pack slug to use (unset = first by slug), synthetic packs (tests and local development only),
+  // and a FILE PATH to the drill authority's keypair (worker only; read by the drill chain implementation, never here)
+  DRILL_PACKS_DIR: z.string().min(1).optional(),
+  DRILL_PACK: z.string().min(1).optional(),
+  DRILL_ALLOW_SYNTHETIC: z.enum(['0', '1']).optional(),
+  DRILL_AUTHORITY_KEYPAIR: z.string().min(1).optional(),
   // SKR (SPEC 9.5): mint, the cluster it lives on, and the balance that gives premium (whole SKR; unset = no balance-based premium)
   SKR_MINT: z.string().min(32).default('SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3'),
   SKR_CLUSTER: z.enum(['mainnet', 'devnet']).default('mainnet'),
