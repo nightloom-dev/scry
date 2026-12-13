@@ -1,3 +1,4 @@
+import { withSent } from './wallet-error';
 /**
  * MWA `transact` закрывает сессию в `finally` (protocol/lib/esm/index.native.js:303-305): сбой endSession ('Failed to end session',
  * SolanaMobileWalletAdapterModule.kt:216/220) затирает уже успешный return — подписи терялись, итог «не удалось» (A-63).
@@ -12,8 +13,7 @@ export async function keepSignatures<T>(run: (capture: (sigs: T) => void, markSe
     await run((sigs) => { got = { sigs }; }, () => { sent = true; });
   } catch (e) {
     if (!got) {
-      if (e && typeof e === 'object' && Object.isExtensible(e)) { (e as { sent?: boolean }).sent = sent; throw e; }
-      throw Object.assign(new Error(String((e as { message?: unknown } | null)?.message ?? (e as { code?: unknown } | null)?.code ?? e)), { code: (e as { code?: unknown } | null)?.code, sent, cause: e });
+      throw withSent(e, sent);
     }
     console.warn('wallet: session close failed after signing', (e as { code?: unknown } | null)?.code); // без текста: адреса/токены
   }

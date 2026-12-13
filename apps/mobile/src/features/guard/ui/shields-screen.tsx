@@ -6,11 +6,12 @@ import { NetworkBadge } from '@/features/shell/ui/network-badge'
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
 import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
 import { ConfirmRetry } from '@/features/wallet/ui/confirm-retry'
+import { PrepErrorText } from '@/features/wallet/ui/prep-error-text'
 import { SignErrorText } from '@/features/wallet/ui/sign-error-text'
 import { PendingExplorerLink } from '@/features/wallet/ui/pending-explorer-link'
 import { outcomeKey } from '@/features/wallet/util/sign-bundle'
 import { CoinGeckoAttribution } from '@/lib/attribution'
-import { formatError, formatUsd } from '@/lib/format'
+import { formatUsd } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { Button } from '@/lib/ui/button'
 import { EmptyState, ErrorState } from '@/lib/ui/states'
@@ -76,7 +77,7 @@ export function ShieldsScreen() {
       <View style={{ gap: space[2], marginTop: prep.isPending || sign.isPending || prep.isError || sign.isError || sign.data ? space[4] : 0 }}>
         {prep.isPending ? <ActivityIndicator accessibilityLabel={t('overlay.loading')} color={color.inkFaint} /> : null}
         {sign.isPending ? <Text tone="inkMuted" variant="bodySm">{t('trade.signing')}</Text> : null}
-        {prep.isError ? <Text tone="danger" variant="bodySm">{t('trade.failed_msg', { msg: formatError(prep.error) })}</Text> : null}
+        {prep.isError ? <PrepErrorText error={prep.error} /> : null}
         {sign.isError ? <SignErrorText error={sign.error} /> : null}
         {sign.data ? <Text variant="bodySm">{t(outcomeKey(sign.data, 'guard'))}</Text> : null}
         <ConfirmRetry prefix="guard" sign={sign} />

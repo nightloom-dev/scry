@@ -584,6 +584,8 @@ export const ru: Record<keyof typeof en, string> = {
   'sign.sent_title': 'Отправлено. Ждём сеть.',
   'sign.sent_body': 'Обычно занимает несколько секунд.',
   'sign.unknown_title': 'Статус неизвестен.',
+  'sign.prepare_failed': 'Не удалось подготовить транзакцию. Повторите.',
+  'sign.failed_generic': 'Транзакция не прошла. Повторите.',
   'sign.pending': 'Отправлено, ждём подтверждения.',
   'sign.unconfirmed': 'Транзакция отправлена, но SCRY не смог её подтвердить.',
   'sign.retry_confirm': 'Проверить снова',
