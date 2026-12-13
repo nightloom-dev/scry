@@ -768,7 +768,7 @@ body{margin:0; background:var(--table); color:var(--ink); font-family:var(--sans
 }
 </style>
 <section class="sec" id="data">
-  <p class="rail"><b>Data</b><span>CoinGecko Pro, REST</span></p>
+  <p class="rail"><b>Data</b><span>CoinGecko Pro, REST and one stream</span></p>
   <div class="sec-head">
     <h2 class="h2">Every fact <br>has a source.</h2>
     <p class="blurb">The facts on the film are read from CoinGecko’s on-chain API. Pick a fact to see which endpoints it comes from. The score is computed by SCRY, not a CoinGecko field.</p>
@@ -802,12 +802,12 @@ body{margin:0; background:var(--table); color:var(--ink); font-family:var(--sans
           <tr data-f="shl"><th scope="row"><code>/onchain<wbr>/wallets<wbr>/{w}<wbr>/balances</code> <code>/pnl</code> <code>/wallets<wbr>/{w}<wbr>/trades</code> <code>/transfers</code></th><td>Wallet X-Ray and Shiller X-Ray; the creator’s past launches</td></tr>
           <tr><th scope="row"><code>/rwas<wbr>/list</code> <code>/rwas<wbr>/{id}</code> <code>/market_<wbr>chart</code></th><td>Tokenised real-world assets view</td></tr>
           <tr><th scope="row"><code>/news</code> <code>/insights</code></th><td>Headlines for tokens listed on CoinGecko</td></tr>
-          <tr><th scope="row">No WebSocket</th><td>The server polls pool trades over REST about every 10 s and pushes them to the app over its own socket; the CoinGecko stream is not used</td></tr>
+          <tr><th scope="row">One WebSocket</th><td>The server polls pool trades and prices over REST and pushes them to the app over its own socket; the worker holds one CoinGecko <code>OnchainPoolStats</code> connection while a card is open and closes it about a minute after the last card closes</td></tr>
         </tbody>
       </table>
       <ol class="dt-notes">
         <li>Base URL <code>pro-api.coingecko.com/api/v3</code>.</li>
-        <li>Every call goes through one server-side wrapper: Redis cache, single-flight, retries with backoff on 429 and 5xx, a 4 s timeout and a credit governor. The API key never reaches the APK.</li>
+        <li>Every REST call goes through one server-side wrapper: Redis cache, single-flight, retries with backoff on 429 and 5xx, a 4 s timeout and a credit governor. The one stream is the exception, charged to the same governor. The API key never reaches the APK.</li>
         <li>The app shows a “Powered by CoinGecko API” attribution.</li>
       </ol>
     </div>
