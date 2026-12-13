@@ -5,7 +5,7 @@ import { useWallet } from '@/features/wallet/data-access/use-wallet'
 import { useRef, useState } from 'react'
 
 import { api } from '@/lib/api/secure-store'
-import { isTooManyPayloads } from '../util/wallet-error'
+import { isTooManyPayloads, notSent } from '../util/wallet-error'
 import { notifySafe, planBatches, retryAndNotify, sendBatches, settleSign, watchSession } from '../util/sign-bundle'
 
 /**
@@ -26,7 +26,12 @@ export function useSignBundle() {
       const enc = getBase64Encoder()
       const b58 = getBase58Decoder()
       const dec = getTransactionDecoder()
-      const txs = bundle.transactions.map((u) => dec.decode(enc.encode(u.tx)))
+      let txs
+      try {
+        txs = bundle.transactions.map((u) => dec.decode(enc.encode(u.tx)))
+      } catch (e) {
+        throw notSent(e) // до кошелька: не «отправлено»; сырой текст — только в лог (signErrorView его не показывает)
+      }
       const toB58 = (bytes: Uint8Array) => b58.decode(bytes)
       const send = (batches: (typeof txs)[]) =>
         sendBatches(batches, async (b) => (await signAndSendTransactions(b, 0n)).map(toB58))

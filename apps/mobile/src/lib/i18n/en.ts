@@ -580,6 +580,8 @@ export const en = {
   'sign.sent_title': 'Sent. Waiting for the network.',
   'sign.sent_body': 'Usually takes a few seconds.',
   'sign.unknown_title': 'Status unknown.',
+  'sign.prepare_failed': 'Couldn\'t prepare the transaction. Try again.',
+  'sign.failed_generic': 'Transaction failed. Try again.',
   'sign.pending': 'Sent, waiting for confirmation.',
   'sign.unconfirmed': 'Transaction sent, but SCRY could not confirm it.',
   'sign.retry_confirm': 'Check again',
