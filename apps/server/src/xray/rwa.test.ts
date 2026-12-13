@@ -6,9 +6,9 @@ import { marketClosed } from './rwa.js';
 
 const re = (s: string) => new RegExp(s);
 const row = { mint: RWA_MINT, rwaId: 'nvidia', issuerId: 'xstocks', symbol: 'NVDAx', updatedAt: '2026-12-12T03:00:00.000Z' };
-const asset = { data: { attributes: { name: 'NVIDIA', symbol: 'NVDA', tokenized_market_data: { current_price: '181.2' }, tokens: [{ platforms: { solana: RWA_MINT, ethereum: '0xabc' }, issuer_name: 'xStocks', symbol: 'NVDAx' }] } } };
+const asset = { data: { attributes: { name: 'NVIDIA', symbol: 'NVDA', tokenized_market_data: { current_price: '181.2' }, tokens: [{ platforms: { solana: RWA_MINT, ethereum: '0xabc' }, issuer_details: { id: 'xstocks-ecosys', name: 'xStocks' }, name: 'NVIDIA xStock', symbol: 'NVDAx' }] } } };
 const multi = { data: [{ attributes: { address: RWA_MINT, price_usd: '181.9' }, relationships: { top_pools: { data: [{ id: 'solana_pool1' }] } } }], included: [{ id: 'solana_pool1', type: 'pool', attributes: { reserve_in_usd: '1200000' } }] };
-const chart = { prices: [[1765400000000, 180.1], [1765486400000, 181.2]] };
+const chart = { tokenized_prices: [[1765400000000, 180.1], [1765486400000, 181.2]], tokenized_market_caps: [[1765400000000, 1]], tokenized_total_volumes: [[1765400000000, 1]] };
 const table = (over: Table = []): Table => [...over, [re('rwas/list'), [{ id: 'nvidia', symbol: 'NVDA' }, { id: 'tesla', symbol: 'TSLA' }]], [re('rwas/nvidia/market_chart'), chart], [re('rwas/nvidia\\?'), asset], [re('tokens/multi'), multi]];
 const get = (t: Table, q = 'NVDA', x: Parameters<typeof appWith>[1] = { rwa: memRwa([row]) }) => getJson(appWith(t, x).app, `/v1/xray/rwa/${q}`);
 
@@ -24,6 +24,16 @@ describe('GET /v1/xray/rwa/:query', () => {
     expect(b.tokens).toEqual([{ mint: RWA_MINT, issuer: 'xStocks', symbol: 'NVDAx', priceUsd: 181.9, premiumPct: 0.39, topPoolReserveUsd: 1_200_000 }]);
     expect(b.sources.map((s) => s.endpoint)).toEqual(expect.arrayContaining(['rwas/list', 'rwas/{id}', 'rwas/{id}/market_chart']));
     for (const s of b.sources) expect(s.fetchedAt).toBe(iso(NOW));
+  });
+
+  it('live shapes: issuer is issuer_details.name (then its id, never the token name); an old `prices` key does not draw a chart', async () => {
+    const tok = (d: unknown) => ({ data: { attributes: { ...asset.data.attributes, tokens: [{ platforms: { solana: RWA_MINT }, name: 'NVIDIA xStock', symbol: 'NVDAx', issuer_details: d }] } } });
+    const byId = await get(table([[re('rwas/nvidia\\?'), tok({ id: 'xstocks-ecosys' })]]), 'NVDA', {});
+    expect(byId.body.tokens[0].issuer).toBe('xstocks-ecosys');
+    const none = await get(table([[re('rwas/nvidia\\?'), tok(undefined)]]), 'NVDA', {});
+    expect(none.body.tokens[0].issuer).toBe('');
+    const old = await get(table([[re('market_chart'), { prices: [[1765400000000, 180.1]] }]]));
+    expect(old.body.chart).toEqual([]);
   });
 
   it('an empty rwa_mints table still works from the asset document; an unknown symbol is 404 rwa_not_found, not 500', async () => {

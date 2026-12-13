@@ -34,7 +34,7 @@ export const RWA_ASSET_QUERY = { tokens: true, tokenized_market_data: true } as 
 export const rwaAttrsOf = (doc: unknown): Obj | null => attrsOf(doc) ?? (isObj(doc) ? doc : null);
 /** Solana tokens named by a `rwas/{id}` document. */
 export const rwaTokensOf = (aa: Obj): Array<{ mint: string; issuer: string | null; symbol: string | null }> =>
-  (Array.isArray(aa.tokens) ? aa.tokens.filter(isObj) : []).flatMap((t) => { const m = solanaMint(t); return m ? [{ mint: m, issuer: str(t.issuer_name) ?? str(t.issuer) ?? str(t.name), symbol: str(t.symbol) }] : []; });
+  (Array.isArray(aa.tokens) ? aa.tokens.filter(isObj) : []).flatMap((t) => { const m = solanaMint(t); return m ? [{ mint: m, issuer: isObj(t.issuer_details) ? str(t.issuer_details.name) ?? str(t.issuer_details.id) : null, symbol: str(t.symbol) }] : []; });
 
 export async function xrayRwaRoutes(app: FastifyInstance, opts: { cg?: CgClient; auth: preHandlerAsyncHookHandler; rwa?: RwaStore; budgetMs?: number; now?: () => number }) {
   const r = routes.xrayRwa;
@@ -86,7 +86,7 @@ export async function xrayRwaRoutes(app: FastifyInstance, opts: { cg?: CgClient;
       }
       sources.push(...ref(EP.multi, multi.fetchedAt));
     }
-    const rawPts = chart && isObj(chart.data) ? ([chart.data.prices, isObj(chart.data.data) ? chart.data.data.prices : undefined].find(Array.isArray) as unknown[] | undefined) : undefined;
+    const rawPts = chart && isObj(chart.data) && Array.isArray(chart.data.tokenized_prices) ? (chart.data.tokenized_prices as unknown[]) : undefined;
     const points = (rawPts ?? []).flatMap((p) => { const t = Array.isArray(p) ? ms(p[0]) : null; const v = Array.isArray(p) ? num(p[1]) : null; return t !== null && v !== null ? [[t, v] as [number, number]] : []; });
     if (chart && rawPts) sources.push(...ref(EP.rwaChart, chart.fetchedAt));
     const now = (opts.now ?? Date.now)();
