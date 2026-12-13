@@ -5,7 +5,7 @@ import { eq } from 'drizzle-orm';
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { devices, executions, incidents, installs, watches } from '../db/schema.js';
-import { autoExitStatusText, type AutoExit } from '../detector/detector.js';
+import { AUTO_EXIT_IN_PROGRESS, autoExitStatusText, type AutoExit } from '../detector/detector.js';
 import { guardPda } from '../guard/ix.js';
 import { raiseAlarm, updateAlarm } from '../incidents/notifier.js';
 import { createTestDb } from '../testdb.js';
@@ -27,7 +27,7 @@ describe.skipIf(!DB)('sent-execution sweep (Postgres, fake RPC)', () => {
   afterEach(async () => { await tdb.drop(); });
 
   /** A call that gave up after the send: the row stays `sent`, the ring went out as "manual", the audit row is `ageS` seconds old. */
-  const stuck = async (f: Fake, ageS: number) => {
+  const stuck = async (f: Fake, ageS: number, ring: { statusText: string; tts: string } = { statusText: 'Auto-exit did not run: confirmation_timeout. Exit manually', tts: 'SYNTH: liquidity minus 50 percent. Auto exit did not run. Exit manually.' }) => {
     const wallet = `W${randomBytes(4).toString('hex')}`, token = `t${randomBytes(4).toString('hex')}`;
     await db.insert(installs).values({ installToken: token, wallet });
     await db.insert(devices).values({ installToken: token, fcmToken: `fcm-${token}` });
@@ -36,7 +36,7 @@ describe.skipIf(!DB)('sent-execution sweep (Postgres, fake RPC)', () => {
     f.confirmFrom = Infinity;
     const keeper = createKeeper({ db, rpc: () => f.rpc, idl, signer, sleep: async () => {}, confirmWaitMs: 0, log: { warn: () => {} } });
     expect(await keeper.autoExit({ incidentId: inc!.id, watchId: w!.id })).toEqual({ status: 'manual', reason: 'confirmation_timeout' });
-    await raiseAlarm({ db, send }, inc!.id, { level: 3, symbol: 'SYNTH', drill: false, reason: 'LP -50% in 10 s', statusText: 'Auto-exit did not run: confirmation_timeout. Exit manually', tts: 'SYNTH: liquidity minus 50 percent. Auto exit did not run. Exit manually.' });
+    await raiseAlarm({ db, send }, inc!.id, { level: 3, symbol: 'SYNTH', drill: false, reason: 'LP -50% in 10 s', ...ring });
     await tdb.pg`update audit_log set ts = now() - ${`${ageS} seconds`}::interval where action = 'keeper.send' and data->>'signature' = ${f.sends.at(-1)!}`;
     pushes.length = 0;
     const calls: string[] = [];
@@ -108,6 +108,16 @@ describe.skipIf(!DB)('sent-execution sweep (Postgres, fake RPC)', () => {
     }
   });
 
+  it('a manual_needed update never replaces auto_executed for the incident', async () => {
+    const f = fakeRpc();
+    const s = await stuck(f, 90);
+    const a = { level: 3 as const, symbol: 'SYNTH', drill: false, reason: 'r', tts: 't' };
+    expect((await updateAlarm({ db, send }, s.incidentId, { ...a, signature: 'sig', statusText: 'Auto-exit executed in 1.0 s' })).pushed).toBe(1);
+    expect((await updateAlarm({ db, send }, s.incidentId, { ...a, statusText: 'Auto-exit did not run: x. Exit manually' })).pushed).toBe(0);
+    expect(pushes).toHaveLength(1);
+    expect((await tdb.pg`select data->'push'->>'status' as s from incident_events where incident_id = ${s.incidentId} and data ? 'push'`)[0]!.s).toBe('auto_executed');
+  });
+
   it('a fresh sent row (younger than the confirmation wait) is not touched', async () => {
     const f = fakeRpc();
     const s = await stuck(f, 1);
@@ -164,6 +174,75 @@ describe.skipIf(!DB)('sent-execution sweep (Postgres, fake RPC)', () => {
     expect(pushes[0]).toMatchObject({ status: 'manual_needed', statusText: 'Auto-exit did not run: watch_not_auto. Exit manually' });
     expect(await sweep(s)).toBe(0); // a second pass: nothing left, nothing pushed
     expect(pushes).toHaveLength(1);
+  });
+
+  it('failed, the policy sends again and times out, the new send lands later: no manual_needed push, exactly one push and it is auto_executed', async () => {
+    const f = fakeRpc();
+    const s = await stuck(f, 90, { statusText: AUTO_EXIT_IN_PROGRESS.statusText, tts: `SYNTH: x. ${AUTO_EXIT_IN_PROGRESS.tts}` }); // the ring text of production at that moment
+    f.blockHeight = 101n; // the first transaction can never land: the row turns failed and the policy sends a second one
+    expect(await sweep(s)).toBe(1);
+    expect(f.sends).toHaveLength(2);
+    expect((await s.rows()).map((r) => r.status).sort()).toEqual(['failed', 'sent']);
+    expect(pushes).toHaveLength(0); // the second one is in flight: "did not run" would be wrong
+    await tdb.pg`update audit_log set ts = now() - interval '90 seconds' where action = 'keeper.send' and data->>'signature' = ${f.sends[1]!}`;
+    f.confirmFrom = 1; // it landed after all
+    expect(await sweep(s)).toBe(1);
+    expect(pushes).toHaveLength(1);
+    expect(pushes[0]).toMatchObject({ status: 'auto_executed', signature: f.sends[1] });
+    expect(f.sends).toHaveLength(2);
+  });
+
+  it('a confirmed execution of the watch means the exit happened: "did not run" is never sent', async () => {
+    const f = fakeRpc();
+    const s = await stuck(f, 90, { statusText: AUTO_EXIT_IN_PROGRESS.statusText, tts: 'SYNTH: x. Auto exit is in progress.' });
+    const autoExit: AutoExit = async () => {
+      await db.update(executions).set({ status: 'failed' }).where(eq(executions.watchId, s.w.id));
+      await db.insert(executions).values({ watchId: s.w.id, incidentId: s.incidentId, stage: 'A', signature: 'sig-confirmed', status: 'confirmed' });
+      return { status: 'manual', reason: 'x' };
+    };
+    expect(await sweepSent({ db, autoExit, reconcile: s.reconcile, send })).toBe(1);
+    expect(pushes).toHaveLength(0);
+  });
+
+  it('the wait for a resent transaction is bounded: once the first send of the incident is older than MANUAL_AFTER_MS, "did not run" goes out even while a row is sent', async () => {
+    const f = fakeRpc();
+    const s = await stuck(f, 90, { statusText: AUTO_EXIT_IN_PROGRESS.statusText, tts: 'SYNTH: x. Auto exit is in progress.' });
+    f.blockHeight = 101n;
+    expect(await sweep(s)).toBe(1);
+    expect(pushes).toHaveLength(0);
+    await tdb.pg`update audit_log set ts = now() - interval '130 seconds' where action = 'keeper.send' and data->>'signature' = ${f.sends[0]!}`;
+    await tdb.pg`update audit_log set ts = now() - interval '90 seconds' where action = 'keeper.send' and data->>'signature' = ${f.sends[1]!}`;
+    const autoExit: AutoExit = async () => { // the policy resends once more: the second row fails, a third is in flight
+      await db.update(executions).set({ status: 'failed' }).where(eq(executions.signature, f.sends[1]!));
+      await db.insert(executions).values({ watchId: s.w.id, incidentId: s.incidentId, stage: 'A', signature: 'sig-third', status: 'sent' });
+      return { status: 'manual', reason: 'confirmation_timeout' };
+    };
+    expect(await sweepSent({ db, autoExit, reconcile: s.reconcile, send })).toBe(1);
+    expect(pushes).toHaveLength(1);
+    expect(pushes[0]).toMatchObject({ status: 'manual_needed', statusText: 'Auto-exit did not run: confirmation_timeout. Exit manually' });
+  });
+
+  it('a reconciled row shows the seconds to the on-chain confirmation (blockTime), not to the reconcile pass; no blockTime = the old behaviour', async () => {
+    const f = fakeRpc();
+    const s = await stuck(f, 700);
+    const [a] = await tdb.pg`select ts from audit_log where action = 'keeper.send' and data->>'signature' = ${f.sends[0]!}`;
+    f.blockTime = BigInt(Math.floor(new Date(a!.ts).getTime() / 1000) + 7); // landed 7 s after the send
+    f.confirmFrom = 0;
+    expect(await sweep(s)).toBe(1);
+    expect(pushes[0]).toMatchObject({ status: 'auto_executed', statusText: expect.stringMatching(/^Auto-exit executed in [67]\.\d s/) });
+    const g = fakeRpc();
+    const t = await stuck(g, 700);
+    pushes.length = 0;
+    g.confirmFrom = 0;
+    expect(await sweep(t)).toBe(1);
+    expect(pushes[0]!.statusText).toMatch(/^Auto-exit executed in (6[5-9]\d|[7-9]\d\d)\.\d s/); // about 700 s
+    const h = fakeRpc();
+    const u = await stuck(h, 700);
+    pushes.length = 0;
+    h.blockTime = BigInt(Math.floor(Date.now() / 1000) - 5000); // earlier than the send (clock skew): not "0.0 s", the old value
+    h.confirmFrom = 0;
+    expect(await sweep(u)).toBe(1);
+    expect(pushes[0]!.statusText).toMatch(/^Auto-exit executed in (6[5-9]\d|[7-9]\d\d)\.\d s/);
   });
 
   it('25 pairs of the sweep and a live retried call finalizing together: exactly one tx event and one auto_executed push each', async () => {

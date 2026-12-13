@@ -44,6 +44,7 @@ export function composeWorker(d: WorkerDeps) {
   const detector = new Detector({ db: d.db, send: d.send, autoExit, metrics, now: d.now, timer: d.timer, log: d.log });
   let timers: NodeJS.Timeout[] = [];
   const guarded = makeGuarded(d.log);
+  let gen = 0; // bumped by stopJobs: a pass started under an older number is a pass of a lost leadership
   let sweeping = false; // a tick is skipped while the previous pass runs (a pass can outlast the interval)
   const drillPass = d.drill && createDrillJob({
     db: d.db, redis: d.redis, chain: d.drill.chain, packs: d.drill.packs, upKey: d.drill.upKey, reread: d.drill.reread,
@@ -58,12 +59,13 @@ export function composeWorker(d: WorkerDeps) {
     sentSweep: guarded('sent execution sweep', async () => {
       if (sweeping) return;
       sweeping = true;
-      try { await sweepSent({ db: d.db, autoExit: keeper.autoExit, reconcile: keeper.reconcile, send: d.send, now: d.now ? () => new Date(d.now!()) : undefined, log: d.log }); } finally { sweeping = false; }
+      const mine = gen;
+      try { await sweepSent({ stop: () => mine !== gen, db: d.db, autoExit: keeper.autoExit, reconcile: keeper.reconcile, send: d.send, now: d.now ? () => new Date(d.now!()) : undefined, log: d.log }); } finally { sweeping = false; }
     }),
     flags: guarded('flag confirmation', () => confirmFlags({ db: d.db, cg: d.cg, log: d.log })),
     drill: drillPass && guarded('drill', drillPass),
   };
-  const stopJobs = (): void => { rwaJob?.stop(); for (const t of timers) clearInterval(t); timers = []; };
+  const stopJobs = (): void => { gen++; rwaJob?.stop(); for (const t of timers) clearInterval(t); timers = []; };
   const startJobs = (): void => {
     stopJobs();
     timers = [setInterval(jobs.heartbeat, HEARTBEAT_INTERVAL_MS), setInterval(jobs.saved, SAVED_INTERVAL_MS), setInterval(jobs.flags, CONFIRM_INTERVAL_MS), setInterval(jobs.sentSweep, KEEPER_SENT_SWEEP_MS), ...(jobs.drill ? [setInterval(jobs.drill, DRILL_JOB_MS)] : [])];

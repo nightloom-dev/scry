@@ -41,6 +41,9 @@ type Ringing = { id: string; level: 1 | 2 | 3; top: AlarmTexts };
 const PUSH_ACTIONS: ReadonlySet<Action> = new Set<Action>(['call', 'call_autoexit']);
 const FINISHED = ['EXECUTED', 'CANCELLED'];
 
+/** The ring text while the keeper is still working; the sent-execution sweep tests store the same one. */
+export const AUTO_EXIT_IN_PROGRESS = { statusText: 'Auto-exit in progress. You can also exit manually', tts: 'Auto exit is in progress. You can also exit manually.' };
+
 /** The line under an `auto_executed` alarm; shared with the sent-execution sweep. */
 export const autoExitStatusText = (r: Extract<AutoExitResult, { status: 'executed' }>) =>
   `Auto-exit executed in ${(r.latencyMs / 1000).toFixed(1)} s${r.savedUsdEst !== null && r.savedUsdEst > 0 ? ` · saved $${Math.round(r.savedUsdEst)}` : ''}`;
@@ -160,7 +163,7 @@ export class Detector {
     const r = await Promise.race([hook, t.promise.then(() => 'timeout' as const)]);
     t.cancel();
     if (r === 'timeout') {
-      await manual('Auto-exit in progress. You can also exit manually', 'Auto exit is in progress. You can also exit manually.');
+      await manual(AUTO_EXIT_IN_PROGRESS.statusText, AUTO_EXIT_IN_PROGRESS.tts);
       const follow = hook.then(async (late) => {
         if (late.status !== 'executed') return; // manual after the ring: nothing more to say
         w.status = 'EXECUTED';
