@@ -1,17 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { getBase64Encoder, getTransactionDecoder } from '@solana/kit';
-import { notSent } from './wallet-error';
+import { withSent } from './wallet-error';
+import { t } from '../../../lib/i18n';
 import { signErrorKey, signErrorView } from './sign-error-view';
 
 // Реальная ошибка баги: мок-tx из трёх байт не декодируется (SolanaError 8078001).
 const decodeError = () => { try { getTransactionDecoder().decode(getBase64Encoder().encode('AQAB')); } catch (e) { return e; } throw new Error('decode must fail'); };
 
 describe('signErrorView', () => {
+  it('нет ошибки — ничего', () => expect(signErrorView(null)).toBeNull());
   it('отмена — тишина', () => expect(signErrorView({ code: 'cancelled' })).toBeNull());
   it('отказ (MWA -3, Seeker request-declined) — нейтрально', () => {
     for (const code of [-3, 'request-declined']) expect(signErrorView({ code })).toEqual({ tone: 'muted', key: 'trade.declined' });
   });
   it('свой текст и ключ (receipt WRONG_CLUSTER)', () => {
+    expect(signErrorView(new Error('x'), 'receipt.failed_msg')).toEqual({ tone: 'error', key: 'receipt.failed_msg', params: { msg: t('sign.failed_generic') } });
     expect(signErrorView(new Error('receipt.wrong_cluster'), 'receipt.failed_msg', 'Wrong cluster')).toEqual({
       tone: 'error', key: 'receipt.failed_msg', params: { msg: 'Wrong cluster' },
     });
@@ -23,7 +26,7 @@ describe('signErrorView', () => {
     const e = decodeError();
     expect(signErrorKey(e)).toBe('sign.prepare_failed');
     expect(signErrorView(e)).toEqual({ tone: 'error', key: 'sign.prepare_failed' });
-    expect(signErrorView(notSent(e), undefined, undefined, 'seeker')).toEqual({ tone: 'error', key: 'sign.prepare_failed' });
+    expect(signErrorView(withSent(e, false), undefined, undefined, 'seeker')).toEqual({ tone: 'error', key: 'sign.prepare_failed' });
   });
   it('отказ кошелька — отдельный текст, не общий', () => expect(signErrorView({ code: -3 })?.key).toBe('trade.declined'));
   it('-5 — error', () => expect(signErrorView({ code: -5, message: 'm' })?.tone).toBe('error'));

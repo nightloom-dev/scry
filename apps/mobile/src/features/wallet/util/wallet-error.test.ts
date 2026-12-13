@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SeekerConnectErrorCode } from '@solana-mobile/seeker-connect-react-native';
-import { classifyWalletError, isWalletCanceled, notSent, type WalletErrorKind } from './wallet-error';
+import { classifyWalletError, isWalletCanceled, withSent, type WalletErrorKind } from './wallet-error';
 
 describe('isWalletCanceled', () => {
   it('по code ошибки MWA, не по тексту', () => {
@@ -54,6 +54,6 @@ describe('classifyWalletError', () => {
     for (const [code, kind] of Object.entries(SEEKER)) expect(classifyWalletError({ code }, 'seeker')).toBe(kind);
     for (const code of [-4, -5]) expect(classifyWalletError({ code }, 'seeker')).toBe('status-unknown');
     expect(classifyWalletError(new Error('boom'), 'seeker')).toBe('status-unknown');
-    expect(classifyWalletError(notSent(new Error('boom')), 'seeker')).toBe('error'); // ошибка до кошелька
+    expect(classifyWalletError(withSent(new Error('boom'), false), 'seeker')).toBe('error'); // ошибка до кошелька
   });
 });

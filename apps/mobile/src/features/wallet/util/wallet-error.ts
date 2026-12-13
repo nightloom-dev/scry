@@ -34,7 +34,7 @@ export function classifyWalletError(e: unknown, path: WalletPath = 'mwa'): Walle
   const code = (e as { code?: unknown } | null)?.code;
   if (CANCEL_CODES.has(String(code ?? ''))) return 'cancelled';
   if (DECLINED_CODES.has(code)) return 'declined';
-  // `sent` ставит keepSignatures (A-63) и `notSent`: false — ошибка до запроса подписи (на Seeker тоже); true — после (любая неизвестная ошибка). Без метки — по кодам.
+  // `sent` ставит keepSignatures (A-63) и `withSent`: false — ошибка до запроса подписи (на Seeker тоже); true — после (любая неизвестная ошибка). Без метки — по кодам.
   const sent = (e as { sent?: unknown } | null)?.sent;
   if (sent === false) return 'error';
   if (path === 'seeker') return 'status-unknown';
@@ -46,8 +46,9 @@ export const isWalletCanceled = (e: unknown) => classifyWalletError(e) === 'canc
 export const isTooManyPayloads = (e: unknown) => classifyWalletError(e) === 'too-many';
 export const isStatusUnknownFor = (path: WalletPath, e: unknown) => classifyWalletError(e, path) === 'status-unknown';
 
-/** Пометить ошибку «до запроса подписи» (сборка транзакции): `sent: false` снимает замок и не даёт показать «отправлено». */
-export function notSent(e: unknown): unknown {
-  if (e && typeof e === 'object' && Object.isExtensible(e)) { (e as { sent?: boolean }).sent = false; return e; }
-  return Object.assign(new Error(String(e)), { sent: false, cause: e });
+/** Метка `sent` на ошибке (false — до запроса подписи, true — после); у нерасширяемой ошибки — обёртка с тем же `code`. Единственное место установки метки. */
+export function withSent(e: unknown, sent: boolean): unknown {
+  if (e && typeof e === 'object' && Object.isExtensible(e)) { (e as { sent?: boolean }).sent = sent; return e; }
+  const code = (e as { code?: unknown } | null)?.code;
+  return Object.assign(new Error(String((e as { message?: unknown } | null)?.message ?? code ?? e)), { code, sent, cause: e });
 }

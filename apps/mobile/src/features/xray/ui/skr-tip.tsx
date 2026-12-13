@@ -9,9 +9,9 @@ import { useWalletSession } from '@/features/wallet/data-access/use-wallet-sessi
 import { outcomeKey } from '@/features/wallet/util/sign-bundle'
 import { ConfirmRetry } from '@/features/wallet/ui/confirm-retry'
 import { PendingExplorerLink } from '@/features/wallet/ui/pending-explorer-link'
+import { PrepErrorText } from '@/features/wallet/ui/prep-error-text'
 import { SignErrorText } from '@/features/wallet/ui/sign-error-text'
 import { api } from '@/lib/api/secure-store'
-import { formatError } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { Button } from '@/lib/ui/button'
 import { Text } from '@/lib/ui/text'
@@ -69,7 +69,7 @@ export function SkrTip({ radar }: { radar: NonNullable<XrayTokenResponse['radar'
           </View>
         )
       })}
-      {prep.isError ? <Text tone="danger" variant="bodySm">{t('trade.failed_msg', { msg: formatError(prep.error) })}</Text> : null}
+      {prep.isError ? <PrepErrorText error={prep.error} /> : null}
     </View>
   )
 }

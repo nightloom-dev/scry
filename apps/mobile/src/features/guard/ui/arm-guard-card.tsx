@@ -4,8 +4,9 @@ import { View } from 'react-native'
 
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
 import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
-import { ellipsify, formatError } from '@/lib/format'
+import { ellipsify } from '@/lib/format'
 import { ConfirmRetry } from '@/features/wallet/ui/confirm-retry'
+import { PrepErrorText } from '@/features/wallet/ui/prep-error-text'
 import { SignErrorText } from '@/features/wallet/ui/sign-error-text'
 import { SignStatus } from '@/features/wallet/ui/sign-status'
 import { useSignLock } from '@/features/wallet/data-access/use-sign-lock'
@@ -97,7 +98,7 @@ export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => vo
         </SignStatus>
       ) : null}
       {sign.isPending ? <SignStatus body={t('sign.waiting_body')} kind="waiting" title={t('sign.waiting_title')} /> : null}
-      {prep.isError ? <Text tone="danger" variant="bodySm">{t('trade.failed_msg', { msg: formatError(prep.error) })}</Text> : null}
+      {prep.isError ? <PrepErrorText error={prep.error} /> : null}
       {sign.isError ? <SignErrorText error={sign.error} /> : null}
       {sign.data ? (
         <View style={{ gap: space[2] }}>
