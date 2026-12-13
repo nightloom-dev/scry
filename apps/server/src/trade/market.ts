@@ -75,13 +75,16 @@ export async function sellInstructions(m: Market, wallet: string, amountIn: bigi
   ];
 }
 
-/** Simulates an unsigned transaction (base64) with signature verification off and the blockhash replaced; returns the result and the post-state of `addrs`. */
-export const simulateAccounts = async (rpc: Rpc, tx: string, addrs: Address[], budgetMs?: number) => {
+/** Simulates an unsigned transaction (base64) with signature verification off and the blockhash replaced; the whole answer (context slot and value) with the post-state of `addrs`. `minContextSlot`: the node must have reached that slot. */
+export const simulateRaw = (rpc: Rpc, tx: string, addrs: Address[], budgetMs?: number, minContextSlot?: bigint) => {
   const call = rpc.simulateTransaction(tx as never, {
     encoding: 'base64', sigVerify: false, replaceRecentBlockhash: true, commitment: 'confirmed', accounts: { encoding: 'base64', addresses: addrs },
+    ...(minContextSlot === undefined ? {} : { minContextSlot: minContextSlot as never }),
   });
-  return (await (budgetMs === undefined ? call.send() : timedRpc(call, budgetMs))).value;
+  return budgetMs === undefined ? call.send() : timedRpc(call, budgetMs);
 };
+/** `simulateRaw`, the value only. */
+export const simulateAccounts = async (rpc: Rpc, tx: string, addrs: Address[], budgetMs?: number) => (await simulateRaw(rpc, tx, addrs, budgetMs)).value;
 
 export type QuoteOut = { out: bigint; impactPct: number; simulated: boolean };
 
