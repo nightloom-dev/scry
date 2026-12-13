@@ -78,6 +78,9 @@ fun alarmAction(existing: CallState?): AlarmAction = when (existing) {
   CallState.ANSWERED -> AlarmAction.UPDATE_ANSWERED
 }
 
+/** Куда ведут кнопки notice: без pct — экран инцидента, с pct — подпись выхода. */
+fun noticeLink(incidentId: String, pct: Int?) = if (pct == null) incidentDeepLink(incidentId) else exitDeepLink(incidentId, pct)
+
 /** Notice по инциденту, который звонит или уже отвечен, не показываем: звонок важнее (решение лида к ADR-0022). */
 fun shouldShowNotice(call: CallState?): Boolean = call == null
 

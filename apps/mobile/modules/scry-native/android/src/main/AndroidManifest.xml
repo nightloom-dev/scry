@@ -73,7 +73,7 @@
       android:noHistory="true"
       android:excludeFromRecents="true" />
     <activity
-      android:name="dev.nightloom.scrynative.NoticeExitActivity"
+      android:name="dev.nightloom.scrynative.NoticeActionActivity"
       android:exported="false"
       android:theme="@style/Theme.Scry.Probe"
       android:taskAffinity=""

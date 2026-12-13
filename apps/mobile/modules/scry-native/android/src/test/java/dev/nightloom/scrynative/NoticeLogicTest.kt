@@ -71,6 +71,11 @@ class NoticeLogicTest {
     assertEquals(AlarmAction.UPDATE_ANSWERED, alarmAction(CallState.ANSWERED))
   }
 
+  @Test fun noticeLinkOpenOrExit() {
+    assertEquals(incidentDeepLink("inc_2"), noticeLink("inc_2", null))
+    assertEquals("scry://exit?incident=inc_2&pct=100", noticeLink("inc_2", 100))
+  }
+
   @Test fun noticeHiddenWhileSameIncidentCalls() {
     assertTrue(shouldShowNotice(null))
     assertFalse(shouldShowNotice(CallState.RINGING))

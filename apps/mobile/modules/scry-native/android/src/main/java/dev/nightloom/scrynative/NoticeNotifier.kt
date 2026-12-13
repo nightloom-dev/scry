@@ -19,16 +19,18 @@ object NoticeNotifier {
     val nm = ctx.getSystemService(NotificationManager::class.java)
     ensureChannels(ctx, nm)
     val id = noticeId(n.incidentId)
-    fun view(uri: String, slot: Int) = PendingIntent.getActivity(
+    // Кнопки идут через NoticeActionActivity: она снимает уведомление (действие само его не снимает).
+    fun action(pct: Int?, slot: Int) = PendingIntent.getActivity(
       ctx, id + slot,
-      Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(ctx.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+      Intent(ctx, NoticeActionActivity::class.java).putExtra(NoticeActionActivity.EXTRA_INCIDENT, n.incidentId)
+        .apply { if (pct != null) putExtra(NoticeActionActivity.EXTRA_PCT, pct) }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
       FLAGS,
     )
-    // Exit 100%: через NoticeExitActivity, она снимает уведомление (действие само его не снимает).
-    fun exit(ctx: Context, incidentId: String, req: Int) = PendingIntent.getActivity(
-      ctx, req, Intent(ctx, NoticeExitActivity::class.java).putExtra("incidentId", incidentId).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), FLAGS,
+    val open = PendingIntent.getActivity(
+      ctx, id,
+      Intent(Intent.ACTION_VIEW, Uri.parse(noticeLink(n.incidentId, null))).setPackage(ctx.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+      FLAGS,
     )
-    val open = view(incidentDeepLink(n.incidentId), 0)
     val headsup = n.style == NoticeStyle.HEADSUP
     val b = NotificationCompat.Builder(ctx, n.style.channel)
       .setSmallIcon(R.drawable.scry_ic_notification)
@@ -41,8 +43,8 @@ object NoticeNotifier {
       .setAutoCancel(true)
       .setContentIntent(open)
     for (a in noticeActions(n)) when (a) {
-      NoticeAction.EXIT_100 -> b.addAction(0, ctx.getString(R.string.scry_exit_pct, 100), exit(ctx, n.incidentId, id + 1))
-      NoticeAction.OPEN -> b.addAction(0, ctx.getString(R.string.scry_open), open)
+      NoticeAction.EXIT_100 -> b.addAction(0, ctx.getString(R.string.scry_exit_pct, 100), action(100, 1))
+      NoticeAction.OPEN -> b.addAction(0, ctx.getString(R.string.scry_open), action(null, 2))
     }
     nm.notify(id, b.build())
   }
