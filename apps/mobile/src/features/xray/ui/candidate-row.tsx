@@ -20,7 +20,7 @@ export function CandidateRow({ c, onOpen, card = false }: { c: Candidate; onOpen
   const age = ageOf(c.ageHours)
   const box = card
     ? cardStyle
-    : { borderTopColor: color.line, borderTopWidth: 1, minHeight: 72, paddingVertical: space[3] }
+    : { borderTopColor: color.line, borderTopWidth: 1, justifyContent: 'center' as const, minHeight: 72, paddingVertical: space[3] }
   return (
     <Pressable accessibilityRole="button" onPress={() => onOpen(c.address)} style={box}>
       <View style={{ alignItems: 'center', flexDirection: 'row', gap: space[3] }}>
