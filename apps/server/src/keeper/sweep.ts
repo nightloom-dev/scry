@@ -47,7 +47,7 @@ export async function sweepSent(d: SentSweepDeps): Promise<number> {
         and (not exists (select 1 from executions s where s.watch_id = ${r.watch_id}::uuid and s.status = 'sent')
           or (select min(a2.ts) from executions e2 join audit_log a2 on a2.action = 'keeper.send' and a2.data->>'signature' = e2.signature where e2.incident_id = ${r.incident_id}::uuid)
             < ${new Date(now.getTime() - MANUAL_AFTER_MS).toISOString()}::timestamptz)`)).length) {
-        await lateAlarm(d, r.incident_id, (x) => ({ statusText: `Auto-exit did not run: ${res.reason}. Exit manually`, tts: x.tts.replace(/\. Auto exit .*$/, '. Auto exit did not run. Exit manually.') }));
+        await lateAlarm(d, r.incident_id, (x) => ({ statusText: `Auto-exit did not run: ${res.reason}. Exit manually`, tts: x.tts.replace(/\. Auto exit .*$/, '. Auto exit did not run. Exit manually.'), exit: 'did_not_run' }));
       }
     } catch (e) { d.log?.warn({ errName: (e as Error).name }, 'sent sweep: follow-up alarm failed'); }
   }
@@ -55,7 +55,7 @@ export async function sweepSent(d: SentSweepDeps): Promise<number> {
 }
 
 /** The ring already went out with another text (or never did): rewrite the last call's push. No call event = nothing to update. */
-async function lateAlarm(d: SentSweepDeps, incidentId: string, change: (stored: AlarmPush) => Pick<Alarm, 'statusText' | 'tts'> & { signature?: string }): Promise<void> {
+async function lateAlarm(d: SentSweepDeps, incidentId: string, change: (stored: AlarmPush) => Pick<Alarm, 'statusText' | 'tts' | 'exit'> & { signature?: string }): Promise<void> {
   const [ev] = (await d.db.execute(sql`
     select data->'push' as push from incident_events where incident_id = ${incidentId}::uuid and data ? 'push' order by ts desc, seq desc limit 1`)) as unknown as { push: unknown }[];
   const p = ev ? AlarmPush.safeParse(ev.push) : null;

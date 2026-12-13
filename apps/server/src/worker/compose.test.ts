@@ -93,12 +93,11 @@ describe.skipIf(!DB)('worker composition: real Detector + real keeper on the fak
     const guard = await guardPda(PROGRAM, address(OWNER), address(MINT));
     const ids: { w: string; e: string }[] = [];
     for (let i = 0; i < 2; i++) {
-      const [w] = await db.insert(watches).values({ wallet, mint: MINT, pool: POOL, dex: 'damm_v2', cluster: 'mainnet', mode: 'auto', sensitivity: 'normal', status: 'ARMED', guardPda: guard, stageB: true }).returning();
+      const [w] = await db.insert(watches).values({ wallet, mint: MINT, pool: POOL, dex: 'damm_v2', cluster: i === 0 ? 'mainnet' : 'devnet', mode: 'auto', sensitivity: 'normal', status: 'NEEDS_RESIGN', guardPda: guard, stageB: true }).returning();
       const [inc] = await db.insert(incidents).values({ watchId: w!.id, level: '3', signals: {}, headline: {}, callStatus: 'pending' }).returning();
       const [e] = await db.insert(executions).values({ watchId: w!.id, incidentId: inc!.id, stage: 'A', signature: `sig-lost-${i}`, status: 'sent' }).returning();
       await tdb.pg`insert into audit_log (action, data, ts) values ('keeper.send', ${JSON.stringify({ signature: e!.signature, lastValidBlockHeight: '100' })}::jsonb, now() - ${`${100 + i} seconds`}::interval)`;
       await raiseAlarm({ db }, inc!.id, { level: 3, symbol: 'SYNTH', drill: false, reason: 'r', ...AUTO_EXIT_IN_PROGRESS });
-      await db.update(watches).set({ status: 'CANCELLED' }).where(eq(watches.id, w!.id)); // never ARMED again: the policy cannot send
       ids.push({ w: w!.id, e: e!.id });
     }
     sent.length = 0;

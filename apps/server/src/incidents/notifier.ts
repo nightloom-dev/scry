@@ -83,11 +83,12 @@ export async function sweepRepeats(d: NotifierDeps, now: Date = new Date()): Pro
         and i.last_ring_at <= ${cutoff}::timestamptz and coalesce((i.signals ->> 'repeats')::int, 0) < ${MAX_REPEATS}
       returning i.id, coalesce((i.signals ->> 'repeats')::int, 1) as n,
         (select e.data -> 'push' from incident_events e where e.incident_id = i.id and e.data ? 'push' order by e.ts desc, e.seq desc limit 1) as push,
+        (select e.data -> 'exit' from incident_events e where e.incident_id = i.id and e.data ? 'push' order by e.ts desc, e.seq desc limit 1) as exit,
         (select w.wallet from watches w where w.id = i.watch_id) as wallet),
     ins as (
       insert into incident_events (incident_id, ts, kind, data)
       select id, ${now.toISOString()}::timestamptz, 'call',
-        jsonb_build_object('text', jsonb_build_object('key', 'event.call.repeat', 'params', jsonb_build_object('n', n)), 'push', push)
+        jsonb_build_object('text', jsonb_build_object('key', 'event.call.repeat', 'params', jsonb_build_object('n', n)), 'push', push) || case when exit is null then '{}'::jsonb else jsonb_build_object('exit', exit) end
       from c)
     select push, wallet from c`);
   for (const r of rows) await pushTo(d, r.wallet as string, flat(AlarmPush.parse(r.push)));
@@ -189,7 +190,14 @@ export type Alarm = {
   reason: string; statusText: string; tts: string;
   /** From the keeper's `executed` result: the alarm goes out as `auto_executed` with the signature. */
   signature?: string;
+  /** What kind of exit update this is; stored next to `push` as `incident_events.data.exit`, and the rule of `updateAlarm` reads it, never the text. `executed` is implied by `signature`. */
+  exit?: 'in_progress' | 'did_not_run';
 };
+
+/** True (SQL) when nothing is left to exit: the incident is resolved or its watch is finished. A "did not run" alarm is never raised then. */
+const exitOver = (id: string) => sql`exists (select 1 from incidents i join watches w on w.id = i.watch_id where i.id = ${id}::uuid and (i.resolved_at is not null or w.status in (${sql.join(FINISHED.map((x) => sql`${x}`), sql`, `)})))`;
+
+const exitOf = (a: Alarm) => { const exit = a.signature ? 'executed' : a.exit; return exit ? { exit } : {}; };
 
 async function pushOf(d: NotifierDeps, id: string, a: Alarm) {
   const [r] = await d.db.select({ w: watches }).from(incidents).innerJoin(watches, eq(watches.id, incidents.watchId)).where(eq(incidents.id, id));
@@ -209,10 +217,13 @@ async function pushOf(d: NotifierDeps, id: string, a: Alarm) {
 export async function raiseAlarm(d: NotifierDeps, id: string, a: Alarm, opts: { claimed?: boolean } = {}): Promise<{ pushed: number }> {
   const at = (d.now ?? (() => new Date()))();
   const { push, wallet } = await pushOf(d, id, a);
-  await d.db.transaction(async (tx) => {
+  const skipped = await d.db.transaction(async (tx) => {
+    if (a.exit === 'did_not_run' && (await tx.execute(sql`select ${exitOver(id)} as over`))[0]?.over) return true; // the user exited between the caller's check and now
     if (!opts.claimed) await tx.update(incidents).set({ callStatus: 'pending', lastRingAt: at, ringCount: sql`${incidents.ringCount} + 1` }).where(eq(incidents.id, id)); // else `claimRing` did it
-    await tx.insert(incidentEvents).values({ incidentId: id, ts: at, kind: 'call', data: { text: { key: 'event.call.ring', params: {} }, push } });
+    await tx.insert(incidentEvents).values({ incidentId: id, ts: at, kind: 'call', data: { text: { key: 'event.call.ring', params: {} }, push, ...exitOf(a) } });
+    return false;
   });
+  if (skipped) return { pushed: 0 };
   return { pushed: await pushTo(d, wallet, flat(push)) };
 }
 
@@ -220,16 +231,20 @@ export async function raiseAlarm(d: NotifierDeps, id: string, a: Alarm, opts: { 
  * Follow-up alarm (the keeper finished after the call went out): replaces the stored push of the last `call` event and sends it; no new ring.
  * Once per outcome, whoever asks and however many race: an `auto_executed` push replaces anything but another `auto_executed`, a
  * `manual_needed` one only a different text, and never over an `auto_executed` one (the exit happened: a late "did not run" is wrong). Once a "did not run" text
- * is stored, only `auto_executed` replaces it: a second, different reason (the user exited by hand, the next pass says `watch_not_armed`) must not ring again. The check and the write are one statement, so a loser sends nothing.
+ * is stored, only `auto_executed` replaces it: a "did not run" is also never raised for a resolved incident or a finished watch (the user exited by hand after the "in progress" ring). A second, different reason (the user exited by hand, the next pass says `watch_not_armed`) must not ring again. The check and the write are one statement, so a loser sends nothing.
  */
 export async function updateAlarm(d: NotifierDeps, id: string, a: Alarm): Promise<{ pushed: number }> {
   const { push, wallet } = await pushOf(d, id, a);
+  const exit = exitOf(a).exit ?? null;
+  // The stored kind: the marker, else (rows written before the marker existed) the old English prefix. ponytail: drop the fallback once old incidents are closed.
+  const stored = sql`coalesce(data->>'exit', case when data->'push'->>'statusText' like 'Auto-exit did not run%' then 'did_not_run' end, '')`;
   const done = await d.db.execute(sql`
-    update incident_events set data = jsonb_set(data, '{push}', ${JSON.stringify(push)}::jsonb)
+    update incident_events set data = jsonb_set(data, '{push}', ${JSON.stringify(push)}::jsonb) || ${JSON.stringify(exit ? { exit } : {})}::jsonb
     where id = (select e.id from incident_events e where e.incident_id = ${id}::uuid and e.data ? 'push' order by e.ts desc, e.seq desc limit 1)
       and not (data->'push'->>'status' = ${push.status}::text and (${push.status}::text = 'auto_executed' or data->'push'->>'statusText' = ${push.statusText}::text))
       and not (${push.status}::text = 'manual_needed' and data->'push'->>'status' = 'auto_executed')
-      and not (${push.status}::text = 'manual_needed' and data->'push'->>'status' = 'manual_needed' and data->'push'->>'statusText' like 'Auto-exit did not run%')
+      and not (${push.status}::text = 'manual_needed' and ${stored} = 'did_not_run')
+      and not (coalesce(${exit}::text, '') = 'did_not_run' and ${exitOver(id)})
     returning id`);
   if (!done.length) return { pushed: 0 };
   return { pushed: await pushTo(d, wallet, flat(push)) };
