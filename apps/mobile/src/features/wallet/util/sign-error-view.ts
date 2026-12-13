@@ -12,6 +12,9 @@ const isPrepareError = (e: unknown) => isSolanaError(e) && [8078, 5663].includes
 /** Ключ i18n текста ошибки подписи без сырого message: сборка транзакции -> `sign.prepare_failed`, иначе `sign.failed_generic`. */
 export const signErrorKey = (e: unknown) => (isPrepareError(e) ? 'sign.prepare_failed' : 'sign.failed_generic');
 
+/** Текст сбоя серверной подготовки (до подписи): текст API, иначе `sign.prepare_failed` — транзакции ещё не было. */
+export const prepErrorText = (e: unknown) => t(apiErrorKey(e) ?? 'sign.prepare_failed');
+
 /** Только код ошибки в лог (без message: адреса/токены), как в keep-signatures. */
 export function logSignError(e: unknown) {
   const x = e as { name?: unknown; code?: unknown; context?: { __code?: unknown } } | null;

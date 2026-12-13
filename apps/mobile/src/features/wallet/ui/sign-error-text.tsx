@@ -9,7 +9,7 @@ import { Text } from '@/lib/ui/text'
 import { space } from '@/lib/ui/tokens'
 
 /** Итог неудачной подписи (выбор текста — `signErrorView`). `failedKey` — свой ключ строки ошибки,
- * `msg` — готовый текст вместо `formatError` (receipt: WRONG_CLUSTER). Ошибка — с меткой Failed (SignStates 05). */
+ * `msg` — готовый текст вместо `signErrorText` (receipt: WRONG_CLUSTER). Ошибка — с меткой Failed (SignStates 05). */
 export function SignErrorText({ error, failedKey, msg, path }: { error: unknown; failedKey?: string; msg?: string; path?: WalletPath }) {
   const v = signErrorView(error, failedKey, msg, path)
   useEffect(() => { if (v?.tone === 'error') logSignError(error) }, [error])

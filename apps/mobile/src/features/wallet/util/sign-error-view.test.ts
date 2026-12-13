@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getBase64Encoder, getTransactionDecoder } from '@solana/kit';
 import { withSent } from './wallet-error';
 import { t } from '../../../lib/i18n';
-import { signErrorKey, signErrorView } from './sign-error-view';
+import { prepErrorText, signErrorKey, signErrorView } from './sign-error-view';
 
 // Реальная ошибка баги: мок-tx из трёх байт не декодируется (SolanaError 8078001).
 const decodeError = () => { try { getTransactionDecoder().decode(getBase64Encoder().encode('AQAB')); } catch (e) { return e; } throw new Error('decode must fail'); };
@@ -37,6 +37,15 @@ describe('signErrorView', () => {
   it('статус неизвестен (-4, A-63) — pending, не «не удалось»', () => {
     for (const code of [-4, 'Timed out waiting for response', 'EUNSPECIFIED', 'Failed to end session']) {
       expect(signErrorView({ code, message: 'm' })).toEqual({ tone: 'muted', key: 'sign.pending' });
+    }
+  });
+});
+
+describe('prepErrorText', () => {
+  it('сбой подготовки без кода API (сеть, кошелёк не подключён) — «не удалось подготовить», не «Transaction failed»', () => {
+    for (const e of [new TypeError('Network request failed'), new Error('wallet not connected'), undefined]) {
+      expect(prepErrorText(e)).toBe(t('sign.prepare_failed'));
+      expect(prepErrorText(e)).not.toBe(t('sign.failed_generic'));
     }
   });
 });
