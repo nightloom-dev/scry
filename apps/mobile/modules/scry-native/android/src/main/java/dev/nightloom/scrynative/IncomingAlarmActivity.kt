@@ -74,22 +74,45 @@ class IncomingAlarmActivity : Activity() {
     if (stroke != null) setStroke(dp(1f).toInt().coerceAtLeast(1), stroke)
   }
 
-  private fun style(id: Int, face: Typeface, color: Int, tabular: Boolean = false) = v<TextView>(id).apply {
-    typeface = face; setTextColor(color); if (tabular) fontFeatureSettings = "tnum"
+  private fun style(id: Int, face: Typeface, tabular: Boolean = false) = v<TextView>(id).apply {
+    typeface = face; if (tabular) fontFeatureSettings = "tnum"
   }
 
-  private fun bindView() {
+  /** Заливка кнопок: (id, filled). */
+  private val buttons = listOf(R.id.rp_decline to false, R.id.rp_answer to true, R.id.rp_exit100 to true, R.id.rp_exit50 to false)
+
+  /** Тон экрана (RED при level 3, иначе DARK) из текущего [p]: все цвета; вызывается при каждом bindStatus (рост level 2→3). */
+  private fun applyTone() {
     red = redPhoneTone(p) == RedPhoneTone.RED
     bg = color(if (red) R.color.scry_danger else R.color.scry_bg_000)
     fg = color(if (red) R.color.scry_ink_inverse else R.color.scry_ink)
     accent = if (red) fg else color(R.color.scry_danger) // метка, счётчик, мигающий квадрат, линия
+    window.statusBarColor = bg
+    window.navigationBarColor = bg
+    v<View>(R.id.rp_root).setBackgroundColor(bg)
+    for (id in listOf(R.id.rp_label, R.id.rp_timer, R.id.rp_headline)) v<TextView>(id).setTextColor(accent)
+    for (id in listOf(R.id.rp_avatar_letter, R.id.rp_ticker, R.id.rp_mint, R.id.rp_status_label, R.id.rp_status_title,
+      R.id.rp_status_sub, R.id.rp_says, R.id.rp_tts, R.id.rp_powered, R.id.rp_computed, R.id.rp_dismiss)) v<TextView>(id).setTextColor(fg)
+    v<View>(R.id.rp_powered).background = box(Color.TRANSPARENT, fg, 4f)
+    v<View>(R.id.rp_dismiss).background = RippleDrawable(ColorStateList.valueOf((fg and 0x00FFFFFF) or 0x33000000), null, box(Color.WHITE, radius = 8f))
+    v<View>(R.id.rp_card).background = box(Color.TRANSPARENT, fg, 8f)
+    v<View>(R.id.rp_blink).setBackgroundColor(accent)
+    v<View>(R.id.rp_ring).setBackgroundColor(accent)
+    v<View>(R.id.rp_avatar).background = box(Color.TRANSPARENT, fg, oval = true)
+    for ((id, filled) in buttons) v<TextView>(id).apply {
+      val ripple = if (filled) bg else fg
+      setTextColor(ripple)
+      background = RippleDrawable(ColorStateList.valueOf((ripple and 0x00FFFFFF) or 0x33000000), box(if (filled) fg else Color.TRANSPARENT, fg, 8f), box(Color.WHITE, radius = 8f))
+    }
+    val bars = v<LinearLayout>(R.id.rp_voice)
+    for (i in 0 until bars.childCount) bars.getChildAt(i).setBackgroundColor(fg)
+  }
+
+  private fun bindView() {
     val semi = ScryUi.semi(this)
     val mono = ScryUi.mono(this)
 
-    window.statusBarColor = bg
-    window.navigationBarColor = bg
     val root = v<View>(R.id.rp_root)
-    root.setBackgroundColor(bg)
     val content = v<View>(R.id.rp_content)
     val pad = content.paddingTop
     root.setOnApplyWindowInsetsListener { _, ins ->
@@ -99,31 +122,23 @@ class IncomingAlarmActivity : Activity() {
       ins
     }
 
-    style(R.id.rp_label, mono, accent).text = getString(R.string.scry_rp_incoming)
-    style(R.id.rp_timer, mono, accent, tabular = true)
-    style(R.id.rp_avatar_letter, mono, fg).text = avatarLetter(p.symbol)
-    style(R.id.rp_ticker, semi, fg).text = tickerLabel(p.symbol)
-    style(R.id.rp_mint, mono, fg, tabular = true).text = shortMint(p.mint)
-    style(R.id.rp_headline, semi, accent)
-    style(R.id.rp_status_label, mono, fg)
-    style(R.id.rp_status_title, semi, fg)
-    style(R.id.rp_status_sub, mono, fg, tabular = true)
-    style(R.id.rp_says, mono, fg)
-    style(R.id.rp_tts, semi, fg)
-    style(R.id.rp_powered, mono, fg).background = box(Color.TRANSPARENT, fg, 4f)
-    style(R.id.rp_computed, mono, fg)
-    style(R.id.rp_dismiss, mono, fg).apply {
-      background = RippleDrawable(ColorStateList.valueOf((fg and 0x00FFFFFF) or 0x33000000), null, box(Color.WHITE, radius = 8f))
-      setOnClickListener { dismiss() }
-    }
-
-    v<View>(R.id.rp_card).background = box(Color.TRANSPARENT, fg, 8f)
-    bindStatus()
-    v<View>(R.id.rp_blink).setBackgroundColor(accent)
-    v<View>(R.id.rp_ring).apply { setBackgroundColor(accent); alpha = 0.5f }
+    style(R.id.rp_label, mono).text = getString(R.string.scry_rp_incoming)
+    style(R.id.rp_timer, mono, tabular = true)
+    style(R.id.rp_avatar_letter, mono).text = avatarLetter(p.symbol)
+    style(R.id.rp_ticker, semi).text = tickerLabel(p.symbol)
+    style(R.id.rp_mint, mono, tabular = true).text = shortMint(p.mint)
+    style(R.id.rp_headline, semi)
+    style(R.id.rp_status_label, mono)
+    style(R.id.rp_status_title, semi)
+    style(R.id.rp_status_sub, mono, tabular = true)
+    style(R.id.rp_says, mono)
+    style(R.id.rp_tts, semi)
+    style(R.id.rp_powered, mono)
+    style(R.id.rp_computed, mono)
+    style(R.id.rp_dismiss, mono).setOnClickListener { dismiss() }
+    v<View>(R.id.rp_ring).alpha = 0.5f
 
     val avatar = v<View>(R.id.rp_avatar)
-    avatar.background = box(Color.TRANSPARENT, fg, oval = true)
     avatar.outlineProvider = ViewOutlineProvider.BACKGROUND
     avatar.clipToOutline = true
     val logo = v<ImageView>(R.id.rp_logo)
@@ -132,25 +147,25 @@ class IncomingAlarmActivity : Activity() {
       if (!isDestroyed) ref.get()?.let { it.setImageBitmap(bmp); it.visibility = View.VISIBLE }
     }
 
-    fun button(id: Int, label: String?, filled: Boolean, onClick: () -> Unit) {
-      style(id, semi, if (filled) bg else fg).apply {
-        val ripple = if (filled) bg else fg
-        background = RippleDrawable(ColorStateList.valueOf((ripple and 0x00FFFFFF) or 0x33000000), box(if (filled) fg else Color.TRANSPARENT, fg, 8f), box(Color.WHITE, radius = 8f))
+    fun button(id: Int, label: String?, onClick: () -> Unit) {
+      style(id, semi).apply {
         if (label != null) text = label
         setOnClickListener { onClick() }
       }
     }
-    button(R.id.rp_decline, null, false) { decline() }
-    button(R.id.rp_answer, null, true) { answer() }
-    button(R.id.rp_exit100, getString(R.string.scry_exit_pct, 100), true) { exit(100) }
-    button(R.id.rp_exit50, getString(R.string.scry_exit_pct, 50), false) { exit(50) }
+    button(R.id.rp_decline, null) { decline() }
+    button(R.id.rp_answer, null) { answer() }
+    button(R.id.rp_exit100, getString(R.string.scry_exit_pct, 100)) { exit(100) }
+    button(R.id.rp_exit50, getString(R.string.scry_exit_pct, 50)) { exit(50) }
 
+    bindStatus()
     startChrome()
     startTimer(call = false)
   }
 
-  /** Причина, статус и значок — из текущего [p]; вызывается и при повторном alarm по тому же инциденту (на месте). */
+  /** Тон, причина, статус и значок — из текущего [p]; вызывается и при повторном alarm по тому же инциденту (на месте). */
   private fun bindStatus() {
+    applyTone()
     v<TextView>(R.id.rp_headline).text = p.reason
     val (title, sub) = splitStatus(p.statusText)
     v<TextView>(R.id.rp_status_title).text = title

@@ -64,7 +64,7 @@ Foreground `specialUse`, subtype `floating_token_monitor`. ponytail: стату�
   собирает APK без FCM: Red Phone только по `alarm.test` (release — scry-ub6.4).
 - Скриншоты, буфер и текст не покидают устройство и не логируются (§11.3).
 - Пуш `notice` (ADR-0022): `quiet` → канал `scry_quiet` (LOW, только шторка), `headsup` → `scry_headsup` (HIGH, без full-screen) с кнопками `Exit 100%` (`exit=1`) и `Open`; тап → `scry://incident/<id>`; текст `detail · Data: CoinGecko`.
-  `alarm` снимает notice инцидента. Повторный `alarm` по звонящему/отвеченному инциденту: второго звонка нет, уведомление обновляется (`setOnlyAlertOnce`, таймер пропущенного не сбрасывается), открытый `IncomingAlarmActivity` обновляется на месте, TTS не перечитывается.
+  `Exit 100%` идёт через `NoticeExitActivity` (прозрачная): снимает notice и открывает `scry://exit/<id>/100`. `alarm` снимает notice инцидента; notice, пришедший пока тот же инцидент звонит или звонок отвечен (`AlarmController.callState`), не показывается (`shouldShowNotice`, решение лида к ADR-0022). Повторный `alarm` по звонящему/отвеченному инциденту: второго звонка нет, уведомление обновляется (`setOnlyAlertOnce`, таймер пропущенного не сбрасывается), открытый `IncomingAlarmActivity` обновляется на месте (в т.ч. тон `redPhoneTone` при росте level 2→3), TTS не перечитывается.
 - Видимые строки — только `res/values/strings.xml` + `values-ru/strings.xml` (одинаковый набор `<string>`; машинной
   проверки паритета нет). Текст TTS Red Phone приходит в FCM (`tts`, язык — `prefs.locale` из `POST /v1/devices`),
   голос — `Locale.getDefault()`; `Session.locale` хранится, но нативом пока не читается.

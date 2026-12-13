@@ -78,5 +78,8 @@ fun alarmAction(existing: CallState?): AlarmAction = when (existing) {
   CallState.ANSWERED -> AlarmAction.UPDATE_ANSWERED
 }
 
+/** Notice по инциденту, который звонит или уже отвечен, не показываем: звонок важнее (решение лида к ADR-0022). */
+fun shouldShowNotice(call: CallState?): Boolean = call == null
+
 /** Остаток тайм-аута звонка: обновление уведомления не должно продлевать «45 с». */
 fun remainingRingMs(startMs: Long, nowMs: Long, timeoutMs: Long): Long = (timeoutMs - (nowMs - startMs)).coerceIn(1L, timeoutMs)

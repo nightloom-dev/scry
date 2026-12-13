@@ -15,6 +15,7 @@ object NoticeNotifier {
   private const val FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
   fun post(ctx: Context, n: NoticePayload) {
+    if (!shouldShowNotice(AlarmController.callState(n.incidentId))) return
     val nm = ctx.getSystemService(NotificationManager::class.java)
     ensureChannels(ctx, nm)
     val id = noticeId(n.incidentId)
@@ -22,6 +23,10 @@ object NoticeNotifier {
       ctx, id + slot,
       Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(ctx.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
       FLAGS,
+    )
+    // Exit 100%: через NoticeExitActivity, она снимает уведомление (действие само его не снимает).
+    fun exit(ctx: Context, incidentId: String, req: Int) = PendingIntent.getActivity(
+      ctx, req, Intent(ctx, NoticeExitActivity::class.java).putExtra("incidentId", incidentId).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), FLAGS,
     )
     val open = view(incidentDeepLink(n.incidentId), 0)
     val headsup = n.style == NoticeStyle.HEADSUP
@@ -36,7 +41,7 @@ object NoticeNotifier {
       .setAutoCancel(true)
       .setContentIntent(open)
     for (a in noticeActions(n)) when (a) {
-      NoticeAction.EXIT_100 -> b.addAction(0, ctx.getString(R.string.scry_exit_pct, 100), view(exitDeepLink(n.incidentId, 100), 1))
+      NoticeAction.EXIT_100 -> b.addAction(0, ctx.getString(R.string.scry_exit_pct, 100), exit(ctx, n.incidentId, id + 1))
       NoticeAction.OPEN -> b.addAction(0, ctx.getString(R.string.scry_open), open)
     }
     nm.notify(id, b.build())

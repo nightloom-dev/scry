@@ -1,6 +1,7 @@
 package dev.nightloom.scrynative
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -68,6 +69,12 @@ class NoticeLogicTest {
     assertEquals(AlarmAction.RING, alarmAction(null))
     assertEquals(AlarmAction.UPDATE_RINGING, alarmAction(CallState.RINGING))
     assertEquals(AlarmAction.UPDATE_ANSWERED, alarmAction(CallState.ANSWERED))
+  }
+
+  @Test fun noticeHiddenWhileSameIncidentCalls() {
+    assertTrue(shouldShowNotice(null))
+    assertFalse(shouldShowNotice(CallState.RINGING))
+    assertFalse(shouldShowNotice(CallState.ANSWERED))
   }
 
   @Test fun remainingRing() {
