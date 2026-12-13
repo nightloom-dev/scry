@@ -1,5 +1,7 @@
 import { LiveMessage, type TradeRow, type XrayRwaResponse } from '@scry/shared'
 
+import { ellipsify } from '../../../lib/format'
+
 /** Бездействие = нет касаний карточки 10 мин (§4.6). */
 export const LIVE_IDLE_MS = 10 * 60 * 1000
 export const LIVE_MAX_TRADES = 20
@@ -70,9 +72,12 @@ export const pctOf = (share: number) => {
 export const sharePct = (s: Stats | null) => pctOf(buyerShare(s))
 
 /** Строка ленты сделок: общая для живого потока и контрактного `TradeRow` (Live flow, Recent trades кошелька). */
-export type FlowTrade = { key: string; side: 'buy' | 'sell'; usd: number | null; sol?: number | null; wallet: string; at: string; insider?: boolean }
+export type FlowTrade = { key: string; side: 'buy' | 'sell'; usd: number | null; sol?: number | null; wallet: string; at: string; insider?: boolean; label?: string }
 export const flowTradeOfLive = (t: LiveTrade): FlowTrade => ({ key: t.tx, side: t.side, usd: t.usd, wallet: t.wallet, at: t.at, insider: t.insider })
 export const flowTradeOf = (t: TradeRow): FlowTrade => ({ key: t.txHash, side: t.side, usd: t.valueUsd, sol: t.amountSol, wallet: t.trader, at: t.at })
+
+/** «Recent trades» кошелька: подпись строки — токен сделки (трейдер везде один — этот кошелёк). */
+export const walletTradeOf = (r: TradeRow): FlowTrade => ({ ...flowTradeOf(r), label: r.symbol ? `$${r.symbol}` : ellipsify(r.mint, 4) })
 
 type LiveFlow = NonNullable<XrayRwaResponse['liveFlow']>
 export type FlowView = { pct: { buy: number; sell: number } | null; trades: FlowTrade[]; live: boolean }

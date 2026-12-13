@@ -12,7 +12,7 @@ import { FilterChips } from '@/lib/ui/controls'
 import { FactList, FactRow } from '@/lib/ui/fact-row'
 import { Text } from '@/lib/ui/text'
 import { color, font, radius, space, typography } from '@/lib/ui/tokens'
-import { flowTradeOf } from '../util/live-stream'
+import { walletTradeOf } from '../util/live-stream'
 import { useXrayWallet } from '../data-access/use-xray-extra'
 import { formatPostTime, parseManualPostTime } from '../util/post-time'
 import { FactsSection } from './facts-section'
@@ -137,7 +137,7 @@ function WalletBody({ address, token, postTs, times, onPick, onReady }: { addres
       <WalletHeader address={data.address} kind={view.kind} pnl={view.pnl?.usd ?? data.realizedPnlUsd} pnl30={!!view.pnl} />
       {view.verdict ? <WalletVerdict verdict={view.verdict} /> : null}
       <WalletBlocks view={view} />
-      {data.recentTrades?.length ? <RecentTrades trades={data.recentTrades.map(flowTradeOf)} /> : null}
+      {data.recentTrades?.length ? <RecentTrades trades={data.recentTrades.map(walletTradeOf)} /> : null}
       {picker}
       {isPlaceholderData ? <ActivityIndicator color={color.inkMuted} /> : data.alignment ? <AlignmentBlock a={data.alignment} /> : null}
       {data.token ? <FreeReceived token={data.token} /> : null}

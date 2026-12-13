@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { ActivityIndicator, View } from 'react-native'
 
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
@@ -10,7 +10,6 @@ import { PriceChart } from '@/lib/ui/price-chart'
 import { Text } from '@/lib/ui/text'
 import { font, space } from '@/lib/ui/tokens'
 import { useXrayRwa } from '../data-access/use-xray-extra'
-import { PinButton } from '@/features/bubble/ui/pin-button'
 import { Button } from '@/lib/ui/button'
 import { FactList, FactRow } from '@/lib/ui/fact-row'
 import { flowView } from '../util/live-stream'
@@ -20,10 +19,9 @@ import { LiveBlock } from './live-block'
 import { ScoreBlock } from './score-block'
 import { TokenAvatar } from './token-header'
 
-/** X-Ray RWA §5.8 (XRayRwa): шапка актива, «биржа закрыта», график, токены актива на Solana с премией к агрегированной цене. Вердикта/счёта и фактов обеспечения в контракте нет. */
+/** X-Ray RWA §5.8 (XRayRwa): шапка актива, «биржа закрыта», график, токены актива на Solana с премией к агрегированной цене. Вердикт, 24h, Backing, Redeemable и «You» — необязательные поля ADR-0024: нет поля — нет блока. Buy — клиентское действие. */
 export function XrayRwaCard({ query, onOpenToken, onTrade, onReady }: { query: string; onOpenToken?: (mint: string) => void; onTrade?: (mint: string) => void; onReady?: () => void }) {
   const { data, isLoading } = useXrayRwa(query)
-  const [notice, setNotice] = useState('')
   useEffect(() => { if (!isLoading) onReady?.() }, [isLoading, onReady])
   if (isLoading) return <ActivityIndicator />
   if (!data) return <Text>{t('xray.error')}</Text>
@@ -92,21 +90,14 @@ export function XrayRwaCard({ query, onOpenToken, onTrade, onReady }: { query: s
         <Card style={{ gap: space[1] }} testID="xray-rwa-you">
           <Text tone="inkFaint" variant="label">{t('xray.personal.you')}</Text>
           {view.holdings.length ? view.holdings.map((h) => (
-            <Text key={h.mint} tone="inkMuted" variant="bodySm">{t('rwa.you_holding', { sym: h.symbol ?? ellipsify(h.mint, 4), amount: formatNum(h.amount), usd: formatUsd(h.valueUsd) })}</Text>
+            <Text key={h.mint} tone="inkMuted" variant="bodySm">{h.valueUsd === null ? t('rwa.you_amount', { sym: h.symbol ?? ellipsify(h.mint, 4), amount: formatNum(h.amount) }) : t('rwa.you_holding', { sym: h.symbol ?? ellipsify(h.mint, 4), amount: formatNum(h.amount), usd: formatUsd(h.valueUsd) })}</Text>
           )) : <Text tone="inkMuted" variant="bodySm">{t('rwa.you_none')}</Text>}
         </Card>
       ) : null}
       <LiveBlock view={flowView(null, data.liveFlow)} />
-      {/* Share card и Save receipt нужны вердикт с id и dataAsOf (Verdict токена): у Assessment RWA их нет, не показываем. */}
-      {view.target && (view.verdict || onTrade) ? (
-        <View style={{ gap: space[2] }}>
-          <View style={{ flexDirection: 'row' }}>
-            {view.verdict ? <PinButton level={view.verdict.level} mint={view.target.mint} onNotice={(text) => setNotice(text)} symbol={view.target.symbol} /> : null}
-          </View>
-          {notice ? <Text tone="inkMuted" variant="bodySm">{notice}</Text> : null}
-          {onTrade ? <Button label={t('trade.buy')} onPress={() => onTrade(view.target!.mint)} testID="xray-rwa-buy" variant="secondary" /> : null}
-        </View>
-      ) : null}
+      {/* Действия XRayRwa: только Buy. Pin не показываем: refreshPin перезаписал бы уровень минта, закреплённого из X-Ray токена, уровнем RWA-актива.
+          Share card и Save receipt — у Assessment нет id и dataAsOf. «Open RWA» — эта карточка и есть экран RWA. */}
+      {view.target && onTrade ? <Button label={t('trade.buy')} onPress={() => onTrade(view.target!.mint)} testID="xray-rwa-buy" variant="secondary" /> : null}
       <View style={{ gap: space[1] }}>
         <SourceLines sources={data.sources} />
         <CoinGeckoAttribution variant="footer" />

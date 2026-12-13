@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { liveMockMessages } from '../../../lib/api/fixtures'
-import { LIVE_IDLE_MS, LIVE_MAX_TRADES, LIVE_EMPTY, buyerShare, isInsiderSelling, openLive, parseLive, sharePct, pctOf, flowView, flowTradeOf, tradeAgeSec, reduceLive, type LiveTrade } from './live-stream'
+import { LIVE_IDLE_MS, LIVE_MAX_TRADES, LIVE_EMPTY, buyerShare, isInsiderSelling, openLive, parseLive, sharePct, pctOf, flowView, flowTradeOf, walletTradeOf, tradeAgeSec, reduceLive, type LiveTrade } from './live-stream'
 
 const W = '11111111111111111111111111111111'
 const trade = (o: Partial<LiveTrade> = {}): LiveTrade => ({ type: 'trade', at: '2026-12-12T00:00:00Z', side: 'buy', usd: 10, wallet: W, insider: false, tx: 'sig', ...o })
@@ -98,6 +98,10 @@ describe('Live flow из контракта', () => {
   })
   it('flowTradeOf: поля контрактного TradeRow', () => {
     expect(flowTradeOf(row)).toEqual({ key: 'h1', side: 'sell', usd: null, sol: 1, wallet: W, at: row.at })
+  })
+  it('walletTradeOf: подпись — токен сделки ($символ или сокращённый mint)', () => {
+    expect(walletTradeOf(row).label).toBe('$X')
+    expect(walletTradeOf({ ...row, symbol: null }).label).toBe('1111...1111')
   })
   it('flowView: нет ни потока, ни liveFlow -> null; только liveFlow -> статичный блок', () => {
     expect(flowView(LIVE_EMPTY, null)).toBeNull()

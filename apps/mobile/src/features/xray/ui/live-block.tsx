@@ -26,7 +26,7 @@ export function TradeRow({ trade }: { trade: FlowTrade }) {
           </View>
           <View style={{ flexDirection: 'row', gap: space[3] }}>
             <Text variant="data">{`${side} ${amount}`}</Text>
-            <Text tone="inkMuted" variant="data">{ellipsify(trade.wallet, 4)}</Text>
+            <Text tone="inkMuted" variant="data">{trade.label ?? ellipsify(trade.wallet, 4)}</Text>
           </View>
         </View>
         <Text tone="caution" variant="label">{age}</Text>
@@ -37,7 +37,7 @@ export function TradeRow({ trade }: { trade: FlowTrade }) {
     <View style={rowStyle}>
       <Text style={{ width: 36 }} tone={buy ? 'ink' : 'inkMuted'} variant="label">{side}</Text>
       <Text style={{ flex: 1 }} variant="data">{amount}</Text>
-      <Text tone="inkMuted" variant="data">{ellipsify(trade.wallet, 4)}</Text>
+      <Text tone="inkMuted" variant="data">{trade.label ?? ellipsify(trade.wallet, 4)}</Text>
       <Text style={{ textAlign: 'right', width: 40 }} tone="inkFaint" variant="label">{age}</Text>
     </View>
   )

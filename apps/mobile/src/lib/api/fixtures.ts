@@ -45,7 +45,7 @@ export const fixtures: Partial<Record<RouteName, unknown>> = {
   authInstall, devices, discover, drill, drillSetup, drillStart, exitPrepare, guardCancelPrepare, guardPrepare, guardUpdatePrepare, guards,
   incident, incidentAck, radarToken, radarVote, receipt, resolve, resolveQuick, siwsChallenge, siwsVerify, skrStatus, skrTipPrepare,
   tradeQuote: { ...tradeQuote, feeUsd: 0.003 },
-  // Мок: исполнение покупки (ADR-0024); у confirmed buy есть fill, остальное — как в shared-фикстуре.
+  // Мок: исполнение покупки (ADR-0024). Fill отдаётся на любую цель (buy/arm); берёт его клиент только у подтверждённой покупки.
   txConfirm: { ...txConfirm, fill: { outUi: 5978, priceUsd: 0.004182 } },
   xrayRwa: {
     ...xrayRwa,
@@ -69,7 +69,7 @@ export const fixtures: Partial<Record<RouteName, unknown>> = {
     fundedBy: { address: 'Hn3vKpQz8Rt2YwLc5Xb9MdFa6JgUe4NsVoPiTy1e5Tz', kind: 'exchange', label: null, at: '2026-10-02T09:14:00.000Z' },
     rugDeployerTransfers: 0,
     pastCalls: { total: 9, stillHeld: 2 },
-    recentTrades: [flowTrade(0, 'buy', 120), flowTrade(1, 'sell', 540)],
+    recentTrades: [flowTrade(0, 'buy', 120), flowTrade(1, 'sell', 540)].map((x) => ({ ...x, trader: xrayWallet.address })),
     viewer: { sharedTokens: [{ mint: xrayTokenClean.token.mint, symbol: 'QUILL' }, { mint: xrayTokenDanger.token.mint, symbol: 'OSMIA' }], heldCalls: 0 },
   },
 };

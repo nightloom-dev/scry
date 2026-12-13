@@ -41,7 +41,7 @@ export function pairSignatures(bundle: TxBundle, sigs: string[]) {
 /** 'unconfirmed' — сервер отверг txConfirm (4xx/401): подпись ему не известна, guard не отслеживается; нужен ручной повтор. */
 export type Confirm = 'confirmed' | 'failed' | 'unknown' | 'unconfirmed';
 /** Исполнение покупки из txConfirm (ADR-0024): получено и цена исполнения. */
-export type Fill = { outUi: number; priceUsd: number | null };
+export type Fill = NonNullable<ReturnType<typeof TxConfirmResponse.parse>['fill']>;
 export type Outcome = { unknown: boolean; partial: boolean; confirms: Confirm[]; fill?: Fill };
 
 /** Отказ txConfirm: 4xx/401 -> 'unconfirmed'; сеть, таймаут, 5xx, неясный ответ -> 'unknown' (pending). */
