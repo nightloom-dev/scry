@@ -26,7 +26,8 @@ export const apiErrorKey = (e: unknown) => (e instanceof ApiClientError && `erro
 export function formatError(error: unknown) {
   const key = apiErrorKey(error)
   if (key === 'error.rate_limited' && error instanceof ApiClientError && error.retryAfterSec) {
-    return t('error.rate_limited_in', { min: String(Math.ceil(error.retryAfterSec / 60)) })
+    const min = Math.ceil(error.retryAfterSec / 60)
+    return min > 60 ? t('error.rate_limited_in_h', { h: String(Math.ceil(min / 60)) }) : t('error.rate_limited_in', { min: String(min) })
   }
   if (key) {
     return t(key)

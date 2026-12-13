@@ -144,6 +144,7 @@ export const ru: Record<keyof typeof en, string> = {
   'error.drill_unavailable': 'Drill сейчас недоступен. Повторите позже',
   'error.rate_limited': 'Слишком много попыток. Повторите позже',
   'error.rate_limited_in': 'Повторите через {min} мин',
+  'error.rate_limited_in_h': 'Повторите через {h} ч',
   'error.rpc_unavailable': 'Сеть перегружена. Повторите через минуту',
   'event.tx.exit_manual': 'Ручная продажа подтверждена',
   'fact.bundled_launch': 'Бандл на запуске: {pct}% предложения куплено в первые слоты, кошельков: {wallets}',
