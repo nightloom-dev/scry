@@ -79,3 +79,5 @@ react-native-screens ADR-0003
 react-native-svg ADR-0003
 react-native-worklets ADR-0003
 @types/react ADR-0003
+ws ADR-0025
+@types/ws ADR-0025
