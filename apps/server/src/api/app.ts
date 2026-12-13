@@ -38,7 +38,7 @@ export function buildApp(deps: Deps, opts: { logger?: boolean | { level: string;
   if (auth) void app.register(auth.plugin);
   // no auth deps = no way to check install tokens: the route refuses everything rather than being open
   void app.register(rpcRoutes, { upstream: deps.rpcUpstream, auth: auth ? auth.installAuth : denyAll });
-  if (auth && deps.auth) void app.register(incidentRoutes, { db: deps.auth.db, install: auth.installAuth, jwt: auth.jwtAuth });
+  if (auth && deps.auth) void app.register(incidentRoutes, { db: deps.auth.db, install: auth.installAuth, jwt: auth.jwtAuth, cg: deps.cg, now: deps.xray?.now });
   void app.register(xrayRoutes, { cg: deps.cg, dexIds: deps.xray?.dexIds, budgetMs: deps.xray?.budgetMs, rwa: deps.xray?.rwa, auth: auth ? auth.guard[routes.xrayToken.auth] : denyAll });
   void app.register(xrayMoreRoutes, { cg: deps.cg, ...deps.xray, guard: (k) => (auth ? auth.guard[k] : denyAll) });
   void app.register(discoverRoutes, { cg: deps.cg, ...deps.discover, dexIds: deps.xray?.dexIds, auth: auth ? auth.guard[routes.discover.auth] : denyAll });
