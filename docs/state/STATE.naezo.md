@@ -2,7 +2,7 @@
 
 > Перезаписывается лидом после каждой принятой задачи. ≤60 строк. Это «где мы сейчас», не история.
 
-- Обновлено: 2026-12-12T23:51Z
+- Обновлено: 2026-12-13T00:09Z
 - Веха: M0–M3 — апрув naezo получен. Гейты artem и «общая демо» — за людьми/artem.
 - Текущая работа: перенос дизайна v2 (решение человека) — эпик scry-edi, макеты docs/design/v2, ADR-0021.
   Параллельно 2–4 агента (решение человека), сборки/e2e — только в CI (минуты ограничены — e2e на пачку).
@@ -18,16 +18,15 @@
 
 ## В работе
 
-- PR #198 edi.21 (approve): heroui-native, tailwind-merge/variants удалены — e2e run 49042438900 → мерж.
+- Перенос дизайна v2 завершён: все задачи эпика scry-edi закрыты, кроме edi.18. heroui-native удалён (#198,
+  e2e run 49042438900), deps.allow и A-27 — этот PR.
 
 ## Следующий шаг
 
-1. После #198 — PR лида: deps.allow без heroui-native, tailwind-merge, tailwind-variants; A-27 (UI — lib/ui
-   по токенам v2, uniwind только ради @theme); mobile.md без `SettingsWallet`. Закрыть эпик scry-edi
-   (кроме edi.18).
-2. edi.18 (NoticePush) — после ack ADR-0022 (#168, scry-wisp-wqj).
-3. decision scry-qtf (поля макетов вне контракта, A-97) — решают люди/artem; не блокирует перенос.
-4. Кандидат на чистку: uniwind/tailwindcss (className в src нет) — отдельной задачей, правка metro.
+1. edi.18 (NoticePush) — после ack ADR-0022 (#168, scry-wisp-wqj); после неё закрыть эпик scry-edi.
+2. decision scry-qtf (поля макетов вне контракта, A-97) — решают люди/artem.
+3. Кандидат на чистку: uniwind/tailwindcss (className в src нет) — отдельной задачей, правка metro.
+4. Скриншоты README (docs/screenshots) — пересобрать из e2e на дизайне v2, по желанию людей.
 
 ## Ждёт людей / соседа
 
