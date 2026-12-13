@@ -1,7 +1,6 @@
 // Deep link Red Phone `scry://exit?incident=<id>&pct=<50|100>` (§4.10 п.5): разбор параметров и тело exit/prepare.
 import type { Cluster } from '@scry/shared';
-import { ApiClientError } from '../../../lib/api/client';
-import { en } from '../../../lib/i18n/en';
+import { apiErrorKey } from '../../../lib/format';
 
 export const EXIT_PCTS = [50, 100] as const;
 export type ExitPct = (typeof EXIT_PCTS)[number];
@@ -30,4 +29,4 @@ export const exitIncidentBody = (incidentId: string, pct: ExitPct, cluster: Clus
 export const exitLockIds = (incidentId: string) => [`exit:${incidentId}`];
 
 /** Ключ текста ошибки exit/prepare: `error.<код сервера>`, если он есть в словаре, иначе общий `exit.error`. */
-export const exitErrorKey = (e: unknown) => (e instanceof ApiClientError && `error.${e.code}` in en ? `error.${e.code}` : 'exit.error');
+export const exitErrorKey = (e: unknown) => apiErrorKey(e) ?? 'exit.error';
