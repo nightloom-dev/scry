@@ -283,6 +283,19 @@ describe.skipIf(!DB || !REDIS)('Crowd Radar vote baseline (fake CoinGecko)', () 
     expect(await row()).toMatchObject({ price_at_vote: null, liquidity_at_vote: null });
   });
 
+  it('a flag written by the vote route (database clock, microseconds) is confirmed by the job on a fall, and the job reports it', async () => {
+    quote.price = 100; quote.reserve = 1000; cache.clear();
+    await tdb.pg`delete from votes where mint = ${mint}`;
+    const rl = await redis.keys(`${prefix}rl:*`); if (rl.length) await redis.del(...rl);
+    await vote();
+    await tdb.pg`update votes set updated_at = date_trunc('milliseconds', now() - interval '1 hour') + interval '457 microseconds' where mint = ${mint}`; // sub-millisecond part, whatever the clock gave
+    expect(Number((await tdb.pg`select extract(microseconds from updated_at)::bigint % 1000 as us from votes where mint = ${mint}`)[0]!.us)).toBeGreaterThan(0);
+    quote.price = 10; quote.reserve = 100; cache.clear();
+    expect(await confirmFlags({ db, cg })).toMatchObject({ confirmed: 1 });
+    expect((await row()).confirmed_at).not.toBeNull();
+    await tdb.pg`delete from votes where mint = ${mint}`; quote.price = 100; quote.reserve = 1000; cache.clear(); // leave nothing for the next test
+  });
+
   it('a re-vote after a crash reads fresh (not the cached pre-crash value), resets the baseline and the window, and is not confirmed', async () => {
     await vote();
     await confirmFlags({ db, cg }); // primes the 60 s cache with the pre-crash price
