@@ -3,6 +3,8 @@ import type { Redis } from 'ioredis';
 import { LEADER } from '../detector/detector.config.js';
 
 const RENEW = "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('pexpire', KEYS[1], ARGV[2]) else return 0 end";
+/** stop() waits this long for a hung onLead, then releases the lock anyway. A successor may overlap our last jobs for a moment: that is safe (one push per outcome is guaranteed in SQL, verified with two racing leaders). */
+export const LEADER_STOP_WAIT_MS = 5_000;
 const RELEASE = "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end";
 
 export type LeaderOpts = {
@@ -36,7 +38,9 @@ export function leaderLock(redis: Pick<Redis, 'set' | 'eval'>, o: LeaderOpts) {
     isLeader: () => leading,
     async stop() {
       stopped = true; clearTimeout(timer);
-      await cur.catch(() => {}); // a tick in flight (its SET, its onLead) ends first: no job starts after stop() resolved
+      let t: NodeJS.Timeout | undefined;
+      await Promise.race([cur.catch(() => {}), new Promise<void>((r) => { t = setTimeout(r, LEADER_STOP_WAIT_MS); })]); // a tick in flight (its SET, its onLead) ends first: no job starts after stop() resolved; bounded so a hung database cannot hold the shutdown
+      clearTimeout(t);
       // onLose first, release after: a successor must not start its jobs while ours are still stopping (if onLose outlives the TTL the key just expires)
       try { if (leading) await lose(); } finally { await redis.eval(RELEASE, 1, key, id).catch(() => {}); } // compare-and-del: harmless when the key is not ours
     },

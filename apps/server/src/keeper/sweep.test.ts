@@ -118,6 +118,63 @@ describe.skipIf(!DB)('sent-execution sweep (Postgres, fake RPC)', () => {
     expect((await tdb.pg`select data->'push'->>'status' as s from incident_events where incident_id = ${s.incidentId} and data ? 'push'`)[0]!.s).toBe('auto_executed');
   });
 
+  /** "did not run" stored and pushed once, the policy still armed: sends 1 and 2 expired, the third is in flight (age 90 s), the incident's first send is 130 s old. */
+  const didNotRun = async (f: Fake) => {
+    const s = await stuck(f, 90, { statusText: AUTO_EXIT_IN_PROGRESS.statusText, tts: 'SYNTH: x. Auto exit is in progress.' });
+    f.blockHeight = 101n;
+    expect(await sweep(s)).toBe(1);
+    expect(pushes).toHaveLength(0);
+    await tdb.pg`update audit_log set ts = now() - interval '130 seconds' where action = 'keeper.send' and data->>'signature' = ${f.sends[0]!}`;
+    await tdb.pg`update audit_log set ts = now() - interval '90 seconds' where action = 'keeper.send' and data->>'signature' = ${f.sends[1]!}`;
+    expect(await sweep(s)).toBe(1);
+    expect(f.sends).toHaveLength(3); // a retryable reason (confirmation_timeout): the policy resends as before
+    expect(pushes).toHaveLength(1);
+    expect(pushes[0]).toMatchObject({ status: 'manual_needed', statusText: 'Auto-exit did not run: confirmation_timeout. Exit manually' });
+    await tdb.pg`update audit_log set ts = now() - interval '90 seconds' where action = 'keeper.send' and data->>'signature' = ${f.sends[2]!}`;
+    return s;
+  };
+  const storedText = async (id: string) => (await tdb.pg`select data->'push'->>'statusText' as t from incident_events where incident_id = ${id} and data ? 'push'`)[0]!.t as string;
+
+  it('"did not run" pushed once, the user exits by hand, the next pass says watch_not_armed: no second push, the stored text is unchanged, no more sends', async () => {
+    const f = fakeRpc();
+    const s = await didNotRun(f);
+    await db.update(watches).set({ status: 'CANCELLED' }).where(eq(watches.id, s.w.id)); // the manual exit
+    pushes.length = 0;
+    expect(await sweep(s)).toBe(1); // the pending row is settled (expired): a final reason, nothing sent
+    expect(pushes).toHaveLength(0);
+    expect(await storedText(s.incidentId)).toBe('Auto-exit did not run: confirmation_timeout. Exit manually');
+    expect(f.sends).toHaveLength(3);
+    expect((await s.rows()).map((r) => r.status).sort()).toEqual(['failed', 'failed', 'failed']);
+    const calls = s.calls.length;
+    expect(await sweep(s)).toBe(0); // a final reason leaves no `sent` row: later passes do no RPC work for it
+    expect(await sweep(s)).toBe(0);
+    expect(s.calls).toHaveLength(calls);
+    expect(f.sends).toHaveLength(3);
+  });
+
+  it('"did not run" stored, a later pass succeeds: exactly one auto_executed push and it replaces the text', async () => {
+    const f = fakeRpc();
+    const s = await didNotRun(f);
+    pushes.length = 0;
+    f.confirmFrom = 2; // the third transaction landed
+    expect(await sweep(s)).toBe(1);
+    expect(pushes).toHaveLength(1);
+    expect(pushes[0]).toMatchObject({ status: 'auto_executed', signature: f.sends[2] });
+    expect(await storedText(s.incidentId)).toMatch(/^Auto-exit executed/);
+    expect(await sweep(s)).toBe(0);
+    expect(pushes).toHaveLength(1);
+  });
+
+  it('two different "did not run" reasons in a row before any success: one push in total', async () => {
+    const f = fakeRpc();
+    const s = await stuck(f, 90, { statusText: AUTO_EXIT_IN_PROGRESS.statusText, tts: 'SYNTH: x. Auto exit is in progress.' });
+    const a = { level: 3 as const, symbol: 'SYNTH', drill: false, reason: 'r', tts: 't' };
+    expect((await updateAlarm({ db, send }, s.incidentId, { ...a, statusText: 'Auto-exit did not run: rpc_unavailable. Exit manually' })).pushed).toBe(1);
+    expect((await updateAlarm({ db, send }, s.incidentId, { ...a, statusText: 'Auto-exit did not run: watch_not_armed. Exit manually' })).pushed).toBe(0);
+    expect(pushes).toHaveLength(1);
+    expect(await storedText(s.incidentId)).toBe('Auto-exit did not run: rpc_unavailable. Exit manually');
+  });
+
   it('a fresh sent row (younger than the confirmation wait) is not touched', async () => {
     const f = fakeRpc();
     const s = await stuck(f, 1);
@@ -146,7 +203,7 @@ describe.skipIf(!DB)('sent-execution sweep (Postgres, fake RPC)', () => {
 
   it('a row older than 10 minutes is only reconciled: landed is finalized, expired is failed and never sent again, the alarm says it did not run once', async () => {
     const f = fakeRpc();
-    const s = await stuck(f, 700);
+    const s = await stuck(f, 700, { statusText: AUTO_EXIT_IN_PROGRESS.statusText, tts: 'SYNTH: x. Auto exit is in progress.' }); // the stored ring is "in progress": a stored "did not run" is never replaced by another one
     f.blockHeight = 101n; // the blockhash expired, the Guard is still armed: the exit policy WOULD send again
     expect(await sweep(s)).toBe(1);
     expect(f.sends).toHaveLength(1);
@@ -165,7 +222,7 @@ describe.skipIf(!DB)('sent-execution sweep (Postgres, fake RPC)', () => {
 
   it('failed and the re-run policy answers manual: the alarm stops saying "in progress", once per execution', async () => {
     const f = fakeRpc();
-    const s = await stuck(f, 90);
+    const s = await stuck(f, 90, { statusText: AUTO_EXIT_IN_PROGRESS.statusText, tts: 'SYNTH: x. Auto exit is in progress.' });
     f.blockHeight = 101n;
     await db.update(watches).set({ mode: 'call_only' }).where(eq(watches.id, s.w.id)); // the policy now answers watch_not_auto
     expect(await sweep(s)).toBe(1);
