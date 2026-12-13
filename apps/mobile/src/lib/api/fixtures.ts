@@ -39,7 +39,7 @@ const price1h = Array.from({ length: 13 }, (_, i): [number, number] => [NOW - (1
 const flowTrade = (i: number, side: 'buy' | 'sell', valueUsd: number) => ({ side, mint: xrayTokenClean.token.mint, symbol: xrayTokenClean.token.symbol, amountSol: +(valueUsd / 150).toFixed(3), valueUsd, trader: String(i + 1).repeat(32), txHash: `mockflow${i}`, at: new Date(NOW - i * 45_000).toISOString() });
 const liveFlow = { buyShare: 0.41, trades: [flowTrade(0, 'buy', 120), flowTrade(1, 'sell', 540), flowTrade(2, 'sell', 35)] };
 const withTokenFields = <T extends { token: object }>(f: T) => ({ ...f, token: { ...f.token, price1h }, liveFlow });
-const xrayTickerMock = { ...xrayTicker, clones: xrayTicker.clones.map((c, i) => (i === 0 ? { ...c, level: 'CAUTION', note: { key: 'fact.clone', params: { count: xrayTicker.count, symbol: xrayTicker.symbol } } } : c)) };
+const xrayTickerMock = { ...xrayTicker, clones: xrayTicker.clones.map((c, i) => (i === 0 ? { ...c, level: xrayTokenDanger.verdict.level, note: xrayTokenDanger.verdict.headline } : c)) };
 
 export const fixtures: Partial<Record<RouteName, unknown>> = {
   authInstall, devices, discover, drill, drillSetup, drillStart, exitPrepare, guardCancelPrepare, guardPrepare, guardUpdatePrepare, guards,

@@ -50,7 +50,6 @@ export function XrayRwaCard({ query, onOpenToken, onReady }: { query: string; on
         </Card>
       ) : null}
       <PriceChart chart={data.chart} label={t('rwa.chart')} />
-      <LiveBlock view={flowView(null, data.liveFlow)} />
       <View style={{ gap: space[2] }}>
         {sortRwaTokens(data.tokens).map((tk) => {
           const warn = premiumWarn(tk.premiumPct, data.marketClosed)
@@ -71,6 +70,7 @@ export function XrayRwaCard({ query, onOpenToken, onReady }: { query: string; on
           )
         })}
       </View>
+      <LiveBlock view={flowView(null, data.liveFlow)} />
       <View style={{ gap: space[1] }}>
         <SourceLines sources={data.sources} />
         <CoinGeckoAttribution variant="footer" />

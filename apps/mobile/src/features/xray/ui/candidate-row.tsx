@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native'
 
 import { ellipsify, formatUsd } from '@/lib/format'
 import { t } from '@/lib/i18n'
-import { TokenStatusBadge, VerdictBadge } from '@/lib/ui/badge'
+import { ScoreMark, TokenStatusBadge } from '@/lib/ui/badge'
 import { Text } from '@/lib/ui/text'
 import { cardStyle } from '@/lib/ui/card'
 import { color, font, space } from '@/lib/ui/tokens'
@@ -22,23 +22,24 @@ export function CandidateRow({ c, onOpen, card = false }: { c: Candidate; onOpen
     ? cardStyle
     : { borderTopColor: color.line, borderTopWidth: 1, minHeight: 72, paddingVertical: space[3] }
   return (
-    <Pressable accessibilityRole="button" onPress={() => onOpen(c.address)} style={{ alignItems: 'center', flexDirection: 'row', gap: space[3], ...box }}>
-      <TokenAvatar logoUrl={c.logoUrl} size={card ? 36 : 40} symbol={c.symbol ?? '?'} />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <View style={{ alignItems: 'center', flexDirection: 'row', gap: space[2] }}>
-          <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.semibold }}>{`$${c.symbol ?? c.name ?? '?'}`}</Text>
-          <TokenStatusBadge status={c.status} />
+    <Pressable accessibilityRole="button" onPress={() => onOpen(c.address)} style={box}>
+      <View style={{ alignItems: 'center', flexDirection: 'row', gap: space[3] }}>
+        <TokenAvatar logoUrl={c.logoUrl} size={card ? 36 : 40} symbol={c.symbol ?? '?'} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <View style={{ alignItems: 'center', flexDirection: 'row', gap: space[2] }}>
+            <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.semibold }}>{`$${c.symbol ?? c.name ?? '?'}`}</Text>
+            <TokenStatusBadge status={c.status} />
+          </View>
+          <Text numberOfLines={1} tone="inkMuted" variant="data">{ellipsify(c.address, 4)}</Text>
         </View>
-        <Text numberOfLines={1} tone="inkMuted" variant="data">{ellipsify(c.address, 4)}</Text>
-        {c.level ? <View style={{ marginTop: space[1] }}><VerdictBadge level={c.level} /></View> : null}
-        {c.note ? <Text numberOfLines={2} testID="candidate-note" tone="inkMuted" variant="bodySm">{t(c.note)}</Text> : null}
+        <View style={{ alignItems: 'flex-end', flexShrink: 0, gap: space[1], maxWidth: 112 }}>
+          {c.level ? <ScoreMark level={c.level} score={c.score} /> : <Text variant="data">{c.score}</Text>}
+          <Text numberOfLines={2} style={{ textAlign: 'right' }} tone="inkFaint" variant="label">
+            {t('sheet.ticker.liq', { usd: formatUsd(c.reserveUsd, 0), age: age ? t(age.key, { n: age.n }) : '-' })}
+          </Text>
+        </View>
       </View>
-      <View style={{ alignItems: 'flex-end', flexShrink: 0, gap: space[1], maxWidth: 112 }}>
-        <Text variant="data">{c.score}</Text>
-        <Text numberOfLines={2} style={{ textAlign: 'right' }} tone="inkFaint" variant="label">
-          {t('sheet.ticker.liq', { usd: formatUsd(c.reserveUsd, 0), age: age ? t(age.key, { n: age.n }) : '-' })}
-        </Text>
-      </View>
+      {card && c.note ? <Text style={{ marginTop: space[3] }} testID="candidate-note" tone="inkMuted" variant="bodySm">{t(c.note)}</Text> : null}
     </Pressable>
   )
 }

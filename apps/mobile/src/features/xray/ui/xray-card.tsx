@@ -14,7 +14,8 @@ import { color, space } from '@/lib/ui/tokens'
 import { useLiveStream } from '../data-access/use-live-stream'
 import { useXrayTicker } from '../data-access/use-xray-extra'
 import { useXrayToken } from '../data-access/use-xray-token'
-import { flowView, price1hOf } from '../util/live-stream'
+import { price1hOf } from '@/lib/chart'
+import { flowView } from '../util/live-stream'
 import { holdView, sheetFacts } from '../util/sheet-rows'
 import { originalFor } from '../util/xray-views'
 import { sourceText } from './fact-groups'
@@ -45,7 +46,7 @@ export function XrayTokenCard({ mint, armed = false, compact = false, onFull, on
 
   const { token } = data
   const price1h = price1hOf(token.price1h)
-  const chart = price1h ? <PriceChart chart={price1h} label={t('xray.price1h')} /> : null
+  const chart = price1h ? <PriceChart chart={price1h} height={64} label={t('xray.price1h')} /> : null
   if (compact) {
     const hold = holdView(data.personal, token.priceUsd)
     return (

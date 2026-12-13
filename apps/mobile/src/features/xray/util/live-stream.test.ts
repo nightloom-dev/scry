@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { liveMockMessages } from '../../../lib/api/fixtures'
-import { LIVE_IDLE_MS, LIVE_MAX_TRADES, LIVE_EMPTY, buyerShare, isInsiderSelling, openLive, parseLive, sharePct, pctOf, flowView, price1hOf, flowTradeOf, tradeAgeSec, reduceLive, type LiveTrade } from './live-stream'
+import { LIVE_IDLE_MS, LIVE_MAX_TRADES, LIVE_EMPTY, buyerShare, isInsiderSelling, openLive, parseLive, sharePct, pctOf, flowView, flowTradeOf, tradeAgeSec, reduceLive, type LiveTrade } from './live-stream'
 
 const W = '11111111111111111111111111111111'
 const trade = (o: Partial<LiveTrade> = {}): LiveTrade => ({ type: 'trade', at: '2026-12-12T00:00:00Z', side: 'buy', usd: 10, wallet: W, insider: false, tx: 'sig', ...o })
@@ -97,21 +97,17 @@ describe('Live flow из контракта', () => {
     expect(pctOf(-1)).toEqual({ buy: 0, sell: 100 })
   })
   it('flowTradeOf: поля контрактного TradeRow', () => {
-    expect(flowTradeOf(row)).toEqual({ key: 'h1', side: 'sell', usd: null, wallet: W, at: row.at })
+    expect(flowTradeOf(row)).toEqual({ key: 'h1', side: 'sell', usd: null, sol: 1, wallet: W, at: row.at })
   })
   it('flowView: нет ни потока, ни liveFlow -> null; только liveFlow -> статичный блок', () => {
     expect(flowView(LIVE_EMPTY, null)).toBeNull()
     expect(flowView(null, undefined)).toBeNull()
-    expect(flowView(LIVE_EMPTY, flow)).toMatchObject({ buy: 41, sell: 59, live: false, trades: [{ key: 'h1' }] })
+    expect(flowView(LIVE_EMPTY, flow)).toMatchObject({ pct: { buy: 41, sell: 59 }, live: false, trades: [{ key: 'h1' }] })
   })
   it('flowView: живой поток с данными важнее liveFlow, закрытый без данных уступает ему', () => {
     const live = reduceLive(LIVE_EMPTY, stats(3, 1))
-    expect(flowView(live, flow)).toMatchObject({ buy: 75, live: true })
-    expect(flowView({ ...LIVE_EMPTY, closed: true }, flow)).toMatchObject({ live: false, buy: 41 })
-  })
-  it('price1hOf: меньше двух точек графика нет', () => {
-    expect(price1hOf(undefined)).toBeNull()
-    expect(price1hOf([[1, 1]])).toBeNull()
-    expect(price1hOf([[1, 1], [2, 2]])).toHaveLength(2)
+    expect(flowView(live, flow)).toMatchObject({ pct: { buy: 75, sell: 25 }, live: true })
+    expect(flowView(reduceLive(LIVE_EMPTY, trade()), null)).toMatchObject({ live: true, pct: null })
+    expect(flowView({ ...LIVE_EMPTY, closed: true }, flow)).toMatchObject({ live: false, pct: { buy: 41, sell: 59 } })
   })
 })
