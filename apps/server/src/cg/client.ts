@@ -79,16 +79,17 @@ interface Job { seq: number; day: number; t: Tenths }
  *
  * Staleness and overshoot: a process sees the others' spend up to CG_SYNC_MS + CG_SYNC_TIMEOUT_MS (5.5 s) late, so with N
  * processes one threshold can be passed by at most (N-1) x (one process's spend in 5.5 s). At the budget's average pace
- * (15 000/day = 0.17 credit/s) that is about 1 credit per process; even at an assumed 500 calls/min CoinGecko rate limit
- * it is about 46 credits per other process (0.3% of 15 000, against a 5% = 750 credit P3 threshold). Redis down: every
+ * (16 000/day = 0.19 credit/s) that is about 1 credit per process; even at an assumed 500 calls/min CoinGecko rate limit
+ * it is about 46 credits per other process (0.3% of 16 000, against a 5% = 800 credit P3 threshold). Redis down: every
  * process counts locally as before the sync existed (no bound), and pushes its delta when Redis is back (exactly once).
  * Exactly-once push: every push is a job (process id, seq, day, delta). A job whose reply did not come (lost, timed out, Redis
  * down) is kept whole and retried with the SAME seq before any newer job is sent; the Lua script applies a job only if its seq
  * is greater than the hash field `s:<id>` and stores it, so a retry, or a timed-out command that ioredis delivers later, changes
  * nothing: an ambiguous push is counted exactly once. The `s:<id>` fields are not read as credits (the reader takes p0..p3
  * only); there is one per process start per day (about 12 bytes each; 100 restarts a day add 100 fields), gone with the key
- * after 2 days. What can still be miscounted: a process that dies with unpushed spend loses at most one sync period of its
- * own spend (undercount of about 1 credit at the average pace of 0.17/s, up to ~42 at the 500 calls/min limit).
+ * after 2 days. What can still be miscounted: a process that dies with unpushed spend loses it. While Redis answers that is at most one sync
+ * period of its own spend (about 1 credit at the average pace of 0.19/s, up to ~42 at the 500 calls/min limit); if Redis is down
+ * at shutdown, all spend since the outage began is lost to the shared count.
  * Rollover: spend is keyed by the process's own UTC day; at midnight the unpushed delta of the old day is pushed to the OLD
  * day's key (dropped if that day is more than one day old) and never to the new day; clock skew between processes only
  * moves a few seconds of spend between two day keys.

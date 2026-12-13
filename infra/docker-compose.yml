@@ -75,6 +75,7 @@ services:
   worker:
     <<: *server
     command: ["pnpm", "run", "worker"]
+    stop_grace_period: 30s # cg.drain waits up to 20 s for in-flight CoinGecko calls (Docker default is 10 s)
     deploy: { replicas: 1 }
     volumes: *packs
     environment:

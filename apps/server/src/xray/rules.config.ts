@@ -8,7 +8,7 @@ export const PENALTY = { R01: 25, critical: 65 } as const; // one critical rule 
 export const FAST_PATH_BUDGET_MS = 2000; // SPEC 5.5.1: a source slower than this counts as failed
 /** trades/range (R18) is read newest first, 100 rows per page, following `meta.next_cursor`. R18 (rules.smart.ts, the only consumer of these trades)
  *  looks at the first RULE.R18.slots slots after the earliest buy, so only the first RANGE_WINDOW_SEC seconds of the pool are requested:
- *  10 s = about 46 distinct block numbers in the live pages, a margin over the 2 slots read in case the first buy comes a few seconds after the pool is created.
+ *  10 s: block_number advances about 46 per 10 s (live pages), a margin over the 2 slots read in case the first buy comes a few seconds after the pool is created.
  *  A normal launch fits in one page = 1 credit (the whole 600 s window needed 12-26 pages). A busier window follows the cursor up to
  *  RANGE_MAX_PAGES (worst case 3 credits per X-Ray, ~+2 on the ~17 calls of a deep X-Ray); a window not exhausted by then, or by the
  *  end of the deep budget, is a failed source (partial): R18 must never judge the newest trades as if they were the earliest. */
@@ -32,7 +32,7 @@ export type DexIds = { pumpswap?: string; damm_v2?: string };
 
 /** Deep rules R04-R18 (SPEC 5.5.3). `pts` are penalty points taken from the score of 100. */
 export const RULE = {
-  R04: { topN: 10, highPct: 50, midPct: 30, highPts: 20, midPts: 10, poolLabelRe: /pool|liquidity|amm|vault|raydium|meteora|orca|pump/i /* assumed */ },
+  R04: { topN: 10, highPct: 50, midPct: 30, highPts: 20, midPts: 10, poolLabelRe: /pool|liquidity|amm|vault|raydium|meteora|orca|pump|\blp\b/i /* assumed; "LP" is the live label of a pool */ },
   R05: { highPct: 10, midPct: 5, highPts: 15, midPts: 7 },
   R06: { windowSec: 1800, sharePct: 20 }, // critical
   R07: { windowSec: 3600, criticalPct: 20, warnPct: 10, warnPts: 15, eventsPerPage: 50 },

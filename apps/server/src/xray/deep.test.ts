@@ -102,6 +102,16 @@ describe('deep rules: each fires and does not fire', () => {
     expect(rules(await run([[re('top_holders'), holdersDoc([40, 10], (i) => (i === 0 ? 'Raydium Pool' : null))]]))).not.toContain('R04');
   });
 
+  it('R04: the live pool label "LP" is not a person; lookalike labels are', async () => {
+    const lp = (label: string) => run([[re('top_holders'), holdersDoc([89.9, 1.5, 1.2, 1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4], (i) => (i === 0 ? label : null))]]);
+    // live shape: the pool holds 89.9%, the people below hold 7.6% together
+    for (const l of ['LP', 'lp', 'Raydium LP']) expect(rules(await lp(l))).not.toContain('R04');
+    for (const l of ['help', 'Kelp', 'ALPHA', 'LP2']) expect(rules(await lp(l))).toContain('R04');
+    // a truly concentrated distribution still fires next to an LP row
+    const conc = await run([[re('top_holders'), holdersDoc([80, 30, 25, 5], (i) => (i === 0 ? 'LP' : null))]]);
+    expect(fact(conc, 'R04')!.title.params.pct).toBe(60);
+  });
+
   it('R05 creator holding: > 10% -15, > 5% -7, otherwise nothing', async () => {
     expect((await run([[re('/info'), infoDoc({ developer_holding_percentage: 12 })]])).v.score).toBe(85);
     expect((await run([[re('/info'), infoDoc({ developer_holding_percentage: 6 })]])).v.score).toBe(93);

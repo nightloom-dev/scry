@@ -1,5 +1,5 @@
 // Defensive readers of CoinGecko on-chain documents, shared by resolve and Discover. An unexpected shape yields fewer rows, never a throw.
-import { logoOf, num, str } from '../xray/token.js';
+import { logoOf, num, str, txt } from '../xray/token.js';
 
 type Json = Record<string, unknown>;
 export const obj = (v: unknown): Json => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Json) : {});
@@ -17,7 +17,7 @@ export function includedTokens(doc: unknown): Map<string, Tok> {
     if (o.type !== 'token') continue;
     const a = obj(o.attributes);
     const addr = str(a.address) ?? bare(str(o.id));
-    if (addr) m.set(addr, { address: addr, symbol: str(a.symbol), name: str(a.name), logoUrl: logoOf(a.image_url), reserveUsd: null });
+    if (addr) m.set(addr, { address: addr, symbol: txt(a.symbol), name: txt(a.name), logoUrl: logoOf(a.image_url), reserveUsd: null });
   }
   return m;
 }
@@ -29,7 +29,7 @@ export function parseMulti(doc: unknown, valid: (a: string) => boolean): MultiRo
   for (const t of arr(obj(doc).data)) {
     const a = obj(obj(t).attributes);
     const address = str(a.address);
-    if (address && valid(address)) rows.push({ address, symbol: str(a.symbol), name: str(a.name), logoUrl: logoOf(a.image_url), reserveUsd: num(a.total_reserve_in_usd), priceUsd: num(a.price_usd) });
+    if (address && valid(address)) rows.push({ address, symbol: txt(a.symbol), name: txt(a.name), logoUrl: logoOf(a.image_url), reserveUsd: num(a.total_reserve_in_usd), priceUsd: num(a.price_usd) });
   }
   return rows;
 }
@@ -52,7 +52,7 @@ export function parsePools(doc: unknown, valid: (a: string) => boolean, side: 'b
     if (!address || !valid(address)) continue;
     const poolAddr = [str(a.address), bare(str(o.id))].find((x): x is string => !!x && valid(x)) ?? null;
     rows.push({
-      address, symbol: t?.symbol ?? str(a.name)?.split(' / ')[side === 'quote' ? 1 : 0] ?? null, name: t?.name ?? null, logoUrl: t?.logoUrl ?? null,
+      address, symbol: t?.symbol ?? txt(a.name)?.split(' / ')[side === 'quote' ? 1 : 0] ?? null, name: t?.name ?? null, logoUrl: t?.logoUrl ?? null,
       pool: poolAddr, dex: str(obj(obj(rel.dex).data).id) ?? null, reserveUsd: num(a.reserve_in_usd),
       priceUsd: num(a[`${side}_token_price_usd`]), change24hPct: side === 'base' ? num(obj(a.price_change_percentage).h24) : null,
     });

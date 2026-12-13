@@ -3,7 +3,7 @@ import { CG_TTL } from '../cg/ttl.js';
 // Every number of Discover (SPEC 5.10) lives here. "SPEC" = given by the spec; "ASSUMED" = our choice (listed in the task report).
 export const DISCOVER_PRIORITY = 3 as const; // SPEC 5.3: P3 = Discover and background jobs
 export const DISCOVER_LIMIT = 20; // ASSUMED: items per feed
-export const DISCOVER_CACHE_PREFIX = 'discover:v1:';
+export const DISCOVER_CACHE_PREFIX = 'discover:v2:';
 /** Feed refresh period per filter, seconds (lead decision: only fresh graduates every 5 minutes, the rest every 15). */
 export const FEED_TTL_SEC = {
   fresh: CG_TTL.discoverFresh, clean_gainers: CG_TTL.discoverCleanGainers, lp_dumps: CG_TTL.discoverLpDumps, stocks: CG_TTL.discoverStocks, radar: CG_TTL.discoverRadar,
