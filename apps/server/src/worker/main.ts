@@ -7,6 +7,7 @@ import { loadConfig, REDIS_OPTIONS } from '../config.js';
 import { INSIDER_SET_MS, POLL_MS, WATCH_REREAD_MS } from '../detector/detector.config.js';
 import { SWEEP_INTERVAL_MS, fcmTransport, sweepMissed, sweepRepeats } from '../incidents/notifier.js';
 import { loadIdl } from '../guard/ix.js';
+import { loadDrillPacks, packsDir } from '../drill/packs.js';
 import { loadKeeperSigner } from '../keeper/keeper.js';
 import { clusterWsUrl, createClusterRpc } from '../rpc/client.js';
 import { composeWorker, makeGuarded } from './compose.js';
@@ -34,6 +35,12 @@ const rpc = createClusterRpc(cfg);
 // The keeper key is read once, from the file KEEPER_KEYPAIR names. Without it (or if the file is unreadable) the detector runs and every auto-exit alarm is manual.
 const signer = await loadKeeperSigner(cfg.KEEPER_KEYPAIR).catch(() => { log.error('KEEPER_KEYPAIR file is unreadable: auto-exit is off'); return null; });
 if (!signer) log.warn('no keeper key: every auto-exit answers manual');
+// Rug Drill: the packs are read here, the chain implementation is scry-0ow.67 (it reads the FILE named by DRILL_AUTHORITY_KEYPAIR; this file never reads or logs key material).
+// TODO(scry-0ow.67): pass `drill: { chain, packs: drillPacks, reread, feedHolds: (o) => feed.holds(o) }` below (`reread` = the watch reread of this file: the drill job asks for it when a drill is due and its mint is not tracked yet).
+// Without a chain the drill jobs do not start and the "drill is up" marker is never written, so POST /v1/drill/setup answers 503.
+const drillPacks = loadDrillPacks(packsDir(cfg.DRILL_PACKS_DIR), { allowSynthetic: cfg.DRILL_ALLOW_SYNTHETIC === '1', log });
+if (!cfg.DRILL_AUTHORITY_KEYPAIR) log.warn('no DRILL_AUTHORITY_KEYPAIR: the drill is off');
+log.info({ drillPacks: drillPacks.map((p) => p.slug) }, 'drill packs');
 const { detector, startJobs, stopJobs } = composeWorker({ db, redis, cg, rpc, idl: loadIdl(), programId: cfg.SCRY_GUARD_PROGRAM_ID, signer, send, log });
 let solUsd: number | undefined;
 const hub = new StreamHub({ url: (c) => clusterWsUrl(cfg, c), factory: (u) => new WebSocket(u) as unknown as WsLike, onNotify: (...a) => feed.onNotify(...a), onOpen: (c) => feed.onReopen(c) });

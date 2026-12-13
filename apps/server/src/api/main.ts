@@ -8,6 +8,7 @@ import postgres from 'postgres';
 import { CgClient, CreditGovernor } from '../cg/client.js';
 import { pgStore } from '../discover/store.js';
 import { loadConfig, parseTrustProxy, REDIS_OPTIONS } from '../config.js';
+import { loadDrillPacks, packsDir } from '../drill/packs.js';
 import { createClusterRpc } from '../rpc/client.js';
 import { heliusUpstream } from '../rpc/routes.js';
 import { loadIdl } from '../guard/ix.js';
@@ -43,7 +44,8 @@ const mintAccount = async (mint: string) => {
   const acc = (await rpc.getAccountInfo(address(mint), { encoding: 'base64' }).send()).value;
   return acc ? { owner: String(acc.owner), dataB64: acc.data[0] } : null;
 };
-const app = buildApp({ cg, discover: { cache: redis, store: pgStore(db) }, xray: { dexIds: cfg.CG_DEX_IDS, rwa: drizzleRwaStore(db), mintAccount }, resolve: { rpc: clusterRpc, db },
+const drillPacks = loadDrillPacks(packsDir(cfg.DRILL_PACKS_DIR), { allowSynthetic: cfg.DRILL_ALLOW_SYNTHETIC === '1', log: { warn: (o, m) => console.warn(m, o) } });
+const app = buildApp({ drill: { packs: drillPacks, packSlug: cfg.DRILL_PACK }, cg, discover: { cache: redis, store: pgStore(db) }, xray: { dexIds: cfg.CG_DEX_IDS, rwa: drizzleRwaStore(db), mintAccount }, resolve: { rpc: clusterRpc, db },
   trade: { db, cg, rpc: clusterRpc, idl: loadIdl(), programId: cfg.SCRY_GUARD_PROGRAM_ID, findPool: createFindPool(db, cfg.DEVNET_DAMM_POOLS), heartbeat: () => readHeartbeat(redis) },
   receipts: { key: receiptKey, baseUrl: (cfg.RECEIPT_BASE_URL ?? new URL(cfg.SIWS_URI).origin).replace(/\/+$/, ''), cluster: cfg.RECEIPT_CLUSTER },
   skr: { mint: cfg.SKR_MINT, cluster: cfg.SKR_CLUSTER, premiumMin: cfg.SKR_PREMIUM_MIN },

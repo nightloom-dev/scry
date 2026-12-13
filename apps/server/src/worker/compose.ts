@@ -6,6 +6,8 @@ import type { CgClient } from '../cg/client.js';
 import { Detector, type DetectorDeps } from '../detector/detector.js';
 import { Metrics } from '../detector/metrics.js';
 import type { Idl } from '../guard/ix.js';
+import { DRILL_JOB_MS } from '../drill/config.js';
+import { createDrillJob, type DrillJobDeps } from '../drill/job.js';
 import { createKeeper } from '../keeper/keeper.js';
 import { withRetry } from '../keeper/retry.js';
 import { refreshSaved } from '../keeper/saved.js';
@@ -24,6 +26,8 @@ export type WorkerDeps = {
   /** Null = no keeper key: the detector runs and every auto-exit answers manual. */
   signer: KeyPairSigner | null;
   log: { warn(o: object, msg: string): void };
+  /** Rug Drill (scry-0ow.39): the chain implementation and the usable packs. Absent = the drill jobs do not start and the "drill is up" marker is never written. */
+  drill?: Pick<DrillJobDeps, 'chain' | 'packs' | 'upKey' | 'reread'> & { /** PoolFeed.holds: the feed has read the pool of this object. Absent = not checked. */ feedHolds?: (object: string) => boolean } & { log?: DrillJobDeps['log'] };
 } & Pick<DetectorDeps, 'send' | 'now' | 'timer'> & { metrics?: Metrics; keeperRetry?: Parameters<typeof withRetry>[1] };
 
 /**
@@ -38,6 +42,11 @@ export function composeWorker(d: WorkerDeps) {
   let timers: NodeJS.Timeout[] = [];
   const guarded = makeGuarded(d.log);
   let sweeping = false; // a tick is skipped while the previous pass runs (a pass can outlast the interval)
+  const drillPass = d.drill && createDrillJob({
+    db: d.db, redis: d.redis, chain: d.drill.chain, packs: d.drill.packs, upKey: d.drill.upKey, reread: d.drill.reread,
+    setInsider: (o, m) => detector.setInsiderData(o, m), tracked: (o) => detector.objects().includes(o) && (d.drill!.feedHolds?.(o) ?? true),
+    log: d.drill.log ?? { warn: (o, m) => d.log.warn(o, m), error: (o, m) => d.log.warn(o, m) }, now: d.now ? () => new Date(d.now!()) : undefined,
+  });
   const jobs = {
     heartbeat: guarded('heartbeat', () => writeHeartbeat(d.redis)),
     saved: guarded('saved estimate', () => refreshSaved({ db: d.db, rpc: d.rpc, cg: d.cg, idl: d.idl })),
@@ -47,12 +56,14 @@ export function composeWorker(d: WorkerDeps) {
       try { await sweepSent({ db: d.db, autoExit: keeper.autoExit, reconcile: keeper.reconcile, send: d.send, now: d.now ? () => new Date(d.now!()) : undefined, log: d.log }); } finally { sweeping = false; }
     }),
     flags: guarded('flag confirmation', () => confirmFlags({ db: d.db, cg: d.cg, log: d.log })),
+    drill: drillPass && guarded('drill', drillPass),
   };
   const stopJobs = (): void => { for (const t of timers) clearInterval(t); timers = []; };
   const startJobs = (): void => {
     stopJobs();
-    timers = [setInterval(jobs.heartbeat, HEARTBEAT_INTERVAL_MS), setInterval(jobs.saved, SAVED_INTERVAL_MS), setInterval(jobs.flags, CONFIRM_INTERVAL_MS), setInterval(jobs.sentSweep, KEEPER_SENT_SWEEP_MS)];
+    timers = [setInterval(jobs.heartbeat, HEARTBEAT_INTERVAL_MS), setInterval(jobs.saved, SAVED_INTERVAL_MS), setInterval(jobs.flags, CONFIRM_INTERVAL_MS), setInterval(jobs.sentSweep, KEEPER_SENT_SWEEP_MS), ...(jobs.drill ? [setInterval(jobs.drill, DRILL_JOB_MS)] : [])];
     jobs.heartbeat();
+    jobs.drill?.();
   };
-  return { detector, metrics, jobs, startJobs, stopJobs };
+  return { detector, metrics, jobs, drillPass, startJobs, stopJobs };
 }

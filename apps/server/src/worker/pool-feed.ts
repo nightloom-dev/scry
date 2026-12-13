@@ -88,6 +88,9 @@ export class PoolFeed {
     for (const c of ['mainnet', 'devnet'] as const) this.d.hub.sync(c, this.subs(c));
   }
 
+  /** Has the feed read the pool of this object (`<cluster>:<mint>`) at least once, so its reserve changes reach the detector? */
+  holds(object: string): boolean { for (const p of this.pools.values()) if (p.object === object) return true; return false; }
+
   stop(): void { for (const [k, p] of [...this.pools]) this.drop(k, p); }
   private drop(k: string, p: PoolState): void { for (const x of p.pending.values()) clearTimeout(x.timer); clearTimeout(p.reseedTimer); this.pools.delete(k); }
 

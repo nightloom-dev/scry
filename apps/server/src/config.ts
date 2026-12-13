@@ -26,6 +26,12 @@ const schema = z.object({
   DEVNET_DAMM_POOLS: z.string().transform((v, ctx) => {
     try { return JSON.parse(v) as unknown; } catch { ctx.addIssue({ code: 'custom', message: 'not JSON' }); return z.NEVER; }
   }).pipe(z.record(z.string(), z.string())).optional(),
+  // Rug Drill (SPEC 8): packs directory (unset = <repo root>/drill-packs), the pack slug to use (unset = first by slug), synthetic packs (tests and local development only),
+  // and a FILE PATH to the drill authority's keypair (worker only; read by the chain implementation of scry-0ow.67, never here)
+  DRILL_PACKS_DIR: z.string().min(1).optional(),
+  DRILL_PACK: z.string().min(1).optional(),
+  DRILL_ALLOW_SYNTHETIC: z.enum(['0', '1']).optional(),
+  DRILL_AUTHORITY_KEYPAIR: z.string().min(1).optional(),
   // SKR (SPEC 9.5): mint, the cluster it lives on, and the balance that gives premium (whole SKR; unset = no balance-based premium)
   SKR_MINT: z.string().min(32).default('SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3'),
   SKR_CLUSTER: z.enum(['mainnet', 'devnet']).default('mainnet'),

@@ -127,6 +127,7 @@ export const executions = pgTable('executions', {
 export const drills = pgTable('drills', {
   id: id(), wallet: text('wallet').notNull(), packSlug: text('pack_slug').notNull(), drillMint: text('drill_mint'),
   drillPool: text('drill_pool'), status: text('status').notNull(), startedAt: ts('started_at'), result: jsonb('result'),
+  createdAt: created(), // limits (10 min / 24 h) and the 24 h cleanup count from it
 });
 
 export const skrPayments = pgTable('skr_payments', {
