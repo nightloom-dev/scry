@@ -11,14 +11,15 @@ const open = () => void Linking.openURL(COINGECKO_ATTRIBUTION_URL);
 // §4.13: обязателен на каждой поверхности с рыночными данными. Вид — Components.dc.html.
 // Логотип — CG-Lockup из Brand Kit (белая надпись, приложение только тёмное), ассет не менять.
 const LOGO_ASPECT = 2000 / 438;
-function Logo() {
+export function CoinGeckoLogo({ height = space[4] }: { height?: number }) {
   return (
     <Image
-      accessibilityLabel="CoinGecko"
+      accessible={false}
+      importantForAccessibility="no"
       resizeMode="contain"
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       source={require('@/assets/coingecko/CG-Lockup.png') as number}
-      style={{ height: space[4], aspectRatio: LOGO_ASPECT }}
+      style={{ height, aspectRatio: LOGO_ASPECT }}
     />
   );
 }
@@ -29,7 +30,7 @@ export function CoinGeckoAttribution({ variant = 'inline' }: { variant?: 'inline
       <Pressable accessibilityRole="link" onPress={open} style={{ alignSelf: 'flex-start' }}>
         <OutlineBadge>
           <View style={row}>
-            <Logo />
+            <CoinGeckoLogo />
             <Text tone="inkMuted" variant="label">{t('attribution.coingecko')}</Text>
           </View>
         </OutlineBadge>
@@ -41,13 +42,13 @@ export function CoinGeckoAttribution({ variant = 'inline' }: { variant?: 'inline
     <Pressable accessibilityRole="link" hitSlop={space[3]} onPress={open}>
       {variant === 'footer' ? (
         <View style={row}>
-          <Logo />
+          <CoinGeckoLogo />
           <Text tone="inkFaint" variant="label">{t('attribution.inline')}</Text>
           <Text tone="inkFaint" variant="label">{t('attribution.footer')}</Text>
         </View>
       ) : (
         <View style={row}>
-          <Logo />
+          <CoinGeckoLogo />
           <Text tone="inkFaint" variant="label">{t('attribution.inline')}</Text>
         </View>
       )}

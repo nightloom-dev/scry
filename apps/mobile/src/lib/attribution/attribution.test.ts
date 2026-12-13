@@ -13,6 +13,14 @@ const texts = (el: unknown): string[] => {
   const c = (el as El | null)?.props?.children;
   return c === undefined ? [] : texts(c);
 };
+/** Имена типов элементов поддерева (функции — по name): удаление логотипа роняет тест. */
+const types = (el: unknown): string[] => {
+  if (Array.isArray(el)) return el.flatMap(types);
+  const e = el as { type?: unknown; props?: { children?: unknown } } | null;
+  if (!e || typeof e !== 'object') return [];
+  const own = typeof e.type === 'function' ? e.type.name : String(e.type);
+  return [own, ...types(e.props?.children)];
+};
 const text = (el: unknown) => texts(el).join('|');
 
 describe('attribution', () => {
@@ -29,6 +37,11 @@ describe('attribution', () => {
     const { CoinGeckoAttribution } = await import('./index');
     expect(text(CoinGeckoAttribution({}))).toBe('Powered by CoinGecko API');
     expect(texts(CoinGeckoAttribution({ variant: 'footer' }))).toEqual(['Powered by CoinGecko API', '· Computed by SCRY']);
+  });
+
+  it('все варианты рендерят CoinGeckoLogo', async () => {
+    const { CoinGeckoAttribution } = await import('./index');
+    for (const variant of [undefined, 'badge', 'footer'] as const) expect(types(CoinGeckoAttribution({ variant }))).toContain('CoinGeckoLogo');
   });
 
   it('ComputedBySCRY: текст пометки', async () => {
