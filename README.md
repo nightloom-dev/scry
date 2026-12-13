@@ -95,30 +95,28 @@ Mainnet keys never go into the repository or an image: they live only in `infra/
 
 CoinGecko Pro is the core data source. All calls go through one server-side wrapper (Redis cache,
 single-flight, retries with backoff on 429/5xx, 4 s timeout, credit governor); the key never reaches the
-APK. Base URL `https://pro-api.coingecko.com/api/v3`, REST and the `wss://stream.coingecko.com/v1` stream.
-Source: SPEC section 5.3 (the server implementation is in progress; rows follow the spec).
+APK. Base URL `https://pro-api.coingecko.com/api/v3`, REST only: live trades are read by REST polling and
+the server pushes them to the app over its own WebSocket. Rows follow what `apps/server/src` calls.
 
 | CoinGecko endpoint | Used for in SCRY |
 | --- | --- |
-| `/onchain/networks/solana/tokens/{a}/info` | Security facts: mint/freeze authority, GT score, honeypot, developer holding, holder distribution, launchpad, socials |
-| `/onchain/networks/solana/tokens/{a}?include=top_pools`, `/tokens/multi/{a,b,...}` | Market data and top pool for the verdict card and X-Ray |
+| `/onchain/networks/solana/tokens/{a}/info` | Security facts: mint/freeze authority, GT score, honeypot flag, developer holding, launchpad |
+| `/onchain/networks/solana/tokens/{a}?include=top_pools` | Market data and top pool for the verdict card and X-Ray; token supply for Shiller X-Ray |
+| `/onchain/networks/solana/tokens/multi/{a,b,...}` | Resolving several tokens at once, look-alike (Origin) check, Discover |
 | `/onchain/simple/networks/solana/token_price/{...}` | Prices, 24h change, reserve; protected-buy price check |
 | `/onchain/networks/solana/pools/{p}` | Pool reserve, locked liquidity, buy/sell volume breakdown |
-| `/onchain/search/pools` | Resolving a ticker or text to a token |
-| `/onchain/pools/megafilter`, `/trending_pools`, `/new_pools` | Discover tab, fresh-graduates feed, token index |
-| `/onchain/networks/solana/tokens/{a}/trades`, `/pools/{p}/trades/range` | Trade feed, insider detection, early-buyer bundles, drill packs |
-| `/onchain/networks/solana/pools/{p}/liquidity_events` | LP-pull detection (core of the Guard / incident attribution) |
-| `/pools/{p}/ohlcv/{second\|minute\|hour}` | Charts in the card and incident view |
-| `/tokens/{a}/top_holders`, `/holders_chart`, `/top_traders` | Insider set, holder concentration, trader PnL, Shiller X-Ray |
-| `/onchain/wallets/{w}/balances`, `/pnl`, `/wallets/{w}/trades`, `/transfers` | Wallet X-Ray |
-| `/rwas/*` | Tokenised real-world assets view |
-| `/news`, `/insights`, `/coins/{id}` | Context for listed coins |
-| `/onchain/networks/solana/dexes` | Mapping PumpSwap / DAMM v2 / pump.fun / LaunchLab |
-| WebSocket `OnchainTrade`, `OnchainPoolStats`, `OnchainOHLCV` | Live trade feed, buyers/sellers balance, 1s chart in an open card |
-| WebSocket `OnchainSimpleTokenPrice`, `OnchainNewToken` | Bubble pinned-token prices, new-token index |
+| `/onchain/search/pools` | Resolving a ticker or text to a token; finding look-alike tokens |
+| `/onchain/pools/megafilter` | Discover tab: fresh graduates, clean gainers, LP dumps, tokenized stocks |
+| `/onchain/networks/solana/tokens/{a}/trades`, `/pools/{p}/trades`, `/pools/{p}/trades/range` | Creator sells, early-buyer check, live trade feed, trade events for the detector's insider and creator-sell signals |
+| `/onchain/networks/solana/pools/{p}/liquidity_events` | Liquidity fact; who pulled the liquidity in an incident |
+| `/onchain/networks/solana/pools/{p}/ohlcv/second` | One-second chart in the incident view |
+| `/tokens/{a}/top_holders`, `/holders_chart`, `/top_traders` | Insider set, holder concentration, trader PnL |
+| `/onchain/wallets/{w}/balances`, `/pnl`, `/wallets/{w}/trades`, `/transfers` | Wallet X-Ray and Shiller X-Ray; the creator's past launches |
+| `/rwas/list`, `/rwas/{id}`, `/market_chart` | Tokenised real-world assets view |
+| `/news`, `/insights` | Headlines for tokens listed on CoinGecko |
 
-SCRY's own scores are labelled "Computed by SCRY, not a CoinGecko field". CoinGecko attribution is shown
-on every surface that displays its data.
+SCRY's own scores are labelled "Computed by SCRY, not a CoinGecko field". The app shows a "Powered by CoinGecko API"
+attribution.
 
 ## How Solana Mobile is used
 
@@ -128,9 +126,9 @@ on every surface that displays its data.
   emulators with a Fake Wallet.
 - **SIWS**: Sign In With Solana against the server (`/v1/auth/*`, nonce consumed once, signature verified
   server-side); the JWT then authorises API calls.
-- **`scry_guard`**: Anchor program on devnet/mainnet (Program ID: TBD); Escape Hatch delegate that can only sell to the owner.
+- **`scry_guard`**: Anchor program, devnet for now (Program ID: TBD); Escape Hatch delegate that can only sell into an allowed quote token (SOL or USDC) and pay the owner, less an execution fee of at most 1%.
 - **SGT**: Seeker Genesis Token holders are detected server-side (trust comes from the chain, not the device model).
-- **SKR**: `.skr` domain, SKR balance and tier, tips and purchases through prepared transactions.
+- **SKR**: SKR balance and tier, tips through prepared transactions.
 - **Memo receipts**: verdict receipts are signed by the server (ed25519) and optionally anchored with a Memo transaction;
   public signing key: TBD (published here before submission).
 - **Drill packs**: TBD (published before submission).
