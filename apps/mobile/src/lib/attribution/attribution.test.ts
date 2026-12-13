@@ -44,6 +44,13 @@ describe('attribution', () => {
     for (const variant of [undefined, 'badge', 'footer'] as const) expect(types(CoinGeckoAttribution({ variant }))).toContain('CoinGeckoLogo');
   });
 
+  it('CoinGeckoLogo: числовые height и width по пропорциям ассета', async () => {
+    const { CoinGeckoLogo } = await import('./index');
+    const img = CoinGeckoLogo({ height: 16 }) as unknown as { props: { style: { height: number; width: number } } };
+    expect(img.props.style.height).toBe(16);
+    expect(img.props.style.width).toBe(Math.round((16 * 2000) / 438));
+  });
+
   it('ComputedBySCRY: текст пометки', async () => {
     const { ComputedBySCRY } = await import('./index');
     expect(text(ComputedBySCRY())).toBe('Computed by SCRY, not a CoinGecko field');

@@ -19,7 +19,7 @@ export function CoinGeckoLogo({ height = space[4] }: { height?: number }) {
       resizeMode="contain"
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       source={require('@/assets/coingecko/CG-Lockup.png') as number}
-      style={{ height, aspectRatio: LOGO_ASPECT }}
+      style={{ height, width: Math.round(height * LOGO_ASPECT) }}
     />
   );
 }
