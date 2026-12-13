@@ -1,11 +1,14 @@
 import * as SystemUI from 'expo-system-ui'
 import { useEffect } from 'react'
-import { Uniwind } from 'uniwind'
+import { Appearance } from 'react-native'
 
 import { color } from '@/lib/ui/tokens'
 
+// ADR-0021: тема только тёмная. Шторка (OverlayActivity) без expo-system-ui: без этого вызова в светлой
+// системе Alert, TextInput и Appearance.getColorScheme() в ней станут светлыми.
+Appearance.setColorScheme('dark')
+
 // ADR-0021: тема только тёмная; переключателя нет.
-Uniwind.setTheme('dark')
 
 const theme = {
   backgroundColor: color.bg000,

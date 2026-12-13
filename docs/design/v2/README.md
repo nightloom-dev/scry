@@ -22,7 +22,7 @@ $B --no-sandbox --hide-scrollbars --window-size=390,844 --virtual-time-budget=40
 
 | Макет | Что | Код | Задача |
 | --- | --- | --- | --- |
-| Components | общие компоненты | `src/lib/ui`, `src/lib/attribution`, `src/global.css` | scry-edi.1, scry-edi.2 |
+| Components | общие компоненты | `src/lib/ui`, `src/lib/attribution` | scry-edi.1, scry-edi.2 |
 | Wordmark, Onboard2, ConnectSigning, ConnectDeclined, Permissions, Judge | онбординг 1–3, Judge mode | `features/onboarding`, `features/wallet/ui` | scry-edi.3 |
 | Shields | вкладка «Щиты» | `features/guard/ui` | scry-edi.4 |
 | Discover, DiscoverStocks, History | Discover, История | `features/discover/ui`, `features/history/ui` | scry-edi.5 |
