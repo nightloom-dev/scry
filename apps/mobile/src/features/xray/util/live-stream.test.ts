@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { liveMockMessages } from '../../../lib/api/fixtures'
-import { LIVE_IDLE_MS, LIVE_MAX_TRADES, LIVE_EMPTY, buyerShare, isInsiderSelling, openLive, parseLive, sharePct, pctOf, flowView, flowTradeOf, walletTradeOf, tradeAgeSec, reduceLive, type LiveTrade } from './live-stream'
+import { LIVE_IDLE_MS, LIVE_KEEPALIVE_MS, LIVE_MAX_TRADES, LIVE_EMPTY, buyerShare, isInsiderSelling, openLive, parseLive, sharePct, pctOf, flowView, flowTradeOf, walletTradeOf, tradeAgeSec, reduceLive, type LiveTrade } from './live-stream'
 
 const W = '11111111111111111111111111111111'
 const trade = (o: Partial<LiveTrade> = {}): LiveTrade => ({ type: 'trade', at: '2026-12-12T00:00:00Z', side: 'buy', usd: 10, wallet: W, insider: false, tx: 'sig', ...o })
@@ -58,6 +58,23 @@ describe('openLive', () => {
     expect(disconnect).toHaveBeenCalledTimes(1)
     vi.advanceTimersByTime(LIVE_IDLE_MS * 2)
     expect(disconnect).toHaveBeenCalledTimes(1)
+  })
+  it('касание шлёт кадр не чаще раза в минуту', () => {
+    const send = vi.fn()
+    const live = openLive(() => () => {}, LIVE_IDLE_MS, send)
+    live.touch()
+    expect(send).not.toHaveBeenCalled() // соединение только открыто
+    vi.advanceTimersByTime(LIVE_KEEPALIVE_MS)
+    live.touch(); live.touch()
+    expect(send).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(LIVE_KEEPALIVE_MS - 1)
+    live.touch()
+    expect(send).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(1)
+    live.touch()
+    expect(send).toHaveBeenCalledTimes(2)
+    live.close(); vi.advanceTimersByTime(LIVE_KEEPALIVE_MS); live.touch()
+    expect(send).toHaveBeenCalledTimes(2)
   })
   it('через 10 мин без касаний отписывается; касание сдвигает срок', () => {
     const disconnect = vi.fn()

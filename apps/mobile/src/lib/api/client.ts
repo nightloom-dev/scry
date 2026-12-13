@@ -13,11 +13,17 @@ export const SGT_MINTS_KEY = 'sgtMints';
 
 /** Ошибка API: `{error:{code,message}}` от сервера; не-JSON тело — code `http_error`; ответ не по схеме — `invalid_response`, нет фикстуры — `mock_missing` (оба status 0); сессия сброшена — `session_expired` (401). */
 export class ApiClientError extends Error {
-  constructor(readonly code: string, message: string, readonly status: number) {
+  constructor(readonly code: string, message: string, readonly status: number, /** Заголовок Retry-After, секунды (429/503); нет или не число — undefined. */ readonly retryAfterSec?: number) {
     super(message);
     this.name = 'ApiClientError';
   }
 }
+
+/** Retry-After в секундах; дата HTTP не поддерживается (сервер шлёт секунды). */
+export const retryAfterSec = (h: string | null) => {
+  const n = h && /^\d+$/.test(h.trim()) ? Number(h) : NaN;
+  return Number.isFinite(n) ? n : undefined;
+};
 
 /** 4xx (включая 401): сервер получил запрос и отказал — не временная сеть. */
 export const isClientError = (e: unknown): e is ApiClientError => e instanceof ApiClientError && e.status >= 400 && e.status < 500;
@@ -70,7 +76,7 @@ export function createApi({ baseUrl, store, mock = false, fetch: f = fetch }: Ap
       if (!res.ok) {
         const e = ApiErrorBody.safeParse(json);
         throw e.success
-          ? new ApiClientError(e.data.error.code, e.data.error.message, res.status)
+          ? new ApiClientError(e.data.error.code, e.data.error.message, res.status, retryAfterSec(res.headers.get('retry-after')))
           : new ApiClientError('http_error', `HTTP ${res.status}`, res.status);
       }
       result = parse(json);

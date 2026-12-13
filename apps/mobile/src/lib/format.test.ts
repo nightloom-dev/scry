@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ApiClientError } from './api/client';
+import { ApiClientError, retryAfterSec } from './api/client';
 import { t } from './i18n';
 import { ellipsify, formatError, formatHm, formatNum, formatPct, formatPrice, formatShortDate, formatUtcClock, formatUtcDate, formatUsd } from './format';
 
@@ -14,6 +14,21 @@ describe('форматирование', () => {
     expect(formatUsd(-12.5)).toBe('\u2212$12.50');
     expect(formatUsd(1234)).toBe('$1,234.00');
     expect(formatUsd(1284.4, 0)).toBe('$1,284');
+  });
+});
+
+describe('formatError: drill и rate limit', () => {
+  it('rate_limited с Retry-After — минуты вверх; без него — общий текст', () => {
+    expect(formatError(new ApiClientError('rate_limited', 'x', 429, 600))).toBe(t('error.rate_limited_in', { min: '10' }));
+    expect(formatError(new ApiClientError('rate_limited', 'x', 429, 61))).toBe(t('error.rate_limited_in', { min: '2' }));
+    expect(formatError(new ApiClientError('rate_limited', 'x', 429))).toBe(t('error.rate_limited'));
+  });
+  it('drill_unavailable и drill_not_armed — свои тексты', () => {
+    expect(formatError(new ApiClientError('drill_unavailable', 'x', 503))).toBe(t('error.drill_unavailable'));
+    expect(formatError(new ApiClientError('drill_not_armed', 'x', 409))).toBe(t('error.drill_not_armed'));
+  });
+  it('retryAfterSec: только целые секунды', () => {
+    expect([retryAfterSec('600'), retryAfterSec('abc'), retryAfterSec(null)]).toEqual([600, undefined, undefined]);
   });
 });
 
