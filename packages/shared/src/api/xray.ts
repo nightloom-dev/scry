@@ -38,6 +38,28 @@ export const ResolveQuickResponse = z.object({
   results: z.array(z.object({ index: z.number().int().min(0), mint: Address.nullable(), level: Level.nullable() })),
 });
 
+// ---- поля макетов v2 (ADR-0024): все необязательные, нет поля — UI не показывает блок ----
+/** Сделка в ленте: «Recent trades» кошелька, «Live flow» токена и RWA. */
+export const TradeRow = z.object({
+  side: z.enum(['buy', 'sell']),
+  mint: Address,
+  symbol: z.string().nullable(),
+  amountSol: z.number().nullable(),
+  valueUsd: z.number().nullable(),
+  trader: Address,
+  txHash: z.string(),
+  at: IsoTime,
+});
+/** «Live flow»: доля покупок по объёму за окно сервера и последние сделки пула. */
+export const LiveFlow = z.object({ buyShare: z.number().min(0).max(1), trades: z.array(TradeRow).max(20) });
+/** Оценка SCRY для сущности без минта (кошелёк, RWA-актив): уровень, счёт, фраза. Не поле CoinGecko. */
+export const Assessment = z.object({
+  level: Level,
+  score: z.number().int().min(0).max(100),
+  headline: I18n,
+  computedBy: z.literal('SCRY'),
+});
+
 // ---- token ----
 export const TokenSummary = z.object({
   mint: Address,
@@ -51,6 +73,8 @@ export const TokenSummary = z.object({
   topPool: z.object({ address: Address, dex: Dex, reserveUsd: z.number().nullable(), createdAt: IsoTime.nullable() }).nullable(),
   /** Пул поддерживается Escape Hatch (PumpSwap / DAMM v2), §4.8. */
   guardSupported: z.boolean(),
+  /** «Price · 1h»: цена топ-пула за последний час (OHLCV minute), по возрастанию времени. ADR-0024. */
+  price1h: z.array(PricePoint).max(120).optional(),
 });
 export const RadarSummary = z.object({
   mint: Address,
@@ -75,6 +99,7 @@ export const XrayTokenResponse = z.object({
   verdict: Verdict,
   radar: RadarSummary.nullable(),
   personal: PersonalContext.nullable(),
+  liveFlow: LiveFlow.nullable().optional(), // ADR-0024
 });
 
 // ---- ticker: «Оригинал и клоны» §5.4.2 ----
@@ -85,6 +110,9 @@ export const CloneCandidate = Candidate.extend({
   coingeckoCoinId: z.string().nullable(),
   score: z.number(),
   status: z.enum(['ORIGINAL', 'CLONE']),
+  /** Уровень кандидата (значок в списке тикера) и строка-описание. ADR-0024. */
+  level: Level.nullable().optional(),
+  note: I18n.optional(),
 });
 export const XrayTickerResponse = z.object({
   symbol: z.string(),
@@ -99,7 +127,8 @@ export const XrayTickerResponse = z.object({
 
 // ---- wallet: Shiller X-Ray + Post-Time Alignment §5.6 ----
 export const TokenPnl = z.object({ mint: Address, symbol: z.string().nullable(), realizedPnlUsd: z.number() });
-export const XrayWalletQuery = z.object({ token: Address.optional(), postTs: IsoTime.optional() });
+/** viewer — кошелёк пользователя для блока «You» (ADR-0024). */
+export const XrayWalletQuery = z.object({ token: Address.optional(), postTs: IsoTime.optional(), viewer: Address.optional() });
 export const XrayWalletResponse = z.object({
   address: Address,
   realizedPnlUsd: z.number().nullable(),
@@ -131,9 +160,46 @@ export const XrayWalletResponse = z.object({
   computedBy: z.literal('SCRY'),
   dataAsOf: IsoTime,
   sources: z.array(Source).min(1),
+  // ---- ADR-0024 ----
+  verdict: Assessment.extend({ kind: z.enum(['TRADER', 'SHILLER', 'UNKNOWN']) }).nullable().optional(),
+  /** PnL за 30 дней: реализованный итог, накопительный ряд [ms, usd], число сделок, доля прибыльных сделок. */
+  pnl30d: z
+    .object({
+      realizedUsd: z.number(),
+      series: z.array(PricePoint).max(60),
+      trades: z.number().int().min(0),
+      winRate: z.number().min(0).max(1).nullable(),
+    })
+    .nullable()
+    .optional(),
+  /** «Funded by»: первый входящий SOL-перевод. */
+  fundedBy: z
+    .object({
+      address: Address,
+      kind: z.enum(['exchange', 'wallet', 'deployer', 'unknown']),
+      label: z.string().nullable(),
+      at: IsoTime.nullable(),
+    })
+    .nullable()
+    .optional(),
+  /** Переводы с/на создателей токенов, которые SCRY пометил как rug; 0 — «No transfers». */
+  rugDeployerTransfers: z.number().int().min(0).nullable().optional(),
+  /** «Past calls»: токены, по которым пользователи SCRY строили Post-Time Alignment этого кошелька. */
+  pastCalls: z.object({ total: z.number().int().min(0), stillHeld: z.number().int().min(0) }).nullable().optional(),
+  /** «You»: только при `viewer` в запросе. */
+  viewer: z
+    .object({
+      sharedTokens: z.array(z.object({ mint: Address, symbol: z.string().nullable() })).max(10),
+      heldCalls: z.number().int().min(0).nullable(),
+    })
+    .nullable()
+    .optional(),
+  recentTrades: z.array(TradeRow).max(10).optional(),
 });
 
 // ---- RWA §5.8 ----
+/** wallet — для блока «You» (ADR-0024). */
+export const XrayRwaQuery = z.object({ wallet: Address.optional() });
 export const XrayRwaResponse = z.object({
   query: z.string(),
   asset: z.object({ id: z.string(), name: z.string(), symbol: z.string() }),
@@ -152,6 +218,18 @@ export const XrayRwaResponse = z.object({
   chart: z.array(PricePoint),
   dataAsOf: IsoTime,
   sources: z.array(Source).min(1),
+  // ---- ADR-0024 ----
+  verdict: Assessment.nullable().optional(),
+  change24hPct: z.number().nullable().optional(),
+  /** «Backing» и «Redeemable» — фразы по данным CoinGecko RWA. */
+  backing: I18n.nullable().optional(),
+  redeemable: I18n.nullable().optional(),
+  liveFlow: LiveFlow.nullable().optional(),
+  /** «You»: только при `wallet` в запросе; пустой список — токенов актива нет. */
+  personal: z
+    .object({ holdings: z.array(z.object({ mint: Address, amount: z.number(), valueUsd: z.number().nullable() })) })
+    .nullable()
+    .optional(),
 });
 
 export type EntityInput = z.infer<typeof EntityInput>;
@@ -159,4 +237,5 @@ export type XrayTokenResponse = z.infer<typeof XrayTokenResponse>;
 export type XrayTickerResponse = z.infer<typeof XrayTickerResponse>;
 export type XrayWalletResponse = z.infer<typeof XrayWalletResponse>;
 export type XrayRwaResponse = z.infer<typeof XrayRwaResponse>;
+export type TradeRow = z.infer<typeof TradeRow>;
 export type ResolveResponse = z.infer<typeof ResolveResponse>;
