@@ -29,9 +29,16 @@ export async function hasSgt(store: TokenStore): Promise<boolean> {
   }
 }
 
-/** Один голос на (SGT, mint): повторная отправка с другой меткой перезаписывает на сервере. */
+/** Один голос на (SGT или кошелёк, mint): повторная отправка с другой меткой перезаписывает на сервере. */
 export const castVote = (api: ReturnType<typeof createApi>, mint: string, label: RadarLabel) =>
   api('radarVote', { body: { mint, label } });
 
-/** Повтор той же метки не отправляем: один голос на (SGT, mint), смена метки перезаписывает. */
+/** Пометка под кнопками (ADR-0019): до голоса без SGT — подсказка, после weighted:false — «не учтён», иначе ничего. */
+export function radarNote(o: { signedIn: boolean; sgt?: boolean; voted: boolean; weighted: boolean }): 'hint' | 'unweighted' | null {
+  if (!o.signedIn) return null;
+  if (o.voted) return o.weighted ? null : 'unweighted';
+  return o.sgt === false ? 'hint' : null;
+}
+
+/** Повтор той же метки не отправляем: один голос на (SGT или кошелёк, mint), смена метки перезаписывает. */
 export const shouldSendVote = (label: RadarLabel, voted?: RadarLabel) => label !== voted;

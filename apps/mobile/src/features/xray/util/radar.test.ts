@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ACCESS_TOKEN_KEY, clearSession, createApi } from '../../../lib/api/client';
 import { fixtures } from '../../../lib/api/fixtures';
 import { memoryStore } from '../../../lib/api/storage';
-import { castVote, hasSgt, radarSummaryText, radarTotal, shouldSendVote } from './radar';
+import { castVote, hasSgt, radarNote, radarSummaryText, radarTotal, shouldSendVote } from './radar';
 
 const session = (sgtMints: string[]) => ({ ...(fixtures.siwsVerify as object), user: { address: 'A'.repeat(40), sgtMints } });
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
@@ -64,9 +64,15 @@ describe('голос без SGT (ADR-0019)', () => {
     const vote = f.mock.calls.find(([u]) => String(u).endsWith('/v1/radar/votes'))!;
     expect(((vote[1] as RequestInit).headers as Record<string, string>)[AUTH_HEADER]).toBe(`Bearer ${await store.get(ACCESS_TOKEN_KEY)}`);
   });
-  it('с SGT фикстура даёт weighted:true', async () => {
-    const { api } = await login(['Sgt1111111111111111111111111111111111111111']);
-    expect(await castVote(api, MINT, 'safe')).toEqual({ weighted: true });
+  it('пометка: до голоса без SGT — подсказка; weighted:false — unweighted; weighted:true и SGT до голоса — ничего', () => {
+    const base = { signedIn: true, voted: false, weighted: true };
+    expect(radarNote({ ...base, sgt: false })).toBe('hint');
+    expect(radarNote({ ...base, sgt: true })).toBeNull();
+    expect(radarNote({ ...base, sgt: undefined })).toBeNull();
+    expect(radarNote({ ...base, sgt: false, voted: true, weighted: false })).toBe('unweighted');
+    expect(radarNote({ ...base, sgt: false, voted: true })).toBeNull();
+    expect(radarNote({ ...base, sgt: true, voted: true })).toBeNull();
+    expect(radarNote({ ...base, signedIn: false, sgt: false })).toBeNull();
   });
 });
 
