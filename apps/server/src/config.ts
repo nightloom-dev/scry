@@ -11,7 +11,7 @@ const schema = z.object({
   RECEIPT_BASE_URL: z.string().optional(), // origin of receipt links; unset = the origin of SIWS_URI
   SIWS_DOMAIN: z.string().default('scry.nightloom.dev'),
   SIWS_URI: z.string().default('https://scry.nightloom.dev'),
-  SOLANA_RPC_URL: z.string().optional(), // explicit override for the SGT lookup; else Helius if keyed, else the public endpoint
+  SOLANA_RPC_URL: z.string().optional(), // mainnet RPC override: the SGT lookup and the simulation of mainnet buys (MUST be a mainnet URL: a devnet one makes every mainnet buy 502); else Helius if keyed, else the public endpoint
   TRUST_PROXY: z.string().optional(), // Fastify trustProxy: comma-separated IPs, CIDRs or loopback/linklocal/uniquelocal; unset = never trust forwarded headers
   COINGECKO_API_KEY: z.string().optional(),
   CG_DAILY_CREDIT_BUDGET: z.coerce.number().int().positive().default(16000),
@@ -37,10 +37,14 @@ const schema = z.object({
   SKR_CLUSTER: z.enum(['mainnet', 'devnet']).default('mainnet'),
   SKR_PREMIUM_MIN: z.coerce.number().positive().optional(),
   HOST: z.string().default('0.0.0.0'),
+  JUPITER_API_KEY: z.string().optional(), // Jupiter Swap API v2 key (x-api-key), server only; unset = mainnet quotes answer 501
   HELIUS_API_KEY: z.string().optional(),
   HELIUS_MAINNET_URL: z.string().default('https://mainnet.helius-rpc.com'),
   HELIUS_DEVNET_URL: z.string().default('https://devnet.helius-rpc.com'),
 });
+
+/** Names of every variable the server reads (infra/.env.example must list each; see config.env.test.ts). */
+export const CONFIG_KEYS = Object.keys(schema.shape);
 
 export type Config = z.infer<typeof schema>;
 

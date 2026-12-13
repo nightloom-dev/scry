@@ -2,7 +2,8 @@
 // What is stored and hashed is `body.verdict` without its `id`: the verdict every caller of the same data gets, the Crowd Radar
 // fact (R19) included (the receipt must show the verdict the user saw). `personal`, `radar` and view recording are not part of it.
 import { createHash } from 'node:crypto';
-import type { XrayTokenResponse } from '@scry/shared';
+import { Level, type XrayTokenResponse } from '@scry/shared';
+import { and, desc, gte, inArray } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { FastifyBaseLogger } from 'fastify';
 import { within } from '../api/errors.js';
@@ -27,4 +28,17 @@ export async function storeVerdict(db: PostgresJsDatabase | undefined, body: Xra
     log.warn({ errName: (err as { name?: string })?.name }, 'xray verdict not stored');
     return body;
   }
+}
+
+/**
+ * Level of the newest stored verdict of each mint, only when that verdict is not older than `maxAgeMs`: one query for all mints
+ * (a mint without a fresh verdict is not in the map). Null when the read failed or was late.
+ */
+export async function recentLevels(db: PostgresJsDatabase, mints: string[], nowMs: number, maxAgeMs: number): Promise<Map<string, Level> | null> {
+  if (!mints.length) return new Map();
+  try {
+    const rows = await within(db.selectDistinctOn([xrayVerdicts.mint], { mint: xrayVerdicts.mint, level: xrayVerdicts.level }).from(xrayVerdicts)
+      .where(and(inArray(xrayVerdicts.mint, mints), gte(xrayVerdicts.createdAt, new Date(nowMs - maxAgeMs)))).orderBy(xrayVerdicts.mint, desc(xrayVerdicts.createdAt)), STORE_BUDGET_MS);
+    return new Map(rows.flatMap((r) => { const l = Level.safeParse(r.level); return l.success ? [[r.mint, l.data] as const] : []; }));
+  } catch { return null; }
 }

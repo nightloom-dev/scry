@@ -1,0 +1,1308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SCRY: Circle to Search for Solana</title>
+<meta name="description" content="SCRY is Circle to Search for Solana: select, share or point at a token in other apps on Android or Seeker and get a CLEAN, CAUTION or DANGER verdict in about two seconds, built on CoinGecko data.">
+<meta property="og:title" content="SCRY: Circle to Search for Solana">
+<meta property="og:description" content="SCRY is Circle to Search for Solana: select, share or point at a token in other apps on Android or Seeker and get a CLEAN, CAUTION or DANGER verdict in about two seconds, built on CoinGecko data.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#07090b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2307090b'/%3E%3Ccircle cx='15' cy='15' r='7' fill='none' stroke='%233fd9c4' stroke-width='3'/%3E%3Cpath d='M20 20l6 6' stroke='%233fd9c4' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=National+Park:wght@500;600&family=Poppins:wght@500;700;800&display=swap">
+<script>try{matchMedia("(prefers-reduced-motion: reduce)").matches||document.documentElement.classList.add("js-intro")}catch(e){}</script>
+<style>
+:root{ /* plan: a light table (the true page) with one strip of dark film across it; below the film's scan line the page still shows as it loaded */
+  --table:#eceff1; --panel:#f7f9fa; --rule:#8d97a0; --rule-soft:#cdd3d8; --ink:#07090b; --ink-2:#3d4750; --ink-3:#66717b;
+  --film:#07090b; --film-2:#0d1013; --film-line:#232a30; --film-ink:#f2f5f7; --film-muted:#a3adb6; --film-faint:#7d8892; --danger:#ff5a47; --caution:#f2b33d; --clean:#3fd9c4;
+  --ghost:rgba(214,223,230,.62); --ghost-soft:rgba(214,223,230,.4); --ghost-line:rgba(214,223,230,.2); --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .5 -.225'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --sans:"Geist",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; --mono:"Geist Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --engraved:"National Park","Geist",ui-sans-serif,system-ui,sans-serif; --lie:"Poppins","Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif;
+  --emoji:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji","Twemoji Mozilla";
+  --H:clamp(600px,100svh,1280px); --pad:48px; --nav:64px; --bar:48px; --band:132px; --foot:84px; color-scheme:light }
+@media (max-width:1279px){:root{--H:clamp(700px,100svh,1280px)}}
+@media (max-height:760px){:root{--nav:56px; --band:116px; --foot:56px}}
+@media (max-width:900px){:root{--band:196px}}
+@media (max-width:700px){:root{--H:clamp(690px,100svh,960px); --pad:16px; --nav:52px; --band:164px; --foot:44px}}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+body{margin:0; background:var(--table); color:var(--ink); font-family:var(--sans); -webkit-font-smoothing:antialiased}
+:focus-visible{outline:2px solid currentColor; outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="top">
+<div class="hero" data-state="boot">
+
+<style>
+/* The stage. --y is the scan line, measured from the top of the hero. At rest it sits on top of the last strip of the page as it loaded. */
+.hero{position:relative; height:var(--H); overflow:hidden; isolation:isolate; container:hero/inline-size; background:var(--film);
+  --y:calc(var(--H) - var(--foot)); --tail:0px; --top:calc(var(--y) - var(--band) - var(--bar))}
+.js-intro .hero[data-state="boot"]{--y:0px}
+
+/* T: the true page, everything above the film */
+.t{position:absolute; inset:0; display:flex; flex-direction:column; background:var(--table);
+  padding-bottom:calc(var(--bar) + var(--band) + var(--foot)); clip-path:inset(0 0 calc(100% - max(0px,var(--top))) 0)}
+.t-nav{flex:none; height:var(--nav); display:flex; align-items:center; gap:36px; padding:0 var(--pad)}
+.t-mark{font:700 22px/1 var(--sans); letter-spacing:.01em; color:var(--ink); text-decoration:none}
+.t-links{display:flex; gap:30px; margin:0 0 0 auto; padding:0; list-style:none}
+.t-links a{font:500 15px/1 var(--sans); color:var(--ink-2); text-decoration:none}
+.t-links a:hover{color:var(--ink); text-decoration:underline; text-underline-offset:5px}
+.btn{display:inline-flex; align-items:center; justify-content:center; height:48px; padding:0 22px; border:1px solid var(--ink); border-radius:4px;
+  background:var(--ink); color:var(--film-ink); font:600 15px/1 var(--sans); text-decoration:none; white-space:nowrap; cursor:pointer}
+.btn:hover{background:#232a30}
+.btn:focus-visible{outline-color:var(--ink)}
+.btn.quiet{background:transparent; color:var(--ink)}
+.btn.quiet:hover{background:rgba(7,9,11,.06)}
+.btn.small{height:40px; padding:0 16px; font-size:14px}
+.t-rail{flex:none; height:12px; margin:0 var(--pad); background:
+  repeating-linear-gradient(90deg,var(--rule) 0 1px,transparent 1px 48px) left bottom/100% 12px no-repeat,
+  repeating-linear-gradient(90deg,var(--rule) 0 1px,transparent 1px 8px) left bottom/100% 6px no-repeat}
+.t-stage{flex:1 1 0; min-height:0; container-type:size; display:flex; align-items:flex-end; margin:20px var(--pad) 0}
+.t-h1{margin:0; font:600 max(40px,min(12.75cqw,calc(100cqh / 1.9)))/.94 var(--sans); letter-spacing:-.05em; white-space:nowrap}
+.t-h1 br.m,.s-h1 br.m{display:none}
+.t-pitch{flex:none; display:grid; grid-template-columns:minmax(0,560px) auto minmax(max-content,1fr); column-gap:40px; row-gap:16px; align-items:end; padding:28px var(--pad) 32px}
+.t-pitch p{margin:0; font:400 18px/1.45 var(--sans); color:var(--ink-2); text-wrap:pretty}
+.t-pitch .lead{color:var(--ink); font-weight:500}
+.t-cta{display:flex; gap:12px}
+.t-block{justify-self:end; margin:0; display:grid; grid-template-columns:auto auto; border-top:1px solid var(--rule); font:400 13px/14px var(--sans)}
+.t-block dt,.t-block dd{margin:0; padding:5px 0; border-bottom:1px solid var(--rule-soft); white-space:nowrap}
+.t-block dt{padding-right:22px; font:600 10.5px/14px var(--engraved); letter-spacing:.11em; text-transform:uppercase; color:var(--ink-3)}
+.t-block .num,.scanning .num{font-family:var(--mono); font-variant-numeric:tabular-nums}
+@media (max-width:1100px){.t-links{gap:22px} .t-links a{font-size:14px}}
+@media (max-height:760px){.t-block .opt{display:none}}
+@media (max-height:760px) and (min-width:1280px){
+  .t-pitch{grid-template-columns:minmax(0,660px) auto minmax(max-content,1fr); padding:20px var(--pad) 24px}
+  .t-pitch p{font-size:17px}
+}
+@media (max-width:1279px){
+  .t-pitch{grid-template-columns:minmax(0,1fr) auto}
+  .t-pitch p{grid-column:1; grid-row:1}
+  .t-cta{grid-column:1; grid-row:2}
+  .t-block{grid-column:2; grid-row:1 / span 2}
+}
+@media (max-width:900px){
+  .t-links{display:none}
+  .t-nav .btn{margin-left:auto}
+  .t-pitch{display:flex; flex-direction:column; align-items:stretch; gap:14px}
+  .t-cta{align-self:flex-start}
+  .t-block{justify-self:auto; align-self:flex-start}
+  .t-block .opt{display:none}
+  .t-h1{font-size:max(34px,min(17.2cqw,calc(100cqh / 2.86)))}
+  .t-h1 br.m,.s-h1 br.m{display:inline}
+  .t-h1 br.d{display:none}
+}
+@media (max-width:700px){
+  .t-nav .btn{height:36px; padding:0 14px}
+  .t-rail{height:10px; background-size:100% 10px,100% 5px}
+  .t-stage{margin-top:12px}
+  .t-pitch{gap:10px; padding:16px var(--pad) 12px}
+  .t-pitch p{font-size:14.5px; line-height:20px}
+  .t-cta{align-self:stretch}
+  .t-cta .btn{flex:1; height:44px}
+  .t-block{font-size:12px; align-self:stretch; grid-template-columns:auto 1fr}
+  .t-block dt,.t-block dd{padding:2px 0}
+  .t-block dt{padding-right:14px; font-size:9.5px}
+}
+@media (max-width:700px) and (max-height:760px){.t-pitch .lead{display:none}}
+</style>
+<div class="t">
+  <header class="t-nav">
+    <a class="t-mark" href="#top">SCRY</a>
+    <ul class="t-links">
+      <li><a href="#verdict">Verdict</a></li>
+      <li><a href="#protected-buy">Protected buy</a></li>
+      <li><a href="#escape-hatch">Escape Hatch</a></li>
+      <li><a href="#red-phone">Red Phone</a></li>
+      <li><a href="#data">Data</a></li>
+      <li><a href="#judge-mode">Judge mode</a></li>
+    </ul>
+    <a class="btn small" href="https://github.com/nightloom-dev/scry/releases/latest">Download APK</a>
+  </header>
+  <div class="t-rail" aria-hidden="true"></div>
+  <div class="t-stage"><h1 class="t-h1">Trust nothing <br class="m">you <br class="d">can’t <br class="m">see through.</h1></div>
+  <div class="t-pitch">
+    <p><span class="lead">Circle to Search for Solana.</span> This page opened as a token launch. SCRY found the contract address and checked the token in about two seconds: a clone, no liquidity left. It does the same in other apps on Android and Seeker.</p>
+    <div class="t-cta">
+      <a class="btn" href="https://github.com/nightloom-dev/scry/releases/latest">Download APK</a>
+      <button class="btn quiet" type="button" data-replay>Replay the scan</button>
+    </div>
+    <dl class="t-block">
+      <dt>Token</dt><dd>$QUILL, <span class="num">9hTw…kL3b</span>, fictional sample</dd>
+      <dt class="opt">Found in</dt><dd class="opt">Text on this page</dd>
+      <dt class="opt">Scan time</dt><dd class="opt num" data-timer>2.0 s</dd>
+      <dt>Data</dt><dd>CoinGecko</dd>
+      <dt>Score</dt><dd>Computed by SCRY, not a CoinGecko field</dd>
+    </dl>
+  </div>
+</div>
+
+<style>
+/* S: the page as it loaded. A stock meme-token launch skin on purpose; inert, nothing in it can be pressed. */
+.s,.x{position:absolute; inset:0; display:grid; grid-template-rows:minmax(0,1fr) var(--bar) var(--band) var(--foot); font-family:var(--lie),var(--emoji)}
+.s{color:#fff; clip-path:inset(max(0px,calc(var(--y) + var(--tail))) 0 0 0); background:
+  radial-gradient(58cqw 38cqw at 14% 4%,rgba(138,75,255,.62),transparent 62%),
+  radial-gradient(46cqw 34cqw at 90% 34%,rgba(255,62,201,.4),transparent 64%),
+  radial-gradient(70cqw 30cqw at 46% 104%,rgba(61,123,255,.45),transparent 66%),#12062b}
+.e{font-family:var(--emoji); font-weight:400; color:#fff}
+.no-emoji .e{display:none}
+.tw-top{grid-row:1; min-height:0; display:flex; flex-direction:column}
+.s-nav{flex:none; height:var(--nav); display:flex; align-items:center; gap:28px; padding:0 var(--pad); font:500 15px/1 var(--lie)}
+.s-coin{position:relative; flex:none; width:36px; height:36px; border-radius:50%; border:1px solid transparent; display:grid; place-items:center;
+  background:linear-gradient(135deg,#ff3ec9,#8a4bff 55%,#3d7bff); font:800 17px/1 var(--lie); box-shadow:0 0 26px rgba(255,62,201,.6)}
+.s-name{margin-left:-16px; font:800 20px/1 var(--lie); letter-spacing:-.01em}
+.s-links{display:flex; gap:26px; margin-left:auto; color:rgba(255,255,255,.8)}
+.s-wallet{display:inline-flex; align-items:center; height:40px; padding:0 18px; border-radius:999px; border:1.5px solid rgba(255,255,255,.55); background:rgba(255,255,255,.1); font:700 14px/1 var(--lie)}
+.s-mid{flex:1 1 0; min-height:0; container-type:size; display:grid; place-items:center; padding:0 var(--pad)}
+.s-stack{display:flex; flex-direction:column; align-items:center; text-align:center; gap:clamp(8px,3.4cqh,22px)}
+.s-pill{display:inline-flex; align-items:center; gap:8px; height:36px; padding:0 16px; border-radius:999px; border:1px solid rgba(255,255,255,.3); background:rgba(255,255,255,.12);
+  font:700 13px/1 var(--lie),var(--emoji); letter-spacing:.05em; text-transform:uppercase; white-space:nowrap}
+.s-h1{margin:0; font:800 max(28px,min(7.6cqw,calc((100cqh - 240px) / 2.06)))/1.02 var(--lie),var(--emoji); letter-spacing:-.025em; white-space:nowrap;
+  background:linear-gradient(96deg,#ff7ad9 4%,#c084ff 46%,#6aa5ff 92%); -webkit-background-clip:text; background-clip:text; color:transparent}
+.s-sub{margin:0; max-width:46ch; font:500 clamp(14px,2.6cqh,18px)/1.4 var(--lie); color:rgba(255,255,255,.82)}
+.s-row{display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:14px}
+.s-buy{position:relative; display:inline-flex; align-items:center; gap:10px; height:56px; padding:0 30px; border-radius:999px; border:1px solid transparent;
+  background:linear-gradient(96deg,#ff3ec9,#8a4bff); box-shadow:0 10px 40px rgba(255,62,201,.55),inset 0 1px 0 rgba(255,255,255,.4); font:800 18px/1 var(--lie),var(--emoji); white-space:nowrap}
+.s-ca{position:relative; display:inline-flex; align-items:center; gap:12px; height:56px; padding:0 14px 0 20px; border-radius:999px; border:1px solid rgba(255,255,255,.3); background:rgba(255,255,255,.1); font:500 15px/1 var(--mono); white-space:nowrap}
+.s-ca b{padding:7px 11px; border-radius:999px; background:rgba(255,255,255,.18); font:700 11px/1 var(--lie); letter-spacing:.07em}
+.s-cards,.x-cards{grid-row:3; min-height:0; margin:0; padding:12px var(--pad); list-style:none; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px}
+.s-card,.x-card{min-width:0; overflow:hidden; border:1px solid; border-radius:18px; padding:15px 18px; display:grid; grid-template-rows:20px auto 1fr; row-gap:6px}
+.s-card{border-color:rgba(255,255,255,.22); background:linear-gradient(140deg,rgba(255,255,255,.17),rgba(255,255,255,.04))}
+.c-t{font:700 15px/20px var(--lie),var(--emoji); letter-spacing:.02em; text-transform:uppercase; white-space:nowrap}
+.c-s{font:500 13px/18px var(--lie); color:rgba(255,255,255,.76)}
+.s-foot{grid-row:4; min-width:0; overflow:hidden; display:flex; align-items:center; background:linear-gradient(90deg,#ff3ec9,#8a4bff 52%,#3d7bff)}
+.mq{flex:none; display:flex; white-space:nowrap; font:800 calc(var(--foot) * .36)/1 var(--lie),var(--emoji); letter-spacing:.01em; text-transform:uppercase}
+.mq span{padding-right:.8em}
+.run .mq{animation:mq 48s linear infinite}
+@keyframes mq{to{transform:translateX(-50%)}}
+.hook{position:absolute; visibility:hidden; overflow:visible; fill:none; stroke:var(--film-ink); stroke-width:3.2; stroke-linecap:round; stroke-linejoin:round}
+.s-coin .hook{left:8px; top:6px; width:19px; height:21px}
+.s-buy .hook{right:20px; top:9px; width:33px; height:36px}
+@media (max-height:760px){.s-card,.x-card{padding:11px 18px; row-gap:4px}}
+@media (max-width:1100px){
+  .s-card,.x-card{padding-left:12px; padding-right:12px}
+  .c-t{font-size:13.5px}
+}
+@media (max-width:900px){
+  .s-links{display:none}
+  .s-wallet{margin-left:auto}
+  .s-h1{font-size:max(26px,min(11.6cqw,calc((100cqh - 236px) / 3.1)))}
+  .s-cards,.x-cards{grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:repeat(2,minmax(0,1fr)); gap:8px; padding:8px var(--pad)}
+  .s-card,.x-card{border-radius:16px; padding:12px 14px; grid-template-rows:18px auto 1fr; row-gap:4px}
+  .c-t{font-size:13px; line-height:18px}
+  .c-s{font-size:12px; line-height:16px}
+}
+@media (max-width:700px){
+  .s-nav{gap:24px}
+  .s-wallet{height:34px; padding:0 14px; font-size:12px}
+  .s-pill{height:32px; font-size:11.5px}
+  .s-buy{height:48px; padding:0 24px; font-size:16px}
+  .s-buy .hook{top:7px; right:16px; width:30px; height:33px}
+  .s-ca{height:40px; font-size:13px}
+  .s-cards,.x-cards{padding:6px var(--pad)}
+  .s-card,.x-card{border-radius:14px; padding:9px 10px; grid-template-rows:16px auto 1fr; row-gap:3px}
+  .c-t{font-size:12px; line-height:16px}
+  .c-s{font-size:11px; line-height:14px}
+}
+</style>
+<div class="s" aria-hidden="true" inert>
+  <div class="tw-top" data-twin>
+    <div class="s-nav">
+      <span class="s-coin">Q<svg class="hook" viewBox="0 0 40 44"><path d="M25 7V27A9.5 9.5 0 0 1 6 27L9.5 22"/><circle cx="25" cy="4.5" r="2.6"/></svg></span>
+      <span class="s-name">$QUILL</span>
+      <span class="s-links"><span>Tokenomics</span><span>Roadmap</span><span>Community</span><span>Chart</span></span>
+      <span class="s-wallet">Connect Wallet</span>
+    </div>
+    <div class="s-mid"><div class="s-stack">
+      <span class="s-pill"><span class="e">🔥</span>Presale live · ends in <span data-cd>04:59</span></span>
+      <p class="s-h1">The next <br class="m">100x gem <br>on Solana <span class="e">🚀</span></p>
+      <p class="s-sub">Fair launch. LP locked forever. Dev is based. The last presale of the cycle, don’t fade it.</p>
+      <div class="s-row">
+        <span class="s-buy">BUY $QUILL NOW <span class="e">🚀</span><svg class="hook" viewBox="0 0 40 44"><path d="M25 7V27A9.5 9.5 0 0 1 6 27L9.5 22"/><circle cx="25" cy="4.5" r="2.6"/></svg></span>
+        <span class="s-ca">CA: <span class="addr">9hTw…kL3b</span> <b>COPY</b></span>
+      </div>
+    </div></div>
+  </div>
+  <ul class="s-cards">
+    <li class="s-card"><span class="c-t"><span class="e">⭐</span> Official $QUILL</span><span class="c-s">The one and only</span></li>
+    <li class="s-card"><span class="c-t"><span class="e">🔒</span> LP locked</span><span class="c-s">Liquidity locked forever</span></li>
+    <li class="s-card"><span class="c-t"><span class="e">💎</span> Dev is based</span><span class="c-s">Team holds, never sells</span></li>
+    <li class="s-card"><span class="c-t"><span class="e">📣</span> KOL approved</span><span class="c-s">Called by the biggest alphas</span></li>
+  </ul>
+  <div class="s-foot" data-twin><div class="mq">
+    <span>$QUILL to the moon <span class="e">🚀</span> 100x soon <span class="e">🚀</span> 12,408 holders <span class="e">💎</span> LP locked <span class="e">🔒</span> presale live <span class="e">🔥</span></span>
+    <span>$QUILL to the moon <span class="e">🚀</span> 100x soon <span class="e">🚀</span> 12,408 holders <span class="e">💎</span> LP locked <span class="e">🔒</span> presale live <span class="e">🔥</span></span>
+    <span>$QUILL to the moon <span class="e">🚀</span> 100x soon <span class="e">🚀</span> 12,408 holders <span class="e">💎</span> LP locked <span class="e">🔒</span> presale live <span class="e">🔥</span></span>
+    <span>$QUILL to the moon <span class="e">🚀</span> 100x soon <span class="e">🚀</span> 12,408 holders <span class="e">💎</span> LP locked <span class="e">🔒</span> presale live <span class="e">🔥</span></span>
+  </div></div>
+</div>
+
+<style>
+/* X: the same page on film. The script copies the surface into this layer; the four findings sit where the four promises were. */
+.x{background:var(--film); color:var(--ghost-soft); clip-path:inset(max(0px,calc(var(--y) - var(--band))) 0 max(0px,calc(100% - var(--y) - var(--tail))) 0)}
+.x::after{content:""; position:absolute; inset:0; pointer-events:none; background:var(--grain)}
+.x .tw{background:none!important}
+.x .tw *{background:none!important; box-shadow:none!important; border-color:var(--ghost-line)!important; color:var(--ghost-soft)!important}
+.x .tw .s-h1,.x .tw .s-name,.x .tw .mq{color:transparent!important; -webkit-text-stroke:1.1px var(--ghost)}
+.x .tw .s-buy{background:rgba(214,223,230,.07)!important; color:transparent!important; -webkit-text-stroke:.9px var(--ghost)}
+.x .tw .s-coin{border-color:var(--ghost)!important; color:transparent!important}
+.x .tw .e,.x-claim .e{-webkit-text-stroke:0; color:#fff!important; filter:grayscale(1) contrast(.75) brightness(1.3); opacity:.42}
+.x .tw .s-buy .e{opacity:.16}
+.x .tw .hook{visibility:visible}
+/* the one solid thing on the film is the token address: that is what SCRY reads, not the page */
+.x .tw .s-ca .addr{color:var(--film-ink)!important}
+.hero[data-verdict="pending"]:not([data-found]) .x .tw .s-ca .addr{color:var(--ghost-soft)!important}
+.hero[data-verdict="pending"]:not([data-found]) .x .tw .s-ca::before,.hero[data-verdict="pending"]:not([data-found]) .x .tw .s-ca::after{opacity:0}
+.hero[data-verdict="pending"][data-found] .x .tw .s-ca::before{animation:lock .14s cubic-bezier(.2,.8,.2,1) both}
+@keyframes lock{from{inset:-20px -24px; opacity:0}}
+.x .tw .s-ca::before{content:""; position:absolute; inset:-8px -10px; --c:var(--film-ink); background:
+  linear-gradient(var(--c),var(--c)) left top/12px 1.5px,linear-gradient(var(--c),var(--c)) left top/1.5px 12px,
+  linear-gradient(var(--c),var(--c)) right top/12px 1.5px,linear-gradient(var(--c),var(--c)) right top/1.5px 12px,
+  linear-gradient(var(--c),var(--c)) left bottom/12px 1.5px,linear-gradient(var(--c),var(--c)) left bottom/1.5px 12px,
+  linear-gradient(var(--c),var(--c)) right bottom/12px 1.5px,linear-gradient(var(--c),var(--c)) right bottom/1.5px 12px; background-repeat:no-repeat}
+.x .tw .s-ca::after{content:"Token address found"; position:absolute; left:-10px; top:calc(100% + 14px); font:600 10.5px/1 var(--engraved); letter-spacing:.11em; text-transform:uppercase; color:var(--film-ink); white-space:nowrap}
+.x-card{border-color:var(--ghost-line); font-family:var(--sans)}
+.x-claim{font:700 15px/20px var(--lie),var(--emoji); letter-spacing:.02em; text-transform:uppercase; white-space:nowrap; color:transparent; -webkit-text-stroke:.75px var(--ghost)}
+.x-fact{display:flex; align-items:center; gap:10px; font:600 clamp(18px,1.5cqw,26px)/1.24 var(--sans); letter-spacing:-.015em; color:var(--fv,var(--danger)); white-space:nowrap}
+.x-fact::before{content:""; flex:none; width:10px; height:10px; background:currentColor}
+.x-param{align-self:end; font:600 10.5px/14px var(--engraved); letter-spacing:.11em; text-transform:uppercase; color:var(--film-faint)}
+@media (max-width:1100px){
+  .x-claim{font-size:13.5px}
+  .x-fact{gap:8px; font-size:clamp(15.5px,1.5cqw,26px)}
+}
+@media (max-width:900px){.x-claim{font-size:13px; line-height:18px}}
+@media (max-width:700px){
+  .x-claim{font-size:12px; line-height:16px}
+  .x-fact{gap:6px; font-size:clamp(12px,3.5cqw,14.5px); line-height:19px}
+  .x-fact::before{width:7px; height:7px}
+  .x-param{font-size:9.5px; line-height:12px}
+}
+</style>
+<div class="x">
+  <ul class="x-cards" aria-label="What SCRY found about the token">
+    <li class="x-card"><span class="x-claim" aria-hidden="true"><span class="e">⭐</span> Official $QUILL</span><strong class="x-fact">Clone of 7xKp…9fQa</strong><span class="x-param">Origin</span></li>
+    <li class="x-card"><span class="x-claim" aria-hidden="true"><span class="e">🔒</span> LP locked</span><strong class="x-fact">Pulled 4 min ago</strong><span class="x-param">Liquidity</span></li>
+    <li class="x-card"><span class="x-claim" aria-hidden="true"><span class="e">💎</span> Dev is based</span><strong class="x-fact">96% sold in 1 h</strong><span class="x-param">Insiders</span></li>
+    <li class="x-card"><span class="x-claim" aria-hidden="true"><span class="e">📣</span> KOL approved</span><strong class="x-fact">7 of 9 calls rugged</strong><span class="x-param">Shiller</span></li>
+  </ul>
+</div>
+
+<style>
+/* The film: a readout bar on top, a window onto the X layer under it, the scan line on its lower edge. It is the only thing that moves. */
+.film{position:absolute; left:0; right:0; top:0; height:calc(var(--bar) + var(--band)); transform:translateY(var(--top)); will-change:transform;
+  touch-action:pan-y; cursor:ns-resize; -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent}
+.bar{position:relative; height:var(--bar); touch-action:none; display:flex; align-items:center; gap:22px; padding-right:var(--pad); background:var(--film-2); border-bottom:1px solid var(--film-line); color:var(--film-ink); white-space:nowrap}
+.bar p{margin:0}
+.result{flex:1 1 auto; min-width:0; align-self:stretch; display:flex; align-items:center; gap:22px}
+.verdict{flex:none; align-self:stretch; display:flex; align-items:center; gap:10px; padding:0 22px 0 var(--pad); background:var(--v,var(--danger)); color:var(--ink); font:600 14px/1 var(--mono); letter-spacing:.12em}
+.verdict::before{content:""; width:10px; height:10px; background:currentColor}
+.score{flex:none; font:500 15px/1 var(--mono); font-variant-numeric:tabular-nums}
+.score small{font-size:inherit; color:var(--film-faint)}
+.gauge{--gw:120px; position:relative; flex:none; width:calc(var(--gw) + 1px); height:14px; margin-left:-6px; background:
+  repeating-linear-gradient(90deg,var(--film-muted) 0 1px,transparent 1px calc(var(--gw) / 4)) left bottom/100% 9px no-repeat,
+  repeating-linear-gradient(90deg,var(--film-faint) 0 1px,transparent 1px calc(var(--gw) / 20)) left bottom/100% 4px no-repeat}
+.needle{position:absolute; left:-.5px; top:-4px; bottom:-3px; width:2px; background:var(--film-ink); transform:translateX(calc(var(--gw) * var(--sc,.08)))}
+.diag{min-width:0; overflow:hidden; text-overflow:ellipsis; font:400 15px/1.3 var(--sans)}
+.scanning{display:none; align-items:center; gap:14px; padding-left:var(--pad); font:400 15px/1 var(--sans); color:var(--film-muted)}
+.scanning b{font:500 15px/1 var(--mono); font-variant-numeric:tabular-nums; color:var(--film-ink)}
+.scanning .sc-b{display:none; color:var(--film-ink)}
+.hero[data-found] .scanning .sc-a{display:none}
+.hero[data-found] .scanning .sc-b{display:inline}
+[data-verdict="pending"] .result{display:none}
+[data-verdict="pending"] .scanning{display:flex}
+.hero[data-verdict="pending"] .grip span{visibility:hidden}
+[data-verdict="in"] .verdict{animation:wipe .2s cubic-bezier(.2,.8,.2,1) both}
+[data-verdict="in"] .score,[data-verdict="in"] .gauge{animation:on 1ms .12s both}
+[data-verdict="in"] .diag{animation:on 1ms .24s both}
+/* the needle is the one place with overshoot: a VU-style movement, 99% in 300 ms, about 1.5% past, then settle */
+[data-verdict="in"] .needle{animation:needle .6s cubic-bezier(.2,.9,.3,1) .12s both; animation-timing-function:linear(0,.063,.203,.368,.528,.667,.778,.863,.924,.965,.99,1.005,1.012,1.015,1.015,1.013,1.01,1.008,1.006,1.004,1)}
+@keyframes wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@keyframes on{from{opacity:0}}
+@keyframes needle{from{transform:translateX(var(--gw))}}
+.grip{flex:none; margin-left:auto; display:inline-flex; align-items:center; gap:12px; height:36px; padding:0 0 0 12px; border:0; border-radius:4px; background:none; color:var(--film-muted); font:500 13px/1 var(--sans); cursor:ns-resize}
+.grip::after{content:""; width:18px; height:12px; background:linear-gradient(currentColor,currentColor) 0 0/100% 2px,linear-gradient(currentColor,currentColor) 0 5px/100% 2px,linear-gradient(currentColor,currentColor) 0 10px/100% 2px; background-repeat:no-repeat}
+.grip:hover,.hero[data-state="drag"] .grip{color:var(--film-ink)}
+.lines{position:absolute; left:0; right:0; bottom:0; height:0; transform:translateY(var(--tail)); pointer-events:none}
+.line,.echo{position:absolute; left:0; right:0; pointer-events:none; background:var(--film-ink)}
+.line{bottom:-1px; height:2px}
+.echo{bottom:0; height:1px; opacity:0}
+@media (max-width:1100px){.gauge{display:none}}
+@media (max-width:980px){.grip span{display:none}}
+@media (max-width:700px){.bar{gap:14px} .verdict{padding-right:16px} .diag,.scanning .wide{display:none}}
+</style>
+<div class="film">
+  <div class="bar">
+    <p class="scanning" aria-hidden="true"><span class="sc-a">Reading the page</span><span class="sc-b">Found <span class="num">9hTw…kL3b</span><span class="wide">. Checking the token</span></span><b data-timer>0.0 s</b></p>
+    <p class="result" role="status"><strong class="verdict">DANGER</strong><span class="score">8<small>/100</small></span><span class="gauge" aria-hidden="true"><i class="needle"></i></span><span class="diag">Clone of $QUILL. Liquidity was pulled 4 min ago.</span></p>
+    <div class="grip" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Show the page as it loaded" aria-valuemin="0" aria-valuemax="100" aria-valuenow="9" aria-valuetext="9% of the page shown as it loaded"><span>Drag up to see the page as it loaded</span></div>
+  </div>
+  <div class="lines"><i class="echo"></i><i class="echo"></i><i class="echo"></i><i class="line"></i></div>
+</div>
+
+</div>
+
+<style>
+/* Shared by every section below the hero: the tick rail with its engraved group label, heads, spec lists, datasheet tables */
+.sec{position:relative; padding:0 var(--pad) clamp(72px,9vw,128px)}
+.rail{display:flex; justify-content:space-between; align-items:baseline; gap:24px; margin:0 0 clamp(40px,6vw,84px); padding-top:22px;
+  font:600 11px/1.3 var(--engraved); letter-spacing:.11em; text-transform:uppercase; color:var(--ink-3); background:
+  repeating-linear-gradient(90deg,var(--rule) 0 1px,transparent 1px 48px) left top/100% 12px no-repeat,
+  repeating-linear-gradient(90deg,var(--rule) 0 1px,transparent 1px 8px) left top/100% 6px no-repeat}
+.rail b{font-weight:600; color:var(--ink)}
+.rail span{text-align:right}
+.sec-head{display:grid; grid-template-columns:minmax(0,1.55fr) minmax(0,1fr); gap:20px 56px; align-items:end; margin-bottom:clamp(32px,4vw,56px)}
+.h2{margin:0; font:600 clamp(38px,5.6vw,88px)/.98 var(--sans); letter-spacing:-.045em}
+.blurb{margin:0; max-width:34em; font:400 clamp(16px,1.3vw,19px)/1.45 var(--sans); color:var(--ink-2); text-wrap:pretty}
+.note{margin:10px 0 0; max-width:44em; font:400 13px/1.45 var(--sans); color:var(--ink-3)}
+.num{font-family:var(--mono); font-variant-numeric:tabular-nums}
+.spec{margin:0; display:grid; grid-template-columns:auto 1fr; border-top:1px solid var(--rule); font:400 14px/18px var(--sans)}
+.spec dt,.spec dd{margin:0; padding:7px 0; border-bottom:1px solid var(--rule-soft)}
+.spec dt{padding-right:22px; font:600 10.5px/18px var(--engraved); letter-spacing:.11em; text-transform:uppercase; color:var(--ink-3); white-space:nowrap}
+.ds{width:100%; border-collapse:collapse; font:400 14px/1.45 var(--sans)}
+.ds caption{padding-bottom:10px; text-align:left; font:600 11px/1.3 var(--engraved); letter-spacing:.11em; text-transform:uppercase; color:var(--ink-3)}
+.ds th,.ds td{padding:9px 20px 9px 0; text-align:left; vertical-align:top; font-weight:400; border-bottom:1px solid var(--rule-soft)}
+.ds thead th{border-top:2px solid var(--ink); border-bottom:1px solid var(--ink); font:600 10.5px/1.3 var(--engraved); letter-spacing:.11em; text-transform:uppercase; color:var(--ink-3)}
+.ds tbody tr:last-child>*{border-bottom:2px solid var(--ink)}
+.ds code{font:400 13px/1.5 var(--mono); overflow-wrap:anywhere}
+[data-v="danger"]{--v:var(--danger); --vd:#33120e} [data-v="caution"]{--v:var(--caution); --vd:#2b2008} [data-v="clean"]{--v:var(--clean); --vd:#0b2622}
+[data-s="danger"]{--fv:var(--danger)} [data-s="caution"]{--fv:var(--caution)} [data-s="clean"]{--fv:var(--clean)}
+[data-v="clean"] .verdict::before,[data-v="clean"] .sl-go::before,.x-fact[data-s="clean"]::before{border-radius:50%}
+[data-v="caution"] .verdict::before,[data-v="caution"] .sl-go::before,.x-fact[data-s="caution"]::before{clip-path:polygon(50% 2%,100% 98%,0 98%)}
+@media (max-width:900px){.sec-head{grid-template-columns:minmax(0,1fr)}}
+
+/* Verdict: three messages as they reach you. Selecting text in one runs the scan across it; the film below is the readout. */
+.slips{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px}
+.slip{position:relative; --p:0; display:grid; min-height:236px; border-radius:4px; overflow:hidden; background:var(--panel); cursor:pointer}
+.slip.is-sel{outline:2px solid var(--ink); outline-offset:3px}
+.sl-s,.sl-x{display:flex; flex-direction:column; gap:14px; padding:18px 20px 62px}
+.sl-s{border-radius:4px; box-shadow:inset 0 0 0 1px var(--rule-soft); clip-path:inset(calc(var(--p) * 100%) 0 0 0)}
+.sl-x{position:absolute; inset:0; background:var(--film) var(--grain); clip-path:inset(0 0 calc(100% - var(--p) * 100%) 0)}
+.sl-src{margin:0; font:600 10.5px/14px var(--engraved); letter-spacing:.11em; text-transform:uppercase; color:var(--ink-3)}
+.sl-txt{margin:0; font:400 clamp(17px,1.45vw,20px)/1.42 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif,var(--emoji); overflow-wrap:anywhere; cursor:text}
+.sl-shot{font:400 clamp(14.5px,1.2vw,16.5px)/1.75 var(--mono)}
+.ent{position:relative; white-space:nowrap; text-decoration:underline dotted var(--ink-3) 1px; text-underline-offset:5px}
+.sl-x .sl-src{color:var(--film-faint)}
+.sl-x .sl-txt{color:var(--ghost-soft)}
+.sl-x .e{filter:grayscale(1) contrast(.75) brightness(1.3); opacity:.42}
+.sl-x .ent{color:var(--film-ink); text-decoration:none}
+.sl-x .ent::before{content:""; position:absolute; inset:-3px -6px; --c:var(--film-ink); background:
+  linear-gradient(var(--c),var(--c)) left top/9px 1.5px,linear-gradient(var(--c),var(--c)) left top/1.5px 9px,
+  linear-gradient(var(--c),var(--c)) right top/9px 1.5px,linear-gradient(var(--c),var(--c)) right top/1.5px 9px,
+  linear-gradient(var(--c),var(--c)) left bottom/9px 1.5px,linear-gradient(var(--c),var(--c)) left bottom/1.5px 9px,
+  linear-gradient(var(--c),var(--c)) right bottom/9px 1.5px,linear-gradient(var(--c),var(--c)) right bottom/1.5px 9px; background-repeat:no-repeat}
+.sl-found{position:absolute; left:20px; bottom:24px; margin:0; font:600 10.5px/1 var(--engraved); letter-spacing:.11em; text-transform:uppercase; color:var(--film-ink)}
+.sl-line{position:absolute; left:0; right:0; top:calc(var(--p) * 100%); height:2px; margin-top:-1px; background:var(--film-ink); opacity:0; pointer-events:none}
+.slip.is-scan .sl-line{opacity:1}
+.sl-go{position:absolute; right:14px; bottom:14px; z-index:2; display:inline-flex; align-items:center; gap:8px; height:32px; padding:0 12px; border:1px solid var(--ink); border-radius:4px;
+  background:var(--panel); color:var(--ink); font:600 12.5px/1 var(--sans); cursor:pointer}
+.sl-go:hover{background:#fff}
+.slip.is-scan .sl-go{visibility:hidden}
+.slip.is-x .sl-go{border-color:transparent; background:var(--vd); color:var(--v); font:600 11.5px/1 var(--mono); letter-spacing:.12em}
+.slip.is-x .sl-go::before{content:""; width:9px; height:9px; background:currentColor}
+.slip.is-x .sl-go:focus-visible{outline-color:var(--film-ink)}
+/* the readout: the same film as in the hero, here fed by whichever message was scanned last */
+.ro{position:relative; z-index:3; margin:14px calc(var(--pad) * -1) 0; background:var(--film) var(--grain); color:var(--film-ink)}
+.ro .bar{touch-action:auto}
+.ro-find{color:var(--film-ink)}
+.ro-id{flex:none; margin-left:auto; font:500 13px/1 var(--mono); color:var(--film-muted)}
+.ro[data-verdict="pending"] .ro-id{visibility:hidden}
+.ro-facts{margin:0; padding:16px var(--pad) 20px; list-style:none; display:grid; grid-template-columns:repeat(4,minmax(0,1fr))}
+.ro-card{min-width:0; padding:2px 18px 4px; border-left:1px solid var(--film-line); display:grid; gap:9px; align-content:start}
+.ro-card:first-child{padding-left:0; border-left:0}
+.ro-card .x-param{align-self:auto}
+.x-fact[data-s="wait"]{color:var(--film-faint); font-weight:400}
+.x-fact[data-s="wait"]::before{display:none}
+@media (max-width:900px){
+  .slips{grid-template-columns:minmax(0,1fr)}
+  .slip{min-height:0}
+  .ro.is-live{position:sticky; bottom:0}
+  .ro-facts{grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:14px; padding-top:12px; padding-bottom:14px}
+  .ro-card:nth-child(odd){padding-left:0; border-left:0}
+  .ro-card{gap:5px}
+}
+@media (max-width:700px){.ro-id{display:none} .ro-card{padding-right:8px; padding-left:12px}}
+</style>
+<section class="sec" id="verdict">
+  <p class="rail"><b>Verdict</b><span>Select, share, gesture or bubble</span></p>
+  <div class="sec-head">
+    <h2 class="h2">Three messages. <br>One of them is fine.</h2>
+    <div>
+      <p class="blurb">Select text in any of them, the way you would on your phone. SCRY finds the ticker or the address in what you selected and answers in about two seconds.</p>
+      <p class="note">Clicking or tapping a message works too. Sample data, fictional tokens.</p>
+    </div>
+  </div>
+  <div class="slips">
+    <article class="slip" data-tok="a">
+      <div class="sl-s">
+        <p class="sl-src">Telegram, group chat</p>
+        <p class="sl-txt"><span class="e">🚀</span> $QUILL presale is LIVE. Official contract: <span class="ent">9hTw…kL3b</span>. LP locked forever, dev is based. Last chance before listing.</p>
+      </div>
+      <i class="sl-line"></i>
+      <button class="sl-go" type="button">Scan</button>
+    </article>
+    <article class="slip" data-tok="b">
+      <div class="sl-s">
+        <p class="sl-src">X, reply</p>
+        <p class="sl-txt">been farming <span class="ent">$MOSS</span> since launch and honestly it still feels early. liquidity is fine, team is cooking. nfa <span class="e">🌱</span></p>
+      </div>
+      <i class="sl-line"></i>
+      <button class="sl-go" type="button">Scan</button>
+    </article>
+    <article class="slip" data-tok="c">
+      <div class="sl-s">
+        <p class="sl-src">Screenshot, sent by a friend</p>
+        <p class="sl-txt sl-shot">Token $QUILL<br>Contract <span class="ent">7xKp…9fQa</span><br>Holders 12,408<br>Liquidity locked 87%</p>
+      </div>
+      <i class="sl-line"></i>
+      <button class="sl-go" type="button">Scan</button>
+    </article>
+  </div>
+  <div class="ro" data-v="danger" style="--sc:.08">
+    <div class="bar">
+      <p class="scanning" aria-hidden="true"><span class="ro-find">Found <span class="num">9hTw…kL3b</span><span class="wide">. Checking the token</span></span><b class="ro-timer">0.0 s</b></p>
+      <p class="result" role="status"><strong class="verdict">DANGER</strong><span class="score"><span class="ro-score">8</span><small>/100</small></span><span class="gauge" aria-hidden="true"><i class="needle"></i></span><span class="diag">Clone of $QUILL. Liquidity was pulled 4 min ago.</span></p>
+      <span class="ro-id">$QUILL 9hTw…kL3b</span>
+    </div>
+    <ul class="ro-facts" aria-label="Facts for the scanned token">
+      <li class="ro-card"><span class="x-param">Origin</span><strong class="x-fact" data-s="danger">Clone of 7xKp…9fQa</strong></li>
+      <li class="ro-card"><span class="x-param">Liquidity</span><strong class="x-fact" data-s="danger">Pulled 4 min ago</strong></li>
+      <li class="ro-card"><span class="x-param">Insiders</span><strong class="x-fact" data-s="danger">96% sold in 1 h</strong></li>
+      <li class="ro-card"><span class="x-param">Shiller</span><strong class="x-fact" data-s="danger">7 of 9 calls rugged</strong></li>
+    </ul>
+  </div>
+</section>
+
+<style>
+/* Protected buy: the quote is the trace, the CoinGecko price is the reference, the shaded band is the tolerance */
+.pb{display:grid; grid-template-columns:minmax(0,1fr) minmax(260px,340px); gap:26px 56px; align-items:start}
+.pb-plot{grid-column:1; grid-row:1; margin:0}
+.pb-area{position:relative; height:288px; margin:0 96px 0 44px; border-right:1px solid var(--rule-soft); border-bottom:1px solid var(--rule-soft); background:
+  linear-gradient(var(--rule),var(--rule)) left 50%/100% 1px no-repeat,
+  linear-gradient(to right,var(--rule-soft) 1px,transparent 1px) 0 0/calc(100% / 12) 100%,
+  linear-gradient(to bottom,var(--rule-soft) 1px,transparent 1px) 0 0/100% calc(100% / 6)}
+.pb-area svg{position:absolute; inset:0; width:100%; height:100%; overflow:visible}
+.pb-band{fill:rgba(7,9,11,.075)}
+.pb-cg,.pb-q{fill:none; vector-effect:non-scaling-stroke; stroke-linejoin:round; stroke-linecap:round}
+.pb-cg{stroke:var(--ink-3); stroke-width:1.5; stroke-dasharray:6 4}
+.pb-q{stroke:var(--ink); stroke-width:2}
+.pb-y{position:absolute; right:calc(100% + 10px); transform:translateY(-50%); font:400 11px/1 var(--mono); color:var(--ink-3); white-space:nowrap}
+.pb-t{position:absolute; top:calc(100% + 8px); transform:translateX(-50%); font:400 11px/1 var(--mono); color:var(--ink-3); white-space:nowrap}
+.pb-t:first-of-type{transform:none}
+.pb-t:last-of-type{transform:translateX(-100%)}
+.pb-dot{position:absolute; left:100%; width:10px; height:10px; margin:-5px 0 0 -5px; border-radius:50%; background:var(--ink); box-shadow:0 0 0 2px var(--table)}
+.pb-tag{position:absolute; left:calc(100% + 14px); transform:translateY(-50%); font:500 12px/1 var(--sans); white-space:nowrap}
+.pb-tag[data-tag="cg"]{color:var(--ink-3)}
+.pb-x{position:absolute; top:0; bottom:0; display:none; width:1px; background:var(--ink); pointer-events:none}
+.pb-tip{position:absolute; z-index:2; top:8px; display:none; padding:9px 12px; border-radius:4px; background:var(--ink); color:var(--film-ink); font:400 12px/1.55 var(--sans); white-space:nowrap; pointer-events:none}
+.pb-tip b{font:500 12px/1.55 var(--mono)}
+.pb-area.is-hover .pb-x,.pb-area.is-hover .pb-tip{display:block}
+.pb-plot figcaption{display:flex; flex-wrap:wrap; gap:6px 20px; margin:34px 96px 0 44px; font:400 12.5px/1.4 var(--sans); color:var(--ink-3)}
+.key{display:inline-block; width:18px; height:0; margin-right:7px; vertical-align:middle; border-top:2px solid var(--ink)}
+.key.cg{border-top:1.5px dashed var(--ink-3)}
+.key.band{height:10px; border:0; background:rgba(7,9,11,.13)}
+.pb-ctl{grid-column:1; grid-row:2; margin:0 96px 0 44px}
+.pb-ctl label{display:block; margin-bottom:4px; font:600 10.5px/1.3 var(--engraved); letter-spacing:.11em; text-transform:uppercase; color:var(--ink-3)}
+.pb-ctl input{display:block; width:100%; height:38px; margin:0; padding:0 7px; -webkit-appearance:none; appearance:none; background-color:transparent; cursor:ew-resize;
+  background-image:linear-gradient(var(--ink),var(--ink)),linear-gradient(var(--ink),var(--ink)),repeating-linear-gradient(90deg,var(--rule) 0 1px,transparent 1px 12.5%);
+  background-size:25% 5px,100% 1px,calc(100% + 1px) 13px; background-position:50% 50%,0 50%,0 50%; background-repeat:no-repeat; background-origin:content-box}
+.pb-ctl input::-webkit-slider-thumb{-webkit-appearance:none; appearance:none; width:14px; height:30px; border:0; border-radius:2px; background:var(--ink)}
+.pb-ctl input::-moz-range-thumb{width:14px; height:30px; border:0; border-radius:2px; background:var(--ink)}
+.pb-ctl input::-moz-range-track{background:transparent}
+.pb-ctl input:focus-visible{outline:none}
+.pb-ctl input:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 2px var(--table),0 0 0 4px var(--ink)}
+.pb-ctl input:focus-visible::-moz-range-thumb{box-shadow:0 0 0 2px var(--table),0 0 0 4px var(--ink)}
+.pb-scale{display:flex; justify-content:space-between; padding:0 2px; font:400 11px/1.4 var(--mono); color:var(--ink-3)}
+.pb-side{grid-column:2; grid-row:1 / span 2; align-self:stretch; display:flex; flex-direction:column}
+.pb-go{margin:auto 0 0; padding:14px 16px; border-radius:4px; background:var(--ink); color:var(--film-ink); font:600 15px/1.35 var(--sans)}
+.pb[data-go="no"] .pb-go{background:repeating-linear-gradient(-45deg,rgba(7,9,11,.15) 0 8px,transparent 8px 16px); color:var(--ink); box-shadow:inset 0 0 0 2px var(--ink)}
+@media (max-width:900px){
+  .pb{grid-template-columns:minmax(0,1fr)}
+  .pb-plot,.pb-ctl,.pb-side{grid-column:1; grid-row:auto}
+  .pb-go{margin-top:18px}
+  .pb-area{height:240px; margin:0 78px 0 40px}
+  .pb-plot figcaption,.pb-ctl{margin-left:0; margin-right:0}
+}
+</style>
+<section class="sec" id="protected-buy">
+  <p class="rail"><b>Protected buy</b><span>Price checked against CoinGecko</span></p>
+  <div class="sec-head">
+    <h2 class="h2">The quote has <br>to agree.</h2>
+    <p class="blurb">Before a buy leaves your wallet, SCRY compares the quote with the CoinGecko price. If the quote gives you up to 1% fewer tokens than that price implies, the buy goes through. Between 1% and 5% fewer, you have to hold the button to confirm. Past 5%, the buy is blocked. A quote better than the price never trips this check. A DANGER verdict still needs a hold, and on devnet a buy over 5% of the pool is blocked. Price impact is checked the same way: held above 3%, blocked above 10%.</p>
+  </div>
+  <div class="pb" data-go="yes">
+    <figure class="pb-plot" aria-label="Quote against the CoinGecko price over the last 60 seconds, simulated">
+      <div class="pb-area">
+        <svg viewBox="0 0 119 600" preserveAspectRatio="none" aria-hidden="true"><polygon class="pb-band" points="0,270.7 1,264.4 2,267.3 3,255.1 4,254.4 5,264.4 6,254.1 7,260.6 8,268.4 9,277.9 10,276.4 11,269.8 12,268.4 13,259.0 14,259.7 15,266.3 16,277.9 17,266.9 18,264.8 19,261.5 20,264.5 21,267.9 22,271.0 23,269.8 24,270.6 25,277.8 26,265.0 27,275.0 28,276.1 29,283.3 30,270.0 31,265.0 32,266.3 33,274.1 34,265.9 35,277.4 36,273.2 37,279.0 38,277.7 39,265.0 40,258.0 41,253.9 42,254.9 43,244.4 44,233.0 45,226.5 46,221.6 47,214.7 48,221.0 49,227.0 50,226.5 51,238.5 52,240.3 53,235.9 54,238.0 55,248.1 56,253.6 57,260.2 58,254.9 59,267.0 60,258.7 61,268.0 62,277.0 63,279.0 64,275.8 65,281.4 66,285.2 67,291.7 68,278.3 69,273.5 70,265.9 71,269.2 72,273.8 73,261.8 74,259.5 75,259.7 76,264.8 77,266.9 78,271.0 79,280.4 80,281.9 81,284.8 82,291.5 83,280.0 84,271.9 85,271.2 86,261.5 87,249.2 88,246.3 89,236.9 90,233.2 91,222.2 92,226.7 93,226.7 94,227.7 95,221.4 96,229.8 97,224.7 98,214.4 99,217.1 100,207.7 101,210.4 102,205.8 103,205.8 104,211.5 105,220.1 106,221.9 107,223.0 108,220.9 109,230.9 110,239.1 111,240.7 112,229.8 113,242.2 114,245.7 115,249.5 116,241.1 117,231.4 118,243.5 119,250.0 119,350.0 118,343.5 117,331.4 116,341.1 115,349.5 114,345.7 113,342.2 112,329.8 111,340.7 110,339.1 109,330.9 108,320.9 107,323.0 106,321.9 105,320.1 104,311.5 103,305.8 102,305.8 101,310.4 100,307.7 99,317.1 98,314.4 97,324.7 96,329.8 95,321.4 94,327.7 93,326.7 92,326.7 91,322.2 90,333.2 89,336.9 88,346.3 87,349.2 86,361.5 85,371.2 84,371.9 83,380.0 82,391.5 81,384.8 80,381.9 79,380.4 78,371.0 77,366.9 76,364.8 75,359.7 74,359.5 73,361.8 72,373.8 71,369.2 70,365.9 69,373.5 68,378.3 67,391.7 66,385.2 65,381.4 64,375.8 63,379.0 62,377.0 61,368.0 60,358.7 59,367.0 58,354.9 57,360.2 56,353.6 55,348.1 54,338.0 53,335.9 52,340.3 51,338.5 50,326.5 49,327.0 48,321.0 47,314.7 46,321.6 45,326.5 44,333.0 43,344.4 42,354.9 41,353.9 40,358.0 39,365.0 38,377.7 37,379.0 36,373.2 35,377.4 34,365.9 33,374.1 32,366.3 31,365.0 30,370.0 29,383.3 28,376.1 27,375.0 26,365.0 25,377.8 24,370.6 23,369.8 22,371.0 21,367.9 20,364.5 19,361.5 18,364.8 17,366.9 16,377.9 15,366.3 14,359.7 13,359.0 12,368.4 11,369.8 10,376.4 9,377.9 8,368.4 7,360.6 6,354.1 5,364.4 4,354.4 3,355.1 2,367.3 1,364.4 0,370.7"/><polyline class="pb-cg" points="0,320.7 1,314.4 2,317.3 3,305.1 4,304.4 5,314.4 6,304.1 7,310.6 8,318.4 9,327.9 10,326.4 11,319.8 12,318.4 13,309.0 14,309.7 15,316.3 16,327.9 17,316.9 18,314.8 19,311.5 20,314.5 21,317.9 22,321.0 23,319.8 24,320.6 25,327.8 26,315.0 27,325.0 28,326.1 29,333.3 30,320.0 31,315.0 32,316.3 33,324.1 34,315.9 35,327.4 36,323.2 37,329.0 38,327.7 39,315.0 40,308.0 41,303.9 42,304.9 43,294.4 44,283.0 45,276.5 46,271.6 47,264.7 48,271.0 49,277.0 50,276.5 51,288.5 52,290.3 53,285.9 54,288.0 55,298.1 56,303.6 57,310.2 58,304.9 59,317.0 60,308.7 61,318.0 62,327.0 63,329.0 64,325.8 65,331.4 66,335.2 67,341.7 68,328.3 69,323.5 70,315.9 71,319.2 72,323.8 73,311.8 74,309.5 75,309.7 76,314.8 77,316.9 78,321.0 79,330.4 80,331.9 81,334.8 82,341.5 83,330.0 84,321.9 85,321.2 86,311.5 87,299.2 88,296.3 89,286.9 90,283.2 91,272.2 92,276.7 93,276.7 94,277.7 95,271.4 96,279.8 97,274.7 98,264.4 99,267.1 100,257.7 101,260.4 102,255.8 103,255.8 104,261.5 105,270.1 106,271.9 107,273.0 108,270.9 109,280.9 110,289.1 111,290.7 112,279.8 113,292.2 114,295.7 115,299.5 116,291.1 117,281.4 118,293.5 119,300.0"/><polyline class="pb-q" points="0,290.4 1,287.0 2,290.6 3,274.9 4,277.1 5,280.9 6,274.7 7,283.4 8,290.3 9,294.5 10,292.6 11,294.4 12,292.5 13,279.4 14,280.2 15,291.7 16,292.5 17,283.7 18,281.8 19,283.2 20,287.0 21,286.4 22,295.9 23,293.6 24,292.5 25,302.6 26,284.5 27,289.6 28,293.9 29,302.8 30,293.4 31,286.1 32,283.6 33,290.7 34,290.3 35,301.4 36,294.6 37,298.9 38,302.1 39,286.6 40,280.6 41,269.3 42,275.5 43,264.8 44,255.0 45,242.5 46,240.9 47,234.3 48,242.7 49,247.6 50,244.8 51,258.6 52,265.7 53,257.1 54,253.2 55,268.9 56,274.6 57,281.7 58,270.1 59,287.3 60,278.3 61,289.1 62,293.5 63,303.7 64,297.6 65,302.6 66,303.9 67,314.0 68,301.6 69,293.4 70,290.0 71,292.2 72,297.4 73,279.4 74,279.3 75,281.2 76,286.0 77,287.7 78,292.7 79,297.8 80,307.2 81,304.3 82,307.5 83,294.9 84,294.9 85,294.5 86,278.0 87,270.9 88,264.4 89,261.1 90,247.7 91,246.2 92,251.8 93,250.3 94,251.5 95,244.2 96,251.6 97,245.6 98,233.6 99,235.6 100,227.7 101,235.0 102,229.6 103,224.6 104,232.8 105,236.6 106,240.3 107,247.8 108,239.0 109,247.6 110,264.0 111,258.1 112,249.4 113,260.6 114,265.7 115,270.8 116,257.3 117,250.8 118,260.9 119,270.0"/></svg>
+        <span class="pb-y" style="top:16.667%">+4%</span><span class="pb-y" style="top:33.333%">+2%</span><span class="pb-y" style="top:50%">0</span><span class="pb-y" style="top:66.667%">−2%</span><span class="pb-y" style="top:83.333%">−4%</span>
+        <b class="pb-t" style="left:0">60 s ago</b><b class="pb-t" style="left:50%">30 s ago</b><b class="pb-t" style="left:100%">now</b>
+        <i class="pb-dot" style="top:45%"></i>
+        <span class="pb-tag" data-tag="q" style="top:42.5%">Quote</span>
+        <span class="pb-tag" data-tag="cg" style="top:52.5%">CoinGecko</span>
+        <i class="pb-x"></i><div class="pb-tip"></div>
+      </div>
+      <figcaption><span><i class="key"></i>Quote</span><span><i class="key cg"></i>CoinGecko price</span><span><i class="key band"></i>1% zone (only quotes above the price count)</span><span>Simulated series, last 60 s</span></figcaption>
+    </figure>
+    <div class="pb-ctl">
+      <label for="pb-quote">Move the quote</label>
+      <input type="range" id="pb-quote" min="-4" max="4" step="0.1" value="0.6" aria-describedby="pb-scale">
+      <div class="pb-scale" id="pb-scale"><span>4% below</span><span>equal</span><span>4% above</span></div>
+    </div>
+    <div class="pb-side">
+      <dl class="spec">
+        <dt>CoinGecko</dt><dd class="num">$0.004118</dd>
+        <dt>Quote</dt><dd class="num" data-pb="quote">$0.004143</dd>
+        <dt>Difference</dt><dd class="num" data-pb="diff">+0.6%</dd>
+        <dt>Hold above</dt><dd><span class="num">1.0%</span> worse, block above <span class="num">5.0%</span></dd>
+      </dl>
+      <p class="pb-go" role="status" data-pb="go">Buy goes through</p>
+    </div>
+  </div>
+</section>
+
+<style>
+/* Escape Hatch: a guarded switch. Closing the guard forces SAFE, as on a real guarded switch. Stripes are the only emergency marking, kept in ink. */
+.eh{display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:40px 72px; align-items:start}
+.hw{position:relative; display:flex; align-items:center; justify-content:center; gap:22px; height:128px; padding-right:72px; border:2px solid var(--ink); border-radius:8px; overflow:hidden; background:var(--panel)}
+.hw-l,.hw-r{font:600 12px/1 var(--engraved); letter-spacing:.12em; text-transform:uppercase; color:var(--ink-3)}
+.hatch[data-armed="no"] .hw-l,.hatch[data-armed="yes"] .hw-r{color:var(--ink)}
+.hw-switch{position:relative; flex:none; width:116px; height:56px; padding:0; border:2px solid var(--ink); border-radius:8px; background:transparent; cursor:pointer}
+.hw-switch i{position:absolute; left:4px; top:4px; width:52px; height:44px; border-radius:4px; background:var(--ink); transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+.hw-switch[aria-checked="true"]{background:var(--ink)}
+.hw-switch[aria-checked="true"] i{transform:translateX(52px); background:var(--table)}
+.hw-switch:focus-visible,.hw-guard:focus-visible{outline:2px solid var(--ink); outline-offset:-8px}
+.hw-guard{position:absolute; inset:-2px; display:grid; place-items:center; padding:0; border:2px solid var(--ink); border-radius:8px; cursor:pointer;
+  background:repeating-linear-gradient(-45deg,var(--ink) 0 12px,var(--table) 12px 24px); transition:transform .26s cubic-bezier(.2,.8,.2,1)}
+.hatch[data-guard="open"] .hw-guard{transform:translateX(calc(100% - 72px))}
+.hw-guard span{display:grid; gap:5px; padding:11px 20px; border:2px solid var(--ink); border-radius:4px; background:var(--table); color:var(--ink); font:600 12px/1 var(--engraved); letter-spacing:.12em; text-transform:uppercase; text-align:center}
+.hw-guard small{font:400 13px/1.2 var(--sans); letter-spacing:0; text-transform:none; color:var(--ink-2)}
+.hw-guard .g-open{position:absolute; left:14px; top:50%; display:none; padding:14px 8px; writing-mode:vertical-rl; transform:translateY(-50%)}
+.hatch[data-guard="open"] .g-closed{display:none}
+.hatch[data-guard="open"] .g-open{display:block}
+.hatch-status{margin:16px 0 0; font:500 15.5px/1.4 var(--sans)}
+.hatch-act{display:flex; flex-wrap:wrap; align-items:center; gap:14px 22px; margin-top:18px}
+.btn:disabled{opacity:.36; cursor:not-allowed}
+.snd{display:inline-flex; align-items:center; gap:9px; font:400 14.5px/1 var(--sans); color:var(--ink-2); cursor:pointer}
+.snd input{width:18px; height:18px; margin:0; accent-color:var(--ink)}
+.eh-tab td{width:1%; white-space:nowrap; padding-right:0}
+.eh-tab th[scope="row"]{font-size:15.5px}
+.eh-tab .y{font-weight:600}
+.eh-tab .n{color:var(--ink-3)}
+.eh-tab .y::before,.eh-tab .n::before{content:""; display:inline-block; width:16px; height:9px; margin-right:9px; background:var(--ink)}
+.eh-tab .n::before{background:repeating-linear-gradient(-45deg,var(--ink-3) 0 2px,transparent 2px 4.5px)}
+@media (max-width:900px){.eh{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:420px){.hw{gap:12px} .hw-switch{width:104px} .hw-switch[aria-checked="true"] i{transform:translateX(40px)}}
+</style>
+<section class="sec" id="escape-hatch">
+  <p class="rail"><b>Escape Hatch</b><span>scry_guard, on-chain</span></p>
+  <div class="sec-head">
+    <h2 class="h2">One exit. <br>It opens one way.</h2>
+    <p class="blurb">Arm Escape Hatch and the on-chain scry_guard program holds a delegate over that position, up to the amount you protect. The program only lets the SCRY keeper sell the token into one of the quote tokens on the program’s admin-set allowlist (SOL or USDC) and pay the proceeds to your wallet. Escape Hatch runs on devnet today; arming on mainnet is not switched on yet.</p>
+  </div>
+  <div class="eh">
+    <div class="hatch" data-guard="closed" data-armed="no">
+      <div class="hw">
+        <span class="hw-l">Safe</span>
+        <button class="hw-switch" type="button" role="switch" aria-checked="false" aria-label="Arm Escape Hatch" disabled><i></i></button>
+        <span class="hw-r">Armed</span>
+        <button class="hw-guard" type="button" aria-expanded="false" aria-label="Open the guard"><span class="g-closed">Guard<small>Open it to reach the switch</small></span><span class="g-open">Close</span></button>
+      </div>
+      <p class="hatch-status" role="status">Safe. The guard is closed.</p>
+      <div class="hatch-act">
+        <button class="btn" type="button" data-drill disabled>Run the drill</button>
+        <label class="snd" for="rp-sound"><input type="checkbox" id="rp-sound">Ring out loud</label>
+      </div>
+      <p class="note">The drill runs on this page with sample data. In the app it is the Rug Drill on devnet.</p>
+    </div>
+    <div>
+      <table class="ds eh-tab">
+        <caption>What the delegate can do</caption>
+        <thead><tr><th scope="col">Action</th><th scope="col">Delegate</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Sell the armed token into an allowed quote token (SOL or USDC)</th><td class="y">Yes</td></tr>
+          <tr><th scope="row">Send the proceeds to your wallet, less an execution fee of at most 1%</th><td class="y">Yes</td></tr>
+          <tr><th scope="row">Send the proceeds anywhere else, apart from that fee</th><td class="n">No</td></tr>
+          <tr><th scope="row">Send the token itself to another wallet</th><td class="n">No</td></tr>
+          <tr><th scope="row">Touch any other token you hold, or more than you protect</th><td class="n">No</td></tr>
+          <tr><th scope="row">Buy or swap into anything else</th><td class="n">No</td></tr>
+        </tbody>
+      </table>
+      <p class="note">The rule lives in the on-chain scry_guard program, not in the app. As with any SPL delegate, you can revoke it. Stage B, an optional second trigger that is off by default, trusts the keeper to set the minimum price.</p>
+    </div>
+  </div>
+</section>
+
+<style>
+/* Red Phone: the one full-bleed red screen on the page. At rest it shows a finished incident; the drill replays it in real time. */
+.red{display:flex; flex-direction:column; min-height:min(100svh,1080px); padding-bottom:clamp(36px,4.5vw,64px); background:var(--danger); color:var(--ink)}
+.red .rail{margin-bottom:clamp(32px,5vw,72px); color:rgba(7,9,11,.74); background:
+  repeating-linear-gradient(90deg,rgba(7,9,11,.62) 0 1px,transparent 1px 48px) left top/100% 12px no-repeat,
+  repeating-linear-gradient(90deg,rgba(7,9,11,.62) 0 1px,transparent 1px 8px) left top/100% 6px no-repeat}
+.rp{flex:1; display:grid; grid-template-columns:minmax(0,1fr) minmax(280px,400px); grid-template-rows:auto minmax(0,1fr) auto auto auto; gap:24px 64px; align-items:end}
+.rp-id{grid-column:1 / -1; grid-row:1; display:flex; flex-wrap:wrap; gap:6px 18px; margin:0; font:500 14px/1.3 var(--mono)}
+.rp-id span:last-child{font-family:var(--sans); opacity:.74}
+.rp-h{grid-column:1; grid-row:3; margin:0; font:600 clamp(52px,9.6vw,158px)/.92 var(--sans); letter-spacing:-.05em}
+.rp-sub{grid-column:1; grid-row:4; margin:0; max-width:24em; text-wrap:balance; font:500 clamp(18px,1.9vw,28px)/1.25 var(--sans); letter-spacing:-.01em}
+.rp-sub .s-run{display:none}
+.red[data-phase="t0"] .rp-sub .s-run{display:inline}
+.red[data-phase="t0"] .rp-sub .s-done{display:none}
+.rp-side{grid-column:2; grid-row:3 / span 2}
+.rp-top{display:flex; align-items:center; gap:16px; margin:0 0 14px}
+.rp-clock{font:600 clamp(44px,5vw,76px)/1 var(--mono); font-variant-numeric:tabular-nums; letter-spacing:-.04em}
+.rp-bell{visibility:hidden; padding:8px 10px; border-radius:4px; background:var(--ink); color:var(--danger); font:600 11.5px/1 var(--mono); letter-spacing:.12em}
+.red[data-phase="ring"] .rp-bell{visibility:visible}
+.red[data-phase="ring"] .rp-top{animation:ring .08s steps(2) 25}
+@keyframes ring{50%{transform:translateX(3px)}}
+.rp-log{margin:0; padding:0; list-style:none; border-top:2px solid var(--ink)}
+.rp-log li{display:grid; grid-template-columns:auto 1fr; gap:14px; padding:9px 0; border-bottom:1px solid rgba(7,9,11,.36); font:400 14.5px/1.4 var(--sans)}
+.rp-log .num{font-weight:500}
+.red[data-phase="t0"] .rp-log li:nth-child(n+2),.red[data-phase="t4"] .rp-log li:nth-child(3){visibility:hidden}
+.rp-foot{grid-column:1 / -1; grid-row:5; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:16px 32px; margin-top:clamp(16px,2.6vw,40px); padding-top:16px; border-top:1px solid rgba(7,9,11,.36)}
+.rp-cap{margin:0; max-width:46em; text-wrap:balance; font:400 14.5px/1.45 var(--sans)}
+@media (max-width:900px){
+  .rp{grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto auto auto auto}
+  .rp-side{grid-column:1; grid-row:5}
+  .rp-foot{grid-row:6}
+}
+</style>
+<section class="sec red" id="red-phone" data-phase="idle">
+  <p class="rail"><b>Red Phone</b><span>Rings over the lock screen</span></p>
+  <div class="rp">
+    <p class="rp-id"><span>$TARN</span><span>4mQd…t2Ze</span><span>Drill, sample data</span></p>
+    <h2 class="rp-h">Liquidity was pulled.</h2>
+    <p class="rp-sub" role="status"><span class="s-run">The keeper is selling your position.</span><span class="s-done">Escape Hatch sold your position 4 s after the pull.</span></p>
+    <div class="rp-side">
+      <p class="rp-top"><span class="rp-clock">T+00:06</span><span class="rp-bell">RINGING</span></p>
+      <ol class="rp-log">
+        <li><span class="num">T+00:00</span>Liquidity pulled from the pool</li>
+        <li><span class="num">T+00:04</span>Keeper sold the position into SOL, sent to your wallet</li>
+        <li><span class="num">T+00:06</span>Your phone rang over the lock screen (the server raises the alarm within 4 s of the keeper starting; delivery takes a moment more)</li>
+      </ol>
+    </div>
+    <div class="rp-foot">
+      <p class="rp-cap">The Moscow–Washington hotline was never a red phone. It was a teletype. This one rings.</p>
+      <button class="btn quiet" type="button" data-drill-again>Run the drill again</button>
+    </div>
+  </div>
+</section>
+
+<style>
+/* The app in three frames: one sheet of film with three frames. */
+.sheet{margin:0 calc(var(--pad) * -1); padding:18px var(--pad) 26px; background:var(--film) var(--grain); color:var(--film-ink)}
+.sheet-id{display:flex; justify-content:space-between; gap:24px; margin:0 0 16px; font:600 10.5px/1.3 var(--engraved); letter-spacing:.11em; text-transform:uppercase; color:var(--film-faint)}
+.sheet-row{display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,212px); justify-content:center; gap:32px; margin:0; padding:0; list-style:none}
+.sheet-row:focus-visible{outline:2px solid var(--film-ink); outline-offset:6px}
+.frame{min-width:0}
+.frame figure{margin:0}
+.frame img{display:block; width:100%; height:auto; border:1px solid var(--ghost-line); border-radius:10px}
+.frame-slot{aspect-ratio:9 / 19.5; display:grid; align-content:end; justify-items:center; gap:8px; padding-bottom:22px; border:1px solid var(--ghost-line); border-radius:10px; background:
+  linear-gradient(var(--ghost-line),var(--ghost-line)) 50% 46%/1px 28px no-repeat,linear-gradient(var(--ghost-line),var(--ghost-line)) 50% 46%/28px 1px no-repeat,var(--film-2)}
+.frame-slot span{font:600 10px/1 var(--engraved); letter-spacing:.11em; text-transform:uppercase; color:var(--film-faint)}
+.frame-slot code{font:400 12.5px/1 var(--mono); color:var(--film-muted)}
+.frame figcaption{display:flex; gap:10px; margin-top:12px; font:500 14.5px/1.3 var(--sans)}
+.frame figcaption b{font:500 13px/1.45 var(--mono); color:var(--film-faint)}
+.sheet-nav{display:none; gap:8px; margin-top:16px}
+.sheet-nav button{height:40px; padding:0 14px; border:1px solid var(--ghost-line); border-radius:4px; background:transparent; color:var(--film-ink); font:500 14px/1 var(--sans); cursor:pointer}
+.sheet-nav button:focus-visible{outline-color:var(--film-ink)}
+@media (max-width:900px){
+  .sheet-row{grid-auto-columns:min(58%,212px); justify-content:start; gap:12px; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none}
+  .sheet-row::-webkit-scrollbar{display:none}
+  .frame{scroll-snap-align:start}
+  .sheet-nav{display:flex}
+}
+</style>
+<section class="sec" id="frames">
+  <p class="rail"><b>The app</b><span>Android and Seeker</span></p>
+  <div class="sec-head">
+    <h2 class="h2">Three frames <br>from the phone.</h2>
+    <p class="blurb">The X-Ray verdict, Discover and the Red Phone alert, from a mock build on the CI emulator.</p>
+  </div>
+  <div class="sheet">
+    <p class="sheet-id"><span>SCRY, Android build</span><span>3 frames</span></p>
+    <ul class="sheet-row" tabindex="0" aria-label="App screenshots">
+      <li class="frame"><figure><img src="img/xray.png" width="320" height="640" alt="SCRY X-Ray verdict card for a token" loading="lazy" decoding="async"><figcaption><b>1</b>X-Ray verdict</figcaption></figure></li>
+      <li class="frame"><figure><img src="img/discover.png" width="320" height="640" alt="SCRY Discover tab with a list of tokens" loading="lazy" decoding="async"><figcaption><b>2</b>Discover</figcaption></figure></li>
+      <li class="frame"><figure><img src="img/red-phone.png" width="320" height="640" alt="SCRY Red Phone alert shown as a heads-up notification" loading="lazy" decoding="async"><figcaption><b>3</b>Red Phone, shown as a heads-up because the screen was on</figcaption></figure></li>
+    </ul>
+    <div class="sheet-nav"><button type="button" data-step="-1">Previous</button><button type="button" data-step="1">Next</button></div>
+  </div>
+</section>
+
+<style>
+/* Data: set as a datasheet. Picking a fact dims every endpoint it is not read from. */
+.dt-chips{display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 24px}
+.dt-chips span{margin-right:6px; font:600 10.5px/1.3 var(--engraved); letter-spacing:.11em; text-transform:uppercase; color:var(--ink-3)}
+.chip{height:36px; padding:0 14px; border:1px solid var(--ink); border-radius:4px; background:transparent; color:var(--ink); font:500 14px/1 var(--sans); cursor:pointer}
+.chip:hover{background:rgba(7,9,11,.06)}
+.chip[aria-pressed="true"]{background:var(--ink); color:var(--film-ink)}
+.dt{display:grid; grid-template-columns:minmax(0,1.75fr) minmax(0,1fr); gap:40px 64px; align-items:start}
+.dt-1 th[scope="row"]{width:47%; padding-left:12px}
+.dt-1 thead th:first-child{padding-left:12px}
+#data[data-fact] .dt-1 tbody tr{opacity:.28}
+#data[data-fact="org"] .dt-1 tr[data-f~="org"],#data[data-fact="liq"] .dt-1 tr[data-f~="liq"],#data[data-fact="ins"] .dt-1 tr[data-f~="ins"],
+#data[data-fact="shl"] .dt-1 tr[data-f~="shl"],#data[data-fact="price"] .dt-1 tr[data-f~="price"],#data[data-fact="sec"] .dt-1 tr[data-f~="sec"]{opacity:1}
+#data[data-fact="org"] .dt-1 tr[data-f~="org"] th,#data[data-fact="liq"] .dt-1 tr[data-f~="liq"] th,#data[data-fact="ins"] .dt-1 tr[data-f~="ins"] th,
+#data[data-fact="shl"] .dt-1 tr[data-f~="shl"] th,#data[data-fact="price"] .dt-1 tr[data-f~="price"] th,#data[data-fact="sec"] .dt-1 tr[data-f~="sec"] th{box-shadow:inset 3px 0 0 var(--ink)}
+.dt-notes{margin:14px 0 0; padding:0 0 0 18px; max-width:62em; font:400 13px/1.5 var(--sans); color:var(--ink-3)}
+.dt-notes li{padding-left:4px}
+.dt-2 th[scope="row"]{width:38%; font-weight:500}
+@media (max-width:1100px){.dt{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:700px){
+  .ds th,.ds td{padding-right:12px}
+  .ds{font-size:13.5px}
+  .ds code{font-size:12.5px}
+  .dt-1,.dt-1 caption,.dt-1 tbody{display:block}
+  .dt-1 thead{position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+  .dt-1 tbody{border-top:2px solid var(--ink); border-bottom:2px solid var(--ink)}
+  .dt-1 tbody tr{display:block; padding:10px 0 11px; border-bottom:1px solid var(--rule-soft)}
+  .dt-1 tbody tr:last-child{border-bottom:0}
+  .dt-1 tbody th[scope="row"],.dt-1 tbody td{display:block; width:auto; padding:0 0 0 12px; border:0!important}
+  .dt-1 tbody td{padding-top:4px; color:var(--ink-2)}
+  #data[data-fact] .dt-1 tbody tr{display:none}
+  #data[data-fact="org"] .dt-1 tr[data-f~="org"],#data[data-fact="liq"] .dt-1 tr[data-f~="liq"],#data[data-fact="ins"] .dt-1 tr[data-f~="ins"],#data[data-fact="shl"] .dt-1 tr[data-f~="shl"],#data[data-fact="price"] .dt-1 tr[data-f~="price"],#data[data-fact="sec"] .dt-1 tr[data-f~="sec"]{display:block}
+}
+</style>
+<section class="sec" id="data">
+  <p class="rail"><b>Data</b><span>CoinGecko Pro, REST and one stream</span></p>
+  <div class="sec-head">
+    <h2 class="h2">Every fact <br>has a source.</h2>
+    <p class="blurb">The facts on the film are read from CoinGecko’s on-chain API. Pick a fact to see which endpoints it comes from. The score is computed by SCRY, not a CoinGecko field.</p>
+  </div>
+  <div class="dt-chips" role="group" aria-label="Show the endpoints behind a fact">
+    <span>Fact</span>
+    <button class="chip" type="button" aria-pressed="false" data-fact="org">Origin</button>
+    <button class="chip" type="button" aria-pressed="false" data-fact="liq">Liquidity</button>
+    <button class="chip" type="button" aria-pressed="false" data-fact="ins">Insiders</button>
+    <button class="chip" type="button" aria-pressed="false" data-fact="shl">Shiller</button>
+    <button class="chip" type="button" aria-pressed="false" data-fact="price">Price check</button>
+    <button class="chip" type="button" aria-pressed="false" data-fact="sec">Security</button>
+  </div>
+  <div class="dt">
+    <div>
+      <table class="ds dt-1">
+        <caption>Table 1. CoinGecko endpoints used by SCRY</caption>
+        <thead><tr><th scope="col">Endpoint</th><th scope="col">Used for</th></tr></thead>
+        <tbody>
+          <tr data-f="sec org"><th scope="row"><code>/onchain<wbr>/networks<wbr>/solana<wbr>/tokens<wbr>/{a}<wbr>/info</code></th><td>Security facts: mint and freeze authority, GT score, honeypot flag, developer holding, launchpad</td></tr>
+          <tr data-f="liq shl"><th scope="row"><code>/onchain<wbr>/networks<wbr>/solana<wbr>/tokens<wbr>/{a}?include=top_<wbr>pools</code></th><td>Market data and the top pool for the verdict card and X-Ray; the token supply, to work out the share of supply a wallet bought before a post in Shiller X-Ray</td></tr>
+          <tr data-f="org"><th scope="row"><code>/onchain<wbr>/networks<wbr>/solana<wbr>/tokens<wbr>/multi<wbr>/{a,b,...}</code></th><td>Resolving several tokens at once; look-alike check for Origin; Discover</td></tr>
+          <tr data-f="price"><th scope="row"><code>/onchain<wbr>/simple<wbr>/networks<wbr>/solana<wbr>/token_<wbr>price<wbr>/{...}</code></th><td>Prices, 24h change, reserve; the protected-buy price check</td></tr>
+          <tr data-f="liq"><th scope="row"><code>/onchain<wbr>/networks<wbr>/solana<wbr>/pools<wbr>/{p}</code></th><td>Pool reserve, locked liquidity, buy and sell volume breakdown</td></tr>
+          <tr data-f="org"><th scope="row"><code>/onchain<wbr>/search<wbr>/pools</code></th><td>Resolving a ticker or text to a token; finding look-alike tokens for Origin</td></tr>
+          <tr><th scope="row"><code>/onchain<wbr>/pools<wbr>/megafilter</code></th><td>Discover tab: fresh graduates, clean gainers, LP dumps, tokenized stocks</td></tr>
+          <tr data-f="ins"><th scope="row"><code>/onchain<wbr>/networks<wbr>/solana<wbr>/tokens<wbr>/{a}<wbr>/trades</code> <code>/pools<wbr>/{p}<wbr>/trades</code> <code>/pools<wbr>/{p}<wbr>/trades<wbr>/range</code></th><td>Creator sells, early-buyer check on the first trades of a pool, live trade feed; the detector reads these trades as events for its insider and creator-sell signals</td></tr>
+          <tr data-f="liq"><th scope="row"><code>/onchain<wbr>/networks<wbr>/solana<wbr>/pools<wbr>/{p}<wbr>/liquidity_<wbr>events</code></th><td>Liquidity removals: the Liquidity fact and who pulled it in an incident</td></tr>
+          <tr><th scope="row"><code>/onchain<wbr>/networks<wbr>/solana<wbr>/pools<wbr>/{p}<wbr>/ohlcv<wbr>/second</code></th><td>One-second chart in the incident view</td></tr>
+          <tr data-f="ins"><th scope="row"><code>/tokens<wbr>/{a}<wbr>/top_<wbr>holders</code> <code>/holders_<wbr>chart</code> <code>/top_<wbr>traders</code></th><td>Insider set, holder concentration, trader PnL</td></tr>
+          <tr data-f="shl"><th scope="row"><code>/onchain<wbr>/wallets<wbr>/{w}<wbr>/balances</code> <code>/pnl</code> <code>/wallets<wbr>/{w}<wbr>/trades</code> <code>/transfers</code></th><td>Wallet X-Ray and Shiller X-Ray; the creator’s past launches</td></tr>
+          <tr><th scope="row"><code>/rwas<wbr>/list</code> <code>/rwas<wbr>/{id}</code> <code>/market_<wbr>chart</code></th><td>Tokenised real-world assets view</td></tr>
+          <tr><th scope="row"><code>/news</code> <code>/insights</code></th><td>Headlines for tokens listed on CoinGecko</td></tr>
+          <tr><th scope="row">One WebSocket</th><td>The server polls pool trades and prices over REST and pushes them to the app over its own socket; the worker holds one CoinGecko <code>OnchainPoolStats</code> connection while a card is open and closes it about a minute after the last card closes</td></tr>
+        </tbody>
+      </table>
+      <ol class="dt-notes">
+        <li>Base URL <code>pro-api.coingecko.com/api/v3</code>.</li>
+        <li>Every REST call goes through one server-side wrapper: Redis cache, single-flight, retries with backoff on 429 and 5xx, a 4 s timeout and a credit governor. The one stream is the exception, charged to the same governor. The API key never reaches the APK.</li>
+        <li>The app shows a “Powered by CoinGecko API” attribution.</li>
+      </ol>
+    </div>
+    <table class="ds dt-2">
+      <caption>Table 2. Solana Mobile stack</caption>
+      <thead><tr><th scope="col">Part</th><th scope="col">Role</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Seeker Connect</th><td>“Connect with Seeker” sign-in and transaction signing on Seeker</td></tr>
+        <tr><th scope="row">Mobile Wallet Adapter</th><td>The same flow on other Android devices and on emulators</td></tr>
+        <tr><th scope="row">SIWS</th><td>Sign In With Solana against the server; the nonce is used once and the signature is verified server-side</td></tr>
+        <tr><th scope="row">scry_guard</th><td>Anchor program; the Escape Hatch delegate that can only sell to the owner. Devnet for now</td></tr>
+        <tr><th scope="row">SGT</th><td>Seeker Genesis Token holders are detected server-side, from the chain</td></tr>
+        <tr><th scope="row">SKR</th><td>SKR balance and tier, tips through prepared transactions</td></tr>
+        <tr><th scope="row">Memo receipts</th><td>Verdict receipts signed by the server (ed25519), optionally anchored with a Memo transaction</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<style>
+/* Judge mode: the four steps from the README, set as a test procedure. They are a real sequence, so they are numbered. */
+.jm{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); margin:0; padding:0; list-style:none; border-top:2px solid var(--ink)}
+.jm li{display:grid; grid-template-rows:auto auto 1fr auto; gap:10px; padding:18px 28px 4px 0}
+.jm li+li{padding-left:28px; border-left:1px solid var(--rule-soft)}
+.jm-n{font:500 13px/1 var(--mono); color:var(--ink-3)}
+.jm h3{margin:0; font:600 clamp(20px,1.8vw,26px)/1.15 var(--sans); letter-spacing:-.02em}
+.jm p{margin:0; font:400 15px/1.45 var(--sans); color:var(--ink-2)}
+.jm p a{color:var(--ink); text-underline-offset:4px}
+.jm-act{display:flex; flex-wrap:wrap; align-items:center; gap:10px; min-height:48px; margin-top:8px}
+.jm-act:empty{display:none}
+.cmd{display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; min-height:44px; padding:4px 4px 4px 12px; border:1px solid var(--rule); border-radius:4px; background:var(--panel)}
+.cmd code{font:400 13px/1.3 var(--mono); overflow-wrap:anywhere}
+.cmd button{flex:none; height:34px; padding:0 12px; border:1px solid var(--ink); border-radius:3px; background:transparent; color:var(--ink); font:600 13px/1 var(--sans); cursor:pointer}
+.cmd button:hover{background:rgba(7,9,11,.06)}
+@media (max-width:1100px){
+  .jm{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .jm li:nth-child(3){padding-left:0; border-left:0}
+  .jm li:nth-child(n+3){border-top:1px solid var(--rule-soft)}
+}
+@media (max-width:700px){
+  .jm{grid-template-columns:minmax(0,1fr)}
+  .jm li{padding-bottom:20px}
+  .jm li+li{padding-left:0; border-left:0; border-top:1px solid var(--rule-soft)}
+}
+</style>
+<section class="sec" id="judge-mode">
+  <p class="rail"><b>Judge mode</b><span>Devnet</span></p>
+  <div class="sec-head">
+    <h2 class="h2">Four steps <br>to a rug drill.</h2>
+    <p class="blurb">Judge mode is a sandbox chat and a Rug Drill on devnet. Nothing in it touches real funds.</p>
+  </div>
+  <ol class="jm">
+    <li>
+      <span class="jm-n">Step 1</span>
+      <h3>Download the APK</h3>
+      <p>A signed universal build, arm64-v8a and x86_64, from the latest GitHub Release.</p>
+      <div class="jm-act"><a class="btn" href="https://github.com/nightloom-dev/scry/releases/latest">Download APK</a></div>
+    </li>
+    <li>
+      <span class="jm-n">Step 2</span>
+      <h3>Install it</h3>
+      <p>On a Seeker or any Android phone, or on an arm64 or x86_64 emulator. API 35 is recommended. Use the asset name from the release.</p>
+      <div class="jm-act"><div class="cmd"><code>adb install scry-universal.apk</code><button type="button" data-copy="adb install scry-universal.apk">Copy</button></div></div>
+    </li>
+    <li>
+      <span class="jm-n">Step 3</span>
+      <h3>Connect a wallet</h3>
+      <p>On Seeker, use Connect with Seeker (Seed Vault Wallet). On an emulator, install a <a href="https://github.com/solana-mobile/mobile-wallet-adapter/releases">Fake Wallet</a> first; the app then signs through Mobile Wallet Adapter.</p>
+      <div class="jm-act"></div>
+    </li>
+    <li>
+      <span class="jm-n">Step 4</span>
+      <h3>Open Judge mode</h3>
+      <p>Scan the posts in the sandbox chat, then run the Rug Drill on devnet.</p>
+      <div class="jm-act"></div>
+    </li>
+  </ol>
+</section>
+
+</main>
+
+<style>
+/* Footer: a receipt. Each verdict given on this page is listed with the time it was given. */
+.ft{padding:0 var(--pad) 40px; background:var(--film) var(--grain); color:var(--film-ink)}
+.ft-top{display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:8px 32px; padding:28px 0 22px; border-bottom:1px solid var(--film-line)}
+.ft-mark{margin:0; font:700 22px/1 var(--sans); letter-spacing:.01em}
+.ft-tag{margin:0; font:400 15px/1.4 var(--sans); color:var(--film-muted)}
+.ft-grid{display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); gap:28px 64px; padding-top:24px}
+.ft-h{margin:0 0 10px; font:600 10.5px/1.3 var(--engraved); letter-spacing:.11em; text-transform:uppercase; color:var(--film-faint)}
+.rcpt{margin:0; padding:0; list-style:none; border-top:1px solid var(--film-line)}
+.rcpt li{display:grid; grid-template-columns:108px minmax(0,1.2fr) 100px 64px minmax(0,1fr); gap:14px; align-items:center; padding:9px 0; border-bottom:1px solid var(--film-line); font:400 13.5px/1.3 var(--sans); color:var(--film-muted)}
+.rcpt .num{font-size:13px; color:var(--film-ink)}
+.rc-v{display:inline-flex; align-items:center; gap:7px; font:600 11px/1 var(--mono); letter-spacing:.12em; color:var(--v)}
+.rc-v::before{content:""; width:8px; height:8px; background:currentColor}
+.rc-v[data-v="clean"]::before{border-radius:50%}
+.rc-v[data-v="caution"]::before{clip-path:polygon(50% 2%,100% 98%,0 98%)}
+.ft-note,.ft-meta p{margin:12px 0 0; max-width:46em; font:400 13px/1.5 var(--sans); color:var(--film-faint)}
+.ft-meta p:first-child{margin-top:24px}
+.ft-meta a{color:var(--film-ink); text-underline-offset:4px}
+.ft a:focus-visible{outline-color:var(--film-ink)}
+@media (max-width:900px){.ft-grid{grid-template-columns:minmax(0,1fr)} .ft-meta p:first-child{margin-top:0}}
+@media (max-width:700px){.rcpt li{grid-template-columns:auto minmax(0,1fr) auto; gap:10px} .rcpt .num{font-size:12px} .rcpt li>:nth-child(n+4){display:none}}
+</style>
+<footer class="ft">
+  <div class="ft-top">
+    <p class="ft-mark">SCRY</p>
+    <p class="ft-tag">Circle to Search for Solana. Android and Seeker.</p>
+  </div>
+  <div class="ft-grid">
+    <div>
+      <p class="ft-h">Receipt for this visit</p>
+      <ol class="rcpt">
+        <li data-key="9hTw…kL3b"><span class="num">This visit</span><span class="num">$QUILL 9hTw…kL3b</span><span class="rc-v" data-v="danger">DANGER</span><span class="num">8/100</span><span>Hero</span></li>
+      </ol>
+      <p class="ft-note">Sample data, fictional tokens. In the app every verdict receipt is signed by the SCRY server (ed25519) and can be anchored with a Memo transaction.</p>
+    </div>
+    <div class="ft-meta">
+      <p>Data: CoinGecko. Scores are computed by SCRY, not a CoinGecko field.</p>
+      <p>Built for the CoinGecko x Superteam Long Tail hackathon, Seeker Mobile Apps track.</p>
+      <p><a href="https://github.com/nightloom-dev/scry">github.com/nightloom-dev/scry</a></p>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var root = document.documentElement, hero = document.querySelector('.hero');
+  try {
+    var film = hero.querySelector('.film'), grip = hero.querySelector('.grip'), xray = hero.querySelector('.x');
+    var echoes = [].slice.call(hero.querySelectorAll('.echo'));
+    var reduce = matchMedia('(prefers-reduced-motion: reduce)');
+    var SCAN = 2000, HOLD = 1100, IDLE = 1400, GLOW = [0.5, 0.28, 0.14];
+
+    // The surface leans on emoji. Without a colour emoji font they would be empty boxes, so drop them.
+    (function () {
+      var ok = false;
+      try {
+        var c = document.createElement('canvas'); c.width = c.height = 24;
+        var g = c.getContext('2d', { willReadFrequently: true });
+        g.textBaseline = 'top'; g.font = '18px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji","Twemoji Mozilla",sans-serif';
+        g.fillText('🚀', 0, 2);
+        var d = g.getImageData(0, 0, 24, 24).data;
+        for (var i = 0; i < d.length; i += 4) if (d[i + 3] > 40 && (Math.abs(d[i] - d[i + 1]) > 24 || Math.abs(d[i + 1] - d[i + 2]) > 24)) { ok = true; break; }
+      } catch (e) { ok = true; }
+      if (!ok) root.classList.add('no-emoji');
+    })();
+
+    // X-ray twin: the film shows a copy of the surface, restyled by .x .tw rules, so every outline lines up with the page under the line.
+    [].forEach.call(hero.querySelectorAll('.s [data-twin]'), function (n) {
+      var c = n.cloneNode(true); c.classList.add('tw'); c.setAttribute('aria-hidden', 'true'); c.setAttribute('inert', ''); xray.appendChild(c);
+    });
+    void hero.offsetWidth; hero.classList.add('run'); // both tickers start on the same frame
+
+    var cs = getComputedStyle(hero);
+    var px = function (name) { return parseFloat(cs.getPropertyValue(name)) || 0; };
+    var H = function () { return hero.clientHeight; };
+    var rest = function () { return H() - px('--foot'); };
+    var clamp = function (v) { return Math.max(px('--bar') + px('--band'), Math.min(H(), v)); };
+
+    var y = null, motion = null, raf = 0, last = 0, trail = [], dragging = false, grab = 0, idleT = 0, holdT = 0, caAt = 0, tail = 0, done = false;
+    var timers = hero.querySelectorAll('[data-timer]');
+    var showT = function (ms) { var s = (ms / 1000).toFixed(1) + ' s'; [].forEach.call(timers, function (n) { n.textContent = s; }); };
+    var cur = function () { return y == null ? rest() : y; };
+    var say = function (v) { var n = Math.round(100 - 100 * v / H()); grip.setAttribute('aria-valuenow', n); grip.setAttribute('aria-valuetext', n + '% of the page shown as it loaded'); };
+    function setY(v) { y = v; hero.style.setProperty('--y', v.toFixed(1) + 'px'); say(v); }
+    function park() { y = null; hero.style.removeProperty('--y'); hero.dataset.state = 'rest'; say(rest()); if (done) { done = false; finish(); } else if (past()) finish(); }
+    function setTail(v) { tail = v; hero.style.setProperty('--tail', v.toFixed(1) + 'px'); }
+    function past() { return scrollY > Math.max(24, H() - innerHeight + 24); }
+    // Scrolling on finishes the scan: the line runs through the last strip of the page as it loaded.
+    function finish() {
+      if (done || hero.dataset.state !== 'rest') return;
+      var foot = px('--foot'), t = 0, dur = SCAN * foot / rest();
+      done = true;
+      if (reduce.matches) { setTail(foot); return; }
+      motion = function (dt) { t += dt; var k = Math.min(1, t / dur); setTail(foot * k); if (k >= 1) motion = null; };
+      kick();
+    }
+    function tell() { try { document.dispatchEvent(new CustomEvent('scry:verdict', { detail: { sym: '$QUILL', addr: '9hTw…kL3b', v: 'danger', score: 8, where: 'Hero' } })); } catch (e) {} }
+    function resolve() { hero.setAttribute('data-found', ''); if (hero.dataset.verdict === 'pending') { showT(SCAN); hero.dataset.verdict = 'in'; tell(); } }
+    // SCRY reads tokens, not pages: the readout changes the moment the line has passed the contract address
+    function mark(t) { showT(t); if (!hero.hasAttribute('data-found') && cur() >= caAt) hero.setAttribute('data-found', ''); }
+
+    // One loop moves the line and leaves three afterglow lines where it was a few frames ago.
+    function frame(now) {
+      var dt = Math.min(48, now - last); last = now;
+      if (motion) motion(dt);
+      var c = cur() + tail, live = false;
+      trail.push(c); if (trail.length > 16) trail.shift();
+      echoes.forEach(function (el, i) {
+        var off = Math.max(-72, Math.min(72, trail[Math.max(0, trail.length - 1 - (i + 1) * 4)] - c));
+        var on = Math.abs(off) > 1.5 && !reduce.matches;
+        el.style.transform = 'translateY(' + off.toFixed(1) + 'px)'; el.style.opacity = on ? GLOW[i] : 0;
+        live = live || on;
+      });
+      if (motion || dragging || live) raf = requestAnimationFrame(frame); else { raf = 0; trail.length = 0; }
+    }
+    function kick() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } }
+
+    // Constant speed, like a line scanner, with a short run-out so the carriage does not stop dead.
+    function run(from, to, dur, tick, done) {
+      var t = 0, a = 0.86, c = 2 / (1 + a);
+      motion = function (dt) {
+        t += dt; var k = Math.min(1, t / dur);
+        var e = k <= a ? c * k : c * a + c * ((k - a) - (k - a) * (k - a) / (2 * (1 - a)));
+        setY(from + (to - from) * Math.min(1, e)); if (tick) tick(Math.min(t, dur));
+        if (k >= 1) { motion = null; if (done) done(); }
+      };
+      kick();
+    }
+
+    function settle() { park(); resolve(); }
+    function surface() { // show the page as it loaded, then scan it
+      clearTimeout(idleT); clearTimeout(holdT); motion = null; dragging = false; trail.length = 0; done = false; setTail(0);
+      hero.removeAttribute('data-found'); hero.dataset.verdict = 'pending'; hero.dataset.state = 'hold'; setY(0); showT(0);
+      holdT = setTimeout(function () {
+        if (reduce.matches) { settle(); return; }
+        var ca = hero.querySelector('.s .s-ca');
+        caAt = ca ? ca.getBoundingClientRect().bottom - hero.getBoundingClientRect().top - 10 : 0;
+        hero.dataset.state = 'scan'; run(0, rest(), SCAN, mark, settle);
+      }, reduce.matches ? 1400 : HOLD);
+    }
+    function home() { // after the film is let go it scans back down at the same speed
+      clearTimeout(idleT);
+      idleT = setTimeout(function () {
+        var d = Math.abs(cur() - rest());
+        if (d < 1 || reduce.matches) { park(); return; }
+        hero.dataset.state = 'scan'; run(cur(), rest(), Math.max(240, SCAN * d / rest()), null, park);
+      }, IDLE);
+    }
+    function take() { clearTimeout(idleT); clearTimeout(holdT); motion = null; if (tail) setTail(0); resolve(); hero.dataset.state = 'drag'; }
+
+    film.addEventListener('pointerdown', function (e) {
+      if (e.button || hero.dataset.state === 'hold' || hero.dataset.state === 'boot') return;
+      if (e.pointerType === 'touch' && !e.target.closest('.bar')) return; // a finger on the film itself scrolls the page; the bar is the handle
+      var at = cur(); take(); dragging = true;
+      grab = e.clientY - hero.getBoundingClientRect().top - at;
+      try { film.setPointerCapture(e.pointerId); } catch (_) {}
+      setY(at); kick(); e.preventDefault();
+    });
+    film.addEventListener('pointermove', function (e) {
+      if (dragging) setY(clamp(e.clientY - hero.getBoundingClientRect().top - grab));
+    });
+    var drop = function () { if (dragging) { dragging = false; home(); } };
+    film.addEventListener('pointerup', drop); film.addEventListener('pointercancel', drop); film.addEventListener('lostpointercapture', drop);
+
+    grip.addEventListener('keydown', function (e) {
+      if (hero.dataset.state === 'hold' || hero.dataset.state === 'boot') return;
+      var s = H() * 0.04, v = cur();
+      if (e.key === 'ArrowUp') v -= s; else if (e.key === 'ArrowDown') v += s;
+      else if (e.key === 'PageUp') v -= s * 3; else if (e.key === 'PageDown') v += s * 3;
+      else if (e.key === 'End') v = 0; else if (e.key === 'Home') v = rest(); else return;
+      e.preventDefault(); take(); setY(clamp(v)); kick(); home();
+    });
+
+    hero.querySelector('[data-replay]').addEventListener('click', surface);
+    addEventListener('resize', function () { if (y != null && !motion && !dragging) setY(clamp(y)); if (done && !motion) setTail(px('--foot')); });
+    addEventListener('scroll', function () { if (!done && past()) finish(); }, { passive: true });
+
+    // The presale timer on the surface runs out and starts again, as they do.
+    var left = 299, clocks = hero.querySelectorAll('[data-cd]');
+    setInterval(function () {
+      left = left > 0 ? left - 1 : 299;
+      var t = '0' + Math.floor(left / 60) + ':' + ('0' + left % 60).slice(-2);
+      [].forEach.call(clocks, function (n) { n.textContent = t; });
+    }, 1000);
+
+    if (!root.classList.contains('js-intro') || reduce.matches) { park(); }
+    else {
+      var seen = new Promise(function (r) {
+        var f = function () { if (document.visibilityState === 'visible') { document.removeEventListener('visibilitychange', f); r(); } };
+        document.addEventListener('visibilitychange', f); f();
+      });
+      var type = Promise.race([document.fonts ? document.fonts.ready : 0, new Promise(function (r) { setTimeout(r, 1500); })]);
+      Promise.all([seen, type]).then(surface);
+    }
+  } catch (err) {
+    root.classList.remove('js-intro');
+    if (hero) { hero.style.removeProperty('--y'); hero.style.removeProperty('--tail'); hero.removeAttribute('data-verdict'); hero.removeAttribute('data-found'); }
+  }
+})();
+</script>
+<script>
+(function () {
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return [].slice.call((r || document).querySelectorAll(s)); };
+  var WORD = { danger: 'DANGER', caution: 'CAUTION', clean: 'CLEAN' };
+  function tell(d) { try { document.dispatchEvent(new CustomEvent('scry:verdict', { detail: d })); } catch (e) {} }
+  function guard(fn) { try { fn(); } catch (e) {} } // one broken block must not take the others down
+
+  /* Receipt in the footer: every verdict given on this page, stamped with the time it was given. */
+  guard(function () {
+    var list = $('.rcpt'); if (!list) return;
+    function stamp() { var d = new Date(), p = function (n) { return ('0' + n).slice(-2); }; return p(d.getUTCHours()) + ':' + p(d.getUTCMinutes()) + ':' + p(d.getUTCSeconds()) + ' UTC'; }
+    function row(d) {
+      var li = $$('li', list).filter(function (n) { return n.dataset.key === d.addr; })[0];
+      if (!li) { li = list.firstElementChild.cloneNode(true); li.dataset.key = d.addr; list.appendChild(li); }
+      var c = li.children;
+      c[0].textContent = stamp(); c[1].textContent = d.sym + ' ' + d.addr; c[2].textContent = WORD[d.v]; c[2].dataset.v = d.v; c[3].textContent = d.score + '/100'; c[4].textContent = d.where;
+    }
+    document.addEventListener('scry:verdict', function (e) { row(e.detail); });
+    var hero = $('.hero');
+    if (hero && hero.dataset.state === 'rest') row({ sym: '$QUILL', addr: '9hTw…kL3b', v: 'danger', score: 8, where: 'Hero' });
+  });
+
+  /* Verdict: select text in a message (or click it) and the scan runs across it; the film below reads out the token. */
+  guard(function () {
+    var sec = $('#verdict'); if (!sec) return;
+    var ro = $('.ro', sec), slips = $$('.slip', sec);
+    var TOK = {
+      a: { sym: '$QUILL', addr: '9hTw…kL3b', ent: '9hTw…kL3b', kind: 'Token address', v: 'danger', score: 8, diag: 'Clone of $QUILL. Liquidity was pulled 4 min ago.',
+        facts: [['Clone of 7xKp…9fQa', 'danger'], ['Pulled 4 min ago', 'danger'], ['96% sold in 1 h', 'danger'], ['7 of 9 calls rugged', 'danger']] },
+      b: { sym: '$MOSS', addr: 'Bq3v…7uNp', ent: '$MOSS', kind: 'Ticker', v: 'caution', score: 54, diag: 'Original, but most of the liquidity unlocks in 3 days.',
+        facts: [['Original', 'clean'], ['Unlocks in 3 days', 'caution'], ['11% sold in 24 h', 'caution'], ['4 of 9 calls held', 'caution']] },
+      c: { sym: '$QUILL', addr: '7xKp…9fQa', ent: '7xKp…9fQa', kind: 'Token address', v: 'clean', score: 92, diag: 'Original. Liquidity is locked and insiders are holding.',
+        facts: [['Original', 'clean'], ['87% locked', 'clean'], ['0.4% sold in 24 h', 'clean'], ['8 of 9 calls held', 'clean']] }
+    };
+    var el = { find: $('.ro-find .num', ro), timer: $('.ro-timer', ro), verdict: $('.verdict', ro), score: $('.ro-score', ro), diag: $('.diag', ro), id: $('.ro-id', ro), facts: $$('.x-fact', ro) };
+    var busy = false;
+
+    slips.forEach(function (s) { // the film twin of each message
+      var src = $('.sl-s', s), x = src.cloneNode(true), f = document.createElement('p');
+      x.className = 'sl-x'; x.setAttribute('aria-hidden', 'true'); x.setAttribute('inert', '');
+      f.className = 'sl-found'; f.textContent = TOK[s.dataset.tok].kind + ' found'; x.appendChild(f);
+      s.insertBefore(x, src.nextSibling);
+    });
+
+    function fill(t, known) {
+      ro.dataset.v = t.v; ro.style.setProperty('--sc', t.score / 100);
+      el.verdict.textContent = WORD[t.v]; el.score.textContent = t.score; el.diag.textContent = t.diag; el.id.textContent = t.sym + ' ' + t.addr;
+      el.facts.forEach(function (n, i) { var k = i < known; n.textContent = k ? t.facts[i][0] : 'Reading'; n.dataset.s = k ? t.facts[i][1] : 'wait'; });
+    }
+    function pick(s) { slips.forEach(function (o) { o.classList.toggle('is-sel', o === s); }); }
+    function develop(s) {
+      var t = TOK[s.dataset.tok], b = $('.sl-go', s);
+      s.style.setProperty('--p', 1); s.classList.remove('is-scan'); s.classList.add('is-x'); s.dataset.v = t.v;
+      b.textContent = WORD[t.v]; b.setAttribute('aria-label', WORD[t.v] + '. Show ' + t.sym + ' in the readout');
+    }
+    function show(s) { pick(s); ro.removeAttribute('data-verdict'); fill(TOK[s.dataset.tok], 4); }
+    function scan(s) {
+      var t = TOK[s.dataset.tok], t0 = performance.now(), dur = Math.max(380, s.offsetHeight / 0.42), known = -1;
+      busy = true; pick(s); ro.classList.add('is-live');
+      try { getSelection().removeAllRanges(); } catch (e) {}
+      var end = function () { develop(s); fill(t, 4); el.timer.textContent = '2.0 s'; ro.dataset.verdict = 'in'; busy = false; tell({ sym: t.sym, addr: t.addr, v: t.v, score: t.score, where: 'Verdict' }); };
+      if (reduce.matches) { end(); return; }
+      el.find.textContent = t.ent; ro.dataset.verdict = 'pending'; s.classList.add('is-scan');
+      (function step(now) {
+        var ms = now - t0, n = ms < 650 ? 0 : ms < 1000 ? 1 : ms < 1350 ? 2 : ms < 1700 ? 3 : 4;
+        s.style.setProperty('--p', Math.min(1, ms / dur).toFixed(4));
+        el.timer.textContent = (Math.min(ms, 2000) / 1000).toFixed(1) + ' s';
+        if (n !== known) { known = n; fill(t, n); }
+        if (ms < 2000) requestAnimationFrame(step); else end();
+      })(t0);
+    }
+    function act(s) { if (busy) return; if (s.classList.contains('is-x')) show(s); else scan(s); }
+
+    slips.forEach(function (s) { s.addEventListener('click', function () { act(s); }); });
+    var later = 0; // a selection made without a click (touch handles, keyboard) counts too
+    document.addEventListener('selectionchange', function () {
+      clearTimeout(later);
+      later = setTimeout(function () {
+        var sel = window.getSelection ? getSelection() : null; if (!sel || sel.isCollapsed || !sel.anchorNode) return;
+        var n = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement, s = n && n.closest ? n.closest('.slip') : null;
+        if (s && !s.classList.contains('is-x')) act(s);
+      }, 450);
+    });
+
+    develop(slips[0]); pick(slips[0]); // the first message carries the token from the hero, already scanned
+  });
+
+  /* Protected buy: move the quote against the CoinGecko reference. */
+  guard(function () {
+    var root = $('.pb'); if (!root) return;
+    function series() {
+      var seed = 42, c = [], n = [], v = 0, i;
+      function r() { seed = seed * 16807 % 2147483647; return seed / 2147483647; }
+      for (i = 0; i < 120; i++) { v = v * 0.965 + (r() - 0.5) * 0.5; c.push(v); n.push((r() - 0.5) * 0.22); }
+      var last = c[119]; c = c.map(function (x) { return x - last; }); n[119] = 0;
+      return { c: c, n: n };
+    }
+    var S = series(), BASE = 0.004118, TOL = 1, d = 0.6;
+    var area = $('.pb-area', root), inp = $('#pb-quote'), line = $('.pb-q', root), dot = $('.pb-dot', root), tq = $('[data-tag="q"]', root), tc = $('[data-tag="cg"]', root);
+    var oq = $('[data-pb="quote"]', root), od = $('[data-pb="diff"]', root), og = $('[data-pb="go"]', root), tip = $('.pb-tip', root), xh = $('.pb-x', root);
+    var Y = function (p) { return 300 - p * 50; }; // 600 units tall, 50 units per 1%
+    var usd = function (p) { return '$' + p.toFixed(6); };
+    var pct = function (v) { return (v > 0.0001 ? '+' : v < -0.0001 ? '−' : '') + Math.abs(v).toFixed(1) + '%'; };
+    function side(v) { return Math.abs(v).toFixed(1) + '% ' + (v > 0 ? 'above' : 'below') + ' CoinGecko'; }
+    function draw() {
+      d = parseFloat(inp.value) || 0;
+      line.setAttribute('points', S.c.map(function (p, i) { return i + ',' + Y(p + d + S.n[i]).toFixed(1); }).join(' '));
+      var qy = Y(d) / 6, h = area.clientHeight || 288, gap = Math.abs(qy - 50) / 100 * h, push = gap < 16 ? (16 - gap) / 2 / h * 100 : 0, up = d >= 0 ? -1 : 1;
+      dot.style.top = qy + '%'; tq.style.top = (qy + up * push) + '%'; tc.style.top = (50 - up * push) + '%';
+      var ok = d <= TOL + 1e-9; // a quote below the price is better for the buyer and never trips the check
+      oq.textContent = usd(BASE * (1 + d / 100)); od.textContent = pct(d);
+      root.dataset.go = ok ? 'yes' : 'no';
+      og.textContent = ok ? 'Buy goes through' : 'Hold to confirm. The quote is ' + side(d);
+      inp.setAttribute('aria-valuetext', Math.abs(d) < 0.05 ? 'equal to CoinGecko' : side(d));
+    }
+    inp.addEventListener('input', draw); addEventListener('resize', draw); draw();
+
+    function rowOf(value, label) { var r = document.createElement('div'), b = document.createElement('b'); b.textContent = value; r.appendChild(b); r.appendChild(document.createTextNode(' ' + label)); return r; }
+    area.addEventListener('pointermove', function (e) { // crosshair snaps to the nearest sample and reads both series
+      var r = area.getBoundingClientRect(), i = Math.max(0, Math.min(119, Math.round((e.clientX - r.left) / r.width * 119)));
+      var c = S.c[i], q = c + d + S.n[i], x = i / 119 * 100;
+      xh.style.left = x + '%';
+      tip.textContent = '';
+      tip.appendChild(rowOf(usd(BASE * (1 + q / 100)), 'quote')); tip.appendChild(rowOf(usd(BASE * (1 + c / 100)), 'CoinGecko')); tip.appendChild(rowOf(pct(q - c), 'difference'));
+      tip.appendChild(rowOf(i === 119 ? 'now' : ((119 - i) / 2).toFixed(1) + ' s ago', ''));
+      tip.style.left = x < 60 ? 'calc(' + x + '% + 12px)' : 'auto'; tip.style.right = x < 60 ? 'auto' : 'calc(' + (100 - x) + '% + 12px)';
+      area.classList.add('is-hover');
+    });
+    area.addEventListener('pointerleave', function () { area.classList.remove('is-hover'); });
+  });
+
+  /* Escape Hatch and Red Phone: open the guard, arm, run the drill. The drill replays the incident in real time on the red screen. */
+  guard(function () {
+    var hatch = $('.hatch'), red = $('#red-phone'); if (!hatch || !red) return;
+    var cover = $('.hw-guard', hatch), sw = $('.hw-switch', hatch), status = $('.hatch-status', hatch), drill = $('[data-drill]', hatch), snd = $('#rp-sound');
+    var clock = $('.rp-clock', red), again = $('[data-drill-again]', red), open = false, armed = false, tick = 0, wait = 0, ac = null;
+    function sync() {
+      hatch.dataset.guard = open ? 'open' : 'closed'; hatch.dataset.armed = armed ? 'yes' : 'no';
+      cover.setAttribute('aria-expanded', open); cover.setAttribute('aria-label', open ? 'Close the guard' : 'Open the guard');
+      sw.disabled = !open; sw.setAttribute('aria-checked', armed); drill.disabled = !armed;
+      status.textContent = armed ? 'Armed. Delegate set for 1,250,000 $TARN (sample).' : open ? 'Guard open. Flip the switch to arm.' : 'Safe. The guard is closed.';
+    }
+    cover.addEventListener('click', function () { open = !open; if (!open) armed = false; sync(); }); // closing the guard forces SAFE
+    sw.addEventListener('click', function () { if (open) { armed = !armed; sync(); } });
+
+    function ringAt(delay) { // called from the click, so the browser allows the sound six seconds later
+      if (!snd || !snd.checked) return;
+      try {
+        var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+        ac = ac || new AC(); if (ac.state === 'suspended') ac.resume();
+        var t = ac.currentTime + delay;
+        [440, 480].forEach(function (f) {
+          var o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f;
+          g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.07, t + 0.03); g.gain.setValueAtTime(0.07, t + 1.92); g.gain.linearRampToValueAtTime(0.0001, t + 2);
+          o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 2.05);
+        });
+      } catch (e) {}
+    }
+    function run(delay) {
+      clearInterval(tick); clearTimeout(wait);
+      if (reduce.matches) { red.dataset.phase = 'idle'; clock.textContent = 'T+00:06'; return; }
+      red.dataset.phase = 't0'; clock.textContent = 'T+00:00';
+      wait = setTimeout(function () {
+        var s = 0;
+        tick = setInterval(function () {
+          s += 1; if (s <= 6) clock.textContent = 'T+00:0' + s;
+          if (s === 4) red.dataset.phase = 't4'; else if (s === 6) red.dataset.phase = 'ring'; else if (s >= 8) { clearInterval(tick); red.dataset.phase = 'idle'; }
+        }, 1000);
+      }, delay);
+    }
+    drill.addEventListener('click', function () {
+      if (!armed) return;
+      var d = reduce.matches ? 0 : 700;
+      ringAt(reduce.matches ? 0.05 : d / 1000 + 6);
+      red.scrollIntoView({ behavior: reduce.matches ? 'auto' : 'smooth', block: 'start' }); run(d);
+    });
+    again.addEventListener('click', function () { ringAt(reduce.matches ? 0.05 : 6); run(0); });
+    sync();
+  });
+
+  /* Frames: on narrow screens the sheet scrolls sideways; the buttons and the arrow keys step one frame. */
+  guard(function () {
+    var row = $('.sheet-row'); if (!row) return;
+    function step(n) { var f = $('.frame', row); if (f) row.scrollTo({ left: row.scrollLeft + n * (f.offsetWidth + 12), behavior: reduce.matches ? 'auto' : 'smooth' }); }
+    $$('.sheet-nav button').forEach(function (b) { b.addEventListener('click', function () { step(+b.dataset.step); }); });
+    row.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') { step(1); e.preventDefault(); } else if (e.key === 'ArrowLeft') { step(-1); e.preventDefault(); } });
+  });
+
+  /* Data: hovering or focusing a fact previews its endpoints, clicking pins them. */
+  guard(function () {
+    var sec = $('#data'); if (!sec) return;
+    var chips = $$('.chip', sec), pinned = '';
+    function set(f) { if (f) sec.dataset.fact = f; else sec.removeAttribute('data-fact'); }
+    chips.forEach(function (c) {
+      var f = c.dataset.fact;
+      c.addEventListener('click', function () { pinned = pinned === f ? '' : f; chips.forEach(function (o) { o.setAttribute('aria-pressed', o.dataset.fact === pinned); }); set(pinned); });
+      c.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') set(f); });
+      c.addEventListener('pointerleave', function () { set(pinned); });
+      c.addEventListener('focus', function () { set(f); });
+      c.addEventListener('blur', function () { set(pinned); });
+    });
+  });
+
+  /* Copy buttons */
+  $$('[data-copy]').forEach(function (b) {
+    var label = b.textContent, back = 0;
+    b.addEventListener('click', function () {
+      var done = function (ok) { b.textContent = ok ? 'Copied' : 'Select the text to copy'; clearTimeout(back); back = setTimeout(function () { b.textContent = label; }, 1600); };
+      try { navigator.clipboard.writeText(b.dataset.copy).then(function () { done(true); }, function () { done(false); }); } catch (e) { done(false); }
+    });
+  });
+})();
+</script>
+</body>
+</html>

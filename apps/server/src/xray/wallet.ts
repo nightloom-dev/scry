@@ -1,6 +1,7 @@
 // GET /v1/xray/wallet/:address?token=&postTs= (SPEC 5.6): Shiller X-Ray and Post-Time Alignment.
 import { Address, routes, type Fact, type XrayWalletResponse } from '@scry/shared';
 import type { FastifyInstance, preHandlerAsyncHookHandler } from 'fastify';
+import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { fail, within } from '../api/errors.js';
 import { CgError, DAY_MS, type CgClient } from '../cg/client.js';
 import { CG_TTL } from '../cg/ttl.js';
@@ -8,7 +9,8 @@ import { EP, NET } from './endpoints.js';
 import { attrsOf, iso, r1, supplyOf } from './parse.js';
 import { WALLET, WALLET_BUDGET_MS, WALLET_FREE_TRANSFERS_MAX } from './rules.config.js';
 import { ref, type Got, type Slot, type SrcRef } from './sink.js';
-import { parseBalances, parsePnl, parseTransfers, parseWalletTrades, type WTrade } from './wallet.parse.js';
+import { calledMints, counterparties, creatorsAmong, firstSolIn, inputsComplete, pastCalls, pnl30d, recentTrades, recordCall, viewerBlock, walletVerdict, withoutLegs } from './wallet.extra.js';
+import { parseBalances, parsePnl, parseSwaps, parseTransferRows, parseTransfers, parseWalletTrades, type WTrade } from './wallet.parse.js';
 
 const minute = (ms: number) => Math.floor(ms / 60_000) * 60; // unix seconds, rounded down to the minute: keeps cache keys stable
 
@@ -37,7 +39,7 @@ export function align(trades: WTrade[], postMs: number, nowMs: number, supply: n
   };
 }
 
-export async function xrayWalletRoutes(app: FastifyInstance, opts: { cg?: CgClient; auth: preHandlerAsyncHookHandler; budgetMs?: number; now?: () => number }) {
+export async function xrayWalletRoutes(app: FastifyInstance, opts: { cg?: CgClient; auth: preHandlerAsyncHookHandler; budgetMs?: number; now?: () => number; db?: PostgresJsDatabase }) {
   const r = routes.xrayWallet;
   app.get<{ Params: { address: string } }>(r.path, { preHandler: opts.auth }, async (req, reply) => {
     const w = Address.safeParse(req.params.address);
@@ -62,12 +64,17 @@ export async function xrayWalletRoutes(app: FastifyInstance, opts: { cg?: CgClie
     const from30 = to - WALLET.windowDays * 86_400;
     const wp = `${NET}/wallets/${w.data}`;
     // one trades call over the 30 days serves the free-token check and the alignment window [postTs - 24 h, now] (filtered in align)
-    const [pnl, bal, trades, transfers, supply] = await Promise.all([
+    // ADR-0024 reads, in the same round: all swaps and all transfers of the 30 days (one page each), and the viewer's balances
+    const viewer = q.data.viewer;
+    const [pnl, bal, trades, transfers, supply, swapsGot, xfersGot, viewerBal] = await Promise.all([
       get(`/onchain/wallets/${w.data}/pnl`, { networks: 'solana' }, CG_TTL.wallet, parsePnl),
       get(`/onchain/wallets/${w.data}/balances`, { networks: 'solana' }, CG_TTL.wallet, parseBalances),
       token ? get(`${wp}/trades`, { from: from30, to, token }, CG_TTL.wallet, (d) => parseWalletTrades(d, token)) : undefined,
       token ? get(`${wp}/transfers`, { direction: 'in', token, from: from30, to }, CG_TTL.wallet, parseTransfers) : undefined,
       token && postMs !== null ? get(`${NET}/tokens/${token}`, { include: 'top_pools' }, CG_TTL.tokenMarket, (d) => attrsOf(d)) : undefined,
+      get(`${wp}/trades`, { from: from30, to }, CG_TTL.wallet, parseSwaps),
+      get(`${wp}/transfers`, { from: from30, to }, CG_TTL.wallet, (d) => parseTransferRows(d, w.data)),
+      viewer ? get(`/onchain/wallets/${viewer}/balances`, { networks: 'solana' }, CG_TTL.wallet, parseBalances) : undefined,
     ]);
     if (pnl === 'failed' && noKey) return fail(reply, 503, 'upstream_not_configured', 'market data source not configured');
     if (pnl === 'failed') return fail(reply, 502, 'upstream_unavailable', 'market data unavailable');
@@ -131,11 +138,58 @@ export async function xrayWalletRoutes(app: FastifyInstance, opts: { cg?: CgClie
         else if (alignment.sellingNow) facts.push({ rule: 'PTA_SELLING', severity: 'warn', group: 'flow', title: { key: 'fact.selling_now', params: {} }, sources: ref(EP.walletTrades, tr.at) });
       }
     } else if (token && postMs !== null) incomplete('alignment');
+    // ---- ADR-0024 fields: each one is left out or null when its input did not arrive ----
+    const arrived = <T>(g: Slot<T>, endpoint: string): Got<T> | null => {
+      if (g === undefined || g === 'failed') return null;
+      if (!sources.some((x) => x.endpoint === endpoint && x.fetchedAt === g.at)) sources.push(...ref(endpoint, g.at));
+      return g;
+    };
+    const swaps = arrived(swapsGot, EP.walletTrades);
+    const xfers = arrived(xfersGot, EP.walletTransfers);
+    const db = opts.db;
+    const guarded = async <T>(f: () => Promise<T>): Promise<T | null> => { try { return await within(f(), ms); } catch { return null; } };
+    // A call is a request whose alignment found a buy before the post; the database steps are independent and share one deadline (they run together)
+    const callNow = token && postMs !== null && alignment && alignment.firstBuyOffsetSec !== null && alignment.firstBuyOffsetSec < 0 ? { token, postMs } : null;
+    const swapRows = swaps?.v.rows ?? null;
+    const swapsComplete = !!swaps && !swaps.v.more;
+    const first = xfers ? firstSolIn(xfers.v.rows, !xfers.v.more, swapRows, swapsComplete) : null;
+    const nonLeg = xfers ? (swapRows ? withoutLegs(xfers.v.rows, swapRows) : xfers.v.rows) : null;
+    const [recorded, read, known] = await Promise.all([
+      db && callNow ? guarded(() => recordCall(db, w.data, callNow.token, callNow.postMs)) : null,
+      db ? guarded(() => calledMints(db, w.data)) : null,
+      db && nonLeg ? guarded(() => creatorsAmong(db, [...new Set([...counterparties(nonLeg, w.data), ...(first ? [first.from] : [])])])) : null,
+    ]);
+    const mints = read && [...new Set([...read, ...(recorded && callNow ? [callNow.token] : [])])]; // the read may have run before the write
+    const symbols = new Map<string, string | null>([...p.tokens.map((t): [string, string | null] => [t.mint, t.symbol]), ...(balances?.v ?? []).map((b): [string, string | null] => [b.mint, b.symbol])]);
+    const totalBought = new Map(p.tokens.map((t): [string, number | null] => [t.mint, t.buy]));
+    const pnl30 = swaps ? pnl30d(swaps.v.rows, swapsComplete, totalBought) : null;
+    // rug links: a count found in a cut page is a lower bound that is still true; nothing found in a cut page is unknown, not zero
+    const rugCount = nonLeg && known ? nonLeg.filter((t) => { const o = counterparties([t], w.data)[0]; return !!o && known.rug.has(o); }).length : null;
+    const rugTransfers = rugCount === null ? null : rugCount === 0 && xfers!.v.more ? null : rugCount;
+    // the funder is named only when the creator lookup worked; a sender that is no creator is `unknown` (an exchange cannot be told from a wallet)
+    const fundedBy: XrayWalletResponse['fundedBy'] = first && known ? { address: first.from, kind: known.creators.has(first.from) ? 'deployer' : 'unknown', label: null, at: iso(first.at) } : undefined;
+    // free tokens for the verdict: the pnl document alone, or a transfer of the token that is neither a trade of it nor the leg of any swap
+    const legHashes = new Set((swapRows ?? []).flatMap((x) => (x.hash ? [x.hash] : [])));
+    const freeChecked = !token || oversold || (!!tr && !!tf && swapsComplete);
+    const freeForVerdict = !!token && (oversold || (!!tr && !!tf && swapsComplete && tf.v.some((t) => !new Set(tr.v.map((x) => x.hash)).has(t.hash) && !legHashes.has(t.hash))));
+    const viewerGot = arrived(viewerBal, EP.walletBalances);
     const body: XrayWalletResponse = {
       address: w.data, realizedPnlUsd: p.realized, unrealizedPnlUsd: p.unrealized,
       profitableShare: sold.length ? Math.round((sold.filter((t) => (t.realized ?? 0) > 0).length / sold.length) * 100) / 100 : null,
       topWinners: winners.map(pnlRow), topLosers: losers.map(pnlRow), unpriced, token: tokenOut, alignment, facts,
       computedBy: 'SCRY', dataAsOf: sources.map((s) => s.fetchedAt).sort()[0]!, sources,
+      pnl30d: pnl30, rugDeployerTransfers: rugTransfers, pastCalls: pastCalls(mints, balances?.v ?? null),
+      ...(fundedBy ? { fundedBy } : {}),
+      ...(swaps ? { recentTrades: recentTrades(swaps.v.rows, w.data, symbols) } : {}),
+      ...(viewer && viewerGot && balances ? { viewer: viewerBlock(balances.v, viewerGot.v, mints) } : {}),
+      verdict: swaps || xfers ? walletVerdict({
+        calls: mints?.length ?? null, trades30d: swaps ? swaps.v.rows.filter((t) => t.at !== null && t.at >= nowMs - WALLET.windowDays * DAY_MS).length : null, rugTransfers,
+        alignment, fundedByDeployer: fundedBy?.kind === 'deployer', freeReceived: freeForVerdict,
+        complete: inputsComplete({
+          swapsComplete, transfersComplete: !!xfers && !xfers.v.more, creatorsRead: !!known, callsRead: mints !== null,
+          alignmentBuilt: !(token && postMs !== null) || alignment !== null, freeChecked,
+        }),
+      }) : null,
     };
     return reply.send(r.response.parse(body));
   });

@@ -188,6 +188,15 @@ describe.skipIf(!DB)('trade routes (Postgres)', () => {
     expect(Number(floor) / 2 ** 64).toBeCloseTo((1 / 15.2) * 0.7, 6); // 30% below spot, quote (wSOL) atoms per base atom
   });
 
+  it('devnet feeUsd: network fee per transaction of the bundle (no priority fee), at the SOL price; null without a price or a bundle', async () => {
+    const w = rnd();
+    const cg = cgWith({ [WSOL]: '100' });
+    const fee = async (app: FastifyInstance, arm: unknown) => routes.tradeQuote.response.parse((await call(app, 'POST', routes.tradeQuote.path, quoteBody(arm, w), w)).json()).feeUsd;
+    expect(await fee(mk({ cg }), null)).toBeCloseTo((5000 / 1e9) * 100, 12);
+    expect(await fee(mk({ cg }), ARM)).toBeCloseTo((10_000 / 1e9) * 100, 12);
+    expect(await fee(mk(), null)).toBeNull();
+  });
+
   it('quote without arm is [buy]; simulation failure falls back to the pool estimate', async () => {
     const app = mk({ rpc: fakeRpc({ sim: 'fail' }) });
     const q = routes.tradeQuote.response.parse((await call(app, 'POST', routes.tradeQuote.path, quoteBody())).json());
@@ -333,7 +342,7 @@ describe.skipIf(!DB)('trade routes (Postgres)', () => {
     expect((await list(app, A))[0]!.status).toBe('ARMED');
     // buy needs no refId
     statuses.set(sig('4'), OK);
-    expect((await call(app, 'POST', routes.txConfirm.path, { signature: sig('4'), purpose: 'buy', cluster: 'devnet' }, B)).json()).toEqual({ status: 'confirmed', refId: null });
+    expect((await call(app, 'POST', routes.txConfirm.path, { signature: sig('4'), purpose: 'buy', cluster: 'devnet' }, B)).json()).toEqual({ status: 'confirmed', refId: null, fill: null }); // the fake RPC has no readable transaction
   });
 
   it('tx/confirm: RPC timeout is a 502, the account read is pinned to the confirmed slot', async () => {

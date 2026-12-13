@@ -10,15 +10,16 @@ import { parseHeadline, personalOf, type Headline } from './extras.js';
 import { parseBalances, parsePnl } from './wallet.parse.js';
 import { parseChart, parseDevPnl, parseHolders, parseLiq, parsePool, parsePrice, parseTrades, parseTraders } from './deep.parse.js';
 import { NET } from './endpoints.js';
+import { liveFlowOf, price1hOf } from './flow.js';
 import { addrOf, attrsOf, iso, ms, poolOf, str, txt } from './parse.js';
-import { CLONE_SCORE, DEEP_PATH_BUDGET_MS, RANGE_FROM_SLACK_SEC, RANGE_LAG_MARGIN_SEC, RANGE_MAX_PAGES, RANGE_WINDOW_SEC, RULE, TOP_HOLDERS_MAX, type DexIds } from './rules.config.js';
+import { CLONE_SCORE, FLOW, DEEP_PATH_BUDGET_MS, RANGE_FROM_SLACK_SEC, RANGE_LAG_MARGIN_SEC, RANGE_MAX_PAGES, RANGE_WINDOW_SEC, RULE, TOP_HOLDERS_MAX, type DexIds } from './rules.config.js';
 import type { RwaState } from './rules.core.js';
 import type { RwaStore } from './rwa.store.js';
 import type { Slot } from './sink.js';
 import { storeVerdict } from './store.js';
 import { dexOf, buildXray, fastRequests, type CrowdOpts, type Src } from './token.js';
 import { dangerousExtensions, mintAuthorities } from './token2022.js';
-import type { Deep, Ext22 } from './types.js';
+import type { Deep, Ext22, Trade } from './types.js';
 
 export type MintAccount = (mint: string) => Promise<{ owner: string; dataB64: string } | null>;
 export type DeepOpts = CrowdOpts & { cg?: CgClient; auth: preHandlerAsyncHookHandler; dexIds?: DexIds; deepBudgetMs?: number; rwa?: RwaStore; mintAccount?: MintAccount; now?: () => number };
@@ -111,16 +112,20 @@ export async function xrayDeepRoutes(app: FastifyInstance, opts: DeepOpts) {
       const created = ms(pa.pool_created_at);
       const symbol = txt(ia.symbol) ?? txt(ma.symbol);
       const toSec = created === null ? null : Math.floor((created + RANGE_WINDOW_SEC * 1000) / 1000);
-      const [pl, liq, trades, devPnl, range, clones] = await Promise.all([
+      // the token's recent trades: read for R06/R12 when the creator is known, and always for the live flow (one call either way)
+      const rawTrades = info ? slot(() => get(`${base}/trades`, {}, CG_TTL.tokenTrades), (d) => d) : undefined;
+      const [pl, liq, trades, devPnl, range, clones, ohlcv] = await Promise.all([
         poolAddr ? slot(() => get(`${NET}/pools/${poolAddr}`, { include: 'base_token,quote_token,dex', include_volume_breakdown: true }, CG_TTL.pool), parsePool) : undefined,
         poolAddr && dex !== 'other' ? slot(() => get(`${NET}/pools/${poolAddr}/liquidity_events`, { per_page: RULE.R07.eventsPerPage }, CG_TTL.liquidityEvents), parseLiq) : undefined,
-        info && dev ? slot(() => get(`${base}/trades`, {}, CG_TTL.tokenTrades), parseTrades) : undefined,
+        info && dev ? rawTrades!.then((t): Slot<Trade[]> => { const v = t && t !== 'failed' ? parseTrades(t.v) : null; return t && t !== 'failed' && v ? { v, at: t.at } : 'failed'; }) : undefined,
         info && dev ? slot(() => get(`/onchain/wallets/${dev}/pnl`, { networks: 'solana' }, CG_TTL.wallet), parseDevPnl) : undefined,
         poolAddr && created !== null && toSec !== null
           ? slot(() => readRange(`${NET}/pools/${poolAddr}/trades/range`, Math.floor(created / 1000) - RANGE_FROM_SLACK_SEC, toSec, (toSec + RANGE_LAG_MARGIN_SEC) * 1000 < now() ? CG_TTL.poolTradesRange : 0), parseTrades) : undefined,
         info && symbol ? slot(() => within(loadCandidates(cg, symbol, now(), CLONE_SCORE.searchPagesDeep, a), left(), late).then((c) => ({ data: c, fetchedAt: c.at })), (c) => c as Awaited<ReturnType<typeof loadCandidates>>) : undefined,
+        // ADR-0024 price1h: minute candles of the top pool, priced in USD for this token whichever side of the pool it is on
+        poolAddr ? slot(() => get(`${NET}/pools/${poolAddr}/ohlcv/minute`, { aggregate: 1, limit: FLOW.price1hMax, currency: 'usd', token: a }, CG_TTL.ohlcvMinute), (d) => price1hOf(d, now()) ?? null) : undefined,
       ]);
-      return { pool: pl, liq, trades, devPnl, range, clones };
+      return { deep: { pool: pl, liq, trades, devPnl, range, clones }, ohlcv, flow: await rawTrades, symbol };
     });
     const [info, market, rwaR, ind, dep, pers, extras, radar] = await Promise.all([infoP.then((v) => ({ v }), (e: unknown) => ({ e })), marketP.then((v) => ({ v }), (e: unknown) => ({ e })), rwaP.then((v) => ({ v }), () => ({ e: 1 })), independent, dependent, personalP, extrasP, radarP]);
     if ('e' in info) {
@@ -134,13 +139,17 @@ export async function xrayDeepRoutes(app: FastifyInstance, opts: DeepOpts) {
     }
     const rwa: RwaState = 'e' in rwaR ? 'unknown' : rwaR.v ? { rwaId: rwaR.v.rwaId, issuerId: rwaR.v.issuerId, updatedAt: rwaR.v.updatedAt } : null;
     const [price, holders, traders, chart, mint22] = ind;
-    const deepData: Deep = { nowMs: now(), price, holders, traders, chart, mint22, ...dep };
+    const deepData: Deep = { nowMs: now(), price, holders, traders, chart, mint22, ...dep.deep };
     // a source asked for but missing the mint account callback counts as failed, so the verdict says partial
     const got = <T>(s: Slot<T> | undefined) => (s && s !== 'failed' ? s.v : null);
     const personal = pers ? personalOf(a, got(pers[0]), got(pers[1])) : null;
     const [news, insight] = extras ?? [];
     const body = buildXray(a, info.v, 'e' in market ? undefined : market.v, opts.dexIds, { rwa, deep: deepData, radar, personal, news: news && news !== 'failed' ? news : undefined, insight: insight && insight !== 'failed' ? insight : undefined });
-    await reply.send(r.response.parse(await storeVerdict(opts.db, body, req.log)));
+    // ADR-0024: a failed or missing source leaves only its own field out
+    const price1h = dep.ohlcv && dep.ohlcv !== 'failed' ? dep.ohlcv.v : undefined;
+    const flow = dep.flow && dep.flow !== 'failed' ? liveFlowOf(dep.flow.v, a, dep.symbol ?? null) : undefined;
+    const full = { ...body, token: price1h ? { ...body.token, price1h } : body.token, ...(flow !== undefined ? { liveFlow: flow } : {}) };
+    await reply.send(r.response.parse(await storeVerdict(opts.db, full, req.log)));
     opts.views?.record(req, a);
     return reply;
   });

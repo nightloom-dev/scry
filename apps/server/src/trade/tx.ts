@@ -1,6 +1,6 @@
 import {
   address, appendTransactionMessageInstructions, compileTransaction, createTransactionMessage, getAddressEncoder,
-  getBase64EncodedWireTransaction, getProgramDerivedAddress, pipe, setTransactionMessageFeePayer,
+  compressTransactionMessageUsingAddressLookupTables, getBase64EncodedWireTransaction, getProgramDerivedAddress, pipe, setTransactionMessageFeePayer,
   setTransactionMessageLifetimeUsingBlockhash, AccountRole, type Address, type Instruction,
 } from '@solana/kit';
 
@@ -44,12 +44,13 @@ export const closeAccount = (account: Address, dest: Address, owner: Address): I
 });
 
 /** Compiled v0 transaction, `payer` as the only signer slot owner (signatures stay empty). */
-export function compileV0(payer: Address, blockhash: Blockhash, instructions: Instruction[]) {
+export function compileV0(payer: Address, blockhash: Blockhash, instructions: Instruction[], tables?: Record<Address, Address[]>) {
   const msg = pipe(
     createTransactionMessage({ version: 0 }),
     (m) => setTransactionMessageFeePayer(payer, m),
     (m) => setTransactionMessageLifetimeUsingBlockhash(blockhash, m),
     (m) => appendTransactionMessageInstructions(instructions, m),
+    (m) => (tables ? compressTransactionMessageUsingAddressLookupTables(m, tables) : m),
   );
   return compileTransaction(msg);
 }

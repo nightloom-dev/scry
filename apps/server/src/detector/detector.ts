@@ -4,6 +4,7 @@ import type { Cluster } from '@scry/shared';
 import { eq } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { watches } from '../db/schema.js';
+import { FINISHED } from '../trade/watches.js';
 import { claimRing, loadOpenIncident, openOrJoinIncident, raiseAlarm, raiseNotice, updateAlarm, type Alarm, type PushTransport } from '../incidents/notifier.js';
 import { AUTO_EXIT_RING_BUDGET_MS, DEDUPE_MS, MAJOR_MINTS, STABLE_MINTS, type Action } from './detector.config.js';
 import { SignalEngine, type EngineEvent, type Signal, type TrackMeta } from './engine.js';
@@ -39,7 +40,6 @@ export type DetectorDeps = {
 type Ringing = { id: string; level: 1 | 2 | 3; top: AlarmTexts };
 /** Ringing actions (a full-screen call, `AlarmPush`). `silent` and `headsup` send a `NoticePush` instead (ADR-0022, `raiseNotice`). */
 const PUSH_ACTIONS: ReadonlySet<Action> = new Set<Action>(['call', 'call_autoexit']);
-const FINISHED = ['EXECUTED', 'CANCELLED'];
 
 /** The ring text while the keeper is still working; the sent-execution sweep tests store the same one. */
 export const AUTO_EXIT_IN_PROGRESS = { statusText: 'Auto-exit in progress. You can also exit manually', tts: 'Auto exit is in progress. You can also exit manually.' };
@@ -142,14 +142,14 @@ export class Detector {
   /** A watch cancelled or executed in the meantime must not ring (re-read just before the alarm). */
   private async live(w: WatchRow): Promise<boolean> {
     const [r] = await this.d.db.select({ status: watches.status }).from(watches).where(eq(watches.id, w.id));
-    return r !== undefined && !FINISHED.includes(r.status);
+    return r !== undefined && !(FINISHED as readonly string[]).includes(r.status);
   }
 
   private async act(w: WatchRow, st: Ringing, action: Action, now: number): Promise<void> {
     const nd = this.nd(now);
     const sym = w.symbol ?? 'Token';
     const base = { level: st.level, symbol: w.symbol, drill: w.drill, reason: st.top.reason };
-    const manual = (statusText: string, tail: string) => raiseAlarm(nd, st.id, { ...base, statusText, tts: `${sym}: ${st.top.tts}. ${tail}` }, { claimed: true });
+    const manual = (statusText: string, tail: string, exit?: Alarm['exit']) => raiseAlarm(nd, st.id, { ...base, statusText, tts: `${sym}: ${st.top.tts}. ${tail}`, exit }, { claimed: true });
     const executed = (r: Extract<AutoExitResult, { status: 'executed' }>): Alarm => ({
       ...base, signature: r.signature, tts: `${sym}: ${st.top.tts}. Auto exit executed.`,
       statusText: autoExitStatusText(r),
@@ -163,7 +163,7 @@ export class Detector {
     const r = await Promise.race([hook, t.promise.then(() => 'timeout' as const)]);
     t.cancel();
     if (r === 'timeout') {
-      await manual(AUTO_EXIT_IN_PROGRESS.statusText, AUTO_EXIT_IN_PROGRESS.tts);
+      await manual(AUTO_EXIT_IN_PROGRESS.statusText, AUTO_EXIT_IN_PROGRESS.tts, 'in_progress');
       const follow = hook.then(async (late) => {
         if (late.status !== 'executed') return; // manual after the ring: nothing more to say
         w.status = 'EXECUTED';
@@ -174,6 +174,6 @@ export class Detector {
     }
     if (r.status === 'executed') { w.status = 'EXECUTED'; await raiseAlarm(nd, st.id, executed(r), { claimed: true }); return; } // the keeper already finished the watch: no live() check
     if (!(await this.live(w))) return;
-    await manual(`Auto-exit did not run: ${r.reason}. Exit manually`, 'Auto exit did not run. Exit manually.');
+    await manual(`Auto-exit did not run: ${r.reason}. Exit manually`, 'Auto exit did not run. Exit manually.', 'did_not_run');
   }
 }

@@ -14,7 +14,7 @@ const balances = { data: [{ attributes: { token_address: addr(5), symbol: 'USDC'
 const tr = (rows: Array<{ kind: 'buy' | 'sell'; secAgo: number; amount: number; hash?: string }>) => ({ data: rows.map((r) => ({ attributes: {
   tx_hash: r.hash ?? `h${r.secAgo}`, block_timestamp: ago(r.secAgo), to_token_address: r.kind === 'buy' ? MINT : addr(3), from_token_address: r.kind === 'sell' ? MINT : addr(3),
   to_token_amount: String(r.amount), from_token_amount: String(r.amount) } })) });
-const transfers = (rows: Array<{ hash: string; secAgo: number; from?: string; amount?: number }>) => ({ data: rows.map((r) => ({ attributes: { tx_hash: r.hash, from_address: r.from ?? OTHER, amount: String(r.amount ?? 2_000_000), block_timestamp: ago(r.secAgo) } })) });
+const transfers = (rows: Array<{ hash: string; secAgo: number; from?: string; amount?: number; dir?: 'in' | 'out'; mint?: string }>) => ({ data: rows.map((r) => ({ attributes: { tx_hash: r.hash, from_address: r.from ?? OTHER, amount: String(r.amount ?? 2_000_000), block_timestamp: ago(r.secAgo), ...(r.dir ? { direction: r.dir } : {}), ...(r.mint ? { token_address: r.mint } : {}) } })) });
 const market = { data: { attributes: { normalized_total_supply: '1000000000' } } };
 const base = (over: Table = []): Table => [...over,
   [re('/wallets/.+/pnl'), pnl()], [re('/wallets/.+/balances'), balances], [re('/transfers'), transfers([])], [re('/wallets/.+/trades'), tr([])], [new RegExp(`/tokens/${MINT}\\?`), market]];
@@ -24,17 +24,20 @@ const H = 3600;
 describe('GET /v1/xray/wallet/:address', () => {
   it('Shiller X-Ray: pnl, profitable share, winners and losers, unpriced assets; parses with the schema and matches the fixture shape', async () => {
     const fx = JSON.parse(readFileSync(new URL('../../../../packages/shared/fixtures/xrayWallet.json', import.meta.url), 'utf8')) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-    const r = await get(base());
+    // a funding transfer and a viewer make every ADR-0024 field present (the database-backed ones are null here: wallet.extra.test.ts fills them)
+    const r = await get(base([[re('/transfers'), transfers([{ hash: 'fund', secAgo: 20 * 86_400, dir: 'in', mint: addr(3) }])]]), `?viewer=${OTHER}`);
     expect(r.status).toBe(200);
     const b = routes.xrayWallet.response.parse(r.body);
-    expect(Object.keys(b).sort()).toEqual(Object.keys(fx).sort());
+    const ADR_0024_KEYS = ['verdict', 'pnl30d', 'fundedBy', 'rugDeployerTransfers', 'pastCalls', 'viewer', 'recentTrades']; // shrinks to nothing when the fixture gets these fields (ADR-0024)
+    expect(Object.keys(b)).toEqual(expect.arrayContaining(Object.keys(fx)));
+    expect(ADR_0024_KEYS).toEqual(expect.arrayContaining(Object.keys(b).filter((k) => !(k in fx)))); // any other extra key fails; fundedBy needs the database, so it may be absent here
     expect(b).toMatchObject({ address: WALLET, realizedPnlUsd: 184000, unrealizedPnlUsd: -1200, computedBy: 'SCRY', token: null, alignment: null });
     expect(b.profitableShare).toBe(0.5); // WIN and LOSE had sells, HODL had none
     expect(b.topWinners).toEqual([{ mint: addr(1), symbol: 'WIN', realizedPnlUsd: 52000 }]);
     expect(b.topLosers).toEqual([{ mint: addr(2), symbol: 'LOSE', realizedPnlUsd: -300 }]);
     expect(b.unpriced).toEqual([{ mint: addr(5), symbol: 'USDC', amount: 1_000_000 }]); // not counted in value: priced JUP is absent
     expect(b.facts.map((f) => f.rule)).toEqual(['SX_UNPRICED']);
-    expect(b.sources.map((s) => s.endpoint)).toEqual(['onchain/wallets/{w}/pnl', 'onchain/wallets/{w}/balances']);
+    expect(b.sources.map((s) => s.endpoint)).toEqual(['onchain/wallets/{w}/pnl', 'onchain/wallets/{w}/balances', 'onchain/networks/solana/wallets/{w}/trades', 'onchain/networks/solana/wallets/{w}/transfers']);
     for (const s of b.sources) expect(s.fetchedAt).toBe(iso(NOW));
     expect(b.dataAsOf).toBe(iso(NOW));
   });
@@ -73,9 +76,9 @@ describe('Post-Time Alignment: postTs moves the window', () => {
     expect(a).toMatchObject({ firstBuyOffsetSec: null, supplySharePct: 0, headline: { key: 'alignment.no_buy' }, sellsAfterPost: 2 });
   });
 
-  it('one 30-day trades call serves both checks; postTs older than 30 days or in the future is a 400', async () => {
+  it('one token-filtered 30-day trades call serves both checks; postTs older than 30 days or in the future is a 400', async () => {
     const r = await get(t, `?token=${MINT}&postTs=${ago(10 * H)}`);
-    expect(r.urls.filter((u) => u.includes('/wallets/') && u.includes('/trades'))).toHaveLength(1);
+    expect(r.urls.filter((u) => u.includes('/wallets/') && u.includes('/trades') && u.includes('token='))).toHaveLength(1);
     const bad = async (secAgo: number) => (await get(t, `?token=${MINT}&postTs=${ago(secAgo)}`)).status;
     expect([await bad(31 * 86_400), await bad(-3600), await bad(-30)]).toEqual([400, 400, 200]);
   });

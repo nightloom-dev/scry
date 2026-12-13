@@ -9,9 +9,10 @@ import { CgClient, CreditGovernor } from '../cg/client.js';
 import { pgStore } from '../discover/store.js';
 import { loadConfig, parseTrustProxy, REDIS_OPTIONS } from '../config.js';
 import { loadDrillPacks, packsDir } from '../drill/packs.js';
-import { createClusterRpc } from '../rpc/client.js';
+import { createClusterRpc, hasMainnetRpc } from '../rpc/client.js';
 import { heliusUpstream } from '../rpc/routes.js';
 import { loadIdl } from '../guard/ix.js';
+import { createJupiter } from '../trade/jupiter.js';
 import { createFindPool } from '../trade/routes.js';
 import { readHeartbeat } from '../worker/heartbeat.js';
 import { runMigrations } from '../db/migrate.js';
@@ -46,7 +47,7 @@ const mintAccount = async (mint: string) => {
 };
 const drillPacks = loadDrillPacks(packsDir(cfg.DRILL_PACKS_DIR), { allowSynthetic: cfg.DRILL_ALLOW_SYNTHETIC === '1', log: { warn: (o, m) => console.warn(m, o) } });
 const app = buildApp({ drill: { packs: drillPacks, packSlug: cfg.DRILL_PACK }, cg, discover: { cache: redis, store: pgStore(db) }, xray: { dexIds: cfg.CG_DEX_IDS, rwa: drizzleRwaStore(db), mintAccount }, resolve: { rpc: clusterRpc, db },
-  trade: { db, cg, rpc: clusterRpc, idl: loadIdl(), programId: cfg.SCRY_GUARD_PROGRAM_ID, findPool: createFindPool(db, cfg.DEVNET_DAMM_POOLS), heartbeat: () => readHeartbeat(redis) },
+  trade: { db, cg, rpc: clusterRpc, jupiter: cfg.JUPITER_API_KEY ? createJupiter({ apiKey: cfg.JUPITER_API_KEY }) : undefined, mainnetRpc: hasMainnetRpc(cfg), idl: loadIdl(), programId: cfg.SCRY_GUARD_PROGRAM_ID, findPool: createFindPool(db, cfg.DEVNET_DAMM_POOLS), heartbeat: () => readHeartbeat(redis) },
   receipts: { key: receiptKey, baseUrl: (cfg.RECEIPT_BASE_URL ?? new URL(cfg.SIWS_URI).origin).replace(/\/+$/, ''), cluster: cfg.RECEIPT_CLUSTER },
   skr: { mint: cfg.SKR_MINT, cluster: cfg.SKR_CLUSTER, premiumMin: cfg.SKR_PREMIUM_MIN },
   pingDb: () => db.execute(sql`select 1`), pingRedis: () => redis.ping(), rpcUpstream: heliusUpstream(cfg),

@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { RWA_MINT, appWith, getJson, iso, memRwa, NOW, type Table } from './testkit.js';
 import { marketClosed } from './rwa.js';
 
+// ADR-0024: fields the server fills before the shared fixture has them. The list shrinks to nothing when the fixture gets the fields; any other extra key still fails.
+const ADR_0024_KEYS = ['verdict', 'change24hPct', 'backing', 'redeemable']; // liveFlow and personal: see adr0024.test.ts
 const re = (s: string) => new RegExp(s);
 const row = { mint: RWA_MINT, rwaId: 'nvidia', issuerId: 'xstocks', symbol: 'nvdax', updatedAt: '2026-12-12T03:00:00.000Z' };
 // live flat shape of rwas/{id}: no data.attributes wrapper, numeric price, lowercase symbols
@@ -19,7 +21,7 @@ describe('GET /v1/xray/rwa/:query', () => {
     const r = await get(table(), '%24nvda');
     expect(r.status).toBe(200);
     const b = routes.xrayRwa.response.parse(r.body);
-    expect(Object.keys(b).sort()).toEqual(Object.keys(fx).sort());
+    expect(Object.keys(b).filter((k) => !ADR_0024_KEYS.includes(k)).sort()).toEqual(Object.keys(fx).sort());
     expect(Object.keys(b.tokens[0]!).sort()).toEqual(Object.keys(fx.tokens[0]).sort());
     expect(b).toMatchObject({ asset: { id: 'nvidia', name: 'NVIDIA', symbol: 'NVDA' }, aggregatedPriceUsd: 181.2, chart: [[1765400000000, 180.1], [1765486400000, 181.2]] });
     expect(b.tokens).toEqual([{ mint: RWA_MINT, issuer: 'xStocks', symbol: 'NVDAX', priceUsd: 181.9, premiumPct: 0.39, topPoolReserveUsd: 1_200_000 }]);
