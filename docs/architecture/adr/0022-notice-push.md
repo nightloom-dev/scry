@@ -1,6 +1,6 @@
 # ADR-0022: Пуш без звонка (L1 тихое, L2 heads-up с выходом) и повторный AlarmPush по инциденту
 
-- Статус: proposed
+- Статус: accepted (ack artem 2026-12-12T22:27Z, scry-wisp-wqj)
 - Дата: 2026-12-12
 - Машина/автор: naezo
 - Задача: scry-wisp-wqj (запрос artem из ревью детектора scry-0ow.38)
