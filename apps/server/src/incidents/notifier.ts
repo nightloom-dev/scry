@@ -219,7 +219,7 @@ export async function raiseAlarm(d: NotifierDeps, id: string, a: Alarm, opts: { 
 /**
  * Follow-up alarm (the keeper finished after the call went out): replaces the stored push of the last `call` event and sends it; no new ring.
  * Once per outcome, whoever asks and however many race: an `auto_executed` push replaces anything but another `auto_executed`, a
- * `manual_needed` one only a different text. The check and the write are one statement, so a loser sends nothing.
+ * `manual_needed` one only a different text, and never over an `auto_executed` one (the exit happened: a late "did not run" is wrong). The check and the write are one statement, so a loser sends nothing.
  */
 export async function updateAlarm(d: NotifierDeps, id: string, a: Alarm): Promise<{ pushed: number }> {
   const { push, wallet } = await pushOf(d, id, a);
@@ -227,6 +227,7 @@ export async function updateAlarm(d: NotifierDeps, id: string, a: Alarm): Promis
     update incident_events set data = jsonb_set(data, '{push}', ${JSON.stringify(push)}::jsonb)
     where id = (select e.id from incident_events e where e.incident_id = ${id}::uuid and e.data ? 'push' order by e.ts desc, e.seq desc limit 1)
       and not (data->'push'->>'status' = ${push.status}::text and (${push.status}::text = 'auto_executed' or data->'push'->>'statusText' = ${push.statusText}::text))
+      and not (${push.status}::text = 'manual_needed' and data->'push'->>'status' = 'auto_executed')
     returning id`);
   if (!done.length) return { pushed: 0 };
   return { pushed: await pushTo(d, wallet, flat(push)) };

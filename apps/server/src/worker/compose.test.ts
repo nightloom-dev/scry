@@ -2,9 +2,11 @@ import { AlarmPush } from '@scry/shared';
 import { generateKeyPairSigner } from '@solana/kit';
 import { eq, sql } from 'drizzle-orm';
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CgClient, CreditGovernor } from '../cg/client.js';
 import { devices, executions, incidentEvents, incidents, installs, watches } from '../db/schema.js';
+import { AUTO_EXIT_IN_PROGRESS } from '../detector/detector.js';
+import { raiseAlarm } from '../incidents/notifier.js';
 import { objectKey, type WatchRow } from '../detector/detector.js';
 import { guardPda } from '../guard/ix.js';
 import { fakeRpc, idl, MINT, OWNER, POOL, PROGRAM } from '../keeper/testkit.js';
@@ -78,6 +80,40 @@ describe.skipIf(!DB)('worker composition: real Detector + real keeper on the fak
     expect(sent).toHaveLength(1);
     expect(AlarmPush.parse(sent[0])).toMatchObject({ level: '3', status: 'manual_needed' });
     expect(sent[0]!.statusText).toContain('keeper_not_configured');
+  });
+
+  it('a sweep pass running when leadership is lost: the row in flight is settled and its alarm update goes out once, the later rows are not touched', async () => {
+    const f = fakeRpc();
+    f.blockHeight = 101n; // past lastValidBlockHeight: the row ends `failed`
+    const polled: string[] = [];
+    const slow = { ...f.rpc, getSignatureStatuses: () => { polled.push('p'); return { send: async () => { await new Promise((r) => setTimeout(r, 150)); return { value: [null] }; } }; } };
+    const wallet = '11111111111111111111111111111113';
+    await db.insert(installs).values({ installToken: 'inst2', wallet });
+    await db.insert(devices).values({ installToken: 'inst2', fcmToken: 'fcm-2' });
+    const guard = await guardPda(PROGRAM, address(OWNER), address(MINT));
+    const ids: { w: string; e: string }[] = [];
+    for (let i = 0; i < 2; i++) {
+      const [w] = await db.insert(watches).values({ wallet, mint: MINT, pool: POOL, dex: 'damm_v2', cluster: 'mainnet', mode: 'auto', sensitivity: 'normal', status: 'ARMED', guardPda: guard, stageB: true }).returning();
+      const [inc] = await db.insert(incidents).values({ watchId: w!.id, level: '3', signals: {}, headline: {}, callStatus: 'pending' }).returning();
+      const [e] = await db.insert(executions).values({ watchId: w!.id, incidentId: inc!.id, stage: 'A', signature: `sig-lost-${i}`, status: 'sent' }).returning();
+      await tdb.pg`insert into audit_log (action, data, ts) values ('keeper.send', ${JSON.stringify({ signature: e!.signature, lastValidBlockHeight: '100' })}::jsonb, now() - ${`${100 + i} seconds`}::interval)`;
+      await raiseAlarm({ db }, inc!.id, { level: 3, symbol: 'SYNTH', drill: false, reason: 'r', ...AUTO_EXIT_IN_PROGRESS });
+      await db.update(watches).set({ status: 'CANCELLED' }).where(eq(watches.id, w!.id)); // never ARMED again: the policy cannot send
+      ids.push({ w: w!.id, e: e!.id });
+    }
+    sent.length = 0;
+    const worker = composeWorker({ db, redis, cg, rpc: () => slow as never, idl, signer: await generateKeyPairSigner(), send, log: { warn: (_o, m) => warns.push(m) } }); // real clock: the audit rows are 100 s old
+    worker.startJobs();
+    worker.jobs.sentSweep();
+    await vi.waitFor(() => expect(polled).toHaveLength(1), { timeout: 3000 });
+    worker.stopJobs(); // lose(): the oldest row (index 1) is being polled
+    await new Promise((r) => setTimeout(r, 700)); // long enough for the second row, were it not skipped
+    expect(polled).toHaveLength(1);
+    const st = async (i: number) => (await db.select().from(executions).where(eq(executions.id, ids[i]!.e)))[0]!.status;
+    expect([await st(1), await st(0)]).toEqual(['failed', 'sent']);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ status: 'manual_needed', statusText: 'Auto-exit did not run: watch_not_armed. Exit manually' });
+    expect(f.sends).toHaveLength(0);
   });
 
   it('startJobs writes the heartbeat at once; stopJobs clears every timer', async () => {
