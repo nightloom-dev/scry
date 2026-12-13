@@ -51,7 +51,7 @@ function TxPreview({ txs, feeUsd }: { txs: NonNullable<TradeQuoteResponse['bundl
   const line = { ...typography.data, fontFamily: font.monoRegular, fontSize: 12, lineHeight: 18 }
   return (
     <View style={{ backgroundColor: color.bg000, borderColor: color.line, borderRadius: radius.sm, borderWidth: 1, paddingHorizontal: space[3], paddingVertical: 10 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+      <View style={{ columnGap: space[2], flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
         <Text tone="inkFaint" variant="label">{t('trade.preview')}</Text>
         {feeUsd != null ? <Text tone="inkFaint" variant="label">{`${t('trade.fee')} ≈ ${formatPrice(feeUsd)}`}</Text> : null}
       </View>
