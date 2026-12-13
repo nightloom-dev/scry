@@ -16,6 +16,7 @@ export const CG_TTL = {
   trendingPools: 120,
   newPools: 120,
   tokenTrades: 10,
+  poolTradesLive: 5, // the live card polls every 10 s: each tick must read fresh data
   poolTradesRange: 3600, // completed windows only
   liquidityEvents: 15,
   discoverLiquidity: 900, // SPEC 5.10: LP-dump lookups for the top-20 trending pools run once in 15 minutes

@@ -3,6 +3,7 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest, 
 import { createAuth, type AuthDeps } from '../auth/index.js';
 import { drillRoutes, type DrillRouteDeps } from '../drill/routes.js';
 import { createDrillChart } from '../drill/view.js';
+import { liveRoutes, type LiveOptions } from '../live/live.js';
 import { incidentRoutes } from '../incidents/routes.js';
 import type { CgCache, CgClient } from '../cg/client.js';
 import { discoverRoutes } from '../discover/routes.js';
@@ -28,6 +29,8 @@ export type Deps = {
   pingDb: () => Promise<unknown>; pingRedis: () => Promise<unknown>; rpcUpstream?: RpcUpstream; auth?: AuthDeps; cg?: CgClient; discover?: { cache?: CgCache; store?: DiscoverStore; now?: () => number }; resolve?: Pick<ResolveOpts, 'rpc' | 'rpcTimeoutMs' | 'quickDeadlineMs' | 'db'>;
   xray?: { dexIds?: DexIds; budgetMs?: number; deepBudgetMs?: number; rwa?: RwaStore; mintAccount?: MintAccount; now?: () => number; /** Test seam: replaces the database radar reader. */ radar?: RadarReader; /** Test seam: receives the view recorder (tests await `idle()` so no write outlives a test). */ onViews?: (v: ViewRecorder) => void };
   trade?: TradeDeps;
+  /** Interval and limit overrides of the WebSocket endpoints (tests). They need `auth`. */
+  live?: Partial<LiveOptions>;
   /** SKR mint and cluster (SPEC 9.5). The routes need `auth` and `trade` (database, RPC) as well. */
   skr?: SkrConfig;
   /** Rug Drill routes (SPEC 8.2); need `auth`. */
@@ -49,6 +52,7 @@ export function buildApp(deps: Deps, opts: { logger?: boolean | { level: string;
   // no auth deps = no way to check install tokens: the route refuses everything rather than being open
   void app.register(rpcRoutes, { upstream: deps.rpcUpstream, auth: auth ? auth.installAuth : denyAll });
   if (auth && deps.auth) void app.register(incidentRoutes, { db: deps.auth.db, install: auth.installAuth, jwt: auth.jwtAuth, cg: deps.cg, now: deps.xray?.now, drillChart: deps.drill && createDrillChart(deps.auth.db, deps.drill.packs) });
+  if (auth && deps.auth) void app.register(liveRoutes, { auth, db: deps.auth.db, redis: deps.auth.redis, cg: deps.cg, options: deps.live });
   // the X-Ray routes only require an install token; a valid session JWT, when sent, names the wallet (a failure is not an error)
   const sessionWallet = auth && (async (req: FastifyRequest) => {
     const refuse = { code: () => refuse, send: () => refuse, sent: false }; // swallows jwtAuth's 401
