@@ -31,8 +31,8 @@ describe('сводка Crowd Radar', () => {
   });
 });
 
-describe('голосование только с SGT', () => {
-  it('без SGT голосовать нельзя; с SGT можно; выход сбрасывает', async () => {
+describe('SGT и голос', () => {
+  it('hasSgt: без SGT false; с SGT true; выход сбрасывает', async () => {
     expect(await hasSgt((await login([])).store)).toBe(false);
     const { store } = await login(['Sgt1111111111111111111111111111111111111111']);
     expect(await hasSgt(store)).toBe(true);
@@ -50,6 +50,23 @@ describe('голосование только с SGT', () => {
       { mint: MINT, label: 'safe' },
     ]);
     expect(((votes[0]![1] as RequestInit).headers as Record<string, string>)[AUTH_HEADER]).toBe(`Bearer ${await store.get(ACCESS_TOKEN_KEY)}`);
+  });
+});
+
+describe('голос без SGT (ADR-0019)', () => {
+  it('без SGT голос уходит с JWT и ответ weighted:false доходит до вызывающего', async () => {
+    const store = memoryStore();
+    const f = vi.fn<typeof fetch>(async (url) => json(String(url).endsWith('/v1/radar/votes') ? { weighted: false } : session([])));
+    const api = createApi({ baseUrl: 'http://x', store, fetch: f });
+    await api('siwsVerify', { body: {} as never });
+    expect(await hasSgt(store)).toBe(false);
+    expect(await castVote(api, MINT, 'safe')).toEqual({ weighted: false });
+    const vote = f.mock.calls.find(([u]) => String(u).endsWith('/v1/radar/votes'))!;
+    expect(((vote[1] as RequestInit).headers as Record<string, string>)[AUTH_HEADER]).toBe(`Bearer ${await store.get(ACCESS_TOKEN_KEY)}`);
+  });
+  it('с SGT фикстура даёт weighted:true', async () => {
+    const { api } = await login(['Sgt1111111111111111111111111111111111111111']);
+    expect(await castVote(api, MINT, 'safe')).toEqual({ weighted: true });
   });
 });
 

@@ -1,4 +1,4 @@
-// Crowd Radar в X-Ray (§9.2): сводка, право голоса, отправка голоса.
+// Crowd Radar в X-Ray (§9.2): сводка, наличие SGT, отправка голоса.
 import { RadarVoteRequest, type XrayTokenResponse } from '@scry/shared';
 import type { createApi } from '../../../lib/api/client';
 import { SGT_MINTS_KEY } from '../../../lib/api/client';
@@ -19,7 +19,7 @@ export function radarSummaryText(r: Pick<RadarSummary, 'sgtCheckers24h' | 'votes
   return total ? t('xray.radar.summary', { n: r.sgtCheckers24h, pct: Math.floor((r.votes.danger / total) * 100) }) : t('xray.radar.checked', { n: r.sgtCheckers24h });
 }
 
-/** Голосовать можно только с подтверждённым SGT (jwt_sgt); без него кнопок нет. */
+/** Плашка SGT (профиль): есть ли подтверждённый SGT. Голосу SGT не нужен (ADR-0019): без него голос записан, но weighted:false. */
 export async function hasSgt(store: TokenStore): Promise<boolean> {
   try {
     const v: unknown = JSON.parse((await store.get(SGT_MINTS_KEY)) ?? '[]');

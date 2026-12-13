@@ -660,6 +660,7 @@ export const en = {
   'xray.radar.vote.clone': 'Vote clone',
   'xray.radar.vote.safe': 'Vote safe',
   'xray.radar.voted': 'Your vote: {label}',
+  'xray.radar.unweighted': 'Not counted (no SGT)',
   'xray.radar.vote_failed': 'Could not send your vote',
   'xray.refined': 'Refined',
   'xray.source.line': '{endpoint}, {at}',

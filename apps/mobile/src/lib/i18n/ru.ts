@@ -664,6 +664,7 @@ export const ru: Record<keyof typeof en, string> = {
   'xray.radar.vote.clone': 'Голос: клон',
   'xray.radar.vote.safe': 'Голос: безопасно',
   'xray.radar.voted': 'Ваш голос: {label}',
+  'xray.radar.unweighted': 'Не учтён (нет SGT)',
   'xray.radar.vote_failed': 'Не удалось отправить голос',
   'xray.refined': 'Уточнено',
   'xray.source.line': '{endpoint}, {at}',
