@@ -17,11 +17,16 @@ name: AC-26 share card (mock)
       text: "(?i)(scan with scry|scry)"
     direction: DOWN
 - tapOn: "(?i)(scan with scry|scry)"
-# Вердикт загружен (кнопка Buy); атрибуция — в футере компактной карточки, на 320×640 ниже края.
+# Вердикт загружен («Computed by SCRY» у счёта). На 320×640 кнопка Buy и атрибуция — ниже края
+# компактной карточки (график «Price · 1h», ADR-0024), поэтому до них прокручиваем.
 - extendedWaitUntil:
     visible:
-      id: "xray-buy"
+      text: "Computed by SCRY.*"
     timeout: 20000
+- scrollUntilVisible:
+    element:
+      id: "xray-buy"
+    direction: DOWN
 - scrollUntilVisible:
     element: "Powered by CoinGecko API"
     direction: DOWN
