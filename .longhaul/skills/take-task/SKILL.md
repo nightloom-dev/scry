@@ -1,70 +1,56 @@
 ---
 name: take-task
-description: Взять ready-задачу своей машины через атомарный --claim, отдать воркеру в отдельной worktree, прогнать ревью и довести до мержа PR и закрытия в bd. Основной рабочий цикл лида.
+description: Взять ready-задачу своей машины через атомарный --claim, отдать воркеру в отдельной worktree, прогнать ревью и посадить в main через scripts/land. Основной рабочий цикл лида.
 ---
 
 # take-task
 
-## 0. Профиль и ёмкость
+## 0. Ёмкость
 
-```bash
-scripts/hydrate profile          # machine, max_workers, review, review_batch, models.*
-bd list --status in_progress --label machine:<м> --json   # сколько воркеров уже работает
-```
-Не больше `max_workers` воркеров одновременно.
+`scripts/hydrate status` — мои задачи в работе и очередь, отсортированная по приоритету и числу
+разблокируемых. Воркеры + ревьюеры одновременно ≤ `max_workers` (`scripts/hydrate profile`).
 
 ## 1. Взять
 
 ```bash
-bd ready --label machine:<м> --exclude-type epic,gate,message,decision
-bd update <id> --claim          # падает, если задачу уже взяли — бери следующую
+scripts/bd update <id> --claim     # падает, если задачу уже взяли — бери следующую
 ```
-Задачи `decision` своей машины — не воркеру, а тебе: скилл `write-adr`.
+Задачи `decision` своей машины — не воркеру, а тебе: скилл `write-adr`. Несколько мелких задач
+одного модуля (≤50 строк каждая) — одному воркеру пачкой, коммит на каждую.
 
 ## 2. Воркер
 
-Claude Code: сабагент `worker` (своя worktree), `model` = `models.worker`, в фоне:
+Claude Code: сабагент `worker` (своя worktree от `origin/main`), `model` = `models.worker`, в фоне:
 > «Задача <id>. Первым делом `scripts/hydrate worker <id>`, ветка `<модуль>/<id>`.»
+
+`scripts/bd update <id> --set-metadata branch=<модуль>/<id>` — по ней `land` найдёт ветку.
 
 Внешний CLI (по желанию, другая модель):
 ```bash
-git worktree add .longhaul/tmp/wt-<id> -b <модуль>/<id>
+git fetch -q origin && git worktree add .longhaul/tmp/wt-<id> -b <модуль>/<id> origin/main
 codex exec -C .longhaul/tmp/wt-<id> -s workspace-write -c sandbox_workspace_write.network_access=true \
-  "$(scripts/hydrate worker <id>)" < /dev/null
+  "$(cd .longhaul/tmp/wt-<id> && scripts/hydrate worker <id>)" < /dev/null
 git -C .longhaul/tmp/wt-<id> add -A && git -C .longhaul/tmp/wt-<id> commit -m "<id>: ..."   # коммит за Codex
-# или OpenCode:
-(cd .longhaul/tmp/wt-<id> && opencode run --agent worker --auto "$(scripts/hydrate worker <id>)")
 ```
 
 ## 3. Отчёт воркера
 
 - Создал `decision` → задача ждёт ADR (`write-adr`), потом новый воркер с той же веткой.
 - `verify` красный → новый воркер на ту же ветку с выводом verify.
-- Зелёный → ревью.
+- Зелёный → скилл `review`.
 
-## 4. Ревью (скилл `review`)
-
-`review = each` — сразу; `batch` — копи `review_batch` задач. `reject` → новый воркер на ту же
-ветку с замечаниями; второй `reject` — задача к тебе: переформулируй, разрежь или ADR.
-
-## 5. PR и мерж
+## 4. Посадить
 
 ```bash
-git push -u origin <модуль>/<id>
-gh pr create --head <модуль>/<id> --title "<id>: <заголовок>" --body "bd: <id>. <итог>. verify: green, review: approved"
-bd update <id> --set-metadata pr=<url> --set-metadata review=approved
-gh pr checks <url> --watch      # CI гоняет тот же scripts/verify
-gh pr merge <url> --squash --delete-branch
-bd close <id> --reason "<итог>, PR <url>" --suggest-next
-git worktree remove <путь worktree> 2>/dev/null; git pull --rebase --autostash
+scripts/land <id>      # approve на HEAD + след зелёного verify → PR, CI, squash, bd close, уборка
 ```
+`land` отказывает с причиной (ревью не на этот коммит, verify не было, CI красный, конфликт) —
+исправь причину, не обходи. Посадки идут по одной (блокировка), параллельные `land` ждут.
 
-## 6. Сразу записать (до следующей задачи)
+## 5. После
 
-- `docs/state/STATE.<м>.md` — перезаписать: веха, последняя принятая задача, активные воркеры,
-  следующий шаг, блокеры (≤60 строк).
-- `docs/state/JOURNAL.md` — одна строка: `- <UTC> [<м>] <id> — что сделано; узнали: ...`.
-- Если `--suggest-next` показал разблокированное у соседа — ничего не делай: его разбудит wake-channel.
-- Доки коммитятся пачкой через PR ветки `lead/<м>-state-<время>` (`gh pr checks --watch`, затем
-  `gh pr merge --squash`; `--auto` работает только при защите `main`);
-  до коммита источник восстановления — локальные файлы.
+- Итог задачи — в `--reason` закрытия (land пишет его из заголовка; важное узнанное — `scripts/bd
+  comment <id>` до land).
+- STATE (`scripts/hydrate state --set`) — только когда меняется «где мы»: веха, следующий шаг, блокеры.
+- Разблокировал задачу соседа — ничего не делай: его разбудит wake-channel.
+- Раз в несколько задач — `scripts/hydrate gc` (смерженные worktree и ветки).

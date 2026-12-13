@@ -5,21 +5,29 @@
   scripts/verify --only a,b      only these checks
   scripts/verify --skip a,b      all except these
 
-Checks: size-limits, invariants, protected-paths, owners, deps-allowlist, <stack steps from
-.longhaul/verify.toml>, test-count. Base for diffs: $LONGHAUL_BASE | origin/$GITHUB_BASE_REF | origin/main | main.
+Checks: size-limits, unique-numbers, invariants, protected-paths, owners, deps-allowlist, <stack steps
+from .longhaul/verify.toml>, test-count. Base for diffs: $LONGHAUL_BASE | origin/$GITHUB_BASE_REF | origin/main | main.
+A full green run on a clean tree leaves evidence <git-common-dir>/longhaul/verify/<HEAD sha> for scripts/land.
 """
+import fcntl
 import json
 import os
 import re
 import sys
 import tomllib
+from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lhlib import ROOT, current_branch, git, load_profile, owners, protected_for, run, under, worker_branch  # noqa: E402
+from lhlib import (ROOT, common_dir, current_branch, git, load_profile, owners, protected_for, run,  # noqa: E402
+                   under, worker_branch)
 
-BUILTIN = ["size-limits", "invariants", "protected-paths", "owners", "deps-allowlist", "test-count"]
+BUILTIN = ["size-limits", "unique-numbers", "invariants", "protected-paths", "owners", "deps-allowlist", "test-count"]
 LIMITS = {"AGENTS.md": 150, "docs/state/STATE.*.md": 60}
+# Characters, not lines: a line limit is bypassed by 400-character lines. Over the limit is red only when the
+# branch changes the file and makes it bigger; files already over the limit are listed as a warning.
+CHAR_LIMITS = {"AGENTS.md": 12000, "docs/spec/BRIEF.md": 10000, "docs/spec/ASSUMPTIONS.md": 20000,
+               "docs/modules/*.md": 8000, "docs/architecture/adr/[0-9]*.md": 4000}
 ADR_DIR = ROOT / "docs" / "architecture" / "adr"
 CI = bool(os.environ.get("CI"))
 
@@ -46,12 +54,49 @@ def changed_files(base):
 
 
 def check_size_limits(ctx):
-    errs = []
+    errs, warns = [], []
     for pattern, limit in LIMITS.items():
         for f in ROOT.glob(pattern):
             n = len(f.read_text().splitlines())
             if n > limit:
                 errs.append(f"{f.relative_to(ROOT)}: {n} строк > {limit}")
+    for pattern, limit in {**CHAR_LIMITS, **stack_config().get("limits", {})}.items():
+        for f in ROOT.glob(pattern):
+            rel, n = str(f.relative_to(ROOT)), len(f.read_text())
+            if n <= limit:
+                continue
+            was = len(git("show", f"{ctx['base']}:{rel}")) if ctx["base"] else 0
+            if rel in ctx["changed"] and n > was:
+                errs.append(f"{rel}: {n} символов > {limit} и файл растёт (было {was}) — сожми или вынеси "
+                            "историю в docs/archive/")
+            else:
+                warns.append(f"{rel}: {n} > {limit}")
+    if warns:
+        print("    ⚠ больше лимита (не растут в этой ветке): " + "; ".join(warns))
+    return errs
+
+
+def check_unique_numbers(ctx):
+    """Numbered files and ids taken by two branches at once (ADR 0007 twice, migration 0006 twice, A-99 twice)."""
+    cfg = stack_config().get("unique_numbers", {})
+    errs = []
+    for d in ["docs/architecture/adr", *cfg.get("dirs", [])]:
+        seen = {}
+        for f in sorted((ROOT / d).glob("*")):
+            m = re.match(r"(\d+)[-_]", f.name)
+            if m:
+                seen.setdefault(int(m.group(1)), []).append(f"{d}/{f.name}")
+        for num, files in seen.items():
+            if len(files) > 1 and any(x in ctx["changed"] for x in files):
+                errs.append(f"номер {num} занят дважды: {', '.join(files)} — перенумеруй свой")
+    for rule in cfg.get("ids", []):
+        f = ROOT / rule["file"]
+        if not f.is_file() or rule["file"] not in ctx["changed"]:
+            continue
+        ids = re.findall(rule["regex"], f.read_text(), re.M)
+        dups = sorted({i for i in ids if ids.count(i) > 1})
+        if dups:
+            errs.append(f"{rule['file']}: id заняты дважды: {', '.join(dups)} — перенумеруй свои")
     return errs
 
 
@@ -80,6 +125,9 @@ def check_invariants(ctx):
 
 
 def check_protected_paths(ctx):
+    e2e = [p for p in ctx["changed"] if p.startswith("e2e/")]
+    if e2e and worker_branch(ctx["branch"]):
+        print(f"    ⚠ ветка воркера меняет e2e ({len(e2e)} файлов) — ревьюер проверяет, что сценарии не ослаблены")
     return [f"{p}: {r} (ветка {ctx['branch']})" for p in ctx["changed"] if (r := protected_for(ctx["branch"], p))]
 
 
@@ -201,7 +249,14 @@ def check_test_count(ctx):
     if err:
         return [err]
     print(f"    тестов: {current}, на базе {ctx['base'][:10]}: {base_val}")
-    return [f"тестов стало меньше: {current} < {base_val} на базе"] if current < base_val else []
+    if current >= base_val:
+        return []
+    why = re.findall(r"(?mi)^Test-Count-Drop:\s*(.+)$", git("log", "--format=%B", f"{ctx['base']}..HEAD"))
+    if why:
+        print(f"    тестов меньше на {base_val - current}, причина из коммита: {why[-1]} — ревьюер проверяет")
+        return []
+    return [f"тестов стало меньше: {current} < {base_val} на базе. Если так и задумано (дубли, слияние "
+            "тестов) — строка `Test-Count-Drop: <причина>` в сообщении коммита"]
 
 
 def main(argv):
@@ -215,7 +270,13 @@ def main(argv):
         skip = set(argv[argv.index("--skip") + 1].split(","))
     base = base_ref()
     ctx = {"base": base, "branch": current_branch(), "changed": changed_files(base)}
-    checks = [("size-limits", check_size_limits), ("invariants", check_invariants),
+    lock = None
+    if load_profile().get("verify_lock"):  # one heavy verify at a time on this machine: no load-flaky timing tests
+        (common_dir() / "longhaul").mkdir(parents=True, exist_ok=True)
+        lock = open(common_dir() / "longhaul" / "verify.lock", "w")
+        fcntl.flock(lock, fcntl.LOCK_EX)
+    checks = [("size-limits", check_size_limits), ("unique-numbers", check_unique_numbers),
+              ("invariants", check_invariants),
               ("protected-paths", check_protected_paths), ("owners", check_owners),
               ("deps-allowlist", check_deps_allowlist)]
     checks += [(s["name"], make_step(s)) for s in stack_config().get("step", [])]
@@ -237,6 +298,13 @@ def main(argv):
         else:
             print(f"  ✓ {name}")
     print("verify: " + ("КРАСНЫЙ — " + ", ".join(failed) if failed else "зелёный"))
+    head = git("rev-parse", "-q", "--verify", "HEAD")
+    if head and not failed and not only and not skip and not git("status", "--porcelain", "--untracked-files=no"):
+        ev = common_dir() / "longhaul" / "verify" / head
+        ev.parent.mkdir(parents=True, exist_ok=True)
+        ev.write_text(f"{ctx['branch']} {datetime.now(timezone.utc).isoformat(timespec='seconds')}\n")
+    if lock:
+        lock.close()
     return 1 if failed else 0
 
 

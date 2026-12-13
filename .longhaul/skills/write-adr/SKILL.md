@@ -5,8 +5,10 @@ description: Записать архитектурное решение (ADR) п
 
 # write-adr
 
-1. Номер: следующий после максимального в `docs/architecture/adr/`. Файл `NNNN-<slug>.md` из
-   `0000-template.md`. Контекст, 2–3 варианта, выбор, последствия.
+1. Номер: следующий после максимального в `docs/architecture/adr/` **на `origin/main`**
+   (`git fetch -q && git ls-tree --name-only origin/main docs/architecture/adr/`); занятый номер
+   `verify` (unique-numbers) отклонит. Файл `NNNN-<slug>.md` из `0000-template.md`: контекст, 2–3
+   варианта, раздел `## Решение` (его воркер получит в пакете), последствия. ≤4000 символов.
 2. Статус:
    - решение в своих модулях → `accepted`;
    - контракт или общее → `proposed`, сообщение соседу `bd create "ADR-NNNN: <суть>" -t message -l to:<сосед>`;
@@ -18,4 +20,5 @@ description: Записать архитектурное решение (ADR) п
    - смена контракта → файлы в `contracts/` + задачи владельцам затронутых модулей;
    - `ARCHITECTURE.md` — итог без истории.
 4. Закрыть decision: `bd close <id> --reason "ADR-NNNN" --suggest-next`.
-5. Строка в `JOURNAL.md`; PR ветки `lead/<м>-adr-NNNN`, после зелёного verify — мерж.
+5. PR ветки `lead/<м>-adr-NNNN`, после зелёного verify — мерж (`scripts/land <decision-id> --trust-ci`
+   или `gh pr merge --squash`). Общий контракт: approve владельца второй стороны — его ответ в треде.
