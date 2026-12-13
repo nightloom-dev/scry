@@ -1,9 +1,6 @@
 @import 'tailwindcss';
 @import 'uniwind';
 
-@import 'heroui-native/styles';
-@source '../node_modules/heroui-native/lib';
-
 /* Цвета дизайн-системы v2 (docs/design/v2/tokens.json); те же значения — в src/lib/ui/tokens.ts.
    Отступы 4…48 совпадают со шкалой Tailwind (p-1…p-12), радиусы и шрифты — только в tokens.ts. */
 @theme {
