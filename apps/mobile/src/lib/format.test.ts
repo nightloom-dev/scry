@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ApiClientError } from './api/client';
 import { t } from './i18n';
 import { ellipsify, formatError, formatHm, formatNum, formatPct, formatPrice, formatShortDate, formatUtcClock, formatUtcDate, formatUsd } from './format';
 
@@ -48,6 +49,10 @@ describe('formatError', () => {
     expect(formatError('text')).toBe('text');
     expect(formatError(null)).toBe(t('wallet.unknown_error'));
     expect(formatError('  ')).toBe(t('wallet.unknown_error'));
+  });
+  it('ApiClientError: известный код — текст словаря, неизвестный — message', () => {
+    expect(formatError(new ApiClientError('cluster_mismatch', 'raw', 400))).toBe(t('error.cluster_mismatch'));
+    expect(formatError(new ApiClientError('weird', 'raw message', 500))).toBe('raw message');
   });
 });
 
