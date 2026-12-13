@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native'
 
 import { ellipsify, formatUsd } from '@/lib/format'
 import { t } from '@/lib/i18n'
-import { TokenStatusBadge } from '@/lib/ui/badge'
+import { TokenStatusBadge, VerdictBadge } from '@/lib/ui/badge'
 import { Text } from '@/lib/ui/text'
 import { cardStyle } from '@/lib/ui/card'
 import { color, font, space } from '@/lib/ui/tokens'
@@ -30,6 +30,8 @@ export function CandidateRow({ c, onOpen, card = false }: { c: Candidate; onOpen
           <TokenStatusBadge status={c.status} />
         </View>
         <Text numberOfLines={1} tone="inkMuted" variant="data">{ellipsify(c.address, 4)}</Text>
+        {c.level ? <View style={{ marginTop: space[1] }}><VerdictBadge level={c.level} /></View> : null}
+        {c.note ? <Text numberOfLines={2} testID="candidate-note" tone="inkMuted" variant="bodySm">{t(c.note)}</Text> : null}
       </View>
       <View style={{ alignItems: 'flex-end', flexShrink: 0, gap: space[1], maxWidth: 112 }}>
         <Text variant="data">{c.score}</Text>

@@ -624,6 +624,7 @@ export const ru: Record<keyof typeof en, string> = {
   'xray.action.pin': 'Закрепить',
   'xray.action.unpin': 'Открепить',
   'xray.facts.title': 'Кто на другой стороне',
+  'xray.price1h': 'Цена · 1ч',
   'xray.live.buying_pct': '{pct}% покупают',
   'xray.live.flow': 'Поток сделок',
   'xray.live.live': 'В эфире',

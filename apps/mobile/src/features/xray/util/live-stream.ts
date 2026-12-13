@@ -1,4 +1,4 @@
-import { LiveMessage } from '@scry/shared'
+import { LiveMessage, type TradeRow, type XrayRwaResponse } from '@scry/shared'
 
 /** Бездействие = нет касаний карточки 10 мин (§4.6). */
 export const LIVE_IDLE_MS = 10 * 60 * 1000
@@ -62,10 +62,35 @@ export function openLive(connect: () => () => void, idleMs = LIVE_IDLE_MS) {
 }
 
 /** Доли покупателей/продавцов в целых процентах (в сумме 100); нет данных -> 50/50. */
-export const sharePct = (s: Stats | null) => {
-  const buy = Math.round(buyerShare(s) * 100)
+export const pctOf = (share: number) => {
+  const buy = Math.round(Math.min(1, Math.max(0, share)) * 100)
   return { buy, sell: 100 - buy }
 }
+export const sharePct = (s: Stats | null) => pctOf(buyerShare(s))
+
+/** Строка ленты сделок: общая для живого потока и контрактного `TradeRow` (Live flow, Recent trades кошелька). */
+export type FlowTrade = { key: string; side: 'buy' | 'sell'; usd: number | null; wallet: string; at: string; insider?: boolean }
+export const flowTradeOfLive = (t: LiveTrade): FlowTrade => ({ key: t.tx, side: t.side, usd: t.usd, wallet: t.wallet, at: t.at, insider: t.insider })
+export const flowTradeOf = (t: TradeRow): FlowTrade => ({ key: t.txHash, side: t.side, usd: t.valueUsd, wallet: t.trader, at: t.at })
+
+type LiveFlow = NonNullable<XrayRwaResponse['liveFlow']>
+type PricePoint = [number, number]
+export type FlowView = { buy: number; sell: number; trades: FlowTrade[]; live: boolean }
+
+/**
+ * Что рисует блок Live flow: живой поток, если он что-то дал (полоса или сделки); иначе `liveFlow` ответа X-Ray
+ * (доля покупок, сделки пула); иначе ничего. Закрытый поток без данных тоже уступает `liveFlow`.
+ */
+export function flowView(state: LiveState | null, flow: LiveFlow | null | undefined): FlowView | null {
+  if (state && !state.closed && (state.stats || state.trades.length)) {
+    return { ...sharePct(state.stats), trades: state.trades.map(flowTradeOfLive), live: true }
+  }
+  if (flow) return { ...pctOf(flow.buyShare), trades: flow.trades.map(flowTradeOf), live: false }
+  return null
+}
+
+/** Ряд «Price · 1h» для графика: нужны хотя бы две точки, иначе блока нет. */
+export const price1hOf = (p: PricePoint[] | undefined): PricePoint[] | null => (p && p.length >= 2 ? p : null)
 
 /** Возраст сделки в секундах (не меньше 0); битое время -> 0. */
 export const tradeAgeSec = (at: string, nowMs: number) => {

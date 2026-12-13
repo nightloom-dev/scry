@@ -6,15 +6,16 @@ import { Glyph } from '@/lib/ui/badge'
 import { BlinkDot } from '@/lib/ui/motion'
 import { Text } from '@/lib/ui/text'
 import { color, font, radius, space } from '@/lib/ui/tokens'
-import { type LiveState, type LiveTrade, isInsiderSelling, sharePct, tradeAgeSec } from '../util/live-stream'
+import { type FlowTrade, type FlowView, tradeAgeSec } from '../util/live-stream'
 
 const rowStyle = { alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[3], height: 44 } as const
 
-function TradeRow({ trade }: { trade: LiveTrade }) {
+/** Строка ленты сделок; для контрактного `TradeRow` — `flowTradeOf(row)`. */
+export function TradeRow({ trade }: { trade: FlowTrade }) {
   const age = shortAgo(tradeAgeSec(trade.at, Date.now()))
   const buy = trade.side === 'buy'
   const side = t(buy ? 'xray.live.side_buy' : 'xray.live.side_sell')
-  if (isInsiderSelling(trade)) {
+  if (trade.side === 'sell' && trade.insider) {
     return (
       <View style={{ alignItems: 'center', backgroundColor: color.cautionDim, borderRadius: radius.sm, flexDirection: 'row', gap: space[3], marginHorizontal: -space[3], minHeight: 60, paddingHorizontal: space[3], paddingVertical: space[2] }} testID="xray-live-insider">
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -41,34 +42,31 @@ function TradeRow({ trade }: { trade: LiveTrade }) {
   )
 }
 
-/** Живой поток (TokenCard): «Live flow» + мигающий квадрат, полоса покупатели/продавцы m5, лента сделок; пока нет ни статистики, ни сделок — пусто. */
-export function LiveBlock({ state }: { state: LiveState }) {
-  const { stats, trades } = state
-  if (state.closed || (!stats && !trades.length)) return null
-  const pct = sharePct(stats)
+/** «Live flow» (TokenCard, XRayRwa): полоса покупатели/продавцы и лента сделок; мигающий «Live» — только у живого потока. */
+export function LiveBlock({ view }: { view: FlowView | null }) {
+  if (!view) return null
+  const { buy, sell, trades } = view
   return (
     <View testID="xray-live">
       <View style={{ alignItems: 'center', flexDirection: 'row', height: 16, justifyContent: 'space-between' }}>
         <Text tone="inkFaint" variant="label">{t('xray.live.flow')}</Text>
-        <View style={{ alignItems: 'center', flexDirection: 'row', gap: space[2] }}>
-          <BlinkDot />
-          <Text tone="inkMuted" variant="label">{t('xray.live.live')}</Text>
-        </View>
+        {view.live ? (
+          <View style={{ alignItems: 'center', flexDirection: 'row', gap: space[2] }}>
+            <BlinkDot />
+            <Text tone="inkMuted" variant="label">{t('xray.live.live')}</Text>
+          </View>
+        ) : null}
       </View>
-      {stats ? (
-        <>
-          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: 'row', gap: 2, height: 8, marginTop: space[3] }}>
-            <View style={{ backgroundColor: color.ink, width: `${pct.buy}%` }} />
-            <View style={{ backgroundColor: color.lineStrong, flex: 1 }} />
-          </View>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: space[2] }}>
-            <Text style={{ fontFamily: font.medium }} variant="bodySm">{t('xray.live.buying_pct', { pct: pct.buy })}</Text>
-            <Text style={{ fontFamily: font.medium }} tone="inkMuted" variant="bodySm">{t('xray.live.selling_pct', { pct: pct.sell })}</Text>
-          </View>
-        </>
-      ) : null}
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ flexDirection: 'row', gap: 2, height: 8, marginTop: space[3] }}>
+        <View style={{ backgroundColor: color.ink, width: `${buy}%` }} />
+        <View style={{ backgroundColor: color.lineStrong, flex: 1 }} />
+      </View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: space[2] }}>
+        <Text style={{ fontFamily: font.medium }} variant="bodySm">{t('xray.live.buying_pct', { pct: buy })}</Text>
+        <Text style={{ fontFamily: font.medium }} tone="inkMuted" variant="bodySm">{t('xray.live.selling_pct', { pct: sell })}</Text>
+      </View>
       <View style={{ borderBottomColor: color.line, borderBottomWidth: trades.length ? 1 : 0, marginTop: space[2] }}>
-        {trades.map((tr) => <TradeRow key={tr.tx} trade={tr} />)}
+        {trades.map((tr) => <TradeRow key={tr.key} trade={tr} />)}
       </View>
     </View>
   )
