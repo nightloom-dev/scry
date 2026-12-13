@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { AlarmPush, type I18n } from '@scry/shared';
+import { AlarmPush, NoticePush, type I18n } from '@scry/shared';
 import { and, eq, isNull, max, ne, sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { FINISHED } from '../trade/watches.js';
@@ -48,7 +48,7 @@ async function pushTo(d: NotifierDeps, wallet: string, data: Record<string, stri
   }
   return pushed;
 }
-const flat = (push: AlarmPush) => Object.fromEntries(Object.entries(push).filter(([, v]) => v !== undefined)) as Record<string, string>;
+const flat = (push: AlarmPush | NoticePush) => Object.fromEntries(Object.entries(push).filter(([, v]) => v !== undefined)) as Record<string, string>;
 
 /**
  * Marks pushed, un-acked incidents as missed. One statement, idempotent; a concurrent second sweep re-checks
@@ -230,4 +230,29 @@ export async function updateAlarm(d: NotifierDeps, id: string, a: Alarm): Promis
     returning id`);
   if (!done.length) return { pushed: 0 };
   return { pushed: await pushTo(d, wallet, flat(push)) };
+}
+
+export type Notice = { level: 1 | 2; style: 'quiet' | 'headsup'; symbol: string | null; drill: boolean; logoUrl?: string; reason: string; detail?: string; exit: boolean };
+
+/**
+ * Notification-only push (ADR-0022) for a silent / heads-up action. The "last sent" state is `incidents.signals.notice` ({level, reason}); the
+ * check and the write are ONE statement, so of two racing passes only one sends. It sends when nothing was sent yet, the level rose, or the
+ * reason changed at the same level. Never after a ring (`ring_count > 0`: the app removes the notice itself), an execution, or a resolve.
+ * The quiet style never carries the exit button (the ADR shows it on the heads-up only). Returns the number of devices reached.
+ */
+export async function raiseNotice(d: NotifierDeps, id: string, n: Notice): Promise<{ pushed: number }> {
+  const claimed = await d.db.execute(sql`
+    update incidents set signals = signals || jsonb_build_object('notice', jsonb_build_object('level', ${n.level}::int, 'reason', ${n.reason}::text))
+    where id = ${id}::uuid and resolved_at is null and execution_id is null and ring_count = 0
+      and (signals -> 'notice' is null or (signals #>> '{notice,level}')::int < ${n.level}::int
+        or ((signals #>> '{notice,level}')::int = ${n.level}::int and signals #>> '{notice,reason}' <> ${n.reason}::text))
+    returning id`);
+  if (!claimed.length) return { pushed: 0 };
+  const [r] = await d.db.select({ w: watches }).from(incidents).innerJoin(watches, eq(watches.id, incidents.watchId)).where(eq(incidents.id, id));
+  if (!r) throw new Error('unknown incident');
+  const push = NoticePush.parse({
+    type: 'notice', incidentId: id, level: String(n.level), style: n.style, mint: r.w.mint, symbol: n.symbol ?? '', logoUrl: n.logoUrl,
+    reason: n.reason, detail: n.detail, exit: n.exit && n.style === 'headsup' ? '1' : '0', cluster: r.w.cluster, drill: n.drill ? '1' : '0',
+  });
+  return { pushed: await pushTo(d, r.w.wallet, flat(push)) };
 }

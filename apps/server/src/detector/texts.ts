@@ -21,3 +21,22 @@ export function textsFor(s: Signal, mint: string): AlarmTexts {
     case 'S8': return { headline: { key: 'event.signal.S8', params: {} }, reason: (s.detail.insight !== undefined && !p.pct ? 'New CoinGecko insight' : `Price -${p.pct}% in 1 h`) + skr, tts: `sharp move of the asset.${skr}` };
   }
 }
+
+const GUARD: Record<'auto' | 'call_only' | 'pin', string> = { auto: 'Guard is armed.', call_only: 'Guard is call-only.', pin: 'Pinned, no guard.' };
+/** Second line of a notice: the signal's own numbers plus the guard mode; undefined when the signal carries no numbers. */
+export function noticeDetail(s: Signal, mode: 'auto' | 'call_only' | 'pin'): string | undefined {
+  const p = s.params;
+  const line = (() => {
+    switch (s.id) {
+      case 'S1': return p.pct !== undefined && p.sec !== undefined ? `Pool liquidity fell ${p.pct}% in ${p.sec} s.` : undefined;
+      case 'S2': return p.pp !== undefined ? `The reserve fell ${p.pp} pp beyond the price move.` : undefined;
+      case 'S3': return p.k !== undefined && p.n !== undefined && p.usd !== undefined ? `Early buyers sold $${p.usd} (${p.k} of ${p.n}).` : undefined;
+      case 'S4': return p.sellers !== undefined && p.buyers !== undefined ? `${p.sellers} sellers vs ${p.buyers} buyers in 5 min.` : undefined;
+      case 'S5': return p.pct !== undefined && p.sec !== undefined ? `Price fell ${p.pct}% in ${p.sec} s.` : undefined;
+      case 'S6': return p.pct !== undefined ? `A top holder sold ${p.pct}%.` : undefined;
+      case 'S7': return p.dev !== undefined ? `Price is ${p.dev}% off $1.` : undefined;
+      case 'S8': return p.pct ? `Price fell ${p.pct}% in 1 h.` : undefined;
+    }
+  })();
+  return line && `${line} ${GUARD[mode]}`;
+}

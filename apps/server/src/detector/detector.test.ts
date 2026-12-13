@@ -68,8 +68,9 @@ describe.skipIf(!DB)('detector (Postgres): replay, dedupe, ring budget, restart'
     expect(inc).toMatchObject({ level: '3', executionId: null, savedUsdEst: null, callStatus: 'pending' }); // the keeper writes those
     expect(inc!.lastRingAt).not.toBeNull();
     expect((inc!.signals as { codes: string[] }).codes).toEqual(expect.arrayContaining(['S1', 'S3', 'S5']));
-    expect(sent).toHaveLength(1);
-    const alarm = AlarmPush.parse(sent[0]);
+    const alarms = sent.filter((x) => x.type === 'alarm');
+    expect(alarms).toHaveLength(1); // earlier lower-level signals may have sent notices before the ring
+    const alarm = AlarmPush.parse(alarms[0]);
     expect(alarm).toMatchObject({ level: '3', status: 'auto_executed', signature: SIG, symbol: 'SYNTH' });
     expect(alarm.tts.length).toBeGreaterThan(10);
     expect(alarm.statusText).toBe('Auto-exit executed in 1.4 s · saved $16');
@@ -145,7 +146,7 @@ describe.skipIf(!DB)('detector (Postgres): replay, dedupe, ring budget, restart'
     });
   });
 
-  it('heads-up and silent are logged on the incident but not pushed (no notification-only push in the contract); L3 rings once', async () => {
+  it('heads-up sends one notice, the same level and reason sends nothing; L3 then rings once', async () => {
     const w = await watch({ sensitivity: 'normal' });
     let exits = 0;
     const { d, feed } = setup(async () => { exits++; return { status: 'manual', reason: 'test' }; });
@@ -154,7 +155,7 @@ describe.skipIf(!DB)('detector (Postgres): replay, dedupe, ring budget, restart'
     await feed({ type: 'reserve', object: o, at: 0, slot: 1, base: 1000, quote: 1000 });
     await feed(removal(o, 10_000, 2, 0.2)); // S1 L2 -> heads-up
     await feed(removal(o, 11_000, 3, 0.21)); // same level: suppressed
-    expect(sent).toHaveLength(0);
+    expect(sent.map((x) => x.type)).toEqual(['notice']);
     expect(await rows(w.id)).toHaveLength(1);
     expect((await rows(w.id))[0]).toMatchObject({ level: '2', lastRingAt: null });
     expect(exits).toBe(0);
@@ -163,12 +164,12 @@ describe.skipIf(!DB)('detector (Postgres): replay, dedupe, ring budget, restart'
     expect(await rows(w.id)).toHaveLength(1);
     expect(inc).toMatchObject({ level: '3', callStatus: 'pending' });
     expect(exits).toBe(1);
-    expect(sent).toHaveLength(1);
-    expect(AlarmPush.parse(sent[0])).toMatchObject({ status: 'manual_needed', level: '3' });
+    expect(sent.map((x) => x.type)).toEqual(['notice', 'alarm']);
+    expect(AlarmPush.parse(sent[1])).toMatchObject({ status: 'manual_needed', level: '3' });
     expect((await events(inc!.id)).filter((e) => e.kind === 'signal')).toHaveLength(2);
   });
 
-  it('no hook injected: manual call; call_only never auto-exits; pin never rings; a quiet L1 stays in the bubble', async () => {
+  it('no hook injected: manual call; call_only never auto-exits; pin never rings (a notice without exit); a quiet L1 stays in the bubble', async () => {
     const hook: AutoExit = async () => { throw new Error('must not be called'); };
     const run = async (o: Partial<typeof watches.$inferInsert>, autoExit?: AutoExit) => {
       const w = await watch(o); const { d, feed } = setup(autoExit); const obj = objectKey('mainnet', w.mint);
@@ -179,8 +180,10 @@ describe.skipIf(!DB)('detector (Postgres): replay, dedupe, ring budget, restart'
     await run({ mode: 'auto' });
     expect(AlarmPush.parse(sent[0]).status).toBe('manual_needed');
     expect((await run({ mode: 'call_only', status: 'CALL_ONLY' }, hook)).lastRingAt).not.toBeNull();
+    sent.length = 0;
     expect((await run({ mode: 'pin', status: 'CALL_ONLY' }, hook)).lastRingAt).toBeNull();
-    expect(sent).toHaveLength(0);
+    expect(sent.map((x) => [x.type, x.exit])).toEqual([['notice', '0']]);
+    sent.length = 0;
     const w = await watch({ sensitivity: 'quiet', mode: 'pin', status: 'CALL_ONLY' });
     const { d, feed } = setup(); const o = objectKey('mainnet', w.mint);
     d.setWatches([w]); d.setInsiderData(o, { topHolders: { H: 1000 } });
@@ -291,8 +294,8 @@ describe.skipIf(!DB)('detector (Postgres): replay, dedupe, ring budget, restart'
       const { d, feed } = setup(manual(n)); d.setWatches([w]); sent.length = 0;
       await crash(feed, o);
       expect([sent.length, n.calls]).toEqual([1, 1]);
-      await later(feed, o, 440); // 12% off: S1 L2, a heads-up
-      expect([sent.length, n.calls]).toEqual([1, 1]);
+      await later(feed, o, 440); // 12% off: S1 L2, a heads-up: the old incident was closed by the silence, the new one gets a notice, no call
+      expect([sent.map((x) => x.type), n.calls]).toEqual([['alarm', 'notice'], 1]);
       const all = await rows(w.id); // two days of quiet closed the old call: the heads-up is a NEW incident
       expect(all.map((r) => [r.level, r.resolvedAt !== null]).sort()).toEqual([['2', false], ['3', true]]);
       const inc = all.find((r) => r.level === '2')!;
@@ -315,7 +318,7 @@ describe.skipIf(!DB)('detector (Postgres): replay, dedupe, ring budget, restart'
       const { d, feed } = setup(); d.setWatches([w]); sent.length = 0;
       await crash(feed, o);
       await later(feed, o, 440);
-      expect(sent).toHaveLength(1);
+      expect(sent.map((x) => x.type)).toEqual(['alarm', 'notice']); // a notice for the new incident, no second ring
     });
 
     it('(d) after a restart (new Detector, same database) a new L2 signal at combat sensitivity rings with level 2 and its own reason, no auto-exit', async () => {
