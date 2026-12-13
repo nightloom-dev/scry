@@ -8,7 +8,7 @@
 - **INV-1** Ветка воркера не меняет пути модулей чужой машины (OWNERS). check: verify:owners
 - **INV-2** Ветка воркера не меняет SPEC, ACCEPTANCE, e2e, verify, ADR, deps.allow, контракты, CI. check: verify:protected-paths
 - **INV-3** Каждая зависимость в манифестах есть в deps.allow со ссылкой на существующий ADR. check: verify:deps-allowlist
-- **INV-4** AGENTS.md ≤150 строк, STATE.*.md ≤60 строк. check: verify:size-limits
+- **INV-4** AGENTS.md ≤150 строк, доки в лимитах символов `[limits]`. check: verify:size-limits
 - **INV-5** Число тестов не падает относительно main. check: verify:test-count
 - **INV-6** apps/mobile и apps/server не импортируют друг друга, programs/ и tools/ — только через @scry/shared. check: depcruise:no-cross-app
 - **INV-7** @scry/shared не зависит от apps/, tools/, programs/. check: depcruise:shared-is-leaf

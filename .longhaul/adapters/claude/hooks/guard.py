@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """PreToolUse guard: workers must not write protected paths; nobody but a human edits SPEC.md.
-Duplicated in scripts/verify (protected-paths) for harnesses without hooks."""
+Duplicated in scripts/verify (protected-paths) for harnesses without hooks.
+Bash: workers and reviewers run nothing in the background (it outlives them and nobody reads it);
+nobody removes Docker resources of other projects on a shared machine.
+A worker writes only inside its own worktree."""
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -15,6 +19,25 @@ if os.environ.get("LONGHAUL_HOOK_LOG"):
     with open(os.environ["LONGHAUL_HOOK_LOG"], "a") as f:
         f.write(json.dumps(data, ensure_ascii=False) + "\n")
 inp = data.get("tool_input") or {}
+role = data.get("agent_type") or ""
+
+
+def deny(msg):
+    print(f"Longhaul: {msg}", file=sys.stderr)
+    sys.exit(2)
+
+
+if data.get("tool_name") == "Bash":
+    cmd = inp.get("command") or ""
+    if role in ("worker", "reviewer") and inp.get("run_in_background"):
+        deny("воркеру и ревьюеру фоновые команды запрещены: запусти в этом вызове и дождись (timeout до 10 мин).")
+    if re.search(r"\bdocker\s+(system|volume|image|container|network|builder)\s+prune\b", cmd) or (
+            re.search(r"\bdocker\s+(rm|rmi|kill|stop|volume\s+rm|network\s+rm)\b", cmd)
+            and ROOT.name.lower() not in cmd.lower()):
+        deny(f"Docker общий с другими проектами: удалять и останавливать можно только ресурсы `{ROOT.name}` "
+             "(`docker compose ...` из папки проекта или имя с префиксом проекта).")
+    sys.exit(0)
+
 target = inp.get("file_path") or inp.get("notebook_path")
 if not target:
     sys.exit(0)
@@ -25,7 +48,11 @@ try:
     rel = p.resolve().relative_to(repo.resolve()).as_posix()
 except ValueError:
     sys.exit(0)
-role = data.get("agent_type") or ""
+if role == "worker" and data.get("cwd"):
+    cwd = Path(data["cwd"]).resolve()
+    own = next((d for d in [cwd, *cwd.parents] if (d / ".git").exists()), None)
+    if own and own.resolve() != repo.resolve():
+        deny(f"{p} — вне твоей рабочей папки {own}. Воркер читает и пишет только в своей worktree.")
 if under(rel, HUMAN_ONLY):
     print(f"Longhaul: {rel} меняет только человек. Зафиксируй дыру в docs/spec/ASSUMPTIONS.md.", file=sys.stderr)
     sys.exit(2)

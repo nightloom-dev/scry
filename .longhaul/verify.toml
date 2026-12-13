@@ -28,3 +28,15 @@ timeout = 1800
 [test_count]
 # Бинарь vitest из основного checkout: работает и в worktree базы/воркеров без своего node_modules.
 run = "\"$(git rev-parse --path-format=absolute --git-common-dir)/../node_modules/.bin/vitest\" list --json --passWithNoTests 2>/dev/null | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))'"
+
+# Процесс проекта (scripts/hydrate, scripts/land). Хакатон: без гейтов людей, демо — сообщением to:human.
+[process]
+gates = false
+state_chars = 4000
+
+# Лимиты доков в символах сверх встроенных. Красный — только если ветка раздувает файл сверх лимита.
+[limits]
+
+# Номера, которые две ветки не должны занять одновременно (ADR проверяются всегда).
+[unique_numbers]
+ids = [{ file = "docs/spec/ASSUMPTIONS.md", regex = '^\| *(A-\d+) *\|' }]
