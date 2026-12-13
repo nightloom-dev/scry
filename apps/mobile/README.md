@@ -9,7 +9,6 @@ mobile wallet, read account state, and run example wallet actions.
 - [@solana/kit](https://www.solanakit.com/)
 - [@wallet-ui/react-native-kit](https://wallet-ui.dev/)
 - [Expo](https://expo.dev)
-- [Uniwind](https://uniwind.dev/) (Tailwind CSS for React Native)
 
 ## Included wallet flows
 
@@ -58,5 +57,4 @@ To learn more about developing your project with Expo, look at the following res
 - [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
 - [Solana documentation](https://solana.com/docs): Learn how to build on Solana.
 - [Solana Kit documentation](https://www.solanakit.com/): Learn how to use the JavaScript SDK for Solana.
-- [Uniwind documentation](https://uniwind.dev/): Learn how to style your app with Tailwind CSS.
 - [Wallet UI documentation](https://wallet-ui.dev/): Learn how to build wallet-enabled Solana apps on web and mobile.

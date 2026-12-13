@@ -1,5 +1,3 @@
-import '../global.css'
-
 import { Stack } from 'expo-router/stack'
 import { AppProviders } from '@/features/core/data-access/app-providers'
 import { useNetReauth } from '@/features/wallet/data-access/use-net-reauth'
