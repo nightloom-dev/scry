@@ -44,13 +44,23 @@ const xrayTickerMock = { ...xrayTicker, clones: xrayTicker.clones.map((c, i) => 
 export const fixtures: Partial<Record<RouteName, unknown>> = {
   authInstall, devices, discover, drill, drillSetup, drillStart, exitPrepare, guardCancelPrepare, guardPrepare, guardUpdatePrepare, guards,
   incident, incidentAck, radarToken, radarVote, receipt, resolve, resolveQuick, siwsChallenge, siwsVerify, skrStatus, skrTipPrepare, tradeQuote,
-  txConfirm, xrayWallet,
+  txConfirm,
   xrayRwa: { ...xrayRwa, liveFlow },
   xrayTicker: xrayTickerMock,
   // Мок: к shared-фикстуре добавлен пропущенный звонок (голосовая почта History, AC-25).
   incidents: { incidents: [...incidents.incidents, { ...incidents.incidents[0], id: 'inc_2', call: 'missed', createdAt: '2026-12-12T08:00:00.000Z' }] },
   xrayToken: withTokenFields(xrayTokenClean),
   xrayTokenDeep: withTokenFields(xrayTokenDeepDanger),
+  // Мок: к shared-фикстуре добавлены поля дизайна v2 (ADR-0024): сервер пока их не шлёт. Трейдер из макета XRayWallet.
+  xrayWallet: {
+    ...xrayWallet,
+    verdict: { level: 'CLEAN', score: 81, headline: { key: 'headline.wallet_trader_clean', params: {} }, computedBy: 'SCRY', kind: 'TRADER' },
+    pnl30d: { realizedUsd: 6120, trades: 213, winRate: 0.61, series: [0, 800, 650, 2400, 3100, 2900, 4800, 6120].map((v, i) => [Date.UTC(2026, 10, 12 + i * 3), v]) },
+    fundedBy: { address: 'Hn3vKpQz8Rt2YwLc5Xb9MdFa6JgUe4NsVoPiTy1e5Tz', kind: 'exchange', label: null, at: '2026-10-02T09:14:00.000Z' },
+    rugDeployerTransfers: 0,
+    pastCalls: { total: 9, stillHeld: 2 },
+    viewer: { sharedTokens: [{ mint: xrayTokenClean.token.mint, symbol: 'QUILL' }, { mint: xrayTokenDanger.token.mint, symbol: 'OSMIA' }], heldCalls: 0 },
+  },
 };
 
 // Варианты по mint (демо в мок-режиме: чистый токен -> зелёный). Глубокий без своего варианта берёт быстрый с тем же mint.

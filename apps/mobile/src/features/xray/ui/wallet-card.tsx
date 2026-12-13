@@ -16,7 +16,9 @@ import { useXrayWallet } from '../data-access/use-xray-extra'
 import { formatPostTime, parseManualPostTime } from '../util/post-time'
 import { FactsSection } from './facts-section'
 import { SourceLines } from './fact-groups'
+import { walletView } from '../util/wallet-view'
 import { WalletHeader, WalletRows } from './wallet-parts'
+import { WalletBlocks, WalletVerdict } from './wallet-blocks'
 
 type Token = NonNullable<XrayWalletResponse['token']>
 type Alignment = NonNullable<XrayWalletResponse['alignment']>
@@ -127,9 +129,12 @@ function WalletBody({ address, token, postTs, times, onPick, onReady }: { addres
   const picker = onPick ? <PostTimePicker onPick={onPick} times={times} value={postTs} /> : null
   if (!data) return <View style={{ gap: space[6] }}>{picker}<Text>{t('xray.error')}</Text></View>
 
+  const view = walletView(data)
   return (
     <View style={{ gap: space[6] }}>
-      <WalletHeader address={data.address} pnl={data.realizedPnlUsd} />
+      <WalletHeader address={data.address} kind={view.kind} pnl={view.pnl?.usd ?? data.realizedPnlUsd} pnl30={!!view.pnl} />
+      {view.verdict ? <WalletVerdict verdict={view.verdict} /> : null}
+      <WalletBlocks view={view} />
       {picker}
       {isPlaceholderData ? <ActivityIndicator color={color.inkMuted} /> : data.alignment ? <AlignmentBlock a={data.alignment} /> : null}
       {data.token ? <FreeReceived token={data.token} /> : null}
