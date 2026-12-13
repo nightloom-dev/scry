@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { ApiError, routes } from '@scry/shared';
 import { describe, expect, it } from 'vitest';
 import type { CgCache } from '../cg/client.js';
-import { RANGE_WINDOW_SEC } from './rules.config.js';
+import { RANGE_FROM_SLACK_SEC, RANGE_LAG_MARGIN_SEC, RANGE_WINDOW_SEC } from './rules.config.js';
 import { DEV, MINT, NOW, OTHER, TOKEN, addr, ago, appWith, chartDoc, getJson, holdersDoc, infoDoc, liqDoc, marketDoc, memRwa, pnlDoc, poolAttrs, poolDoc, priceDoc, searchDoc, splMint, tradersDoc, tradesDoc, withOver, healthy, type Table } from './testkit.js';
 import type { RwaStore } from './rwa.store.js';
 import { authMint, token22 } from './token2022.fixture.js';
@@ -559,7 +559,7 @@ describe('live CoinGecko shapes (spike S4)', () => {
     const calls = r.urls.filter((u) => u.includes('trades/range'));
     const created = Math.floor((NOW - 10 * 86_400_000) / 1000); // testkit pool age
     expect(calls).toHaveLength(1);
-    expect(calls[0]).toContain(`from=${created}&to=${created + RANGE_WINDOW_SEC}`);
+    expect(calls[0]).toContain(`from=${created - RANGE_FROM_SLACK_SEC}&to=${created + RANGE_WINDOW_SEC}`);
     expect(r.v.partial).toBe(false);
   });
 
@@ -572,6 +572,20 @@ describe('live CoinGecko shapes (spike S4)', () => {
     const before = urls.filter((u) => u.includes('trades/range')).length;
     await getJson(app, url);
     expect([before, urls.filter((u) => u.includes('trades/range')).length]).toEqual([1, 1]);
+  });
+
+  it('trades/range: inside the lag margin after the window the answer is not cached, after it it is', async () => {
+    const calls = async (ageSec: number) => {
+      const mem = new Map<string, string>();
+      const cache = { get: async (k: string) => mem.get(k) ?? null, set: async (k: string, v: string) => { mem.set(k, v); } } as unknown as CgCache;
+      const over = withOver([[re('trades/range'), page(3, ageSec)], [new RegExp(`/tokens/${MINT}\\?`), marketDoc({}, { pool_created_at: ago(ageSec) })]]);
+      const { app, urls } = appWith(over, { mintAccount: splMint }, true, cache);
+      await getJson(app, url);
+      await new Promise((r) => setTimeout(r, 20));
+      await getJson(app, url);
+      return urls.filter((u) => u.includes('trades/range')).length;
+    };
+    expect([await calls(RANGE_WINDOW_SEC + RANGE_LAG_MARGIN_SEC - 5), await calls(RANGE_WINDOW_SEC + RANGE_LAG_MARGIN_SEC + 5)]).toEqual([2, 1]);
   });
 
   it('trades/range hanging: the route still answers inside the deep budget as partial, and no second page is started', async () => {

@@ -11,7 +11,7 @@ import { parseBalances, parsePnl } from './wallet.parse.js';
 import { parseChart, parseDevPnl, parseHolders, parseLiq, parsePool, parsePrice, parseTrades, parseTraders } from './deep.parse.js';
 import { NET } from './endpoints.js';
 import { addrOf, attrsOf, iso, ms, poolOf, str } from './parse.js';
-import { CLONE_SCORE, DEEP_PATH_BUDGET_MS, RANGE_MAX_PAGES, RANGE_WINDOW_SEC, RULE, TOP_HOLDERS_MAX, type DexIds } from './rules.config.js';
+import { CLONE_SCORE, DEEP_PATH_BUDGET_MS, RANGE_FROM_SLACK_SEC, RANGE_LAG_MARGIN_SEC, RANGE_MAX_PAGES, RANGE_WINDOW_SEC, RULE, TOP_HOLDERS_MAX, type DexIds } from './rules.config.js';
 import type { RwaState } from './rules.core.js';
 import type { RwaStore } from './rwa.store.js';
 import type { Slot } from './sink.js';
@@ -116,7 +116,7 @@ export async function xrayDeepRoutes(app: FastifyInstance, opts: DeepOpts) {
         info && dev ? slot(() => get(`${base}/trades`, {}, CG_TTL.tokenTrades), parseTrades) : undefined,
         info && dev ? slot(() => get(`/onchain/wallets/${dev}/pnl`, { networks: 'solana' }, CG_TTL.wallet), parseDevPnl) : undefined,
         poolAddr && created !== null && toSec !== null
-          ? slot(() => readRange(`${NET}/pools/${poolAddr}/trades/range`, Math.floor(created / 1000), toSec, toSec * 1000 < now() ? CG_TTL.poolTradesRange : 0), parseTrades) : undefined,
+          ? slot(() => readRange(`${NET}/pools/${poolAddr}/trades/range`, Math.floor(created / 1000) - RANGE_FROM_SLACK_SEC, toSec, (toSec + RANGE_LAG_MARGIN_SEC) * 1000 < now() ? CG_TTL.poolTradesRange : 0), parseTrades) : undefined,
         info && symbol ? slot(() => within(loadCandidates(cg, symbol, now(), CLONE_SCORE.searchPagesDeep, a), left(), late).then((c) => ({ data: c, fetchedAt: c.at })), (c) => c as Awaited<ReturnType<typeof loadCandidates>>) : undefined,
       ]);
       return { pool: pl, liq, trades, devPnl, range, clones };

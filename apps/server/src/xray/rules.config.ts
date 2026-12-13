@@ -8,12 +8,17 @@ export const PENALTY = { R01: 25, critical: 65 } as const; // one critical rule 
 export const FAST_PATH_BUDGET_MS = 2000; // SPEC 5.5.1: a source slower than this counts as failed
 /** trades/range (R18) is read newest first, 100 rows per page, following `meta.next_cursor`. R18 (rules.smart.ts, the only consumer of these trades)
  *  looks at the first RULE.R18.slots slots after the earliest buy, so only the first RANGE_WINDOW_SEC seconds of the pool are requested:
- *  10 s = about 25 slots of ~0.4 s, a margin over the 2 slots read in case the first buy comes a few seconds after the pool is created.
+ *  10 s = about 46 distinct block numbers in the live pages, a margin over the 2 slots read in case the first buy comes a few seconds after the pool is created.
  *  A normal launch fits in one page = 1 credit (the whole 600 s window needed 12-26 pages). A busier window follows the cursor up to
  *  RANGE_MAX_PAGES (worst case 3 credits per X-Ray, ~+2 on the ~17 calls of a deep X-Ray); a window not exhausted by then, or by the
  *  end of the deep budget, is a failed source (partial): R18 must never judge the newest trades as if they were the earliest. */
 export const RANGE_WINDOW_SEC = 10;
 export const RANGE_MAX_PAGES = 3;
+/** CoinGecko's indexer lags 1-10 s: a window counts as closed (long cache TTL) only this long after its `to`. */
+export const RANGE_LAG_MARGIN_SEC = 60;
+/** `from` starts this many seconds before pool_created_at: if the endpoint treats `from` as exclusive, buys in the creation second (the typical bundle)
+ *  would drop out. No trade can precede the creation, so nothing else changes and R18 still takes the lowest slots of what it gets. */
+export const RANGE_FROM_SLACK_SEC = 5;
 /** CoinGecko limits (spike S4): top_holders above 40 answers 401; tokens/multi takes 50 addresses. */
 export const TOP_HOLDERS_MAX = 40;
 export const MULTI_MAX_ADDRESSES = 50;
