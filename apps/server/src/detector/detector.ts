@@ -4,12 +4,12 @@ import type { Cluster } from '@scry/shared';
 import { eq } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { watches } from '../db/schema.js';
-import { claimRing, loadOpenIncident, openOrJoinIncident, raiseAlarm, updateAlarm, type Alarm, type PushTransport } from '../incidents/notifier.js';
+import { claimRing, loadOpenIncident, openOrJoinIncident, raiseAlarm, raiseNotice, updateAlarm, type Alarm, type PushTransport } from '../incidents/notifier.js';
 import { AUTO_EXIT_RING_BUDGET_MS, DEDUPE_MS, MAJOR_MINTS, STABLE_MINTS, type Action } from './detector.config.js';
 import { SignalEngine, type EngineEvent, type Signal, type TrackMeta } from './engine.js';
 import { ACTION_RANK, AlarmBook, decideAction } from './escalation.js';
 import { metrics as defaultMetrics, type Metrics } from './metrics.js';
-import { textsFor, type AlarmTexts } from './texts.js';
+import { noticeDetail, textsFor, type AlarmTexts } from './texts.js';
 
 /**
  * What the keeper's auto-exit entry point looks like (declared here structurally; the lead wires the keeper to it). The keeper is the
@@ -37,12 +37,7 @@ export type DetectorDeps = {
 };
 /** The alarm belongs to the signal that fired now: its level and its texts. */
 type Ringing = { id: string; level: 1 | 2 | 3; top: AlarmTexts };
-/**
- * Actions that send a push. `silent` and `headsup` are written to the incident (the app lists them) but not pushed: the app's
- * native service rings a full-screen call for every type=alarm push and the contract has no notification-only push yet.
- * The notification-only push (`NoticePush`, ADR-0022) will change this: add `silent` and `headsup` here and send the new push
- * type in `act`; this set is the only place that decides which actions push.
- */
+/** Ringing actions (a full-screen call, `AlarmPush`). `silent` and `headsup` send a `NoticePush` instead (ADR-0022, `raiseNotice`). */
 const PUSH_ACTIONS: ReadonlySet<Action> = new Set<Action>(['call', 'call_autoexit']);
 const FINISHED = ['EXECUTED', 'CANCELLED'];
 
@@ -126,6 +121,15 @@ export class Detector {
     if (!o) return; // the watch finished meanwhile (executed or cancelled): nothing to record or ring
     // The action comes from THIS signal; the incident row's level is the highest so far and is for display only.
     const action = decideAction(s.level, w.sensitivity, w.mode, w.status);
+    if (action === 'silent' || action === 'headsup') {
+      if (!(await this.live(w))) return;
+      // exit button only where the manual exit route can sell: a pin is a bookmark without a position
+      await raiseNotice(nd, o.id, {
+        level: Math.min(s.level, 2) as 1 | 2, style: action === 'silent' ? 'quiet' : 'headsup', symbol: w.symbol, drill: w.drill,
+        reason: tx.reason, detail: noticeDetail(s, w.mode), exit: w.mode !== 'pin',
+      });
+      return;
+    }
     if (!PUSH_ACTIONS.has(action)) return;
     if (!(await this.live(w))) return;
     if (!(await claimRing(nd, o.id, ACTION_RANK[action], s.level, DEDUPE_MS))) return; // another detector (or an earlier ring) has it
