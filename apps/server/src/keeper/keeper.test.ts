@@ -11,6 +11,7 @@ import { createTestDb } from '../testdb.js';
 import { ata, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from '../trade/tx.js';
 import { settleExit } from '../trade/exit.js';
 import { isLockTimeout } from './db.js';
+import { openOrJoinIncident } from '../incidents/notifier.js';
 import { createKeeper, loadKeeperSigner, KEEPER_CONFIRM_WAIT_MS, KEEPER_LOCK_TIMEOUT_MS, MAX_SENDS_PER_CALL } from './keeper.js';
 import { BACKFILL_MAX_TRIES, refreshSaved, savedMissedCount } from './saved.js';
 import { AMOUNT, ERR_6002, fakeRpc, idl, MINT, OUT, OWNER, POOL, poolData, PROGRAM, rnd, TREASURY, USDC, VAULT_A, VAULT_B, TOKEN_ACC, type Fake } from './testkit.js';
@@ -325,7 +326,20 @@ describe.skipIf(!DB)('keeper autoExit (Postgres, fake RPC)', () => {
     const r = await keeper(fakeRpc()).autoExit({ incidentId: i!.id, watchId });
     expect(r).toMatchObject({ status: 'executed' });
     const [row] = await db.select().from(incidents).where(sql`id = ${i!.id}`);
-    expect(row).toMatchObject({ resolvedAt: null });
+    expect(row!.resolvedAt).not.toBeNull(); // an executed auto-exit closes the incident in the same transaction
+    expect(row!.executionId).not.toBeNull();
+    // a signal after the finalize opens nothing on an EXECUTED watch
+    const o = await openOrJoinIncident({ db }, { watchId, level: 3, signals: ['S1'], symbol: null, drill: false, headline: { key: 'h', params: {} } });
+    expect(o).toBeNull(); // the watch is EXECUTED now: no incident is opened for it
+  });
+
+  it('a finalize on an incident the user already resolved by hand records the execution, keeps resolved_at and does not fail', async () => {
+    const { watchId } = await setup();
+    const t0 = new Date('2026-01-01T00:00:00Z');
+    const [i] = await db.insert(incidents).values({ watchId, level: '3', signals: {}, headline: {}, callStatus: 'pending', resolvedAt: t0 }).returning({ id: incidents.id });
+    expect(await keeper(fakeRpc()).autoExit({ incidentId: i!.id, watchId })).toMatchObject({ status: 'executed' });
+    const [row] = await db.select().from(incidents).where(sql`id = ${i!.id}`);
+    expect(row!.resolvedAt).toEqual(t0);
     expect(row!.executionId).not.toBeNull();
   });
 

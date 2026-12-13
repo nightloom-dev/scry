@@ -55,8 +55,9 @@ describe.skipIf(!DB)('worker composition: real Detector + real keeper on the fak
     sent.length = 0;
     await crash(worker, objectKey('mainnet', MINT));
     expect(f.sends).toHaveLength(1);
-    const [inc] = await db.select().from(incidents).where(eq(incidents.watchId, w.id)); // an OPEN incident: the detector created it
-    expect(inc).toMatchObject({ level: '3', resolvedAt: null });
+    const [inc] = await db.select().from(incidents).where(eq(incidents.watchId, w.id)); // opened by the detector
+    expect(inc!.resolvedAt).not.toBeNull(); // closed by the keeper's finalize
+    expect(inc).toMatchObject({ level: '3' });
     expect(inc!.executionId).not.toBeNull();
     expect(await db.select().from(executions).where(eq(executions.watchId, w.id))).toHaveLength(1);
     expect(await db.select().from(incidentEvents).where(sql`incident_id = ${inc!.id} and kind = 'tx'`)).toHaveLength(1);
