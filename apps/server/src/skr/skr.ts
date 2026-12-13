@@ -26,6 +26,9 @@ export const LIMITS = {
   premium: { deepXrayPerDay: null, guards: 20, watches: 50 },
 } as const;
 
+/** One Memo Program instruction with `text` (tips and receipts). */
+export const memoIx = (text: string): Instruction => ({ programAddress: MEMO_PROGRAM, data: new TextEncoder().encode(text) });
+
 export const tipMemo = (flagId: string) => `scry:tip:${flagId}`;
 
 type Timed = <T>(call: { send(): Promise<T> }) => Promise<T>;
@@ -152,7 +155,7 @@ export async function skrRoutes(app: FastifyInstance, o: SkrRoutesOpts) {
           accounts: [{ address: source, role: AccountRole.WRITABLE }, { address: mint, role: AccountRole.READONLY }, { address: dest, role: AccountRole.WRITABLE }, { address: from, role: AccountRole.READONLY_SIGNER }],
           data: new Uint8Array([12, ...u64le(BigInt(body.data.amount) * 10n ** BigInt(decimals)), decimals]),
         },
-        { programAddress: MEMO_PROGRAM, data: new TextEncoder().encode(tipMemo(body.data.flagId)) },
+        memoIx(tipMemo(body.data.flagId)),
       ];
       return reply.send(tp.response.parse({
         bundle: { cluster: o.cfg.cluster, transactions: [{ purpose: 'tip', tx: unsignedV0(from, blockhash, ixs), description: { key: 'tx.tip', params: { amount: body.data.amount } }, refId: body.data.flagId }] },

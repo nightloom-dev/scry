@@ -54,6 +54,9 @@ services:
       JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:?set JWT_PRIVATE_KEY in infra/.env}
       SIWS_DOMAIN: ${SIWS_DOMAIN:-}
       SIWS_URI: ${SIWS_URI:-}
+      RECEIPT_SIGNING_KEY: ${RECEIPT_SIGNING_KEY:-}
+      RECEIPT_CLUSTER: ${RECEIPT_CLUSTER:-}
+      RECEIPT_BASE_URL: https://${DOMAIN}
       SOLANA_RPC_URL: ${SOLANA_RPC_URL:-}
       CG_DEX_IDS: ${CG_DEX_IDS:-}
       TRUST_PROXY: uniquelocal # api port is unpublished: only compose-network peers (caddy) reach it
