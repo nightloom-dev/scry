@@ -4,12 +4,51 @@ import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { Uuid } from '../api/ids.js';
-import { fail } from '../api/errors.js';
+import { fail, within } from '../api/errors.js';
+import { DAY_MS, type CgClient } from '../cg/client.js';
+import { parseOhlcv } from '../detector/cgshapes.js';
 import { devices, executions, incidentEvents, incidents, installs, watches } from '../db/schema.js';
 
 type Hook = (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
 const Signals = z.object({ codes: z.array(z.string()), symbol: z.string().nullable(), drill: z.boolean() });
 const ACK_STATUS = { answer: 'answered', exit_100: 'answered', exit_50: 'answered', decline: 'declined', dismiss: 'declined', missed: 'missed' } as const;
+
+/** SPEC 7.6: the chart runs from 5 minutes before the incident to 60 minutes after it, one point per 15 s candle. */
+const CHART_BEFORE_MS = 5 * 60_000, CHART_AFTER_MS = 60 * 60_000, CANDLE_SEC = 15, CANDLE_MS = CANDLE_SEC * 1000;
+/** Open window: one call per candle bucket, shared by all viewers (the key moves every bucket). Not CG_TTL.ohlcvSecond (5 s), which other code uses. */
+export const CHART_OPEN_TTL_SEC = CANDLE_SEC;
+/** The window counts as closed only this long after its end, so the last candles are indexed before the series is cached for a day. */
+export const CHART_SETTLE_MS = 2 * 60_000;
+/** The detail route never waits longer than this for the chart. */
+export const CHART_DEADLINE_MS = 1500;
+/** Once the window is closed the series cannot change: an old incident costs one credit, once. */
+export const CHART_CLOSED_TTL_SEC = DAY_MS / 1000;
+const CHART_LIMIT = 300; // 65 min of 15 s candles = 260 rows
+
+type PricePoint = IncidentDetail['chart'][number];
+
+/** Plug-in point of task scry-0ow.39: the series of a drill incident comes from its drill pack. Empty until then. */
+export const drillChart = (incidentId: string): PricePoint[] => (void incidentId, []);
+
+/** Price of the watched token in USD; [] (never a throw) when there is no source, no data, or the read is late or fails. */
+async function loadChart(cg: CgClient | undefined, row: Row, drill: boolean, nowMs: number, log: (e: unknown) => void): Promise<PricePoint[]> {
+  const { pool, mint, cluster } = row.w;
+  if (drill) return drillChart(row.i.id);
+  if (!cg || !pool || cluster !== 'mainnet') return []; // CoinGecko has no devnet data
+  const start = row.i.startedAt.getTime();
+  const from = start - CHART_BEFORE_MS, windowEnd = start + CHART_AFTER_MS;
+  const open = nowMs < windowEnd + CHART_SETTLE_MS, to = Math.min(windowEnd, nowMs);
+  // open window: the key moves with 15 s buckets so the short TTL works; closed: a fixed key (+1 s never equals an open key)
+  const before = open ? Math.min(Math.ceil(to / CANDLE_MS) * CANDLE_SEC, Math.floor(windowEnd / 1000)) : Math.floor(windowEnd / 1000) + 1;
+  try {
+    const { data } = await within(cg.get(`/onchain/networks/solana/pools/${pool}/ohlcv/second`,
+      // token=<mint>: the price of the watched token whichever side of the pool it is on (default is the base side)
+      { aggregate: CANDLE_SEC, before_timestamp: before, limit: CHART_LIMIT, currency: 'usd', token: mint },
+      { ttlSec: open ? CHART_OPEN_TTL_SEC : CHART_CLOSED_TTL_SEC, priority: 2 }), CHART_DEADLINE_MS);
+    const seen = new Set<number>();
+    return parseOhlcv(data).filter((c) => c.at >= from && c.at <= to && !seen.has(c.at) && seen.add(c.at)).map((c) => [c.at, c.close]);
+  } catch (e) { log(e); return []; }
+}
 
 const select = (db: PostgresJsDatabase) => db.select({
   i: incidents, w: watches, tx: executions.signature,
@@ -28,7 +67,7 @@ function toIncident({ i, w, tx }: Row): Incident {
   });
 }
 
-export async function incidentRoutes(app: FastifyInstance, o: { db: PostgresJsDatabase; install: Hook; jwt: Hook }) {
+export async function incidentRoutes(app: FastifyInstance, o: { db: PostgresJsDatabase; install: Hook; jwt: Hook; cg?: CgClient; now?: () => number }) {
   const { db } = o;
   const installOf = (req: FastifyRequest) => req.headers[INSTALL_HEADER] as string;
 
@@ -62,8 +101,9 @@ export async function incidentRoutes(app: FastifyInstance, o: { db: PostgresJsDa
       const d = e.data as { text?: unknown; tx?: string };
       return { at: e.ts.toISOString(), kind: e.kind, text: d.text ?? { key: `event.${e.kind}` }, tx: d.tx ?? null };
     });
-    // ponytail: no price series source yet (detector task); empty chart until it stores one
-    return r3.response.parse(IncidentDetail.parse({ ...toIncident(row), events, chart: [] }));
+    const inc = toIncident(row);
+    const chart = await loadChart(o.cg, row, inc.drill, (o.now ?? Date.now)(), (e) => req.log.debug({ err: e instanceof Error ? e.message : String(e) }, 'incident chart unavailable'));
+    return r3.response.parse(IncidentDetail.parse({ ...inc, events, chart }));
   } });
 
   const r4 = routes.incidentAck;

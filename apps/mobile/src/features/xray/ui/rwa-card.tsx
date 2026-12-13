@@ -10,8 +10,10 @@ import { PriceChart } from '@/lib/ui/price-chart'
 import { Text } from '@/lib/ui/text'
 import { font, space } from '@/lib/ui/tokens'
 import { useXrayRwa } from '../data-access/use-xray-extra'
+import { flowView } from '../util/live-stream'
 import { premiumWarn, sortRwaTokens } from '../util/xray-views'
 import { SourceLines } from './fact-groups'
+import { LiveBlock } from './live-block'
 import { TokenAvatar } from './token-header'
 
 /** X-Ray RWA §5.8 (XRayRwa): шапка актива, «биржа закрыта», график, токены актива на Solana с премией к агрегированной цене. Вердикта/счёта и фактов обеспечения в контракте нет. */
@@ -68,6 +70,7 @@ export function XrayRwaCard({ query, onOpenToken, onReady }: { query: string; on
           )
         })}
       </View>
+      <LiveBlock view={flowView(null, data.liveFlow)} />
       <View style={{ gap: space[1] }}>
         <SourceLines sources={data.sources} />
         <CoinGeckoAttribution variant="footer" />

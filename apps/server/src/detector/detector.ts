@@ -46,6 +46,10 @@ type Ringing = { id: string; level: 1 | 2 | 3; top: AlarmTexts };
 const PUSH_ACTIONS: ReadonlySet<Action> = new Set<Action>(['call', 'call_autoexit']);
 const FINISHED = ['EXECUTED', 'CANCELLED'];
 
+/** The line under an `auto_executed` alarm; shared with the sent-execution sweep. */
+export const autoExitStatusText = (r: Extract<AutoExitResult, { status: 'executed' }>) =>
+  `Auto-exit executed in ${(r.latencyMs / 1000).toFixed(1)} s${r.savedUsdEst !== null && r.savedUsdEst > 0 ? ` · saved $${Math.round(r.savedUsdEst)}` : ''}`;
+
 export class Detector {
   readonly engine = new SignalEngine();
   private book = new AlarmBook();
@@ -141,7 +145,7 @@ export class Detector {
     const manual = (statusText: string, tail: string) => raiseAlarm(nd, st.id, { ...base, statusText, tts: `${sym}: ${st.top.tts}. ${tail}` }, { claimed: true });
     const executed = (r: Extract<AutoExitResult, { status: 'executed' }>): Alarm => ({
       ...base, signature: r.signature, tts: `${sym}: ${st.top.tts}. Auto exit executed.`,
-      statusText: `Auto-exit executed in ${(r.latencyMs / 1000).toFixed(1)} s${r.savedUsdEst !== null && r.savedUsdEst > 0 ? ` · saved $${Math.round(r.savedUsdEst)}` : ''}`,
+      statusText: autoExitStatusText(r),
     });
     if (action === 'call') { await manual('Manual exit needed', 'Open SCRY to exit.'); return; }
 

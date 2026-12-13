@@ -12,6 +12,7 @@ describe('worker heartbeat', () => {
   it('absent, malformed or failing Redis is null', async () => {
     expect(await readHeartbeat({ get: (async () => null) as never })).toBeNull();
     expect(await readHeartbeat({ get: (async () => 'not a time') as never })).toBeNull();
+    for (const bad of ['2026-12-13', 'Sun Dec 13 2026']) expect(await readHeartbeat({ get: (async () => bad) as never })).toBeNull();
     expect(await readHeartbeat({ get: (async () => { throw new Error('down'); }) as never })).toBeNull();
   });
 });

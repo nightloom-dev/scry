@@ -10,7 +10,7 @@ export class StoreError extends Error {
 
 /** Database reads Discover needs; a fake in tests, `pgStore` in production. */
 export interface DiscoverStore {
-  /** Mints ranked by Seeker-owner checks + votes since `since`. Counts only, never wallets or SGT mints; synthetic keys (containing ':': unweighted votes, `dev:` rows) are excluded. */
+  /** Mints ranked by Seeker-owner checks + votes since `since`. Counts only, never wallets or SGT mints; synthetic keys (containing `:`: unweighted votes, `DEV_KEY_PREFIX` rows) are excluded. */
   radar(since: Date, limit: number): Promise<RadarRow[]>;
 }
 

@@ -6,6 +6,7 @@ import { useWallet } from '@/features/wallet/data-access/use-wallet'
 import { CoinGeckoAttribution } from '@/lib/attribution'
 import { formatNum, formatUsd } from '@/lib/format'
 import { t } from '@/lib/i18n'
+import { PriceChart } from '@/lib/ui/price-chart'
 import { FactList, FactRow } from '@/lib/ui/fact-row'
 import { factTone } from '@/lib/ui/controls-logic'
 import { Text } from '@/lib/ui/text'
@@ -13,6 +14,8 @@ import { color, space } from '@/lib/ui/tokens'
 import { useLiveStream } from '../data-access/use-live-stream'
 import { useXrayTicker } from '../data-access/use-xray-extra'
 import { useXrayToken } from '../data-access/use-xray-token'
+import { price1hOf } from '@/lib/chart'
+import { flowView } from '../util/live-stream'
 import { holdView, sheetFacts } from '../util/sheet-rows'
 import { originalFor } from '../util/xray-views'
 import { sourceText } from './fact-groups'
@@ -42,6 +45,8 @@ export function XrayTokenCard({ mint, armed = false, compact = false, onFull, on
   if (!data || !verdict) return <Text>{t('xray.error')}</Text>
 
   const { token } = data
+  const price1h = price1hOf(token.price1h)
+  const chart = price1h ? <PriceChart chart={price1h} height={64} label={t('xray.price1h')} /> : null
   if (compact) {
     const hold = holdView(data.personal, token.priceUsd)
     return (
@@ -50,6 +55,7 @@ export function XrayTokenCard({ mint, armed = false, compact = false, onFull, on
         <View style={{ backgroundColor: color.line, height: 1, marginHorizontal: -space[6] }} />
         <ScoreBlock refined={refined} refining={refining} verdict={verdict} />
         <Text variant="heading">{t(verdict.headline)}</Text>
+        {chart}
         <FactList>
           {sheetFacts(verdict.facts).map((f) => <FactRow key={f.rule} label={t(f.title)} source={sourceText(f.sources)} tone={factTone(f.severity)} />)}
           {wallet ? (
@@ -72,9 +78,10 @@ export function XrayTokenCard({ mint, armed = false, compact = false, onFull, on
         <ScoreBlock refined={refined} refining={refining} verdict={verdict} />
         <Text variant="heading">{t(verdict.headline)}</Text>
       </View>
+      {chart}
       <FactsSection facts={verdict.facts} />
       {data.personal ? <PersonalCard p={data.personal} /> : null}
-      <LiveBlock state={live.state} />
+      <LiveBlock view={flowView(live.state, data.liveFlow)} />
       {data.radar ? <RadarBlock mint={mint} radar={data.radar} /> : null}
       {data.radar ? <SkrTip radar={data.radar} /> : null}
       <CoinGeckoAttribution variant="footer" />

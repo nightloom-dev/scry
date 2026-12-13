@@ -9,7 +9,7 @@ import { SWEEP_INTERVAL_MS, fcmTransport, sweepMissed, sweepRepeats } from '../i
 import { loadIdl } from '../guard/ix.js';
 import { loadKeeperSigner } from '../keeper/keeper.js';
 import { clusterWsUrl, createClusterRpc } from '../rpc/client.js';
-import { composeWorker } from './compose.js';
+import { composeWorker, makeGuarded } from './compose.js';
 import { createAttribution, createPricePoller, insiderTargets, loadInsiderSets, refreshInsiderSet } from './cgjobs.js';
 import { Seen } from './seen.js';
 import { leaderLock } from './leader.js';
@@ -40,7 +40,7 @@ const feed = new PoolFeed({ detector, hub, rpc, solUsd: () => solUsd, attribute:
 
 // Everything below runs only on the leader (detector, stream hub, jobs and the existing call sweeps).
 let timers: NodeJS.Timeout[] = [];
-const guarded = (name: string, fn: () => Promise<unknown>) => () => void fn().catch((e: Error) => log.warn({ errName: e.name }, `${name} failed`));
+const guarded = makeGuarded(log);
 
 async function reread(): Promise<void> {
   const rows = await loadWatches(db);

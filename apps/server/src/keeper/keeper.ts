@@ -24,6 +24,8 @@ export const KEEPER_MIN_LAMPORTS = 10_000_000n;
 export { KEEPER_LOCK_TIMEOUT_MS, KEEPER_STATEMENT_TIMEOUT_MS } from './db.js';
 export const MAX_SENDS_PER_CALL = 2; // SPEC 7.5 policy rounds in one autoExit: a failed send re-runs the policy once
 export const KEEPER_SAVED_BUDGET_MS = 2_500; // the one attempt at the checkpoint-0 estimate after confirmation
+/** Longest `finalize`: four event reads (one RPC budget and a 200 ms pause each), then the one checkpoint-0 attempt. The database writes are bounded by the keeper's own timeouts. */
+export const KEEPER_FINALIZE_BOUND_MS = 4 * (KEEPER_RPC_BUDGET_MS + 200) + KEEPER_SAVED_BUDGET_MS;
 
 export type AutoExitResult =
   | { status: 'executed'; stage: 'A' | 'B'; signature: string; executionId: string; amountOut: bigint | null; latencyMs: number; savedUsdEst: number | null }
@@ -96,18 +98,23 @@ export function createKeeper(d: KeeperDeps) {
     }
     const home = row.incidentId ?? incidentId; // the incident this execution belongs to
     // watches before incidents: the order settleExit uses, so the two cannot deadlock
-    const gone = await keeperTx(d.db, w.id, async (tx) => {
+    // lock order of one keeper transaction: advisory lock (per watch), the executions row, watches, incidents, the event
+    const outcome = await keeperTx(d.db, w.id, async (tx) => {
+      const [cur] = await tx.select({ status: executions.status }).from(executions).where(eq(executions.id, row.id)).for('update');
+      if (!cur) return 'gone' as const;
+      if (cur.status === CONFIRMED) return 'done' as const; // another finalizer was first: no second event, the caller answers from the row
       const upd = await tx.update(executions).set({ status: CONFIRMED, amountIn: ev?.amountIn ?? null, amountOut: ev?.amountOut ?? null, latencyMs }).where(eq(executions.id, row.id)).returning({ id: executions.id });
-      if (!upd.length) return true; // the row was deleted meanwhile (account deletion): nothing to finish
+      if (!upd.length) return 'gone' as const; // the row was deleted meanwhile (account deletion): nothing to finish
       await tx.update(watches).set({ status: 'EXECUTED' }).where(eq(watches.id, w.id)); // EXECUTED wins over CANCELLED
       await tx.update(incidents).set({ executionId: row.id, resolvedAt: sql`coalesce(${incidents.resolvedAt}, now())` }).where(inArray(incidents.id, [...new Set([home, incidentId])]));
       await tx.execute(sql`
         insert into incident_events (incident_id, kind, data)
         select ${home}::uuid, 'tx', ${JSON.stringify({ text: { key: 'event.auto_exit', params: { sec: Math.round(latencyMs / 1000) } }, tx: row.signature })}::jsonb
         where not exists (select 1 from incident_events where incident_id = ${home}::uuid and kind = 'tx' and data->>'tx' = ${row.signature})`);
-      return false;
+      return 'ok' as const;
     });
-    if (gone) return manual('execution_removed');
+    if (outcome === 'gone') return manual('execution_removed');
+    if (outcome === 'done') return answerConfirmed(row.id, incidentId) ;
     d.onMetric?.('keeper_decision_to_confirm_ms', latencyMs);
     let saved: number | null = null; // checkpoint 0, one bounded attempt
     if (ev && d.cg && w.pool) {
@@ -144,15 +151,20 @@ export function createKeeper(d: KeeperDeps) {
     }
   }
 
+  /** The answer of an execution that is already confirmed (also links the current incident to it). */
+  async function answerConfirmed(rowId: string, incidentId: string): Promise<AutoExitResult> {
+    const [row] = await d.db.select().from(executions).where(eq(executions.id, rowId));
+    if (!row) return manual('execution_removed');
+    await keeperTx(d.db, row.watchId, (tx) => tx.update(incidents).set({ executionId: row.id, resolvedAt: sql`coalesce(${incidents.resolvedAt}, now())` }).where(eq(incidents.id, incidentId))); // same timeouts and lock order as finalize
+    const [i] = await d.db.select({ s: incidents.savedUsdEst }).from(incidents).where(eq(incidents.id, row.incidentId ?? incidentId));
+    return { status: 'executed', stage: row.stage as 'A' | 'B', signature: row.signature, executionId: row.id, amountOut: row.amountOut, latencyMs: row.latencyMs ?? 0, savedUsdEst: i?.s == null ? null : Number(i.s) };
+  }
+
   /** A row from an earlier call: confirmed = answer from it; sent = resolve by signature, never re-send. */
   async function resolvePrior(w: Watch, rpc: Rpc, incidentId: string, start: number): Promise<AutoExitResult | null> {
     const [row] = await d.db.select().from(executions).where(and(eq(executions.watchId, w.id), inArray(executions.status, [SENT, CONFIRMED]))).limit(1);
     if (!row) return null;
-    if (row.status === CONFIRMED) {
-      await keeperTx(d.db, w.id, (tx) => tx.update(incidents).set({ executionId: row.id, resolvedAt: sql`coalesce(${incidents.resolvedAt}, now())` }).where(eq(incidents.id, incidentId))); // same timeouts and lock order as finalize
-      const [i] = await d.db.select({ s: incidents.savedUsdEst }).from(incidents).where(eq(incidents.id, row.incidentId ?? incidentId));
-      return { status: 'executed', stage: row.stage as 'A' | 'B', signature: row.signature, executionId: row.id, amountOut: row.amountOut, latencyMs: row.latencyMs ?? 0, savedUsdEst: i?.s == null ? null : Number(i.s) };
-    }
+    if (row.status === CONFIRMED) return answerConfirmed(row.id, incidentId);
     try {
       const [a] = await d.db.select({ data: auditLog.data, ts: auditLog.ts }).from(auditLog).where(and(eq(auditLog.action, 'keeper.send'), sql`${auditLog.data}->>'signature' = ${row.signature}`)).limit(1);
       const v = (await timed(rpc.getSignatureStatuses([row.signature as Signature], { searchTransactionHistory: true }))).value[0];
@@ -170,7 +182,7 @@ export function createKeeper(d: KeeperDeps) {
     }
   }
 
-  async function run({ incidentId, watchId }: { incidentId: string; watchId: string }): Promise<AutoExitResult> {
+  async function run({ incidentId, watchId }: { incidentId: string; watchId: string }, reconcileOnly = false): Promise<AutoExitResult> {
     const start = clock();
     const signer = d.signer;
     if (!signer) return manual('keeper_not_configured');
@@ -179,6 +191,7 @@ export function createKeeper(d: KeeperDeps) {
     const rpc = d.rpc(w.cluster as Cluster);
     const prior = await resolvePrior(w, rpc, incidentId, start);
     if (prior) return prior;
+    if (reconcileOnly) return manual('execution_not_landed'); // the old row is now `failed`; the exit policy is not run again
     if (w.mode !== 'auto') return manual('watch_not_auto');
     if (w.status !== 'ARMED') return manual('watch_not_armed');
     if (!w.guardPda || !w.pool) return manual('watch_has_no_guard');
@@ -276,9 +289,9 @@ export function createKeeper(d: KeeperDeps) {
   }
 
   /** Never rejects: an unexpected error is `manual` / `internal_error`; the log carries only the error name. */
-  async function autoExit(a: { incidentId: string; watchId: string }): Promise<AutoExitResult> {
+  async function autoExit(a: { incidentId: string; watchId: string }, reconcileOnly = false): Promise<AutoExitResult> {
     try {
-      return await run(a);
+      return await run(a, reconcileOnly);
     } catch (e) {
       if (isLockTimeout(e)) return manual('execution_in_progress'); // another keeper holds the per-watch lock
       d.log?.warn({ errName: (e as { name?: string } | null)?.name }, 'keeper internal error');
@@ -286,5 +299,7 @@ export function createKeeper(d: KeeperDeps) {
     }
   }
 
-  return { autoExit };
+  /** Only settles a `sent` row (landed: finalize; blockhash expired: `failed`); never sends. For rows too old to be worth a new exit. */
+  const reconcile = (a: { incidentId: string; watchId: string }) => autoExit(a, true);
+  return { autoExit: (a: { incidentId: string; watchId: string }) => autoExit(a), reconcile };
 }

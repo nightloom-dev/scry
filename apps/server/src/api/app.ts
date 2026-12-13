@@ -1,5 +1,5 @@
 import { routes } from '@scry/shared';
-import Fastify, { type FastifyInstance, type FastifyServerOptions, type preHandlerAsyncHookHandler } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest, type FastifyServerOptions, type preHandlerAsyncHookHandler } from 'fastify';
 import { createAuth, type AuthDeps } from '../auth/index.js';
 import { incidentRoutes } from '../incidents/routes.js';
 import type { CgCache, CgClient } from '../cg/client.js';
@@ -12,6 +12,10 @@ import type { RwaStore } from '../xray/rwa.store.js';
 import { radarRoutes } from '../radar/radar.js';
 import { resolveRoutes, type ResolveOpts } from '../resolve/resolve.js';
 import { xrayRoutes } from '../xray/token.js';
+import type { RadarReader } from '../xray/crowd.js';
+import { radarFromDb } from '../xray/crowd.db.js';
+import { createViewRecorder, type ViewRecorder } from '../xray/views.js';
+import { receiptRoutes, type ReceiptConfig } from '../receipts/receipts.js';
 import { skrRoutes, type SkrConfig } from '../skr/skr.js';
 import { tradeRoutes, type TradeDeps } from '../trade/routes.js';
 import { rpcRoutes, type RpcUpstream } from '../rpc/routes.js';
@@ -20,10 +24,12 @@ import { fail, installErrorHandlers, within } from './errors.js';
 /** Dependencies are probes so the app can be built (and unit-tested) without live services. */
 export type Deps = {
   pingDb: () => Promise<unknown>; pingRedis: () => Promise<unknown>; rpcUpstream?: RpcUpstream; auth?: AuthDeps; cg?: CgClient; discover?: { cache?: CgCache; store?: DiscoverStore; now?: () => number }; resolve?: Pick<ResolveOpts, 'rpc' | 'rpcTimeoutMs' | 'quickDeadlineMs' | 'db'>;
-  xray?: { dexIds?: DexIds; budgetMs?: number; deepBudgetMs?: number; rwa?: RwaStore; mintAccount?: MintAccount; now?: () => number };
+  xray?: { dexIds?: DexIds; budgetMs?: number; deepBudgetMs?: number; rwa?: RwaStore; mintAccount?: MintAccount; now?: () => number; /** Test seam: replaces the database radar reader. */ radar?: RadarReader; /** Test seam: receives the view recorder (tests await `idle()` so no write outlives a test). */ onViews?: (v: ViewRecorder) => void };
   trade?: TradeDeps;
   /** SKR mint and cluster (SPEC 9.5). The routes need `auth` and `trade` (database, RPC) as well. */
   skr?: SkrConfig;
+  /** Receipt signing key (absent = POST /v1/receipts answers 503) and the public base URL of the receipt links. Needs `auth` and `trade`. */
+  receipts?: ReceiptConfig;
 };
 
 const denyAll: preHandlerAsyncHookHandler = async (_req, reply) => {
@@ -38,18 +44,34 @@ export function buildApp(deps: Deps, opts: { logger?: boolean | { level: string;
   if (auth) void app.register(auth.plugin);
   // no auth deps = no way to check install tokens: the route refuses everything rather than being open
   void app.register(rpcRoutes, { upstream: deps.rpcUpstream, auth: auth ? auth.installAuth : denyAll });
-  if (auth && deps.auth) void app.register(incidentRoutes, { db: deps.auth.db, install: auth.installAuth, jwt: auth.jwtAuth });
-  void app.register(xrayRoutes, { cg: deps.cg, dexIds: deps.xray?.dexIds, budgetMs: deps.xray?.budgetMs, rwa: deps.xray?.rwa, auth: auth ? auth.guard[routes.xrayToken.auth] : denyAll });
-  void app.register(xrayMoreRoutes, { cg: deps.cg, ...deps.xray, guard: (k) => (auth ? auth.guard[k] : denyAll) });
+  if (auth && deps.auth) void app.register(incidentRoutes, { db: deps.auth.db, install: auth.installAuth, jwt: auth.jwtAuth, cg: deps.cg, now: deps.xray?.now });
+  // the X-Ray routes only require an install token; a valid session JWT, when sent, names the wallet (a failure is not an error)
+  const sessionWallet = auth && (async (req: FastifyRequest) => {
+    const refuse = { code: () => refuse, send: () => refuse, sent: false }; // swallows jwtAuth's 401
+    await auth.jwtAuth(req, refuse as unknown as FastifyReply);
+    return req.wallet ?? null;
+  });
+  // Crowd Radar and view recording need the database: without auth deps the X-Ray answers carry `radar: null` and record nothing
+  const crowd = auth && deps.auth?.db ? {
+    radar: deps.xray?.radar ?? radarFromDb(deps.auth.db),
+    views: createViewRecorder({ db: deps.auth.db, wallet: sessionWallet! }),
+    wallet: sessionWallet,
+  } : { wallet: sessionWallet };
+  if ('views' in crowd && crowd.views) deps.xray?.onViews?.(crowd.views);
+  void app.register(xrayRoutes, { ...crowd, cg: deps.cg, dexIds: deps.xray?.dexIds, budgetMs: deps.xray?.budgetMs, rwa: deps.xray?.rwa, auth: auth ? auth.guard[routes.xrayToken.auth] : denyAll });
+  void app.register(xrayMoreRoutes, { cg: deps.cg, ...deps.xray, ...crowd, guard: (k) => (auth ? auth.guard[k] : denyAll) });
   void app.register(discoverRoutes, { cg: deps.cg, ...deps.discover, dexIds: deps.xray?.dexIds, auth: auth ? auth.guard[routes.discover.auth] : denyAll });
   void app.register(radarRoutes, {
     installAuth: auth ? auth.guard[routes.radarToken.auth] : denyAll, voteAuth: auth ? auth.guard[routes.radarVote.auth] : denyAll, resolveSgt: auth ? auth.resolveSgt : async () => ({ ok: false }), cg: deps.cg,
     deps: deps.auth && { db: deps.auth.db, redis: deps.auth.redis, prefix: deps.auth.prefix },
   });
   // like the other jwt routes: without auth deps nothing is served (denyAll)
-  if (deps.trade) void app.register(tradeRoutes, { skr: deps.skr, ...deps.trade, auth: auth ? auth.guard[routes.tradeQuote.auth] : denyAll });
+  if (deps.trade) void app.register(tradeRoutes, { skr: deps.skr, receiptCluster: deps.receipts?.cluster, ...deps.trade, auth: auth ? auth.guard[routes.tradeQuote.auth] : denyAll });
   if (auth && deps.auth && deps.trade) {
     void app.register(skrRoutes, { jwtAuth: auth.guard[routes.skrStatus.auth], resolveSgt: auth.resolveSgt, db: deps.auth.db, redis: deps.auth.redis, keyPrefix: deps.auth.prefix, rpc: deps.trade.rpc, cfg: deps.skr, budgetMs: deps.trade.rpcBudgetMs });
+  }
+  if (auth && deps.auth && deps.trade) {
+    void app.register(receiptRoutes, { jwtAuth: auth.guard[routes.receipt.auth], db: deps.auth.db, rpc: deps.trade.rpc, cfg: deps.receipts ?? { baseUrl: 'http://localhost', cluster: 'mainnet' }, budgetMs: deps.trade.rpcBudgetMs });
   }
   void app.register(resolveRoutes, { cg: deps.cg, ...deps.resolve, dexIds: deps.xray?.dexIds, rwa: deps.xray?.rwa, budgetMs: deps.xray?.budgetMs, auth: auth ? auth.guard[routes.resolve.auth] : denyAll, quickAuth: auth ? auth.guard[routes.resolveQuick.auth] : denyAll });
   const counts = new Map<string, number>();

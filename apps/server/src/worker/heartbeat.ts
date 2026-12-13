@@ -1,3 +1,4 @@
+import { IsoTime } from '@scry/shared';
 import type { Redis } from 'ioredis';
 
 export const HEARTBEAT_KEY = 'scry:worker:heartbeat';
@@ -11,7 +12,7 @@ export const writeHeartbeat = (redis: Pick<Redis, 'set'>, now: Date = new Date()
 export async function readHeartbeat(redis: Pick<Redis, 'get'>): Promise<string | null> {
   try {
     const v = await redis.get(HEARTBEAT_KEY);
-    return v && !Number.isNaN(Date.parse(v)) ? v : null;
+    return IsoTime.safeParse(v).success ? (v as string) : null; // the contract's own check: a date without a time or a free-form string is not a heartbeat
   } catch {
     return null;
   }

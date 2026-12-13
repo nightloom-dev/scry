@@ -9,9 +9,11 @@ import { DAMM_V2_PROGRAM, estimateOut, parsePool, POOL_AUTHORITY, WSOL, eventAut
 import { computeBudgetIxs, configPda, executeIx, guardPda, KEEPER_CU_LIMIT, type OnChainGuard } from '../guard/ix.js';
 import { createTestDb } from '../testdb.js';
 import { ata, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from '../trade/tx.js';
+import { settleExit } from '../trade/exit.js';
+import { isLockTimeout } from './db.js';
 import { openOrJoinIncident } from '../incidents/notifier.js';
 import { createKeeper, loadKeeperSigner, KEEPER_CONFIRM_WAIT_MS, KEEPER_LOCK_TIMEOUT_MS, MAX_SENDS_PER_CALL } from './keeper.js';
-import { BACKFILL_MAX_TRIES, refreshSaved } from './saved.js';
+import { BACKFILL_MAX_TRIES, refreshSaved, savedMissedCount } from './saved.js';
 import { AMOUNT, ERR_6002, fakeRpc, idl, MINT, OUT, OWNER, POOL, poolData, PROGRAM, rnd, TREASURY, USDC, VAULT_A, VAULT_B, TOKEN_ACC, type Fake } from './testkit.js';
 
 const DB = process.env.SCRY_TEST_DATABASE_URL;
@@ -87,7 +89,7 @@ describe.skipIf(!DB)('keeper autoExit (Postgres, fake RPC)', () => {
   });
   const cgAt = (price: { v: string }) => {
     const fetch: CgFetch = async () => ({ status: 200, headers: { get: () => null }, json: async () => ({ data: { attributes: { token_prices: { [WSOL]: price.v } } } }) });
-    return new CgClient({ apiKey: 'k', cache: { get: async () => null, set: async () => {} }, governor: new CreditGovernor(1000), fetch, sleep: async () => {} });
+    return new CgClient({ apiKey: 'k', cache: { get: async () => null, set: async () => {} }, governor: new CreditGovernor(1_000_000, () => Date.UTC(2026, 0, 1, 12)) /* fixed midday: P3 pacing must not depend on the time of day or on how many executions the shared database holds */, fetch, sleep: async () => {} });
   };
   const watchStatus = async (id: string) => (await db.select().from(watches).where(sql`id = ${id}`))[0]!.status;
   const rowsOf = async (watchId: string) => db.select().from(executions).where(sql`watch_id = ${watchId}`);
@@ -341,26 +343,45 @@ describe.skipIf(!DB)('keeper autoExit (Postgres, fake RPC)', () => {
     expect(row!.executionId).not.toBeNull();
   });
 
-  it('a deadlock with another writer (watch then incident) is manual execution_in_progress; finalize takes watches before incidents', async () => {
-    const { watchId, inc } = await setup();
+  it('finalize crossed with the real settleExit (manual exit confirm) on one incident: no deadlock, one result, everything written', async () => {
+    const { watchId } = await setup();
+    const [wr] = await db.select().from(watches).where(sql`id = ${watchId}`);
+    const i1 = (await db.insert(incidents).values({ watchId, level: '3', signals: {}, headline: {}, callStatus: 'pending' }).returning({ id: incidents.id }))[0]!.id; // open, like the detector's
     const f = fakeRpc();
     f.confirmFrom = Infinity;
     const k = keeper(f, { confirmWaitMs: 0 });
-    const i1 = await inc();
     await k.autoExit({ incidentId: i1, watchId }); // a `sent` row; the next call finalizes it
     f.confirmFrom = 0;
-    // the other writer holds the incident row, then wants the watch row the keeper has already locked: a real crossing
-    const r = await tdb.pg.begin(async (t) => {
-      await t`select id from incidents where id = ${i1} for update`;
-      const p = k.autoExit({ incidentId: i1, watchId });
-      await new Promise((res) => setTimeout(res, 400));
-      await t`update watches set sensitivity = 'normal' where id = ${watchId}`;
-      return p;
-    });
-    expect(r).toEqual({ status: 'manual', reason: 'execution_in_progress' });
+    warns.length = 0;
+    // a chain where the Guard account is gone and the token account is empty: settleExit then writes the watch first and the incident second
+    const chain = { getAccountInfo: () => ({ send: async () => ({ value: null }) }) } as never;
+    const exit = () => settleExit({ db, rpc: () => chain, idl, findPool: async () => null }, { wallet: wr!.wallet, refId: i1, signature: 'manual-exit-signature', slot: undefined, cluster: 'devnet', timed: (c) => c.send() });
+    // hold the watch row: settleExit queues on it first, finalize second (it already holds the incident row if it takes incidents before watches);
+    // when the row is released the two cross exactly where a wrong lock order deadlocks
+    let e!: Promise<unknown>, p!: ReturnType<typeof k.autoExit>;
+    await tdb.pg.begin(async (t) => {
+      await t`select id from watches where id = ${watchId} for update`;
+      e = exit().catch((err: Error) => err);
+      await new Promise((res) => setTimeout(res, 300));
+      p = k.autoExit({ incidentId: i1, watchId });
+      await new Promise((res) => setTimeout(res, 500));
+    }); // released here
+    const [settled, result] = [await e, await p];
+    expect(settled).toBe('ok');
+    expect(result).toMatchObject({ status: 'executed' });
     expect(f.sends).toHaveLength(1);
-    expect(await k.autoExit({ incidentId: i1, watchId })).toMatchObject({ status: 'executed' }); // the caller repeats
-    expect(f.sends).toHaveLength(1);
+    expect(await watchStatus(watchId)).toBe('EXECUTED'); // EXECUTED wins over the CANCELLED settleExit wrote
+    const [inc] = await db.select().from(incidents).where(sql`id = ${i1}`);
+    expect(inc!.executionId).toBe((await rowsOf(watchId))[0]!.id);
+    expect((await tdb.pg`select data->>'tx' as tx from incident_events where incident_id = ${i1} and kind = 'tx'`).map((r) => r.tx).sort()).toEqual([f.sends[0]!, 'manual-exit-signature'].sort());
+    expect(warns.filter((m) => /deadlock|internal/i.test(m))).toEqual([]);
+  });
+
+  it('a deadlock (40P01), on the error or its cause, is a lock conflict: manual execution_in_progress, like a lock timeout', () => {
+    expect(isLockTimeout({ code: '40P01' })).toBe(true);
+    expect(isLockTimeout({ cause: { code: '40P01' } })).toBe(true);
+    expect(isLockTimeout({ code: '55P03' })).toBe(true);
+    expect(isLockTimeout(new Error('x'))).toBe(false);
   });
 
   it('an executions row deleted during the execution stops without an error log: manual execution_removed', async () => {
@@ -431,11 +452,32 @@ describe.skipIf(!DB)('keeper autoExit (Postgres, fake RPC)', () => {
     await refreshSaved({ db, rpc: () => f.rpc, cg, now: () => later(6 * 60_000) });
     expect(await saved()).toBe(before); // the checkpoint was skipped, nothing stored
     price.v = '100';
-    expect(await refreshSaved({ db, rpc: () => f.rpc, cg, now: () => later(6 * 60_000) })).toBeGreaterThan(0);
-    expect(await refreshSaved({ db, rpc: () => f.rpc, cg, now: () => later(6 * 60_000) })).toBe(0);
+    expect(await refreshSaved({ db, rpc: () => f.rpc, cg, now: () => later(21 * 60_000) })).toBeGreaterThan(0); // a miss is retried only after SAVED_NO_PRICE_RETRY_MS
+    expect(await refreshSaved({ db, rpc: () => f.rpc, cg, now: () => later(21 * 60_000) })).toBe(0);
     expect(await refreshSaved({ db, rpc: () => f.rpc, cg, now: () => later(61 * 60_000) })).toBeGreaterThan(0);
     expect(await refreshSaved({ db, rpc: () => f.rpc, cg, now: () => later(24 * 3_600_000 + 60_000) })).toBeGreaterThan(0);
     expect(await refreshSaved({ db, rpc: () => f.rpc, cg, now: () => later(25 * 3_600_000) })).toBe(0); // older than the last checkpoint window
     expect((await db.select().from(auditLog).where(sql`action = 'keeper.saved' and data->>'incidentId' = ${incidentId}`)).map((r) => (r.data as { checkpoint: number }).checkpoint).sort()).toEqual([0, 1, 2, 3]);
+  });
+
+  it('a checkpoint whose price is missing is retried no sooner than every 15 minutes', async () => {
+    const { watchId, inc } = await setup();
+    const f = fakeRpc();
+    await keeper(f).autoExit({ incidentId: await inc(), watchId });
+    let calls = 0;
+    const noPrice: CgFetch = async () => { calls++; return { status: 200, headers: { get: () => null }, json: async () => ({ data: { attributes: { token_prices: {} } } }) }; };
+    const cg = new CgClient({ apiKey: 'k', cache: { get: async () => null, set: async () => {} }, governor: new CreditGovernor(1000), fetch: noPrice, sleep: async () => {} });
+    const base = Date.now() + 6 * 60_000; // checkpoint 1 (5 min) is due for the whole test
+    const pass = (min: number) => refreshSaved({ db, rpc: () => f.rpc, cg, now: () => new Date(base + min * 60_000) });
+    await pass(0);
+    const first = calls;
+    expect(first).toBeGreaterThan(0); // one call per row still owed a price (the database is shared with earlier tests)
+    await pass(1); await pass(2);
+    expect(calls).toBe(first); // three passes within 15 minutes: one call
+    await pass(16);
+    expect(calls).toBe(2 * first); // a pass after 15 minutes: one more
+    expect(savedMissedCount()).toBeGreaterThan(0);
+    await refreshSaved({ db, rpc: () => f.rpc, cg, now: () => new Date(base + 30 * 3_600_000) });
+    expect(savedMissedCount()).toBe(0); // every row left the 25 h window: its entries are dropped
   });
 });

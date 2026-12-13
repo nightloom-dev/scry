@@ -25,6 +25,14 @@ const redis = new Redis(cfg.REDIS_URL, REDIS_OPTIONS);
 if (!cfg.JWT_PRIVATE_KEY) throw new Error('invalid config: JWT_PRIVATE_KEY');
 const jwtKey = createPrivateKey(cfg.JWT_PRIVATE_KEY.replaceAll('\\n', '\n'));
 if (jwtKey.asymmetricKeyType !== 'ed25519') throw new Error('invalid config: JWT_PRIVATE_KEY must be an Ed25519 key');
+const receiptKey = (() => {
+  if (!cfg.RECEIPT_SIGNING_KEY) return undefined;
+  try {
+    const k = createPrivateKey(cfg.RECEIPT_SIGNING_KEY.replaceAll('\\n', '\n'));
+    if (k.asymmetricKeyType === 'ed25519') return k;
+  } catch { /* the message below names the variable only: the error text may quote the key */ }
+  throw new Error('invalid config: RECEIPT_SIGNING_KEY must be an Ed25519 PKCS8 PEM key');
+})();
 const clusterRpc = createClusterRpc(cfg);
 const rpc = clusterRpc('mainnet');
 const trustProxy = parseTrustProxy(cfg.TRUST_PROXY);
@@ -35,6 +43,7 @@ const mintAccount = async (mint: string) => {
 };
 const app = buildApp({ cg, discover: { cache: redis, store: pgStore(db) }, xray: { dexIds: cfg.CG_DEX_IDS, rwa: drizzleRwaStore(db), mintAccount }, resolve: { rpc: clusterRpc, db },
   trade: { db, cg, rpc: clusterRpc, idl: loadIdl(), programId: cfg.SCRY_GUARD_PROGRAM_ID, findPool: createFindPool(db, cfg.DEVNET_DAMM_POOLS), heartbeat: () => readHeartbeat(redis) },
+  receipts: { key: receiptKey, baseUrl: (cfg.RECEIPT_BASE_URL ?? new URL(cfg.SIWS_URI).origin).replace(/\/+$/, ''), cluster: cfg.RECEIPT_CLUSTER },
   skr: { mint: cfg.SKR_MINT, cluster: cfg.SKR_CLUSTER, premiumMin: cfg.SKR_PREMIUM_MIN },
   pingDb: () => db.execute(sql`select 1`), pingRedis: () => redis.ping(), rpcUpstream: heliusUpstream(cfg),
   auth: {

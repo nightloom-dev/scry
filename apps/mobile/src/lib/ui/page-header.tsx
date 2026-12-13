@@ -11,7 +11,7 @@ import { space } from './tokens';
 /** Заголовок экрана: title слева, справа статус mono label с Blink-точкой (задаёт экран). */
 export function PageHeader({ title, status, right, testID }: { title: string; status?: string | null; right?: ReactNode; testID?: string }) {
   return (
-    <View style={{ alignItems: 'center', flexDirection: 'row', height: 32, justifyContent: 'space-between' }} testID={testID}>
+    <View style={{ alignItems: 'center', columnGap: space[3], flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', minHeight: 32, rowGap: space[2] }} testID={testID}>
       <Text accessibilityRole="header" variant="title">{title}</Text>
       {right ?? (status ? (
         <View style={{ alignItems: 'center', flexDirection: 'row', gap: space[2] }}>

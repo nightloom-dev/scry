@@ -32,7 +32,7 @@ export const routes = {
   xrayTokenDeep: { method: 'GET', path: '/v1/xray/token/:mint/deep', auth: 'install', query: X.XrayTokenQuery, response: X.XrayTokenResponse },
   xrayTicker: { method: 'GET', path: '/v1/xray/ticker/:symbol', auth: 'install', response: X.XrayTickerResponse },
   xrayWallet: { method: 'GET', path: '/v1/xray/wallet/:address', auth: 'install', query: X.XrayWalletQuery, response: X.XrayWalletResponse },
-  xrayRwa: { method: 'GET', path: '/v1/xray/rwa/:query', auth: 'install', response: X.XrayRwaResponse },
+  xrayRwa: { method: 'GET', path: '/v1/xray/rwa/:query', auth: 'install', query: X.XrayRwaQuery, response: X.XrayRwaResponse },
 
   tradeQuote: { method: 'POST', path: '/v1/trade/quote', auth: 'jwt', body: T.TradeQuoteRequest, response: T.TradeQuoteResponse },
   exitPrepare: { method: 'POST', path: '/v1/exit/prepare', auth: 'jwt', body: T.ExitPrepareRequest, response: T.ExitPrepareResponse },
@@ -50,7 +50,7 @@ export const routes = {
   incidentAck: { method: 'POST', path: '/v1/incidents/:id/ack', auth: 'install', body: I.IncidentAckRequest, response: Ok },
 
   discover: { method: 'GET', path: '/v1/discover', auth: 'install', query: C.DiscoverQuery, response: C.DiscoverResponse },
-  radarVote: { method: 'POST', path: '/v1/radar/votes', auth: 'jwt_sgt', body: C.RadarVoteRequest, response: C.RadarVoteResponse },
+  radarVote: { method: 'POST', path: '/v1/radar/votes', auth: 'jwt', body: C.RadarVoteRequest, response: C.RadarVoteResponse },
   radarToken: { method: 'GET', path: '/v1/radar/token/:mint', auth: 'install', response: X.RadarSummary },
   receipt: { method: 'POST', path: '/v1/receipts', auth: 'jwt', body: C.ReceiptRequest, response: C.ReceiptResponse },
   skrStatus: { method: 'GET', path: '/v1/skr/status', auth: 'jwt', response: C.SkrStatusResponse },

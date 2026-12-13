@@ -117,8 +117,9 @@ ADR-0009 («назад» шторки нативно), ADR-0010 (Kotlin-копи
 ADR-0013 (события пузыря, `Pin.symbol`), ADR-0014 (машинные проверки границ: кошелёк, классификатор ошибок, граф фич),
 ADR-0015 (идемпотентный `tx/confirm`), ADR-0016 (`ago` — целые секунды, форматирует клиент),
 ADR-0007 (ack инцидента по installToken), ADR-0008 (порог Arm по умолчанию считает сервер, `floorPct` nullable),
-ADR-0011 (`RadarSummary.savingFlagIds`), ADR-0020 (`scry-native.shareImage` вместо expo-sharing),
+ADR-0011 (`RadarSummary.savingFlagIds`), ADR-0019 (голос Crowd Radar без SGT — `weighted: false`, `radarVote.auth: jwt`),
+ADR-0020 (`scry-native.shareImage` вместо expo-sharing),
 ADR-0021 (дизайн-система v2: токены, Geist, только тёмная тема, анимации reanimated/ValueAnimator; макеты — `docs/design/v2`),
 ADR-0022 (пуш без звонка `NoticePush` L1/L2, повторный `alarm` по инциденту без второго звонка),
-ADR-0023 (виджет — нативный `RemoteViews`, плитка `ScryTileService` + `ClipboardProbeActivity`). Серверные ADR artem (0017+) — в `adr/`.
-Proposed: ADR-0019 (голос Crowd Radar без SGT — `weighted: false`, `radarVote.auth: jwt`).
+ADR-0023 (виджет — нативный `RemoteViews`, плитка `ScryTileService` + `ClipboardProbeActivity`),
+ADR-0024 (поля макетов v2 в X-Ray и сделке — необязательные: `price1h`, `liveFlow`, вердикт и PnL кошелька, RWA, `feeUsd`, `fill`). Серверные ADR artem (0017+) — в `adr/`.
