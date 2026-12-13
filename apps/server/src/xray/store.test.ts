@@ -86,6 +86,14 @@ describe.skipIf(!DB || !REDIS)('X-Ray verdict store (Postgres + Redis)', () => {
     expect(await rows()).toHaveLength(1);
   });
 
+  it('a repeat of the same verdict moves created_at to now (the newest level reads as fresh)', async () => {
+    await tdb.pg`update xray_verdicts set created_at = now() - interval '3 hours'`;
+    const before = Date.now();
+    await xray(app);
+    const [r] = await tdb.pg`select created_at from xray_verdicts`;
+    expect(new Date(r!.created_at).getTime()).toBeGreaterThanOrEqual(before - 1000);
+  });
+
   it('deep path stores too, and a repeat reuses its row', async () => {
     const url = `/v1/xray/token/${MINT}/deep?wallet=${WALLET}`;
     const a = routes.xrayTokenDeep.response.parse((await xray(app, url, { authorization: await bearer(WALLET) })).json());
