@@ -69,7 +69,7 @@ export const SKR_UNLOCK_HOURS = 48;
 export const WATCH_REREAD_MS = 15_000;
 export const POLL_MS = 30_000;
 export const POLL_BATCH = 100;
-export const INSIDER_SET_MS = 30 * MIN;
+export const INSIDER_SET_MS = 60 * MIN;
 export const INSIDER = {
   holders: 20, traders: 50, lpTop: 5, minRealizedPnlUsd: 1_000,
   /** "large token_balance" (7.2 point 3): a trader holding at least this share of the supply. */

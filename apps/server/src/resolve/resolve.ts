@@ -17,10 +17,11 @@ import { FAST_PATH_BUDGET_MS, type DexIds } from '../xray/rules.config.js';
 import { RWA_ASSET_QUERY, rwaAttrsOf, rwaTokensOf } from '../xray/rwa.js';
 import type { RwaStore } from '../xray/rwa.store.js';
 import { rwaIdOf } from '../xray/ticker.js';
+import { parseBalances } from '../xray/wallet.parse.js';
 import { buildXray, fastRequests, num, type Src } from '../xray/token.js';
 
 export const RPC_BATCH = 100; // getMultipleAccounts key limit
-export const MULTI_BATCH = 30; // tokens/multi address limit (SPEC 5.3)
+export const MULTI_BATCH = 50; // tokens/multi address limit (SPEC 5.3)
 export const MAX_CHOICES = 8; // candidates offered when several OCR variants / index rows match
 /** Per-request budgets: entities past them come back `unknown` with `resolve.limit_reached`. */
 export const MAX_RPC_KEYS = 400;
@@ -92,8 +93,8 @@ export function parseLink(url: string): { tx: string | true } | { address: strin
 const isMint = (a: NonNullable<Acct>) =>
   (a.owner === TOKEN_PROGRAM && a.data.length === 82) || (a.owner === TOKEN_2022_PROGRAM && (a.data.length === 82 || (a.data.length === SLICE && a.data[165] === 1)));
 const kindOf = (a: Acct): Kind | 'none' => !a ? 'none' : isMint(a) ? 'token' : a.owner === SYSTEM_PROGRAM ? 'wallet' : POOL_PROGRAMS.has(a.owner) ? 'pool' : 'unknown';
-/** Row of a CoinGecko balances answer counts when some amount field is a non-zero number. Fields unconfirmed (SPEC 5.4.1). */
-const nonZero = (r: Row) => ['balance', 'amount', 'token_amount', 'value_in_usd', 'value_usd'].some((k) => (num(r.attributes?.[k]) ?? 0) > 0);
+/** A wallet when the balances answer (live: `data.attributes.balances`, S4) holds a non-zero amount; the xray parser reads both shapes. */
+const hasBalance = (doc: unknown) => (parseBalances(doc) ?? []).some((b) => (b.amount ?? 0) > 0);
 
 export async function resolveRoutes(app: FastifyInstance, opts: ResolveOpts) {
   const budget = opts.budgetMs ?? FAST_PATH_BUDGET_MS;
@@ -143,7 +144,7 @@ export async function resolveRoutes(app: FastifyInstance, opts: ResolveOpts) {
   const tokensOf = (d: Doc): Map<string, Cand> => includedTokens(d);
   const byLiquidity = (c: Cand[]) => [...c].sort((a, b) => (b.reserveUsd ?? 0) - (a.reserveUsd ?? 0)).slice(0, MAX_CHOICES);
 
-  /** Fills name, symbol, logo and liquidity of bare candidates through tokens/multi (<= 30 per call); failures leave nulls. */
+  /** Fills name, symbol, logo and liquidity of bare candidates through tokens/multi (<= 50 per call); failures leave nulls. */
   async function describe(s: Session, results: Res[]) {
     const need = [...new Set(results.flatMap((r) => r.candidates).filter((c) => c.symbol === null && c.name === null).map((c) => c.address))];
     const meta = new Map<string, Cand>();
@@ -184,7 +185,7 @@ export async function resolveRoutes(app: FastifyInstance, opts: ResolveOpts) {
     if (k === 'none' && enrich) { // no account: a wallet only if CoinGecko knows a non-zero balance there (5.4.1)
       try {
         const d = (await s.cgGet<Doc>(`/onchain/wallets/${addr}/balances`, { networks: 'solana' }, CG_TTL.wallet)).data;
-        return Array.isArray(d.data) && d.data.some(nonZero) ? { type: 'wallet', confidence: 'medium', candidates: [] } : unknown('resolve.not_found');
+        return hasBalance(d) ? { type: 'wallet', confidence: 'medium', candidates: [] } : unknown('resolve.not_found');
       } catch (err) { return unknown(err instanceof LimitError ? 'resolve.limit_reached' : 'resolve.market_data_unavailable'); }
     }
     return unknown(k === 'none' ? 'resolve.not_found' : 'resolve.unknown_account');

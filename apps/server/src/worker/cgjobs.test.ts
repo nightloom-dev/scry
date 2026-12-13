@@ -7,6 +7,7 @@ import { objectKey, type Detector, type WatchRow } from '../detector/detector.js
 import { POLL_BATCH, STABLE_MINTS, MAJOR_MINTS } from '../detector/detector.config.js';
 import { createTestDb } from '../testdb.js';
 import { Seen } from './seen.js';
+import { parseHolders, parseTraders } from '../detector/cgshapes.js';
 import { createAttribution, createPricePoller, insiderTargets, loadInsiderSets, refreshInsiderSet } from './cgjobs.js';
 import { REFUSED_LOG_MS, SOL_PRICE_MS } from './feed.config.js';
 
@@ -97,5 +98,49 @@ describe.skipIf(!DB)('restart (Postgres)', () => {
     await loadInsiderSets(db, d, ['T1', 'T2']);
     expect(d.setInsiderData).toHaveBeenCalledWith('mainnet:T1', { insiders: { dev1: 'dev', h1: 'holder' }, creator: 'dev1', creatorBalance: 50, topHolders: { dev1: 50, h1: 20 }, supply: 1000, snapshotAt: 5000 });
     expect(d.setInsiderData).toHaveBeenCalledWith('mainnet:T2', { insiders: { dev2: 'dev' }, creator: 'dev2', creatorBalance: undefined, topHolders: undefined, supply: undefined, snapshotAt: undefined });
+  });
+});
+
+describe('live answer shapes (S4)', () => {
+  it('supply comes from the top_holders amount and percentage, in the units of the trader balances', async () => {
+    const holders = { data: { attributes: { holders: [
+      { address: 'LP1', label: 'LP', amount: '600000000.5', percentage: '60.0000', value: '1' },
+      { address: 'h2', label: null, amount: '16000000', percentage: '1.6001', value: '1' },
+    ] } } };
+    const traders = { data: { attributes: { traders: [{ address: 'big', realized_pnl_usd: '5', token_balance: '120000000' }, { address: 'small', realized_pnl_usd: '5', token_balance: '1000' }] } } };
+    expect(parseHolders(holders)[0]).toMatchObject({ amount: 600000000.5, pct: 60 });
+    expect(parseTraders(traders)[0]!.balance).toBe(120000000);
+    const d = fakeDetector([]);
+    const cg = { get: async (path: string) => ({ data: path.endsWith('/top_holders') ? holders : path.endsWith('/top_traders') ? traders : { data: { attributes: { decimals: 6 } } } }) } as unknown as CgClient;
+    const db = { insert: () => ({ values: () => ({ onConflictDoUpdate: async () => {} }) }) } as never;
+    await refreshInsiderSet({ cg, db, detector: d, mint: 'T9', pool: null, now: () => new Date(1) });
+    const set = d.setInsiderData.mock.calls[0]![1] as { supply: number; insiders: Record<string, string> };
+    expect(Math.round(set.supply)).toBe(1000000001); // 600000000.5 / 0.6
+    expect(set.insiders.big).toBe('trader'); // 12% of supply >= the big-balance share
+    expect(set.insiders.small).toBeUndefined();
+  });
+});
+
+describe('liquidity_events 400 (DEX not tracked)', () => {
+  it('is asked once per pool, never logged, and the other sources still ingest', async () => {
+    const calls: string[] = [];
+    const cg = { get: async (path: string) => { calls.push(path); if (path.endsWith('/liquidity_events')) throw new CgError('http', 'coingecko 400', 400); return { data: { data: [] } }; } } as unknown as CgClient;
+    const debug = vi.fn(), warn = vi.fn();
+    const attr = createAttribution(cg, fakeDetector([]), new Seen(), () => 0, { debug });
+    await attr({ cluster: 'mainnet', pool: 'PUMP1', object: 'mainnet:M' });
+    await attr({ cluster: 'mainnet', pool: 'PUMP1', object: 'mainnet:M' });
+    const db = { insert: () => ({ values: () => ({ onConflictDoUpdate: async () => {} }) }) } as never;
+    await refreshInsiderSet({ cg, db, detector: fakeDetector([]), mint: 'T8', pool: 'PUMP1', log: { warn } });
+    expect(calls.filter((c) => c.endsWith('/liquidity_events'))).toHaveLength(1);
+    expect(calls.filter((c) => c.endsWith('/trades'))).toHaveLength(2);
+    expect(warn).not.toHaveBeenCalled();
+  });
+  it('a 500 is not remembered', async () => {
+    let n = 0;
+    const cg = { get: async (path: string) => { if (path.endsWith('/liquidity_events')) { n++; throw new CgError('http', 'x', 500); } return { data: { data: [] } }; } } as unknown as CgClient;
+    const attr = createAttribution(cg, fakeDetector([]), new Seen(), () => 0);
+    await attr({ cluster: 'mainnet', pool: 'FLAKY', object: 'mainnet:M' });
+    await attr({ cluster: 'mainnet', pool: 'FLAKY', object: 'mainnet:M' });
+    expect(n).toBe(2);
   });
 });

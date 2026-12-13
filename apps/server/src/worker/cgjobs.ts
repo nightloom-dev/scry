@@ -18,12 +18,22 @@ const NET = '/onchain/networks/solana';
 const get = (cg: CgClient, path: string, query: Record<string, string | number | boolean>, ttlSec: number, priority: 0 | 2 | 3) =>
   within(cg.get(path, query, { ttlSec, priority }), CG_ATTRIBUTION_MS).then((r) => r.data);
 
+/** Pools whose DEX CoinGecko answered 400 "not tracked" on liquidity_events (pump-fun, DLMM, DBC, LaunchLab): never asked again in this process. */
+// ponytail: per pool, not per DEX id (the pool does not carry its DEX here); unbounded but one short string per pool seen.
+const noLiquidity = new Set<string>();
+const liquidity = (cg: CgClient, pool: string, query: Record<string, string | number>, prio: 0 | 3): Promise<unknown> =>
+  noLiquidity.has(pool) ? Promise.resolve(undefined)
+    : get(cg, `${NET}/pools/${pool}/liquidity_events`, query, CG_TTL.liquidityEvents, prio).catch((e) => {
+      if ((e as { status?: number })?.status === 400) { noLiquidity.add(pool); return undefined; }
+      throw e;
+    });
+
 /** P0: who removed the LP and who sold (SPEC 7.2 point 2), into the engine as liquidity and trade events. A signature already ingested from the chain feed is skipped. */
 export function createAttribution(cg: CgClient, detector: Detector, seen: Seen = new Seen(), now: () => number = Date.now, log?: { debug(o: unknown, m?: string): void }) {
   return async (a: { cluster: Cluster; pool: string; object: string }): Promise<void> => {
     if (a.cluster !== 'mainnet') return;
     const [liq, trades] = await Promise.allSettled([
-      get(cg, `${NET}/pools/${a.pool}/liquidity_events`, { kind: 'remove', per_page: 20 }, CG_TTL.liquidityEvents, 0),
+      liquidity(cg, a.pool, { kind: 'remove', per_page: 20 }, 0),
       get(cg, `${NET}/pools/${a.pool}/trades`, {}, CG_TTL.tokenTrades, 0),
     ]);
     const rx = now();
@@ -70,7 +80,7 @@ export async function refreshInsiderSet(a: {
     get(a.cg, `${base}/info`, {}, CG_TTL.tokenInfo, 3),
     get(a.cg, `${base}/top_holders`, HOLDERS_Q, CG_TTL.topHolders, 3),
     get(a.cg, `${base}/top_traders`, TRADERS_Q, CG_TTL.topTraders, 3),
-    a.pool ? get(a.cg, `${NET}/pools/${a.pool}/liquidity_events`, { kind: 'add', per_page: 50 }, CG_TTL.liquidityEvents, 3) : Promise.reject(new Error('no pool')),
+    a.pool ? liquidity(a.cg, a.pool, { kind: 'add', per_page: 50 }, 3) : Promise.reject(new Error('no pool')),
   ]);
   const ok = <T>(r: PromiseSettledResult<T>) => (r.status === 'fulfilled' ? r.value : undefined);
   if (!ok(holders) && !ok(info)) { // nothing fresh: keep the previous set
