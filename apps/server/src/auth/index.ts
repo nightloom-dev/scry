@@ -1,4 +1,4 @@
-import { createHash, createPublicKey, randomBytes, type KeyObject } from 'node:crypto';
+import { createPublicKey, randomBytes, type KeyObject } from 'node:crypto';
 import { AUTH_HEADER, INSTALL_HEADER, routes, type AuthKind, type SiwsInput } from '@scry/shared';
 import type { SolanaSignInInput, SolanaSignInOutput } from '@solana/wallet-standard-features';
 import { verifySignIn } from '@solana/wallet-standard-util';
@@ -11,6 +11,7 @@ import { fail, within } from '../api/errors.js';
 import { hourlyHit } from '../api/rate-limit.js';
 import { installs, sessions, sgtClaims, users } from '../db/schema.js';
 import { SGT_RECHECK_MS } from '../radar/config.js';
+import { deletedKey, deleteWallet, sha256, voteLimitKeys } from './delete-me.js';
 
 const JWT_TTL_S = 15 * 60;
 const REFRESH_TTL_MS = 30 * 24 * 3600 * 1000; // SPEC §4.7
@@ -35,10 +36,9 @@ export type AuthDeps = {
 };
 
 declare module 'fastify' {
-  interface FastifyRequest { wallet?: string; sgt?: { mint: string } }
+  interface FastifyRequest { wallet?: string; iat?: number; sgt?: { mint: string } }
 }
 
-const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 const token = () => randomBytes(32).toString('base64url');
 const bytes = (b64: string) => new Uint8Array(Buffer.from(b64, 'base64'));
 
@@ -57,19 +57,37 @@ export function createAuth(d: AuthDeps) {
     if (!ok) return fail(reply, 401, 'unauthorized', 'invalid install token');
   };
 
-  /** preHandler for `jwt` auth: Bearer EdDSA JWT; sets `req.wallet`. */
-  const jwtAuth = async (req: FastifyRequest, reply: FastifyReply) => {
+  /**
+   * preHandler for `jwt` auth: Bearer EdDSA JWT; sets `req.wallet`. A token issued at or before the wallet's deletion
+   * (DELETE /v1/me) is refused, unless `afterDelete` (that route only: it answers the repeat itself).
+   */
+  /** Deletion time (unix s) of a wallet, -1 when none. Redis trouble or a garbage value fail open: never a 401. */
+  async function deletedAt(wallet: string, log: FastifyRequest['log']): Promise<number> {
+    try {
+      const v = await d.redis.get(deletedKey(pre, wallet));
+      const n = v === null ? NaN : Number(v);
+      return Number.isFinite(n) ? n : -1;
+    } catch {
+      log.warn('deleted-wallet lookup failed');
+      return -1;
+    }
+  }
+
+  const jwtGuard = (afterDelete: boolean) => async (req: FastifyRequest, reply: FastifyReply) => {
     const h = req.headers[AUTH_HEADER];
     const m = typeof h === 'string' ? /^Bearer (\S+)$/.exec(h) : null;
     try {
       if (!m) throw new Error('no bearer');
       const { payload } = await jwtVerify(m[1]!, pub, { algorithms: ['EdDSA'], currentDate: now(), requiredClaims: ['exp', 'sub'] });
       if (!payload.sub) throw new Error('no sub');
+      if (!afterDelete && await deletedAt(payload.sub, req.log) >= (payload.iat ?? 0)) throw new Error('wallet deleted');
+      req.iat = payload.iat ?? 0;
       req.wallet = payload.sub;
     } catch {
       return fail(reply, 401, 'unauthorized', 'invalid or expired token');
     }
   };
+  const jwtAuth = jwtGuard(false);
 
   /**
    * The SGT a wallet votes with (SPEC 9.2): its lowest claimed mint, re-verified over RPC when the claim
@@ -104,8 +122,9 @@ export function createAuth(d: AuthDeps) {
     req.sgt = { mint: r.mint };
   };
 
-  async function issue(wallet: string, sgtMintList: string[]) {
-    const iat = Math.floor(now().getTime() / 1000);
+  async function issue(wallet: string, sgtMintList: string[], log: FastifyRequest['log']) {
+    // a login in the same second as a deletion must still outlive its marker (`iat` has second resolution)
+    const iat = Math.max(Math.floor(now().getTime() / 1000), (await deletedAt(wallet, log)) + 1);
     const accessToken = await new SignJWT({}).setProtectedHeader({ alg: 'EdDSA' })
       .setSubject(wallet).setIssuedAt(iat).setExpirationTime(iat + JWT_TTL_S).sign(d.jwtKey);
     const refreshToken = token();
@@ -193,7 +212,7 @@ export function createAuth(d: AuthDeps) {
           await d.db.insert(sgtClaims).values({ sgtMint, wallet })
             .onConflictDoUpdate({ target: sgtClaims.sgtMint, set: { wallet: sql`excluded.wallet`, verifiedAt: now() } });
         }
-        return r3.response.parse(await issue(wallet, mints));
+        return r3.response.parse(await issue(wallet, mints, req.log));
       },
     });
 
@@ -209,7 +228,43 @@ export function createAuth(d: AuthDeps) {
           .returning({ wallet: sessions.wallet });
         if (!row) return fail(reply, 401, 'invalid_refresh', 'refresh token is invalid, used or expired');
         const claims = await d.db.select({ m: sgtClaims.sgtMint }).from(sgtClaims).where(eq(sgtClaims.wallet, row.wallet));
-        return r4.response.parse(await issue(row.wallet, claims.map((c) => c.m)));
+        return r4.response.parse(await issue(row.wallet, claims.map((c) => c.m), req.log));
+      },
+    });
+
+    const r5 = routes.deleteMe;
+    app.route({
+      method: r5.method, url: r5.path, preHandler: jwtGuard(true),
+      handler: async (req, reply) => {
+        const wallet = req.wallet!, key = deletedKey(pre, wallet), iat = req.iat ?? 0;
+        try {
+          const v = await d.redis.get(key);
+          const marker = v === null || !Number.isFinite(Number(v)) ? null : Number(v);
+          if (marker !== null && iat <= marker) {
+            // the marker is written before the transaction, so it proves a deletion only when the account is really gone:
+            // no users row, or one created after the marker's second began (the user came back) = nothing to delete
+            const [u] = await d.db.select({ at: users.createdAt }).from(users).where(eq(users.wallet, wallet)).limit(1);
+            if (!u || u.at.getTime() >= marker * 1000) return r5.response.parse({ ok: true });
+            // else an earlier deletion did not complete: run it now
+          }
+          // the marker is never ahead of the clock and never older than the calling token: let the token's second pass first
+          for (let waited = 0; Math.floor(now().getTime() / 1000) <= iat && waited < 2000; waited += 50) await new Promise((r) => setTimeout(r, 50));
+          // marker first: if Redis is down nothing is deleted, and no old access token can outlive the deletion
+          await d.redis.set(key, String(Math.floor(now().getTime() / 1000)), 'EX', JWT_TTL_S + 60);
+        } catch (err) {
+          req.log.error({ errName: (err as { name?: string }).name }, 'deletion marker failed');
+          return fail(reply, 503, 'unavailable', 'try again later');
+        }
+        let mints: string[];
+        try {
+          mints = await deleteWallet(d.db, wallet);
+        } catch (err) {
+          req.log.error({ errName: (err as { name?: string }).name }, 'account deletion failed');
+          await d.redis.del(key).catch(() => {});
+          return fail(reply, 500, 'internal', 'internal error');
+        }
+        await d.redis.del(...voteLimitKeys(pre, wallet, mints)).catch(() => req.log.warn('rate-limit key cleanup failed'));
+        return r5.response.parse({ ok: true });
       },
     });
   };

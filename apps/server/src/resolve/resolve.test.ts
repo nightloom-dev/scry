@@ -494,10 +494,10 @@ describe('limits, failures and links', () => {
     const q = mk({}, { tx: { [sigs[0]!]: [GIGA] } });
     await post(q.app, '/v1/resolve/quick', { entities: links.slice(0, 1) });
     expect(q.txCalls).toHaveLength(0);
-    const h = mk({}, { hang: true, rpcMs: 200 });
+    const h = mk({}, { hang: true, rpcMs: 1000 });
     const t0 = Date.now();
     await resolve(h, [{ kind: 'address', value: GIGA }, links[0]]);
-    expect(Date.now() - t0).toBeLessThan(350); // one deadline, not two in a row
+    expect(Date.now() - t0).toBeLessThan(1800); // one deadline (1000 ms), not two in a row (2000 ms+); the slack covers a loaded machine
   });
 
   it('one CoinGecko slot is reserved for candidate metadata even when tickers use the rest', async () => {

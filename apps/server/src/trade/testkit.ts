@@ -46,7 +46,8 @@ export function decode(b64tx: string) {
 
 const jwtKey = generateKeyPairSync('ed25519').privateKey;
 export const jwtFor = (w: string) => new SignJWT({}).setProtectedHeader({ alg: 'EdDSA' }).setSubject(w).setIssuedAt().setExpirationTime('10m').sign(jwtKey);
-export const authDeps = { installExists: async () => true, jwtKey } as unknown as AuthDeps;
+// redis: only the deleted-wallet lookup of the jwt guard is reached in these tests
+export const authDeps = { installExists: async () => true, jwtKey, redis: { get: async () => null } } as unknown as AuthDeps;
 export const cgWith = (prices: Record<string, string>) => {
   const fetch: CgFetch = async () => ({ status: 200, headers: { get: () => null }, json: async () => ({ data: { attributes: { token_prices: prices } } }) });
   return new CgClient({ apiKey: 'k', cache: { get: async () => null, set: async () => {} }, governor: new CreditGovernor(1000), fetch, sleep: async () => {} });
