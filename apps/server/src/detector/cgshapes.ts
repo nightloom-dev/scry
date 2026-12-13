@@ -57,7 +57,7 @@ export const parseTraders = (doc: unknown): Trader[] =>
   ((attrsList(doc)[0]?.traders ?? []) as Attrs[]).flatMap((t) => { const address = str(t.address); return address ? [{ address, pnl: num(t.realized_pnl_usd), balance: num(t.token_balance) }] : []; });
 
 /** `/info` has no supply (S4), but top_holders rows carry `amount` and `percentage` in the same normalised units as top_traders `token_balance`: supply = amount * 100 / percentage, from the row with the largest percentage (finest rounding). */
-export function supplyOf(holders: Holder[]): number | undefined {
+export function supplyFromHolders(holders: Holder[]): number | undefined {
   let best: Holder | undefined;
   for (const h of holders) if (h.pct && h.amount > 0 && (!best || h.pct > best.pct!)) best = h;
   return best ? (best.amount * 100) / best.pct! : undefined;
@@ -68,7 +68,7 @@ export type InsiderSet = { insiders: Record<string, string>; topHolders: Record<
 export function buildInsiderSet(a: { info: TokenFacts; holders: Holder[]; traders: Trader[]; lpAdds: CgLiquidity[] }): InsiderSet {
   const insiders: Record<string, string> = {};
   const { creator } = a.info;
-  const supply = a.info.supply ?? supplyOf(a.holders);
+  const supply = a.info.supply ?? supplyFromHolders(a.holders);
   if (creator) insiders[creator] = 'dev';
   const real = a.holders.filter((h) => !(h.label && INSIDER.nonInsiderLabel.test(h.label))).slice(0, INSIDER.holders);
   for (const h of real) insiders[h.address] ??= 'holder';

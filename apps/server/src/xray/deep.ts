@@ -10,7 +10,7 @@ import { parseHeadline, personalOf, type Headline } from './extras.js';
 import { parseBalances, parsePnl } from './wallet.parse.js';
 import { parseChart, parseDevPnl, parseHolders, parseLiq, parsePool, parsePrice, parseTrades, parseTraders } from './deep.parse.js';
 import { NET } from './endpoints.js';
-import { addrOf, attrsOf, iso, ms, poolOf, str } from './parse.js';
+import { addrOf, attrsOf, iso, ms, poolOf, str, txt } from './parse.js';
 import { CLONE_SCORE, DEEP_PATH_BUDGET_MS, RANGE_FROM_SLACK_SEC, RANGE_LAG_MARGIN_SEC, RANGE_MAX_PAGES, RANGE_WINDOW_SEC, RULE, TOP_HOLDERS_MAX, type DexIds } from './rules.config.js';
 import type { RwaState } from './rules.core.js';
 import type { RwaStore } from './rwa.store.js';
@@ -109,7 +109,7 @@ export async function xrayDeepRoutes(app: FastifyInstance, opts: DeepOpts) {
       const dex = dexOf(pool?.dexId, opts.dexIds ?? {});
       const dev = addrOf(ia.developer_address);
       const created = ms(pa.pool_created_at);
-      const symbol = str(ia.symbol) ?? str(ma.symbol);
+      const symbol = txt(ia.symbol) ?? txt(ma.symbol);
       const toSec = created === null ? null : Math.floor((created + RANGE_WINDOW_SEC * 1000) / 1000);
       const [pl, liq, trades, devPnl, range, clones] = await Promise.all([
         poolAddr ? slot(() => get(`${NET}/pools/${poolAddr}`, { include: 'base_token,quote_token,dex', include_volume_breakdown: true }, CG_TTL.pool), parsePool) : undefined,

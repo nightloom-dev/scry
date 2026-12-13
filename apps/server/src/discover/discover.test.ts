@@ -252,6 +252,27 @@ describe('GET /v1/discover', () => {
     expect(b.items.map((i) => [i.mint, i.symbol])).toEqual([[M1, 'NVDAx']]);
   });
 
+  it('stocks: of several pools of one stock the one with the largest reserve wins, not the one listed first (busiest)', async () => {
+    const big = { ...livePool, id: 'solana_pool-big', attributes: { ...livePool.attributes, quote_token_price_usd: '130.00', reserve_in_usd: '900000' } };
+    const { app } = mk(() => res(200, { ...liveDoc, data: [livePool, big] }));
+    expect((await parse(app, 'stocks')).items.map((i) => [i.mint, i.priceUsd])).toEqual([[M1, 130]]);
+  });
+
+  it('stocks: API order A, B, A, C keeps the feed order; A takes its larger-reserve pool, C having the largest reserve does not move up', async () => {
+    const mk3 = (id: string, quote: string, reserve: string, price: string) => ({ ...livePool, id: `solana_${id}`, attributes: { ...livePool.attributes, quote_token_price_usd: price, reserve_in_usd: reserve }, relationships: { ...livePool.relationships, quote_token: { data: { id: `solana_${quote}`, type: 'token' } } } });
+    const inc = [tokenInc(M1, 'AAA'), tokenInc(M3, 'BBB'), tokenInc(M2, 'CCC'), tokenInc(POOL1, 'MEME')];
+    const docs = { data: [mk3('p1', M1, '100', '1'), mk3('p2', M3, '200', '2'), mk3('p3', M1, '300', '3'), mk3('p4', M2, '9000', '4')], included: inc };
+    const { app } = mk(() => res(200, docs));
+    expect((await parse(app, 'stocks')).items.map((i) => [i.symbol, i.priceUsd])).toEqual([['AAA', 3], ['BBB', 2], ['CCC', 4]]);
+  });
+
+  it('names and symbols with HTML entities arrive as plain text, decoded once', async () => {
+    const inc = { ...tokenInc(M2, 'S&amp;P'), attributes: { address: M2, name: 'S&amp;P500 &lt;x&gt; &#39;q&#39; &#x26; &quot;z&quot; &amp;amp;', symbol: 'S&amp;P', image_url: 'https://img.example/s.png' } };
+    const { app } = mk(() => res(200, { data: [livePool], included: [tokenInc(M1, 'NVDAx'), inc] }));
+    const b = await parse(app, 'fresh');
+    expect([b.items[0]!.symbol, b.items[0]!.name]).toEqual(['S&P', `S&P500 <x> 'q' & "z" &amp;`]);
+  });
+
   it('every pool megafilter feed sends include=base_token,quote_token,dex and reads the base token with its name and logo', async () => {
     for (const f of ['fresh', 'lp_dumps'] as const) {
       const { app, urls } = mk((u) => (u.includes('/megafilter') ? res(200, liveDoc) : res(200, liqDoc([]))));

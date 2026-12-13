@@ -4,6 +4,15 @@ import { Address, IsoTime } from '@scry/shared';
 export type Obj = Record<string, unknown>;
 export const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 export const str = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+/** `str` for a name or symbol that comes from CoinGecko: HTML entities ("S&amp;P500") are decoded once into plain text (one pass, so `&amp;amp;` gives `&amp;`). */
+export const txt = (v: unknown): string | null => {
+  const s = str(v);
+  return s && s.replace(/&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z]+);/gi, (m, e: string) => {
+    const cp = e[0] === '#' ? (e[1]!.toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : NaN;
+    return e[0] === '#' ? (cp > 0 && cp <= 0x10ffff && !(cp >= 0xd800 && cp <= 0xdfff) ? String.fromCodePoint(cp) : m) : (ENTITIES[e.toLowerCase()] ?? m);
+  });
+};
 export const num = (v: unknown): number | null => (v === null || v === undefined || v === '' || typeof v === 'boolean' || !Number.isFinite(Number(v)) ? null : Number(v));
 /** Logo URLs: GeckoTerminal sends `missing.png` for tokens without one; keep only absolute http(s) URLs (logoUrl is z.url()). */
 export function logoOf(v: unknown): string | null {

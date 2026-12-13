@@ -10,7 +10,7 @@ import { cloneRule, type Cand } from './clones.js';
 import { crowdRule, type RadarReader, type RadarSummary } from './crowd.js';
 import { EP } from './endpoints.js';
 import type { Headline, Personal } from './extras.js';
-import { addrOf, attrsOf, isObj, isoOrNull, logoOf, ms, num, poolOf, str, supplyOf } from './parse.js';
+import { addrOf, attrsOf, isObj, isoOrNull, logoOf, ms, num, poolOf, str, supplyOf, txt } from './parse.js';
 import { chainRules, coreRules, type RwaState } from './rules.core.js';
 import { DEFAULT_DEX_IDS, FAST_PATH_BUDGET_MS, RULES_VERSION, RULES_VERSION_DEEP, type DexIds } from './rules.config.js';
 import { storeVerdict } from './store.js';
@@ -24,7 +24,7 @@ import type { ViewRecorder } from './views.js';
 type Doc = unknown;
 export type Src = CgResult<Doc>;
 
-export { logoOf, num, str } from './parse.js';
+export { logoOf, num, str, txt } from './parse.js';
 
 /** The two fast-path CoinGecko requests of a mint (shared with resolve/quick so both hit the same cache keys). */
 export function fastRequests(mint: string) {
@@ -86,11 +86,11 @@ export function buildXray(mint: string, info: Src, market0: Src | undefined, dex
       market: market && poolAddr ? { reserveUsd: num(pa.reserve_in_usd), createdAtMs: created, at: market.fetchedAt } : undefined,
     });
     smartRules(s, { deep, dev, totalSupply: supplyOf(ma), poolCreatedMs: created, infoAt: info.fetchedAt });
-    const symbol = str(ia.symbol) ?? str(ma.symbol);
+    const symbol = txt(ia.symbol) ?? txt(ma.symbol);
     if (symbol) {
       const h = isObj(ia.holders) ? ia.holders : {};
       const self: Cand = {
-        address: mint, symbol, name: str(ia.name) ?? str(ma.name), logoUrl: null, reserveUsd: num(pa.reserve_in_usd), priceUsd: num(ma.price_usd), createdAtMs: created,
+        address: mint, symbol, name: txt(ia.name) ?? txt(ma.name), logoUrl: null, reserveUsd: num(pa.reserve_in_usd), priceUsd: num(ma.price_usd), createdAtMs: created,
         holders: num(h.count), coinId: str(ia.coingecko_coin_id), gtVerified: typeof ia.gt_verified === 'boolean' ? ia.gt_verified : null,
       };
       const top10 = isObj(h.distribution_percentage) ? num(h.distribution_percentage.top_10) : null;
@@ -116,7 +116,7 @@ export function buildXray(mint: string, info: Src, market0: Src | undefined, dex
   const ats = [info.fetchedAt, market?.fetchedAt, ...(deep ? Object.values(deep).map((v) => (isObj(v) && typeof v.at === 'string' ? v.at : undefined)) : [])];
   return {
     token: {
-      mint, name: str(ia.name) ?? str(ma.name) ?? '', symbol: str(ia.symbol) ?? str(ma.symbol) ?? '',
+      mint, name: txt(ia.name) ?? txt(ma.name) ?? '', symbol: txt(ia.symbol) ?? txt(ma.symbol) ?? '',
       logoUrl: logoOf(ia.image_url) ?? logoOf(ma.image_url), priceUsd: num(ma.price_usd) ?? priceGot?.priceUsd ?? null, change24hPct: priceGot?.change24hPct ?? null,
       marketCapUsd: num(ma.market_cap_usd), coingeckoCoinId: str(ia.coingecko_coin_id),
       topPool: poolAddr ? { address: poolAddr, dex, reserveUsd: num(pa.reserve_in_usd), createdAt: isoOrNull(pa.pool_created_at) } : null,

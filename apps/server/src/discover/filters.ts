@@ -105,7 +105,12 @@ export async function lpDumps(c: Ctx): Promise<Feed> {
 /** Tokenized stocks: 1 megafilter call with the rwa_stock quote preset, by 24 h volume. The preset filters the QUOTE token, so the stock is the quote side of each pool (live answer, S4). */
 export async function stocks(c: Ctx): Promise<Feed> {
   const r = await c.cg.get('/onchain/pools/megafilter', { networks: 'solana', quote_token_preset: 'rwa_stock', sort: C.STOCKS_SORT, include: INCLUDE }, { ttlSec: CG_TTL.megafilter, priority: P });
-  return { items: dedupe(parsePools(r.data, 'quote')).slice(0, C.DISCOVER_LIMIT).map((p) => item(p)), fetched: [r.fetchedAt], complete: true };
+  // a stock listed in several pools: the pool with the largest reserve (liquidity) represents it, not the busiest one
+  // the feed keeps the API order (24 h volume): each stock sits where it first appears, with its largest-reserve pool
+  const rows = parsePools(r.data, 'quote');
+  const best = new Map<string, PoolRow>();
+  for (const p of rows) if ((p.reserveUsd ?? -1) > (best.get(p.address)?.reserveUsd ?? -2)) best.set(p.address, p);
+  return { items: dedupe(rows).map((p) => best.get(p.address)!).slice(0, C.DISCOVER_LIMIT).map((p) => item(p)), fetched: [r.fetchedAt], complete: true };
 }
 
 /** `token_price` `{data:{attributes:{h24_price_change_percentage:{mint:pct}}}}` as a map mint -> pct. */

@@ -377,6 +377,15 @@ describe('limits, failures and links', () => {
     expect(m.urls).toHaveLength(1);
   });
 
+  it('56 candidates (7 entities of 8 variants) split into tokens/multi calls of 50 and 6 addresses', async () => {
+    const L = 'abcdefghijkmnopqrstuvwxyz';
+    const many = Array.from({ length: 56 }, (_, i) => GIGA.slice(0, 4) + L[i % 25]! + L[Math.floor(i / 25)]! + GIGA.slice(6));
+    const m = mk(Object.fromEntries(many.map((k) => [k, mint])));
+    await resolve(m, Array.from({ length: 7 }, (_, e) => ({ kind: 'address', value: many[e * 8]!, ocrVariants: many.slice(e * 8 + 1, e * 8 + 8) })));
+    const multi = m.urls.filter((u) => u.includes('/tokens/multi/')).map((u) => new URL(u, 'http://x').pathname.split('/tokens/multi/')[1]!.split(',').length);
+    expect(multi.sort((a, b) => b - a)).toEqual([50, 6]);
+  });
+
   it('body limits: 413 above the size of 50 / 20 maximal entities', async () => {
     const m = mk({});
     const big = { entities: [{ kind: 'link', url: `https://dexscreener.com/${'a'.repeat(200_000)}` }] };
