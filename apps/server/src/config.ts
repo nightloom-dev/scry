@@ -43,6 +43,9 @@ const schema = z.object({
   HELIUS_DEVNET_URL: z.string().default('https://devnet.helius-rpc.com'),
 });
 
+/** Names of every variable the server reads (infra/.env.example must list each; see config.env.test.ts). */
+export const CONFIG_KEYS = Object.keys(schema.shape);
+
 export type Config = z.infer<typeof schema>;
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {

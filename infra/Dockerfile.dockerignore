@@ -21,3 +21,4 @@ programs/scry-guard/*
 drill-packs
 tools
 **/.env.*
+infra/secrets
