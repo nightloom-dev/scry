@@ -16,5 +16,8 @@ export function useXrayWallet(address: string, token?: string, postTs?: string) 
   })
 }
 
-export const useXrayRwa = (query: string) =>
-  useQuery({ queryKey: ['xray-rwa', query], queryFn: () => request('xrayRwa', { params: { query } }) })
+/** `wallet` — адрес подключённого кошелька для блока «You» (ADR-0024). */
+export function useXrayRwa(query: string) {
+  const wallet = useWallet().account?.address
+  return useQuery({ queryKey: ['xray-rwa', query, wallet], queryFn: () => request('xrayRwa', { params: { query }, query: { wallet } }) })
+}

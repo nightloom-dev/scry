@@ -43,9 +43,19 @@ const xrayTickerMock = { ...xrayTicker, clones: xrayTicker.clones.map((c, i) => 
 
 export const fixtures: Partial<Record<RouteName, unknown>> = {
   authInstall, devices, discover, drill, drillSetup, drillStart, exitPrepare, guardCancelPrepare, guardPrepare, guardUpdatePrepare, guards,
-  incident, incidentAck, radarToken, radarVote, receipt, resolve, resolveQuick, siwsChallenge, siwsVerify, skrStatus, skrTipPrepare, tradeQuote,
-  txConfirm,
-  xrayRwa: { ...xrayRwa, liveFlow },
+  incident, incidentAck, radarToken, radarVote, receipt, resolve, resolveQuick, siwsChallenge, siwsVerify, skrStatus, skrTipPrepare,
+  tradeQuote: { ...tradeQuote, feeUsd: 0.003 },
+  // Мок: исполнение покупки (ADR-0024). Fill отдаётся на любую цель (buy/arm); берёт его клиент только у подтверждённой покупки.
+  txConfirm: { ...txConfirm, fill: { outUi: 5978, priceUsd: 0.004182 } },
+  xrayRwa: {
+    ...xrayRwa,
+    liveFlow,
+    verdict: { level: 'CLEAN', score: 94, headline: { key: 'headline.rwa_clean', params: {} }, computedBy: 'SCRY' },
+    change24hPct: 1.2,
+    backing: { key: 'rwa.backing.custody', params: {} },
+    redeemable: { key: 'rwa.redeemable.issuer', params: {} },
+    personal: { holdings: [{ mint: xrayRwa.tokens[0].mint, amount: 2.5, valueUsd: 454.75 }] },
+  },
   xrayTicker: xrayTickerMock,
   // Мок: к shared-фикстуре добавлен пропущенный звонок (голосовая почта History, AC-25).
   incidents: { incidents: [...incidents.incidents, { ...incidents.incidents[0], id: 'inc_2', call: 'missed', createdAt: '2026-12-12T08:00:00.000Z' }] },
@@ -59,6 +69,7 @@ export const fixtures: Partial<Record<RouteName, unknown>> = {
     fundedBy: { address: 'Hn3vKpQz8Rt2YwLc5Xb9MdFa6JgUe4NsVoPiTy1e5Tz', kind: 'exchange', label: null, at: '2026-10-02T09:14:00.000Z' },
     rugDeployerTransfers: 0,
     pastCalls: { total: 9, stillHeld: 2 },
+    recentTrades: [flowTrade(0, 'buy', 120), flowTrade(1, 'sell', 540)].map((x) => ({ ...x, trader: xrayWallet.address })),
     viewer: { sharedTokens: [{ mint: xrayTokenClean.token.mint, symbol: 'QUILL' }, { mint: xrayTokenDanger.token.mint, symbol: 'OSMIA' }], heldCalls: 0 },
   },
 };

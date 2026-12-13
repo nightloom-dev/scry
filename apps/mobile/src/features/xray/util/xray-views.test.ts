@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import ticker from '@scry/shared/fixtures/xrayTicker.json';
 import danger from '@scry/shared/fixtures/xrayToken.danger.json';
-import { ageOf, candidatesOf, originalFor, originalOf, premiumWarn, sortClones, sortRwaTokens } from './xray-views';
+import { ageOf, candidatesOf, originalFor, originalOf, premiumWarn, rwaView, sortClones, sortRwaTokens } from './xray-views';
 
 const c = (reserveUsd: number | null) => ({ reserveUsd }) as Parameters<typeof sortClones>[0][number];
 
@@ -32,6 +32,17 @@ describe('xray-views', () => {
   it('токены RWA по ликвидности', () => {
     const tk = [{ topPoolReserveUsd: null }, { topPoolReserveUsd: 5 }] as Parameters<typeof sortRwaTokens>[0];
     expect(sortRwaTokens(tk).map((x) => x.topPoolReserveUsd)).toEqual([5, null]);
+  });
+  it('rwaView: нет полей — нет блоков; есть — вердикт, 24h, факты, «You» с символами, цель Pin/Buy', () => {
+    const tokens = [{ mint: 'M1', symbol: 'AAx', topPoolReserveUsd: 1 }, { mint: 'M2', symbol: 'BBx', topPoolReserveUsd: 9 }] as Parameters<typeof sortRwaTokens>[0];
+    const none = rwaView({ tokens, verdict: undefined, change24hPct: undefined, backing: undefined, redeemable: undefined, personal: undefined });
+    expect(none).toMatchObject({ verdict: null, change24h: null, facts: [], holdings: null, target: { mint: 'M2', symbol: 'BBx' } });
+    const hdr = { key: 'rwa.backing.custody', params: {} };
+    const v = rwaView({ tokens, verdict: undefined, change24hPct: -1.5, backing: hdr, redeemable: null, personal: { holdings: [{ mint: 'M1', amount: 2, valueUsd: null }, { mint: 'Zz', amount: 1, valueUsd: 5 }] } });
+    expect(v.change24h).toBe(-1.5);
+    expect(v.facts.map((f) => f.key)).toEqual(['backing']);
+    expect(v.holdings?.map((h) => h.symbol)).toEqual(['AAx', null]);
+    expect(rwaView({ tokens: [], verdict: undefined, change24hPct: null, backing: null, redeemable: null, personal: { holdings: [] } })).toMatchObject({ holdings: [], target: null });
   });
   it('возраст: единицы как ключи', () => {
     expect(ageOf(3)).toEqual({ key: 'time.h', n: 3 });
