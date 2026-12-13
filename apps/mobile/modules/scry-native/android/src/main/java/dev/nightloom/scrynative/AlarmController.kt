@@ -40,6 +40,9 @@ object AlarmController {
   private val calls = ConcurrentHashMap<String, Call>()
   private val listeners = ConcurrentHashMap<String, (AlarmPayload) -> Unit>()
 
+  /** Состояние звонка по инциденту; null — звонка нет. */
+  fun callState(incidentId: String): CallState? = calls[incidentId]?.state
+
   /** Открытый экран звонка получает обновление повторного alarm по тому же инциденту (на главном потоке). */
   fun attach(incidentId: String, onUpdate: (AlarmPayload) -> Unit) { listeners[incidentId] = onUpdate }
 
