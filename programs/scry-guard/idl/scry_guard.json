@@ -822,6 +822,10 @@
     {
       "code": 6018,
       "name": "NotAta"
+    },
+    {
+      "code": 6019,
+      "name": "WrongTokenProgram"
     }
   ],
   "types": [

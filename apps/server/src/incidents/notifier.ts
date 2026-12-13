@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { AlarmPush, type I18n } from '@scry/shared';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { devices, incidentEvents, incidents, installs, watches } from '../db/schema.js';
 
@@ -32,13 +32,6 @@ export async function fcmTransport(serviceAccountJson: string | undefined, log: 
   }
 }
 
-export type NewIncident = {
-  watchId: string; level: 1 | 2 | 3; signals: string[]; symbol: string | null; drill: boolean; headline: I18n;
-  reason: string; statusText: string; tts: string; logoUrl?: string;
-  /** The detector decides (level 3, or level 2 in Combat mode): only a ringing incident is pushed and gets the 45 s / repeat rules. */
-  ring: boolean;
-  executionId?: string; signature?: string; savedUsdEst?: string;
-};
 export type NotifierDeps = { db: PostgresJsDatabase; send?: PushTransport; now?: () => Date; log?: Log };
 
 /** Sends to every device whose install signed in with `wallet`. Returns how many sends succeeded. */
@@ -53,37 +46,6 @@ async function pushTo(d: NotifierDeps, wallet: string, data: Record<string, stri
   return pushed;
 }
 const flat = (push: AlarmPush) => Object.fromEntries(Object.entries(push).filter(([, v]) => v !== undefined)) as Record<string, string>;
-
-/**
- * The only writer of incidents; the detector calls it. The incident, its signal event and (if `ring`)
- * the `call` event that starts the 45 s timer commit in ONE transaction; the push goes out after the commit, so a
- * missing transport, no devices or a failing send never loses the incident: it becomes missed after 45 s.
- */
-export async function createIncident(d: NotifierDeps, n: NewIncident): Promise<{ id: string; pushed: number }> {
-  const at = (d.now ?? (() => new Date()))();
-  const [w] = await d.db.select().from(watches).where(eq(watches.id, n.watchId));
-  if (!w) throw new Error('unknown watch');
-  const id = randomUUID();
-  const push = AlarmPush.parse({
-    type: 'alarm', incidentId: id, level: String(n.level), mint: w.mint, symbol: n.symbol ?? '', logoUrl: n.logoUrl,
-    reason: n.reason, status: n.executionId ? 'auto_executed' : 'manual_needed', statusText: n.statusText, tts: n.tts,
-    signature: n.signature, cluster: w.cluster, drill: n.drill ? '1' : '0',
-  });
-  await d.db.transaction(async (tx) => {
-    await tx.insert(incidents).values({
-      id, watchId: n.watchId, level: String(n.level), signals: { codes: n.signals, symbol: n.symbol, drill: n.drill },
-      headline: n.headline, startedAt: at, callStatus: 'pending',
-      lastRingAt: n.ring ? at : null, ringCount: n.ring ? 1 : 0, executionId: n.executionId, savedUsdEst: n.savedUsdEst,
-    });
-    await tx.insert(incidentEvents).values({
-      incidentId: id, ts: at, kind: 'signal', data: { text: { key: `event.signal.${n.signals[0] ?? 'S1'}`, params: n.headline.params } },
-    });
-    if (n.ring) await tx.insert(incidentEvents).values({
-      incidentId: id, ts: at, kind: 'call', data: { text: { key: 'event.call.ring', params: {} }, push },
-    });
-  });
-  return { id, pushed: n.ring ? await pushTo(d, w.wallet, flat(push)) : 0 };
-}
 
 /**
  * Marks pushed, un-acked incidents as missed. One statement, idempotent; a concurrent second sweep re-checks
@@ -104,7 +66,7 @@ export async function sweepMissed(db: PostgresJsDatabase, now: Date = new Date()
 
 /**
  * Repeat call (SPEC §4.10 item 6): a missed level-3 incident with no execution, not resolved, whose last ring is older
- * than REPEAT_AFTER_MS (`last_ring_at`) and which has rung fewer than 1 + MAX_REPEATS times (`ring_count`), goes back to `pending` and rings again.
+ * than REPEAT_AFTER_MS (`last_ring_at`) whose latest claimed ring was level 3 (`signals.ringLevel`, else the row level) and has repeated fewer than MAX_REPEATS times since that claim (`signals.repeats`), goes back to `pending` and rings again.
  * One statement claims the row and writes the new ring event, so two workers never repeat the same call.
  * Ring state is the row's `last_ring_at` / `ring_count`; events are only the log (the push to repeat is read from the last one).
  */
@@ -112,11 +74,12 @@ export async function sweepRepeats(d: NotifierDeps, now: Date = new Date()): Pro
   const cutoff = new Date(now.getTime() - REPEAT_AFTER_MS).toISOString();
   const rows = await d.db.execute(sql`
     with c as (
-      update incidents i set call_status = 'pending', last_ring_at = ${now.toISOString()}::timestamptz, ring_count = i.ring_count + 1
-      where i.level = '3' and i.execution_id is null and i.resolved_at is null and i.call_status = 'missed'
-        and i.last_ring_at <= ${cutoff}::timestamptz and i.ring_count < ${1 + MAX_REPEATS}
-      returning i.id, i.ring_count - 1 as n,
-        (select e.data -> 'push' from incident_events e where e.incident_id = i.id and e.data ? 'push' order by e.ts desc limit 1) as push,
+      update incidents i set call_status = 'pending', last_ring_at = ${now.toISOString()}::timestamptz, ring_count = i.ring_count + 1,
+        signals = i.signals || jsonb_build_object('repeats', coalesce((i.signals ->> 'repeats')::int, 0) + 1)
+      where coalesce((i.signals ->> 'ringLevel')::int, i.level::int) = 3 and i.execution_id is null and i.resolved_at is null and i.call_status = 'missed'
+        and i.last_ring_at <= ${cutoff}::timestamptz and coalesce((i.signals ->> 'repeats')::int, 0) < ${MAX_REPEATS}
+      returning i.id, coalesce((i.signals ->> 'repeats')::int, 1) as n,
+        (select e.data -> 'push' from incident_events e where e.incident_id = i.id and e.data ? 'push' order by e.ts desc, e.seq desc limit 1) as push,
         (select w.wallet from watches w where w.id = i.watch_id) as wallet),
     ins as (
       insert into incident_events (incident_id, ts, kind, data)
@@ -126,4 +89,123 @@ export async function sweepRepeats(d: NotifierDeps, now: Date = new Date()): Pro
     select push, wallet from c`);
   for (const r of rows) await pushTo(d, r.wallet as string, flat(AlarmPush.parse(r.push)));
   return rows.length;
+}
+
+// --- Incident lifecycle for the detector ---
+// Ownership: the detector writes the incident row, its signal events and the ring state (`call_status`, `last_ring_at`,
+// `ring_count`), the `call` event and the push. The keeper alone writes `executions`, `incidents.execution_id`,
+// `incidents.saved_usd_est`, the watch status and the `tx` event `event.auto_exit`.
+
+export type OpenIncident = { watchId: string; level: 1 | 2 | 3; signals: string[]; symbol: string | null; drill: boolean; headline: I18n };
+export type OpenState = { id: string; level: 1 | 2 | 3; executed: boolean; joined: boolean };
+
+const isUnique = (e: unknown) => (e as { code?: string; cause?: { code?: string } })?.code === '23505' || (e as { cause?: { code?: string } })?.cause?.code === '23505';
+type Tx = Pick<PostgresJsDatabase, 'select' | 'update' | 'insert'>;
+
+/**
+ * One call per signal: the open incident of the watch gets the signal (timeline event, level raised to the maximum, code added, the
+ * headline follows a level at least as high), or a new incident is opened (no call, no push). The detector never resolves an incident
+ * for being idle: it stays open until the exit settlement resolves it. The row is read FOR UPDATE inside the transaction, so a row
+ * resolved by someone else is never joined; a concurrent open (another process, a restart racing the old one) hits the partial unique
+ * index (SPEC 5.1) and joins the winner.
+ */
+export async function openOrJoinIncident(d: NotifierDeps, n: OpenIncident): Promise<OpenState> {
+  const at = (d.now ?? (() => new Date()))();
+  const signal = n.signals[0]!;
+  const event = { incidentId: '', ts: at, kind: 'signal' as const, data: { text: { key: `event.signal.${signal}`, params: n.headline.params } } };
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await d.db.transaction(async (tx: Tx) => {
+        const [row] = await tx.select().from(incidents).where(and(eq(incidents.watchId, n.watchId), isNull(incidents.resolvedAt))).for('update');
+        if (row) {
+          const sig = row.signals as { codes: string[]; symbol: string | null; drill: boolean };
+          const level = Math.max(n.level, Number(row.level)) as 1 | 2 | 3;
+          await tx.update(incidents).set({
+            level: String(level), headline: n.level >= Number(row.level) ? n.headline : row.headline,
+            signals: { ...sig, codes: sig.codes.includes(signal) ? sig.codes : [...sig.codes, signal] },
+          }).where(eq(incidents.id, row.id));
+          await tx.insert(incidentEvents).values({ ...event, incidentId: row.id });
+          return { id: row.id, level, executed: row.executionId !== null, joined: true };
+        }
+        const id = randomUUID();
+        await tx.insert(incidents).values({
+          id, watchId: n.watchId, level: String(n.level), signals: { codes: n.signals, symbol: n.symbol, drill: n.drill },
+          headline: n.headline, startedAt: at, callStatus: 'pending',
+        });
+        await tx.insert(incidentEvents).values({ ...event, incidentId: id });
+        return { id, level: n.level, executed: false, joined: false };
+      });
+    } catch (e) { if (!isUnique(e) || attempt > 0) throw e; }
+  }
+}
+
+/** After a restart: the open incident of a watch with the last time each signal was logged (to seed the dedupe). */
+export async function loadOpenIncident(db: PostgresJsDatabase, watchId: string): Promise<{ id: string; level: 1 | 2 | 3; signalAt: Record<string, Date> } | undefined> {
+  const [row] = await db.select().from(incidents).where(and(eq(incidents.watchId, watchId), isNull(incidents.resolvedAt)));
+  if (!row) return undefined;
+  const ev = await db.select().from(incidentEvents).where(and(eq(incidentEvents.incidentId, row.id), eq(incidentEvents.kind, 'signal')));
+  const signalAt: Record<string, Date> = {};
+  for (const e of ev) {
+    const code = ((e.data as { text?: { key?: string } }).text?.key ?? '').replace('event.signal.', '');
+    if (code && (!signalAt[code] || signalAt[code]! < e.ts)) signalAt[code] = e.ts;
+  }
+  return { id: row.id, level: Number(row.level) as 1 | 2 | 3, signalAt };
+}
+
+/**
+ * Claims the ring of an open incident in ONE statement; only the winner pushes and calls the keeper hook. The claim holds when the row is
+ * not resolved, has no execution, and either never rang, or the new `rank` (action strength) is above the rank that rang, or the last
+ * ring is older than `dedupeMs`. `signals.ring` / `signals.ringLevel` are the rank and level of the LATEST claimed ring (overwritten, not a
+ * maximum), and every claim starts its own repeat count (`signals.repeats = 0`, see `sweepRepeats`).
+ */
+export async function claimRing(d: NotifierDeps, id: string, rank: number, level: 1 | 2 | 3, dedupeMs: number): Promise<boolean> {
+  const at = (d.now ?? (() => new Date()))();
+  const rows = await d.db.execute(sql`
+    update incidents set call_status = 'pending', last_ring_at = ${at.toISOString()}::timestamptz, ring_count = ring_count + 1,
+      signals = signals || jsonb_build_object('ring', ${rank}::int, 'ringLevel', ${level}::int, 'repeats', 0)
+    where id = ${id}::uuid and resolved_at is null and execution_id is null
+      and (ring_count = 0 or coalesce((signals ->> 'ring')::int, 0) < ${rank}::int or last_ring_at <= ${new Date(at.getTime() - dedupeMs).toISOString()}::timestamptz)
+    returning id`);
+  return rows.length > 0;
+}
+
+export type Alarm = {
+  level: 1 | 2 | 3; symbol: string | null; drill: boolean; logoUrl?: string;
+  reason: string; statusText: string; tts: string;
+  /** From the keeper's `executed` result: the alarm goes out as `auto_executed` with the signature. */
+  signature?: string;
+};
+
+async function pushOf(d: NotifierDeps, id: string, a: Alarm) {
+  const [r] = await d.db.select({ w: watches }).from(incidents).innerJoin(watches, eq(watches.id, incidents.watchId)).where(eq(incidents.id, id));
+  if (!r) throw new Error('unknown incident');
+  const push = AlarmPush.parse({
+    type: 'alarm', incidentId: id, level: String(a.level), mint: r.w.mint, symbol: a.symbol ?? '', logoUrl: a.logoUrl,
+    reason: a.reason, status: a.signature ? 'auto_executed' : 'manual_needed', statusText: a.statusText, tts: a.tts,
+    signature: a.signature, cluster: r.w.cluster, drill: a.drill ? '1' : '0',
+  });
+  return { push, wallet: r.w.wallet };
+}
+
+/**
+ * Phase 2: the call. Ring state on the row (written by `claimRing` when `claimed`), the `call` event with the push, the push after the commit. Only calls are pushed:
+ * the app rings a full-screen call for every `type=alarm` push and the contract has no notification-only push (ADR pending).
+ */
+export async function raiseAlarm(d: NotifierDeps, id: string, a: Alarm, opts: { claimed?: boolean } = {}): Promise<{ pushed: number }> {
+  const at = (d.now ?? (() => new Date()))();
+  const { push, wallet } = await pushOf(d, id, a);
+  await d.db.transaction(async (tx) => {
+    if (!opts.claimed) await tx.update(incidents).set({ callStatus: 'pending', lastRingAt: at, ringCount: sql`${incidents.ringCount} + 1` }).where(eq(incidents.id, id)); // else `claimRing` did it
+    await tx.insert(incidentEvents).values({ incidentId: id, ts: at, kind: 'call', data: { text: { key: 'event.call.ring', params: {} }, push } });
+  });
+  return { pushed: await pushTo(d, wallet, flat(push)) };
+}
+
+/** Follow-up alarm (the keeper finished after the call went out): replaces the stored push of the last `call` event and sends it; no new ring. */
+export async function updateAlarm(d: NotifierDeps, id: string, a: Alarm): Promise<{ pushed: number }> {
+  const { push, wallet } = await pushOf(d, id, a);
+  await d.db.execute(sql`
+    update incident_events set data = jsonb_set(data, '{push}', ${JSON.stringify(push)}::jsonb)
+    where id = (select e.id from incident_events e where e.incident_id = ${id}::uuid and e.data ? 'push' order by e.ts desc, e.seq desc limit 1)`);
+  return { pushed: await pushTo(d, wallet, flat(push)) };
 }

@@ -2,6 +2,7 @@
 // Plain fetch (not the SDK): every HTTP call must pass through our cache key, timeout and credit accounting.
 
 import { within } from '../api/errors.js';
+import { backoffMs } from '../backoff.js';
 import { CG_CACHE_KEEP_SEC } from './ttl.js';
 
 export const CG_BASE_URL = 'https://pro-api.coingecko.com/api/v3';
@@ -251,7 +252,7 @@ export class CgClient {
   private backoff(attempt: number, err?: CgError): number {
     const hint = err?.retryAfterMs;
     if (hint) return Math.min(hint, 10_000);
-    const exp = 250 * 2 ** (attempt - 2); // 250, 500, ...
+    const exp = backoffMs(250, Infinity, attempt - 2); // 250, 500, ...
     return exp + this.random() * exp; // jitter
   }
 }

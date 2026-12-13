@@ -18,6 +18,6 @@ export const rowOf = async (db: Db, wallet: string, guardId: string, active: boo
  */
 export async function cancelIfClosed(db: Db, row: Watch, accountPresent: boolean): Promise<void> {
   if (accountPresent) return;
-  const ran = row.status === 'EXECUTED' || (await db.select({ id: executions.id }).from(executions).where(eq(executions.watchId, row.id)).limit(1)).length > 0;
+  const ran = row.status === 'EXECUTED' || (await db.select({ id: executions.id }).from(executions).where(and(eq(executions.watchId, row.id), eq(executions.status, 'confirmed'))).limit(1)).length > 0; // sent/failed keeper rows did not run the Guard
   if (!ran) await db.update(watches).set({ status: 'CANCELLED' }).where(and(eq(watches.id, row.id), notInArray(watches.status, [...FINISHED])));
 }

@@ -120,9 +120,11 @@ pub mod scry_guard {
     // so a delegate the user set later for someone else survives.
     pub fn cancel(ctx: Context<Cancel>) -> Result<()> {
         let a = &ctx.accounts;
-        // a closed or foreign token account is simply stale: nothing to revoke, the Guard still closes
+        // A closed, foreign or frozen token account has nothing to revoke (a frozen one refuses `revoke`):
+        // the Guard still closes. A delegation left on a frozen account is harmless: with the Guard account
+        // gone `execute` has no state to run on, and the PDA only signs inside this program.
         if let Some(t) = token_view(&a.token_account.to_account_info()) {
-            if t.delegate == Some(a.guard.key()) {
+            if t.delegate == Some(a.guard.key()) && !t.frozen {
                 revoke(CpiContext::new(
                     a.token_program.key(),
                     Revoke { source: a.token_account.to_account_info(), authority: a.owner.to_account_info() },
@@ -419,23 +421,22 @@ struct TokenView {
     amount: u64,
     delegate: Option<Pubkey>,
     delegated: u64,
+    frozen: bool,
 }
 
-/// Raw read of a live, initialized token account of either token program; `None` for a closed account
-/// or anything else (so a closed account counts as stale).
+/// A live, initialized token account of either token program; `None` for a closed account or anything else
+/// (so a closed account counts as stale).
 fn token_view(ai: &AccountInfo) -> Option<TokenView> {
     if *ai.owner != anchor_spl::token::ID && *ai.owner != anchor_spl::token_2022::ID {
         return None;
     }
     let d = ai.try_borrow_data().ok()?;
-    if d.len() < 165 || d[108] == 0 {
-        return None;
-    }
-    let delegate = (d[72..76] == [1, 0, 0, 0]).then(|| Pubkey::try_from(&d[76..108]).unwrap());
+    let t = TokenAccount::try_deserialize(&mut &d[..]).ok()?;
     Some(TokenView {
-        amount: u64::from_le_bytes(d[64..72].try_into().unwrap()),
-        delegate,
-        delegated: u64::from_le_bytes(d[121..129].try_into().unwrap()),
+        amount: t.amount,
+        delegate: t.delegate.into(),
+        delegated: t.delegated_amount,
+        frozen: t.state == AccountState::Frozen,
     })
 }
 
@@ -612,6 +613,10 @@ pub struct Cancel<'info> {
     /// CHECK: key fixed by the Guard (`has_one`); may be closed, which `token_view` treats as stale.
     #[account(mut)]
     pub token_account: UncheckedAccount<'info>,
+    #[account(
+        constraint = *token_account.owner == anchor_lang::system_program::ID || *token_account.owner == token_program.key()
+            @ GuardError::WrongTokenProgram
+    )]
     pub token_program: Interface<'info, TokenInterface>,
 }
 
@@ -747,4 +752,5 @@ pub enum GuardError {
     NotStale,
     FeeTooHigh,
     NotAta,
+    WrongTokenProgram,
 }

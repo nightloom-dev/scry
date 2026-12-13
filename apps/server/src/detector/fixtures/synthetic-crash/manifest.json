@@ -1,0 +1,54 @@
+{
+ "slug": "synthetic-crash",
+ "synthetic": true,
+ "_comment": "SYNTHETIC test pack: hand-built in the raw CoinGecko response shapes, NOT a recording. Never ship it as a drill pack.",
+ "mint": "ScrySynth1111111111111111111111111111111111",
+ "pool": "xw466QvBptjwLHfEf3ekBUhStoxZQbVZJz3x2QWMRUzy",
+ "captured_at": "2026-12-01T12:15:00Z",
+ "files": [
+  {
+   "endpoint": "ohlcv/second",
+   "params": {
+    "aggregate": 1
+   },
+   "file": "ohlcv_second.json",
+   "sha256": "867a270eb0b35a508354763da7b8986219caf8ebe33cca4af5a14532a2fc2400"
+  },
+  {
+   "endpoint": "trades/range",
+   "params": {},
+   "file": "trades_range.json",
+   "sha256": "8dec75a9d084f4c84bb9b543938cc170d4520acc419c10ab3541e24ebc5a7a4c"
+  },
+  {
+   "endpoint": "liquidity_events",
+   "params": {},
+   "file": "liquidity_events.json",
+   "sha256": "b8c1cc46cea2d240a1a3d1808a1720bd7d005c597f0328b65e90dbe82b7537ab"
+  },
+  {
+   "endpoint": "tokens/info",
+   "params": {},
+   "file": "token_info.json",
+   "sha256": "1494a127048db0733e4f62adf9036aeed5d7159f1719bf6100ff7a5fda6efcda"
+  },
+  {
+   "endpoint": "top_holders",
+   "params": {},
+   "file": "top_holders.json",
+   "sha256": "5f056e301e4323e51f2dd90d5ccceacc0e11a49a8b96d7d6ea87fa8fc3e37d98"
+  },
+  {
+   "endpoint": "top_traders",
+   "params": {},
+   "file": "top_traders.json",
+   "sha256": "17f938cdcf7a115645520d9001cff18fe1bdaa95caa8208685f950bf76b953c7"
+  },
+  {
+   "endpoint": "pools",
+   "params": {},
+   "file": "pool.json",
+   "sha256": "65e5c63eacb7c64e33f9b1177d738fccc21e8b165543b768f3e5ba5bb57170f9"
+  }
+ ]
+}

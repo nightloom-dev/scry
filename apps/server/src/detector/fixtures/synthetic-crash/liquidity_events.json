@@ -1,0 +1,52 @@
+{
+ "data": [
+  {
+   "id": "synthetic_liq_2",
+   "type": "liquidity_event",
+   "attributes": {
+    "block_number": 902,
+    "tx_hash": "synthetic-liq-2",
+    "tx_from_address": "Geb9QfXhe5f1vXHcFDnXbvcXShxAFhAxaRp1jr5Bqe3L",
+    "block_timestamp": "2026-12-01T12:07:58Z",
+    "kind": "remove",
+    "base_token_amount": "1",
+    "quote_token_amount": "1",
+    "base_token_price_in_usd": "1e-05",
+    "quote_token_price_in_usd": "150",
+    "volume_in_usd": "45000"
+   }
+  },
+  {
+   "id": "synthetic_liq_1",
+   "type": "liquidity_event",
+   "attributes": {
+    "block_number": 901,
+    "tx_hash": "synthetic-liq-1",
+    "tx_from_address": "GL7oSXA652ScKtq4FabQJrCu7HE2vitHtJDBLKhxowwy",
+    "block_timestamp": "2026-12-01T11:00:00Z",
+    "kind": "add",
+    "base_token_amount": "1",
+    "quote_token_amount": "1",
+    "base_token_price_in_usd": "1e-05",
+    "quote_token_price_in_usd": "150",
+    "volume_in_usd": "20000"
+   }
+  },
+  {
+   "id": "synthetic_liq_0",
+   "type": "liquidity_event",
+   "attributes": {
+    "block_number": 900,
+    "tx_hash": "synthetic-liq-0",
+    "tx_from_address": "Geb9QfXhe5f1vXHcFDnXbvcXShxAFhAxaRp1jr5Bqe3L",
+    "block_timestamp": "2026-12-01T10:00:00Z",
+    "kind": "add",
+    "base_token_amount": "1",
+    "quote_token_amount": "1",
+    "base_token_price_in_usd": "1e-05",
+    "quote_token_price_in_usd": "150",
+    "volume_in_usd": "30000"
+   }
+  }
+ ]
+}

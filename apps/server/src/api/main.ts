@@ -34,6 +34,7 @@ const mintAccount = async (mint: string) => {
 };
 const app = buildApp({ cg, discover: { cache: redis, store: pgStore(db) }, xray: { dexIds: cfg.CG_DEX_IDS, rwa: drizzleRwaStore(db), mintAccount }, resolve: { rpc: clusterRpc, db },
   trade: { db, cg, rpc: clusterRpc, idl: loadIdl(), programId: cfg.SCRY_GUARD_PROGRAM_ID, findPool: createFindPool(db, cfg.DEVNET_DAMM_POOLS) },
+  skr: { mint: cfg.SKR_MINT, cluster: cfg.SKR_CLUSTER, premiumMin: cfg.SKR_PREMIUM_MIN },
   pingDb: () => db.execute(sql`select 1`), pingRedis: () => redis.ping(), rpcUpstream: heliusUpstream(cfg),
   auth: {
     db, redis, jwtKey,

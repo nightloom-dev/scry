@@ -22,6 +22,27 @@
       "when": 1797080391040,
       "tag": "0002_greedy_shriek",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797098365911,
+      "tag": "0003_red_chat",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797115594468,
+      "tag": "0004_chunky_proteus",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797118920431,
+      "tag": "0005_slippery_blockbuster",
+      "breakpoints": true
     }
   ]
 }

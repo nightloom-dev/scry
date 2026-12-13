@@ -4,13 +4,14 @@ import { address, isSolanaError, type Address, type Signature } from '@solana/ki
 import { and, desc, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { FastifyInstance, FastifyReply, FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
-import { fail, within } from '../api/errors.js';
+import { fail } from '../api/errors.js';
 import type { CgClient } from '../cg/client.js';
 import { CG_TTL } from '../cg/ttl.js';
 import { PoolError, WSOL } from '../dex/damm-v2.js';
 import { armIx, cancelIx, guardPda, guardProgramId, readGuard, updateIx, type GuardParams, type Idl } from '../guard/ix.js';
 import { auditLog, drills, executions, tokenIndex, watches } from '../db/schema.js';
-import type { Rpc } from '../rpc/client.js';
+import { RPC_BUDGET_MS, timedRpc, type Rpc } from '../rpc/client.js';
+import { confirmTip, type SkrConfig } from '../skr/skr.js';
 import { exitRoutes, settleExit } from './exit.js';
 import { cancelIfClosed, FINISHED, rowOf as findRow } from './watches.js';
 import { buyInstructions, bytesOf, floorQ64, loadMarket, quoteBuy, type Market, type PoolLookup } from './market.js';
@@ -22,7 +23,7 @@ export const DEFAULT_SLIPPAGE_BPS = 100;
 export const B_TRIGGER_BPS = 3000; // SPEC 6.2 default
 export const CONFIRM_WAIT_MS = 20_000; // after this tx/confirm answers `pending` and the client retries (ADR-0015)
 export const CONFIRM_POLL_MS = 1_000;
-export const RPC_BUDGET_MS = 8_000; // per RPC call in tx/confirm; a timeout answers 502 rpc_unavailable
+export const CONFIRM_GRACE_MS = 3_000; // after the polling window: one last call, and everything that follows a confirmation (about 23 s in all)
 export const MAX_AMOUNT = (1n << 63n) - 1n; // watches.protected_amount is a signed bigint
 
 export type TradeDeps = {
@@ -35,11 +36,15 @@ export type TradeDeps = {
   findPool: PoolLookup;
   now?: () => Date;
   confirmWaitMs?: number;
+  /** Test override of CONFIRM_GRACE_MS. */
+  confirmGraceMs?: number;
   confirmPollMs?: number;
   /** Test overrides of the exit limits (EXIT_DEADLINE_MS, EXIT_MAX_TXS in exit.ts). */
   exitDeadlineMs?: number;
   exitMaxTxs?: number;
   rpcBudgetMs?: number;
+  /** SKR config: needed for `tx/confirm` with purpose `tip` (absent = 503 skr_unavailable). */
+  skr?: SkrConfig;
 };
 
 const tx = (purpose: UnsignedTx['purpose'], b64: string, refId?: string): UnsignedTx => ({ purpose, tx: b64, description: { key: `tx.${purpose}`, params: {} }, ...(refId ? { refId } : {}) });
@@ -87,9 +92,6 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
     if (f.status === 502) req.log.warn({ errName: (e as { name?: string }).name }, `${what}: rpc failed`);
     return fail(reply, f.status, f.code, f.message);
   };
-  const bounded = <T,>(p: Promise<T>): Promise<T> =>
-    within(p, d.rpcBudgetMs ?? RPC_BUDGET_MS, () => Object.assign(new Error('rpc timeout'), { name: 'TimeoutError' }));
-  const timed = <T,>(call: { send(): Promise<T> }): Promise<T> => bounded(call.send());
   const amountOf = (a: string | undefined): bigint | undefined | null => {
     if (a === undefined) return undefined;
     const x = BigInt(a);
@@ -179,7 +181,7 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
 
   // ---- POST /v1/exit/prepare
   await exitRoutes(app, d, {
-    bounded, upstreamFail, upstreamError, common: prepareCommon, slippageBps: DEFAULT_SLIPPAGE_BPS,
+    upstreamFail, upstreamError, common: prepareCommon, slippageBps: DEFAULT_SLIPPAGE_BPS,
     solPriceUsd: async (mint) => (await refPrices(mint)).sol,
   });
 
@@ -269,7 +271,7 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
     if (!q.success) return fail(reply, 400, 'bad_request', 'invalid query');
     const rows = await d.db.select({
       w: watches, symbol: tokenIndex.symbol,
-      executedTx: sql<string | null>`(select signature from ${executions} where ${executions.watchId} = ${watches.id} limit 1)`,
+      executedTx: sql<string | null>`(select signature from ${executions} where ${executions.watchId} = ${watches.id} and ${executions.status} = 'confirmed' order by ${executions.id} limit 1)`,
     }).from(watches).leftJoin(tokenIndex, eq(tokenIndex.mint, watches.mint))
       .where(and(eq(watches.wallet, req.wallet!), eq(watches.cluster, q.data.cluster), inArray(watches.mode, ['auto', 'call_only'])))
       .orderBy(desc(watches.armedAt));
@@ -294,6 +296,11 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
     const stateful = purpose === 'arm' || purpose === 'update' || purpose === 'cancel';
     const wallet = req.wallet!;
     if (stateful && (!refId || !AddressSchema.safeParse(refId).success)) return fail(reply, 400, 'bad_request', `refId (a guard address) is required for ${purpose}`);
+    if (purpose === 'tip') {
+      if (!d.skr) return fail(reply, 503, 'skr_unavailable', 'SKR is not configured');
+      if (!refId) return fail(reply, 400, 'bad_request', 'refId (the flag id) is required for tip');
+      if (cluster !== d.skr.cluster) return fail(reply, 409, 'cluster_mismatch', 'cluster does not match the SKR cluster');
+    }
     const guardId = refId!;
     let done = false; // this exact (wallet, guard, signature) was already recorded: a repeat is a plain 200
     let prep: Record<string, any> | undefined; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -307,10 +314,13 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
       if (purpose !== 'cancel' && !done) prep = await prepared(wallet, `guard.${purpose}.prepare`, guardId);
       if (!(purpose === 'arm' ? prep || done : row)) return fail(reply, 404, 'unknown_ref', 'unknown refId');
       // the prepared record (or the stored row) names the cluster; a request for another one is refused before any RPC call
-      if (!done && (purpose === 'arm' ? prep!.cluster : row!.cluster) !== cluster) return fail(reply, 409, 'guard_account_mismatch', 'cluster does not match the prepared guard');
+      if (!done && (purpose === 'arm' ? prep!.cluster : row!.cluster) !== cluster) return fail(reply, 409, 'cluster_mismatch', 'cluster does not match the prepared guard');
     }
     const rpc = d.rpc(cluster);
-    const deadline = Date.now() + (d.confirmWaitMs ?? CONFIRM_WAIT_MS);
+    const deadline = Date.now() + (d.confirmWaitMs ?? CONFIRM_WAIT_MS); // polling stops here
+    // one overall limit for every purpose: each call gets the per-call budget, never more than what is left until it
+    const until = deadline + (d.confirmGraceMs ?? CONFIRM_GRACE_MS);
+    const timed = <T,>(call: { send(): Promise<T> }): Promise<T> => timedRpc(call, d.rpcBudgetMs ?? RPC_BUDGET_MS, until - Date.now());
     let status: 'confirmed' | 'failed' | 'pending';
     let account: { owner: string; bytes: Uint8Array } | null = null;
     let slot: bigint | undefined;
@@ -330,12 +340,21 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
     } catch (e) {
       return upstreamError(req, reply, e, 'tx confirm');
     }
+    if (purpose === 'tip' && status === 'confirmed') {
+      try {
+        const r = await confirmTip({ db: d.db, rpc, cfg: d.skr!, timed }, wallet, signature, refId!);
+        if (r === 'pending') status = 'pending';
+        else if (r) return fail(reply, r.status, r.code, r.message);
+      } catch (e) {
+        return upstreamError(req, reply, e, 'tip confirm');
+      }
+    }
     const answer = () => reply.send(rt.response.parse({ status, refId: refId ?? null }));
     if (status === 'confirmed' && purpose === 'exit' && refId) {
       try {
         const settled = await settleExit(d, { wallet, refId, signature, slot, cluster, timed });
         if (settled === 'unknown') return fail(reply, 404, 'unknown_ref', 'unknown refId');
-        if (settled === 'cluster') return fail(reply, 409, 'guard_account_mismatch', 'cluster does not match the prepared guard');
+        if (settled === 'cluster') return fail(reply, 409, 'cluster_mismatch', 'cluster does not match the prepared guard');
       } catch (e) {
         return upstreamError(req, reply, e, 'tx confirm exit');
       }

@@ -354,7 +354,7 @@ describe.skipIf(!DB)('trade routes (Postgres)', () => {
     const { app, guard } = await armed(w, accounts, statuses, OUT, sig('6'));
     await db.execute(sql`insert into watches (wallet, mint, pool, dex, cluster, mode, sensitivity, status) values (${w}, ${MINT}, ${POOL}, 'damm_v2', 'devnet', 'call_only', 'quiet', 'NEEDS_RESIGN')`);
     const wrong = await call(app, 'POST', routes.txConfirm.path, { signature: sig('6'), purpose: 'arm', refId: guard, cluster: 'mainnet' }, w);
-    expect([wrong.statusCode, ApiError.parse(wrong.json()).error.code]).toEqual([409, 'guard_account_mismatch']);
+    expect([wrong.statusCode, ApiError.parse(wrong.json()).error.code]).toEqual([409, 'cluster_mismatch']);
     expect((await confirm(app, 'arm', guard, sig('6'), w)).json().status).toBe('confirmed');
     const rows = await db.execute(sql`select status, mode, armed_signature, cluster from watches where wallet = ${w}`);
     expect(rows).toEqual([{ status: 'ARMED', mode: 'auto', armed_signature: sig('6'), cluster: 'devnet' }]);
@@ -364,6 +364,25 @@ describe.skipIf(!DB)('trade routes (Postgres)', () => {
     statuses.set(sig('8'), OK);
     expect((await confirm(app, 'cancel', guard, sig('8'), w)).json().status).toBe('confirmed');
     expect((await db.execute(sql`select status from watches where wallet = ${w}`))[0]).toEqual({ status: 'ARMED' });
+  });
+
+  it('keeper rows that are not confirmed (sent, failed) neither block a cancel nor show as the executed tx', async () => {
+    const w = rnd();
+    const accounts = new Map<string, unknown>(), statuses = new Map<string, unknown>();
+    const { app, guard } = await armed(w, accounts, statuses, OUT, sig('9'));
+    expect((await confirm(app, 'arm', guard, sig('9'), w)).json().status).toBe('confirmed');
+    await db.execute(sql`insert into executions (watch_id, stage, signature, status) select id, 'A', ${sig('1')}, 'failed' from watches where wallet = ${w}`);
+    await db.execute(sql`insert into executions (watch_id, stage, signature, status) select id, 'B', ${sig('2')}, 'sent' from watches where wallet = ${w}`);
+    // the Guard was cancelled by the owner while the earlier execute attempts never landed
+    accounts.delete(guard);
+    statuses.set(sig('3'), OK);
+    expect((await confirm(app, 'cancel', guard, sig('3'), w)).json().status).toBe('confirmed');
+    expect((await db.execute(sql`select status from watches where wallet = ${w}`))[0]).toEqual({ status: 'CANCELLED' });
+    // executed with a confirmed row among them: the list shows the confirmed signature, not the failed one
+    await db.execute(sql`update watches set status = 'EXECUTED' where wallet = ${w}`);
+    await db.execute(sql`insert into executions (watch_id, stage, signature, status) select id, 'B', ${sig('4')}, 'confirmed' from watches where wallet = ${w}`);
+    const g = routes.guards.response.parse((await call(app, 'GET', `${routes.guards.path}?cluster=devnet`, undefined, w)).json()).guards;
+    expect(g.find((x) => x.id === guard)?.executedTx).toBe(sig('4'));
   });
 
   it('amount for a guard must be 1..2^63-1 before anything is encoded', async () => {
