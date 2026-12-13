@@ -60,7 +60,7 @@ class NoticeLogicTest {
   }
 
   @Test fun noticeIdDiffersFromCallIds() {
-    val id = AlarmController.notificationId("inc_2")
+    val id = callNotificationId("inc_2")
     assertTrue(noticeId("inc_2") != id && noticeId("inc_2") != id + 1_000_000)
   }
 

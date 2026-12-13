@@ -49,6 +49,7 @@ class IncomingAlarmActivity : Activity() {
   private var red = false
   private var accent = Color.WHITE
   private var answeredOnce = false
+  private val updateCb: (AlarmPayload) -> Unit = { onUpdate(it) }
 
   private fun <T : View> v(id: Int): T = findViewById(id)
   private fun dp(x: Float) = x * resources.displayMetrics.density
@@ -62,7 +63,7 @@ class IncomingAlarmActivity : Activity() {
     setContentView(R.layout.scry_red_phone)
     bindView()
     handler.postDelayed({ AlarmController.miss(this, p); finish() }, AlarmController.TIMEOUT_MS)
-    AlarmController.attach(p.incidentId) { onUpdate(it) }
+    AlarmController.attach(p.incidentId, updateCb)
     if (intent.getBooleanExtra(AlarmController.EXTRA_ANSWER, false)) answer()
   }
 
@@ -265,6 +266,7 @@ class IncomingAlarmActivity : Activity() {
     AlarmController.answered(this, p)
     showAnswered()
     if (tts != null) return
+    val text = p.tts
     tts = TextToSpeech(this) { status ->
       val t = tts ?: return@TextToSpeech
       if (status != TextToSpeech.SUCCESS) return@TextToSpeech
@@ -276,7 +278,7 @@ class IncomingAlarmActivity : Activity() {
         override fun onDone(id: String?) { releaseAudioRoute(); runOnUiThread { setVoice(false) } }
         @Deprecated("Deprecated in Java") override fun onError(id: String?) { releaseAudioRoute(); runOnUiThread { setVoice(false) } }
       })
-      t.speak(p.tts, TextToSpeech.QUEUE_FLUSH, null, p.incidentId)
+      t.speak(text, TextToSpeech.QUEUE_FLUSH, null, p.incidentId)
     }
   }
 
@@ -333,7 +335,10 @@ class IncomingAlarmActivity : Activity() {
     setIntent(intent)
     val ex = intent.extras
     val np = AlarmPayload.fromMap(ex?.keySet()?.associateWith { ex.get(it) })
-    if (np.incidentId != p.incidentId) return recreate()
+    if (np.incidentId != p.incidentId) {
+      AlarmController.forgetAnswered(p.incidentId)
+      return recreate()
+    }
     onUpdate(np)
     if (intent.getBooleanExtra(AlarmController.EXTRA_ANSWER, false)) answer()
   }
@@ -354,7 +359,7 @@ class IncomingAlarmActivity : Activity() {
   }
 
   override fun onDestroy() {
-    AlarmController.detach(p.incidentId)
+    AlarmController.detach(p.incidentId, updateCb)
     if (isFinishing) AlarmController.forgetAnswered(p.incidentId)
     releaseAudioRoute()
     timerAnim?.cancel()

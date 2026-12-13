@@ -27,12 +27,12 @@ object AlarmController {
   private const val MISSED_OFFSET = 1_000_000
   private const val FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
-  private val main = Handler(Looper.getMainLooper())
+  private val main by lazy { Handler(Looper.getMainLooper()) }
 
   // ponytail: таймер живёт в процессе; если система убьёт процесс до 45 с, «пропущенная» не появится — AlarmManager, когда потребуется.
   private val pending = ConcurrentHashMap<String, Runnable>()
 
-  fun notificationId(incidentId: String) = incidentId.hashCode()
+  fun notificationId(incidentId: String) = callNotificationId(incidentId)
 
   private class Call(@Volatile var payload: AlarmPayload, val startMs: Long, @Volatile var state: CallState)
 
@@ -43,21 +43,21 @@ object AlarmController {
   /** Открытый экран звонка получает обновление повторного alarm по тому же инциденту (на главном потоке). */
   fun attach(incidentId: String, onUpdate: (AlarmPayload) -> Unit) { listeners[incidentId] = onUpdate }
 
-  fun detach(incidentId: String) { listeners.remove(incidentId) }
+  fun detach(incidentId: String, cb: (AlarmPayload) -> Unit) { listeners.remove(incidentId, cb) }
 
   /** Экран закрыт без Dismiss/Exit (например, системой): отвеченный звонок больше не блокирует новый alarm. */
-  fun forgetAnswered(incidentId: String) {
+  @Synchronized fun forgetAnswered(incidentId: String) {
     if (calls[incidentId]?.state == CallState.ANSWERED) calls.remove(incidentId)
   }
 
   /** Пользователь ответил: таймер «пропущенного» и уведомление снимаются, новые alarm по инциденту только обновляют экран. */
-  fun answered(ctx: Context, p: AlarmPayload) {
+  @Synchronized fun answered(ctx: Context, p: AlarmPayload) {
     pending.remove(p.incidentId)?.let(main::removeCallbacks)
     ctx.getSystemService(NotificationManager::class.java).cancel(notificationId(p.incidentId))
     calls[p.incidentId] = Call(p, System.currentTimeMillis(), CallState.ANSWERED)
   }
 
-  fun ring(ctx: Context, p: AlarmPayload) {
+  @Synchronized fun ring(ctx: Context, p: AlarmPayload) {
     val nm = ctx.getSystemService(NotificationManager::class.java)
     ensureChannels(ctx, nm)
     NoticeNotifier.cancel(ctx, p.incidentId) // alarm снимает notice того же инцидента (ADR-0022)
@@ -121,14 +121,14 @@ object AlarmController {
   }
 
   /** Пользователь отреагировал (ответ/Exit/Dismiss): таймер и звонок снимаются. */
-  fun resolve(ctx: Context, incidentId: String) {
+  @Synchronized fun resolve(ctx: Context, incidentId: String) {
     pending.remove(incidentId)?.let(main::removeCallbacks)
     calls.remove(incidentId)
     ctx.getSystemService(NotificationManager::class.java).cancel(notificationId(incidentId))
   }
 
   /** Идемпотентно: вызывается и таймером контроллера, и таймером экрана. */
-  fun miss(ctx: Context, p: AlarmPayload) {
+  @Synchronized fun miss(ctx: Context, p: AlarmPayload) {
     if (pending.remove(p.incidentId) == null) return
     calls.remove(p.incidentId)
     val nm = ctx.getSystemService(NotificationManager::class.java)

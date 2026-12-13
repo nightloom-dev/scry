@@ -64,7 +64,7 @@ fun noticeText(n: NoticePayload, source: String) = if (n.detail == null) source 
 /** Свой id у notice, не пересекается с id звонка и пропущенного (смещения 0 и 1_000_000). */
 const val NOTICE_OFFSET = 2_000_000
 
-fun noticeId(incidentId: String) = AlarmController.notificationId(incidentId) + NOTICE_OFFSET
+fun noticeId(incidentId: String) = callNotificationId(incidentId) + NOTICE_OFFSET
 
 /** Состояние звонка по инциденту в этом процессе. */
 enum class CallState { RINGING, ANSWERED }
