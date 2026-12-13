@@ -12,6 +12,12 @@ export const sha256 = (s: string) => createHash('sha256').update(s).digest('hex'
 /** Redis key that makes the access tokens of a deleted wallet fail (value: deletion time in unix seconds). Hashed: no wallet in Redis. */
 export const deletedKey = (pre: string, wallet: string) => `${pre}deleted:${sha256(wallet)}`;
 
+/**
+ * What `drills.wallet` becomes when the account is deleted: not an address, the same for the same wallet. The rows stay (the setup limits, the
+ * faucet drip and the 24 h pool cleanup must survive a delete and re-create), and no wallet can ever match them.
+ */
+export const deletedDrillWallet = (wallet: string) => `deleted:${sha256(wallet)}`;
+
 /** Placeholder for the recipient side of tips from other wallets (their rows stay, the deleted wallet leaves them). */
 export const DELETED_WALLET = 'deleted';
 
@@ -50,7 +56,8 @@ export async function deleteWallet(db: PostgresJsDatabase, wallet: string): Prom
     // a tip between two deleted wallets is an ownerless row with an on-chain signature: it goes
     await tx.delete(tips).where(and(eq(tips.fromWallet, DELETED_WALLET), eq(tips.toWallet, DELETED_WALLET)));
     await tx.delete(receipts).where(eq(receipts.wallet, wallet));
-    await tx.delete(drills).where(eq(drills.wallet, wallet));
+    // drills stay for the limits, the drip and the pool cleanup (status untouched: a ready or running drill keeps counting as a full one); a row waiting for the worker is failed so nobody sets it up
+    await tx.update(drills).set({ wallet: deletedDrillWallet(wallet), status: sql`case when ${drills.status} in ('requested', 'setting_up') then 'failed' else ${drills.status} end` }).where(eq(drills.wallet, wallet));
     await tx.delete(skrPayments).where(eq(skrPayments.wallet, wallet));
     await tx.delete(entitlements).where(eq(entitlements.wallet, wallet));
     await tx.delete(users).where(eq(users.wallet, wallet));
