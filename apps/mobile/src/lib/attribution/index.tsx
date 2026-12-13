@@ -11,6 +11,8 @@ const open = () => void Linking.openURL(COINGECKO_ATTRIBUTION_URL);
 // §4.13: обязателен на каждой поверхности с рыночными данными. Вид — Components.dc.html.
 // Логотип — CG-Lockup из Brand Kit (белая надпись, приложение только тёмное), ассет не менять.
 const LOGO_ASPECT = 2000 / 438;
+/** Явные width/height: aspectRatio в строке с flexWrap не сработал (картинка рисовалась 2000×438). */
+export const logoSize = (height: number) => ({ height, width: Math.round(height * LOGO_ASPECT) });
 export function CoinGeckoLogo({ height = space[4] }: { height?: number }) {
   return (
     <Image
@@ -19,7 +21,7 @@ export function CoinGeckoLogo({ height = space[4] }: { height?: number }) {
       resizeMode="contain"
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       source={require('@/assets/coingecko/CG-Lockup.png') as number}
-      style={{ height, width: Math.round(height * LOGO_ASPECT) }}
+      style={logoSize(height)}
     />
   );
 }
