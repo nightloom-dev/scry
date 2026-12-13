@@ -18,7 +18,8 @@ import { exitRoutes, settleExit } from './exit.js';
 import { cancelIfClosed, FINISHED, rowOf as findRow } from './watches.js';
 import { buyInstructions, bytesOf, floorQ64, loadMarket, quoteBuy, type Market, type PoolLookup } from './market.js';
 import { JupiterError, swapTxProblem, type JupiterClient } from './jupiter.js';
-import { simulateSwap } from './swapsim.js';
+import { simulateSwap, NETWORK_FEE_LAMPORTS } from './swapsim.js';
+import { fillOf, lamportsUsd } from './fill.js';
 import { FLOOR_PCT_NO_CANDLES, priceCheck } from './pricecheck.js';
 import { buildXray, fetchFastSources, sane } from '../xray/token.js';
 import { FAST_PATH_BUDGET_MS } from '../xray/rules.config.js';
@@ -178,6 +179,7 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
       const { check, reasons } = priceCheck({ deviationBps, impactPct, poolSharePct: 0, verdictLevel });
       const quoteId = `q_${randomUUID()}`;
       let txs: UnsignedTx[] | null = null;
+      let feeLamports: bigint | null = null; // network fee + priority fee at the real limit + a readable System-transfer tip; /build states no route fee, so none is added
       if (check !== 'BLOCK') {
         const refuse = (problem: string) => {
           req.log.warn({ problem }, 'jupiter transaction refused'); // fixed words only: never an RPC or Jupiter body, URL or key
@@ -196,13 +198,14 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
         const again = swapTxProblem(final, b.wallet);
         if (again) return refuse(again);
         txs = [tx('buy', final, quoteId)];
+        feeLamports = NETWORK_FEE_LAMPORTS + order.finalPriorityFee(sim.consumed) + order.tipLamports;
       }
       return reply.send(rq.response.parse({
         quoteId, mint: b.mint, inLamports: lamports.toString(), outAmount: out.toString(), outDecimals: decimals,
         expectedOutUi, quotedOutUi, deviationBps: deviationBps === null ? null : Math.round(deviationBps), priceImpactPct: impactPct,
         refPriceUsd: prices.token, check, checkReasons: reasons,
         lossUsd: expectedOutUi && prices.token ? Math.max(0, expectedOutUi - quotedOutUi) * prices.token : null,
-        verdictLevel, guardSupported: false, floorPct: null, bundle: txs && bundle('mainnet', txs),
+        verdictLevel, guardSupported: false, floorPct: null, bundle: txs && bundle('mainnet', txs), feeUsd: feeLamports === null ? null : lamportsUsd(feeLamports, prices.sol),
         expiresAt: new Date(now().getTime() + QUOTE_TTL_MS).toISOString(),
       }));
     } catch (e) {
@@ -267,6 +270,7 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
         lossUsd: expectedOutUi && prices.token ? Math.max(0, expectedOutUi - quotedOutUi) * prices.token : null,
         verdictLevel: null, // filled with the X-Ray verdict when mainnet quotes land (scry-9t0.6)
         guardSupported: true, floorPct, bundle: txs && bundle(b.cluster, txs),
+        feeUsd: txs ? lamportsUsd(NETWORK_FEE_LAMPORTS * BigInt(txs.length), prices.sol) : null, // our devnet transactions carry no priority fee
         expiresAt: new Date(now().getTime() + QUOTE_TTL_MS).toISOString(),
       }));
     } catch (e) {
@@ -456,7 +460,14 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
         return upstreamError(req, reply, e, 'receipt memo confirm');
       }
     }
-    const answer = () => reply.send(rt.response.parse({ status, refId: refId ?? null }));
+    // a confirmed buy: what the wallet really received, read from the transaction itself (the one extra call)
+    // the SOL price is the quote's own cached one (refPrices(mint)); it may not take the route past its deadline `until`
+    const priceBy = (mint: string) => new Promise<number | null>((ok) => {
+      const t = setTimeout(() => ok(null), Math.max(0, until - Date.now()));
+      refPrices(mint).then((p) => ok(p.sol), () => ok(null)).finally(() => clearTimeout(t));
+    });
+    const fill = status === 'confirmed' && purpose === 'buy' ? await fillOf(rpc, signature, wallet, priceBy, timed) : undefined;
+    const answer = () => reply.send(rt.response.parse({ status, refId: refId ?? null, ...(fill === undefined ? {} : { fill }) }));
     if (status === 'confirmed' && purpose === 'exit' && refId) {
       try {
         const settled = await settleExit(d, { wallet, refId, signature, slot, cluster, timed });
