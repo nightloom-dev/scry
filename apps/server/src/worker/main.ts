@@ -5,9 +5,11 @@ import postgres from 'postgres';
 import { CgClient, CreditGovernor } from '../cg/client.js';
 import { loadConfig, REDIS_OPTIONS } from '../config.js';
 import { INSIDER_SET_MS, POLL_MS, WATCH_REREAD_MS } from '../detector/detector.config.js';
-import { Detector, type AutoExit } from '../detector/detector.js';
 import { SWEEP_INTERVAL_MS, fcmTransport, sweepMissed, sweepRepeats } from '../incidents/notifier.js';
+import { loadIdl } from '../guard/ix.js';
+import { loadKeeperSigner } from '../keeper/keeper.js';
 import { clusterWsUrl, createClusterRpc } from '../rpc/client.js';
+import { composeWorker, makeGuarded } from './compose.js';
 import { createAttribution, createPricePoller, insiderTargets, loadInsiderSets, refreshInsiderSet } from './cgjobs.js';
 import { Seen } from './seen.js';
 import { leaderLock } from './leader.js';
@@ -27,9 +29,10 @@ const db = drizzle(pg);
 const send = await fcmTransport(cfg.FCM_SERVICE_ACCOUNT, log);
 const cg = new CgClient({ apiKey: cfg.COINGECKO_API_KEY, cache: redis, governor: new CreditGovernor(cfg.CG_DAILY_CREDIT_BUDGET), log: (m, e) => log.warn({ errName: (e as Error)?.name }, m) });
 const rpc = createClusterRpc(cfg);
-// The keeper exports a function of this shape; the lead wires it here. Without it every auto-exit alarm is manual.
-const autoExit: AutoExit | undefined = undefined;
-const detector = new Detector({ db, send, autoExit, log });
+// The keeper key is read once, from the file KEEPER_KEYPAIR names. Without it (or if the file is unreadable) the detector runs and every auto-exit alarm is manual.
+const signer = await loadKeeperSigner(cfg.KEEPER_KEYPAIR).catch(() => { log.error('KEEPER_KEYPAIR file is unreadable: auto-exit is off'); return null; });
+if (!signer) log.warn('no keeper key: every auto-exit answers manual');
+const { detector, startJobs, stopJobs } = composeWorker({ db, redis, cg, rpc, idl: loadIdl(), programId: cfg.SCRY_GUARD_PROGRAM_ID, signer, send, log });
 let solUsd: number | undefined;
 const hub = new StreamHub({ url: (c) => clusterWsUrl(cfg, c), factory: (u) => new WebSocket(u) as unknown as WsLike, onNotify: (...a) => feed.onNotify(...a), onOpen: (c) => feed.onReopen(c) });
 const seen = new Seen(); // transaction signatures ingested by either source
@@ -37,7 +40,7 @@ const feed = new PoolFeed({ detector, hub, rpc, solUsd: () => solUsd, attribute:
 
 // Everything below runs only on the leader (detector, stream hub, jobs and the existing call sweeps).
 let timers: NodeJS.Timeout[] = [];
-const guarded = (name: string, fn: () => Promise<unknown>) => () => void fn().catch((e: Error) => log.warn({ errName: e.name }, `${name} failed`));
+const guarded = makeGuarded(log);
 
 async function reread(): Promise<void> {
   const rows = await loadWatches(db);
@@ -65,6 +68,7 @@ async function lead(): Promise<void> {
     setInterval(guarded('price poll', poll), POLL_MS),
     setInterval(guarded('call sweep', async () => { const now = new Date(); await sweepMissed(db, now); await sweepRepeats({ db, send, log }, now); }), SWEEP_INTERVAL_MS),
   ];
+  startJobs();
   guarded('insider set', insiders)();
   guarded('price poll', poll)();
 }
@@ -72,6 +76,7 @@ function lose(): void {
   log.info('leader: stopping detector');
   for (const t of timers) clearInterval(t);
   timers = [];
+  stopJobs();
   feed.stop();
   hub.stop();
 }

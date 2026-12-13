@@ -13,6 +13,9 @@ export function keeperTx<T>(db: PostgresJsDatabase, lockKey: string, fn: (tx: Pa
   });
 }
 
-/** lock_not_available (55P03): another keeper holds the lock past the timeout. Drizzle may wrap the driver error. */
+/**
+ * Contention the caller resolves by calling again: lock_not_available (55P03, another keeper holds the lock past the timeout) or
+ * deadlock_detected (40P01, a crossing with another writer such as the exit settlement). Drizzle may wrap the driver error.
+ */
 export const isLockTimeout = (e: unknown): boolean =>
-  [e, (e as { cause?: unknown } | null)?.cause].some((x) => (x as { code?: string } | null)?.code === '55P03');
+  [e, (e as { cause?: unknown } | null)?.cause].some((x) => ['55P03', '40P01'].includes((x as { code?: string } | null)?.code ?? ''));

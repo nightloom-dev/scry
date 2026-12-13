@@ -121,12 +121,12 @@ describe.skipIf(!DB)('trade routes (Postgres)', () => {
   beforeAll(async () => { tdb = await createTestDb(DB!); db = drizzle(tdb.pg); });
   afterAll(async () => { await Promise.all(apps.map((a) => a.close())); await tdb.drop(); });
 
-  const mk = (o: { rpc?: Rpc; cg?: CgClient; pool?: string | null } = {}) => {
+  const mk = (o: { rpc?: Rpc; cg?: CgClient; pool?: string | null; heartbeat?: () => Promise<string | null> } = {}) => {
     const app = buildApp({
       pingDb: async () => 1, pingRedis: async () => 1, auth: authDeps,
       trade: {
         db, rpc: () => o.rpc ?? fakeRpc(), cg: o.cg, idl, findPool: async (c, m) => (c === 'devnet' && m === MINT && o.pool !== null ? POOL : null),
-        confirmWaitMs: 0, rpcBudgetMs: 50, now: () => new Date('2026-12-11T19:30:00.000Z'),
+        confirmWaitMs: 0, rpcBudgetMs: 50, now: () => new Date('2026-12-11T19:30:00.000Z'), heartbeat: o.heartbeat,
       },
     });
     apps.push(app);
@@ -383,6 +383,14 @@ describe.skipIf(!DB)('trade routes (Postgres)', () => {
     await db.execute(sql`insert into executions (watch_id, stage, signature, status) select id, 'B', ${sig('4')}, 'confirmed' from watches where wallet = ${w}`);
     const g = routes.guards.response.parse((await call(app, 'GET', `${routes.guards.path}?cluster=devnet`, undefined, w)).json()).guards;
     expect(g.find((x) => x.id === guard)?.executedTx).toBe(sig('4'));
+  });
+
+  it('GET /v1/guards reports the worker heartbeat; absent or failing is null', async () => {
+    const get = async (hb?: () => Promise<string | null>) => routes.guards.response.parse((await call(mk({ heartbeat: hb }), 'GET', `${routes.guards.path}?cluster=devnet`, undefined, rnd())).json()).heartbeatAt;
+    expect(await get(async () => '2026-12-12T10:00:00.000Z')).toBe('2026-12-12T10:00:00.000Z');
+    expect(await get(async () => null)).toBeNull();
+    expect(await get(async () => { throw new Error('redis down'); })).toBeNull();
+    expect(await get()).toBeNull();
   });
 
   it('amount for a guard must be 1..2^63-1 before anything is encoded', async () => {

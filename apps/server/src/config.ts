@@ -6,6 +6,9 @@ const schema = z.object({
   REDIS_URL: z.string().min(1),
   PORT: z.coerce.number().int().min(1).max(65535).default(8787),
   JWT_PRIVATE_KEY: z.string().min(1).optional(), // Ed25519 PKCS8 PEM ("\n" escapes allowed); required by the api process
+  RECEIPT_SIGNING_KEY: z.string().min(1).optional(), // Ed25519 PKCS8 PEM ("\n" escapes allowed) that signs receipts (SPEC 9.3); unset = POST /v1/receipts answers 503
+  RECEIPT_CLUSTER: z.enum(['mainnet', 'devnet']).default('mainnet'), // where receipt memos go and the page's explorer links point
+  RECEIPT_BASE_URL: z.string().optional(), // origin of receipt links; unset = the origin of SIWS_URI
   SIWS_DOMAIN: z.string().default('scry.nightloom.dev'),
   SIWS_URI: z.string().default('https://scry.nightloom.dev'),
   SOLANA_RPC_URL: z.string().optional(), // explicit override for the SGT lookup; else Helius if keyed, else the public endpoint

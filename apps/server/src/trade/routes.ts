@@ -11,6 +11,7 @@ import { PoolError, WSOL } from '../dex/damm-v2.js';
 import { armIx, cancelIx, guardPda, guardProgramId, readGuard, updateIx, type GuardParams, type Idl } from '../guard/ix.js';
 import { auditLog, drills, executions, tokenIndex, watches } from '../db/schema.js';
 import { RPC_BUDGET_MS, timedRpc, type Rpc } from '../rpc/client.js';
+import { confirmReceiptMemo } from '../receipts/receipts.js';
 import { confirmTip, type SkrConfig } from '../skr/skr.js';
 import { exitRoutes, settleExit } from './exit.js';
 import { cancelIfClosed, FINISHED, rowOf as findRow } from './watches.js';
@@ -43,8 +44,12 @@ export type TradeDeps = {
   exitDeadlineMs?: number;
   exitMaxTxs?: number;
   rpcBudgetMs?: number;
+  /** ISO time of the worker heartbeat (null = none); GET /v1/guards reports it as `heartbeatAt`. */
+  heartbeat?: () => Promise<string | null>;
   /** SKR config: needed for `tx/confirm` with purpose `tip` (absent = 503 skr_unavailable). */
   skr?: SkrConfig;
+  /** The cluster of receipt memos (RECEIPT_CLUSTER; default mainnet): `tx/confirm` with purpose `receipt_memo` must name it. */
+  receiptCluster?: Cluster;
 };
 
 const tx = (purpose: UnsignedTx['purpose'], b64: string, refId?: string): UnsignedTx => ({ purpose, tx: b64, description: { key: `tx.${purpose}`, params: {} }, ...(refId ? { refId } : {}) });
@@ -281,8 +286,7 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
       protectedAmount: (w.protectedAmount ?? 0n).toString(), armedAt: (w.armedAt ?? new Date(0)).toISOString(),
       executedTx: w.status === 'EXECUTED' ? executedTx : null, savedUsd: null,
     }));
-    // heartbeatAt: the worker heartbeat does not exist yet (null is allowed by the contract)
-    return reply.send(rg.response.parse({ guards, heartbeatAt: null }));
+    return reply.send(rg.response.parse({ guards, heartbeatAt: (await d.heartbeat?.().catch(() => null)) ?? null }));
   });
 
   // ---- POST /v1/tx/confirm
@@ -300,6 +304,10 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
       if (!d.skr) return fail(reply, 503, 'skr_unavailable', 'SKR is not configured');
       if (!refId) return fail(reply, 400, 'bad_request', 'refId (the flag id) is required for tip');
       if (cluster !== d.skr.cluster) return fail(reply, 409, 'cluster_mismatch', 'cluster does not match the SKR cluster');
+    }
+    if (purpose === 'receipt_memo') {
+      if (!refId) return fail(reply, 400, 'bad_request', 'refId (the receipt hash) is required for receipt_memo');
+      if (cluster !== (d.receiptCluster ?? 'mainnet')) return fail(reply, 400, 'bad_request', 'cluster does not match the receipt cluster');
     }
     const guardId = refId!;
     let done = false; // this exact (wallet, guard, signature) was already recorded: a repeat is a plain 200
@@ -347,6 +355,15 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
         else if (r) return fail(reply, r.status, r.code, r.message);
       } catch (e) {
         return upstreamError(req, reply, e, 'tip confirm');
+      }
+    }
+    if (purpose === 'receipt_memo' && status === 'confirmed') {
+      try {
+        const r = await confirmReceiptMemo({ db: d.db, rpc, timed }, wallet, signature, refId!);
+        if (r === 'pending') status = 'pending';
+        else if (r) return fail(reply, r.status, r.code, r.message);
+      } catch (e) {
+        return upstreamError(req, reply, e, 'receipt memo confirm');
       }
     }
     const answer = () => reply.send(rt.response.parse({ status, refId: refId ?? null }));

@@ -1,19 +1,23 @@
 // GET /v1/xray/token/:mint (SPEC 5.5.1) and the one verdict builder shared with the deep path (deep.ts).
 // Fast path: two CoinGecko calls in parallel, rules R01-R03, R20, R21. The deep path adds R04-R18 through the same builder.
 import { Address, routes, type TokenStatus, type XrayTokenResponse } from '@scry/shared';
-import type { FastifyInstance, preHandlerAsyncHookHandler } from 'fastify';
+import type { FastifyInstance, FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
 import { fail, within } from '../api/errors.js';
 import { CgError, type CgClient, type CgResult, type Priority } from '../cg/client.js';
 import { CG_TTL } from '../cg/ttl.js';
 import { cloneRule, type Cand } from './clones.js';
+import { crowdRule, type RadarReader, type RadarSummary } from './crowd.js';
+import { EP } from './endpoints.js';
+import type { Headline, Personal } from './extras.js';
 import { addrOf, attrsOf, isObj, isoOrNull, logoOf, ms, num, poolOf, str, supplyOf } from './parse.js';
 import { chainRules, coreRules, type RwaState } from './rules.core.js';
 import { DEFAULT_DEX_IDS, FAST_PATH_BUDGET_MS, RULES_VERSION, RULES_VERSION_DEEP, type DexIds } from './rules.config.js';
 import { poolRules } from './rules.pool.js';
 import { smartRules } from './rules.smart.js';
 import type { RwaStore } from './rwa.store.js';
-import { Sink, type Slot } from './sink.js';
+import { ref, Sink, type Got, type Slot } from './sink.js';
 import type { Deep, Price } from './types.js';
+import type { ViewRecorder } from './views.js';
 
 type Doc = unknown;
 export type Src = CgResult<Doc>;
@@ -45,7 +49,11 @@ export function dexOf(id: string | undefined, ids: DexIds) {
 }
 
 /** Optional inputs beyond the two fast sources. Without `deep` the verdict is the fast one, exactly as before. */
-export type Ext = { rwa?: RwaState; price?: Slot<Price>; deep?: Deep };
+/**
+ * `radar`: the Crowd Radar of the token (R19 and the answer's `radar` field); undefined when no database is wired, so R19 is not asked for.
+ * `personal`, `news` and `insight`: deep-path extras; they never change `partial`.
+ */
+export type Ext = { rwa?: RwaState; price?: Slot<Price>; deep?: Deep; radar?: Slot<RadarSummary>; personal?: Personal | null; news?: Got<Headline>; insight?: Got<Headline> };
 
 /** A CoinGecko document that is shaped like one: `data.attributes` is an object and `included`, when present, an array. */
 export const docOk = (d: unknown): boolean => attrsOf(d) !== null && (!isObj(d) || d.included === undefined || Array.isArray(d.included));
@@ -87,6 +95,16 @@ export function buildXray(mint: string, info: Src, market0: Src | undefined, dex
       cloneStatus = cloneRule(s, deep.clones, self, deep.nowMs, { top10 });
     } else s.take(deep.clones); // nothing to search by
   }
+  crowdRule(s, ext.radar); // R19: only votes of real SGTs (the summary never counts unweighted ones)
+  const nowMs = deep?.nowMs ?? Date.now();
+  for (const [rule, key, endpoint, item] of [['N01', 'fact.news', EP.news, ext.news], ['N02', 'fact.insight', EP.insights, ext.insight]] as const) {
+    if (!item) continue;
+    s.add({
+      rule, severity: 'info', group: 'context', key, sources: ref(endpoint, item.at),
+      params: { title: item.v.title, ...(item.v.source ? { source: item.v.source } : {}), ago: Math.max(0, Math.round((nowMs - item.v.postedAtMs) / 1000)) },
+      ...(item.v.url ? { detail: { key: `${key}_link`, params: { url: item.v.url } } } : {}),
+    });
+  }
   const rwaHit = rwa && rwa !== 'unknown';
   const status: TokenStatus = rwaHit ? 'RWA' : cloneStatus === 'CLONE' ? 'CLONE' : completed === false ? 'LAUNCHPAD'
     : cloneStatus === 'ORIGINAL' ? 'ORIGINAL' : completed === true ? 'GRADUATED' : 'UNKNOWN';
@@ -107,8 +125,8 @@ export function buildXray(mint: string, info: Src, market0: Src | undefined, dex
       facts: s.sorted(), partial: !market || s.partial, computedBy: 'SCRY',
       dataAsOf: ats.filter((x): x is string => !!x).sort()[0]!, rulesVersion: deep ? RULES_VERSION_DEEP : RULES_VERSION,
     },
-    radar: null, // radar comes from the DB (another task)
-    personal: null,
+    radar: ext.radar && ext.radar !== 'failed' ? ext.radar.v : null,
+    personal: ext.personal ?? null,
   };
 }
 
@@ -127,7 +145,14 @@ function headlineOf(s: Sink, top: ReturnType<Sink['sorted']>[number] | undefined
 export const sane = (r: PromiseSettledResult<Src>): PromiseSettledResult<Src> =>
   r.status === 'fulfilled' && !docOk(r.value.data) ? { status: 'rejected', reason: new CgError('http', 'unexpected document shape') } : r;
 
-export async function xrayRoutes(app: FastifyInstance, opts: { cg?: CgClient; auth: preHandlerAsyncHookHandler; dexIds?: DexIds; budgetMs?: number; rwa?: RwaStore }) {
+/** Database-backed parts of an X-Ray answer: the Crowd Radar and view recording. Absent = not asked for. */
+export type CrowdOpts = {
+  radar?: RadarReader; views?: ViewRecorder;
+  /** The wallet of a valid session JWT on the request, else null (the X-Ray routes themselves need only an install token). */
+  wallet?: (req: FastifyRequest) => Promise<string | null>;
+};
+
+export async function xrayRoutes(app: FastifyInstance, opts: CrowdOpts & { cg?: CgClient; auth: preHandlerAsyncHookHandler; dexIds?: DexIds; budgetMs?: number; rwa?: RwaStore }) {
   const r = routes.xrayToken;
   app.get<{ Params: { mint: string } }>(r.path, { preHandler: opts.auth }, async (req, reply) => {
     const mint = Address.safeParse(req.params.mint);
@@ -137,8 +162,12 @@ export async function xrayRoutes(app: FastifyInstance, opts: { cg?: CgClient; au
     if (!opts.cg) return fail(reply, 503, 'upstream_not_configured', 'market data source not configured');
     const ms = opts.budgetMs ?? FAST_PATH_BUDGET_MS;
     const late = () => new CgError('timeout', `fast path budget ${ms} ms`);
+    const t0 = Date.now();
+    const sources = fetchFastSources(opts.cg, mint.data, ms);
+    // SPEC 5.5.1: the radar is a database read that starts at once, in parallel with the CoinGecko calls, under the same one budget
+    const radarP = opts.radar && within(Promise.resolve(opts.radar(mint.data, ms, t0)), ms, late).catch(() => 'failed' as const); // never longer than the one budget
     const [[info0, market0], rwa] = await Promise.all([
-      fetchFastSources(opts.cg, mint.data, ms),
+      sources,
       Promise.allSettled([opts.rwa ? within(opts.rwa.byMint(mint.data), ms, late) : Promise.resolve(null)]).then(([x]) => x!),
     ]);
     const [info, market] = [sane(info0), sane(market0)];
@@ -152,7 +181,10 @@ export async function xrayRoutes(app: FastifyInstance, opts: { cg?: CgClient; au
       return fail(reply, code === 'budget' ? 503 : 502, 'upstream_unavailable', 'market data unavailable');
     }
     const state: RwaState = rwa.status === 'fulfilled' ? (rwa.value ? { rwaId: rwa.value.rwaId, issuerId: rwa.value.issuerId, updatedAt: rwa.value.updatedAt } : null) : 'unknown';
-    const body = buildXray(mint.data, info.value, market.status === 'fulfilled' ? market.value : undefined, opts.dexIds, { rwa: state });
-    return reply.send(r.response.parse(body));
+    const radar = await radarP; // database only: the fast path gets no new CoinGecko call
+    const body = buildXray(mint.data, info.value, market.status === 'fulfilled' ? market.value : undefined, opts.dexIds, { rwa: state, radar });
+    await reply.send(r.response.parse(body));
+    opts.views?.record(req, mint.data);
+    return reply;
   });
 }

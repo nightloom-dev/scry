@@ -2,6 +2,7 @@
 // Every document below: shape per SPEC, not recorded (no API key on the build machine; spike S4 replaces them with live recordings).
 import { generateKeyPairSync } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
+import { buildInsiderSet } from '../detector/cgshapes.js';
 import { iso } from './parse.js';
 import { buildApp } from '../api/app.js';
 import type { AuthDeps } from '../auth/index.js';
@@ -104,3 +105,9 @@ export const healthy = (): Table => [
 ];
 /** `healthy()` with some entries replaced (matched by the source string of their pattern) or prepended. */
 export const withOver = (over: Table): Table => [...over, ...healthy()];
+/** An `insider_sets` row as `refreshInsiderSet` writes it (same `buildInsiderSet`, same `meta`): `addresses` is `{ address: role }`, the creator is in `meta`. */
+export const insiderRow = (mint: string, creator: string | undefined, holders: string[]) => {
+  const set = buildInsiderSet({ info: { creator, supply: 1000 }, holders: holders.map((address) => ({ address, amount: 10 })), traders: [], lpAdds: [] });
+  const meta = { creator: set.creator, creatorBalance: set.creatorBalance, topHolders: set.topHolders, supply: set.supply, snapshotAt: 0 };
+  return { mint, addresses: set.insiders, meta };
+};

@@ -85,6 +85,12 @@ async function backfillAmounts(d: SavedDeps): Promise<void> {
   }
 }
 
+/** A checkpoint whose price is missing is tried again no sooner than this (about 1500 CoinGecko calls per exit otherwise). */
+export const SAVED_NO_PRICE_RETRY_MS = 15 * 60_000;
+/** Last miss per `incident:checkpoint`, in this process only: a restart or a new leader simply tries once more. */
+const missed = new Map<string, number>();
+export const savedMissedCount = () => missed.size;
+
 /**
  * Worker-loop entry (the lead wires an interval of about a minute). First backfills unreadable amounts, then for every
  * confirmed auto-exit of the last 24 h computes the latest due checkpoint that is not yet recorded. Returns the number of
@@ -102,16 +108,22 @@ export async function refreshSaved(d: SavedDeps): Promise<number> {
       join watches w on w.id = e.watch_id
       join audit_log a on a.action = 'keeper.send' and a.data->>'signature' = e.signature
     where a.ts > ${new Date(now.getTime() - SAVED_CHECKPOINTS_MS[3] - 3_600_000).toISOString()}::timestamptz`)) as unknown as (SavedRow & { done: number; sent_at: string })[];
+  const inWindow = new Set(rows.map((r) => r.incident_id));
+  for (const k of missed.keys()) if (!inWindow.has(k.slice(0, k.indexOf(':')))) missed.delete(k); // left the 25 h window: never asked again
   let n = 0;
   for (const r of rows) {
     const age = now.getTime() - new Date(r.sent_at).getTime();
     const due = SAVED_CHECKPOINTS_MS.reduce((acc, at, i) => (age >= at ? i : acc), -1);
     if (due <= r.done) continue;
+    const key = `${r.incident_id}:${due}`;
+    const missedAt = missed.get(key);
+    if (missedAt !== undefined && now.getTime() - missedAt < SAVED_NO_PRICE_RETRY_MS) continue;
     try {
       const v = await computeSaved(d, r, due === 0 ? SAVED_EXIT_PRIORITY : SAVED_BACKGROUND_PRIORITY);
-      if (v === null) continue;
+      if (v === null) { missed.set(key, now.getTime()); continue; }
+      missed.delete(key);
       if (await recordSaved(d.db, r.incident_id, due, v)) n++;
-    } catch { /* RPC or price outage: retried on the next tick */ }
+    } catch { missed.set(key, now.getTime()); /* RPC or price outage: retried after SAVED_NO_PRICE_RETRY_MS */ }
   }
   return n;
 }
