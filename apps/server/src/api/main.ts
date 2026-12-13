@@ -36,7 +36,9 @@ const receiptKey = (() => {
 const clusterRpc = createClusterRpc(cfg);
 const rpc = clusterRpc('mainnet');
 const trustProxy = parseTrustProxy(cfg.TRUST_PROXY);
-const cg = new CgClient({ apiKey: cfg.COINGECKO_API_KEY, cache: redis, governor: new CreditGovernor(cfg.CG_DAILY_CREDIT_BUDGET), log: (m, e) => app.log.warn({ errName: (e as Error)?.name }, m) });
+const governor = new CreditGovernor(cfg.CG_DAILY_CREDIT_BUDGET, Date.now, { redis }); // one daily counter for api and worker (Redis)
+await governor.start();
+const cg = new CgClient({ apiKey: cfg.COINGECKO_API_KEY, cache: redis, governor, log: (m, e) => app.log.warn({ errName: (e as Error)?.name }, m) });
 const mintAccount = async (mint: string) => {
   const acc = (await rpc.getAccountInfo(address(mint), { encoding: 'base64' }).send()).value;
   return acc ? { owner: String(acc.owner), dataB64: acc.data[0] } : null;
@@ -53,7 +55,7 @@ const app = buildApp({ cg, discover: { cache: redis, store: pgStore(db) }, xray:
   },
 }, { logger: true, trustProxy });
 
-const stop = async () => { await app.close(); redis.disconnect(); await pg.end(); };
+const stop = async () => { await app.close(); await governor.stop(); redis.disconnect(); await pg.end(); };
 process.once('SIGTERM', () => void stop());
 process.once('SIGINT', () => void stop());
 await app.listen({ port: cfg.PORT, host: cfg.HOST });

@@ -2,7 +2,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
 import postgres from 'postgres';
-import { CgClient, CreditGovernor } from '../cg/client.js';
+import { CG_TIMEOUT_MS, CgClient, CreditGovernor } from '../cg/client.js';
 import { loadConfig, REDIS_OPTIONS } from '../config.js';
 import { INSIDER_SET_MS, POLL_MS, WATCH_REREAD_MS } from '../detector/detector.config.js';
 import { SWEEP_INTERVAL_MS, fcmTransport, sweepMissed, sweepRepeats } from '../incidents/notifier.js';
@@ -27,7 +27,9 @@ log.info('worker up');
 
 const db = drizzle(pg);
 const send = await fcmTransport(cfg.FCM_SERVICE_ACCOUNT, log);
-const cg = new CgClient({ apiKey: cfg.COINGECKO_API_KEY, cache: redis, governor: new CreditGovernor(cfg.CG_DAILY_CREDIT_BUDGET), log: (m, e) => log.warn({ errName: (e as Error)?.name }, m) });
+const governor = new CreditGovernor(cfg.CG_DAILY_CREDIT_BUDGET, Date.now, { redis }); // one daily counter for api and worker (Redis)
+await governor.start();
+const cg = new CgClient({ apiKey: cfg.COINGECKO_API_KEY, cache: redis, governor, log: (m, e) => log.warn({ errName: (e as Error)?.name }, m) });
 const rpc = createClusterRpc(cfg);
 // The keeper key is read once, from the file KEEPER_KEYPAIR names. Without it (or if the file is unreadable) the detector runs and every auto-exit alarm is manual.
 const signer = await loadKeeperSigner(cfg.KEEPER_KEYPAIR).catch(() => { log.error('KEEPER_KEYPAIR file is unreadable: auto-exit is off'); return null; });
@@ -85,6 +87,7 @@ const leader = leaderLock(redis, { onLead: lead, onLose: lose });
 await leader.start();
 
 // open connections keep the process alive
-const stop = async () => { await leader.stop(); redis.disconnect(); await pg.end(); };
+// Shutdown order: leader.stop() stops the jobs; drain waits for in-flight CoinGecko calls (they charge per attempt); only then the last push.
+const stop = async () => { await leader.stop(); await cg.drain(5 * CG_TIMEOUT_MS); await governor.stop(); redis.disconnect(); await pg.end(); };
 process.once('SIGTERM', () => void stop());
 process.once('SIGINT', () => void stop());
