@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { leaderLock } from './leader.js';
+import { LEADER_STOP_WAIT_MS, leaderLock } from './leader.js';
 
 const REDIS = process.env.SCRY_TEST_REDIS_URL;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -102,5 +102,24 @@ describe.skipIf(!REDIS)('worker leader lock (Redis)', () => {
     await wait(150);
     expect(ev).toEqual(['lead>', 'lead<', 'lose', 'stopped:null']);
     expect(keyAtLose).toBe('a-id');
+  });
+
+  it('stop() returns within the bound when onLead hangs, and the lock is released', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const key = `t${randomBytes(4).toString('hex')}:leader`;
+      let lost = 0;
+      const a = leaderLock(redis, { key, id: 'a-id', ttlMs: 60_000, renewMs: 50, retryMs: 50, onLead: () => new Promise<void>(() => {}), onLose: () => { lost++; } });
+      void a.start();
+      await vi.waitFor(async () => expect(await redis.get(key)).toBe('a-id'), { interval: 5 }); // the SET went through, onLead hangs
+      let done = false;
+      const stopping = a.stop().then(() => { done = true; });
+      await vi.advanceTimersByTimeAsync(LEADER_STOP_WAIT_MS - 1);
+      expect(done).toBe(false);
+      await vi.advanceTimersByTimeAsync(2);
+      await stopping;
+      expect(lost).toBe(1);
+      expect(await redis.get(key)).toBeNull();
+    } finally { vi.useRealTimers(); }
   });
 });
