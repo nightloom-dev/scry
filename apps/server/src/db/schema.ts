@@ -147,3 +147,9 @@ export const creditsUsage = pgTable('credits_usage', {
 export const auditLog = pgTable('audit_log', {
   id: id(), wallet: text('wallet'), action: text('action').notNull(), data: jsonb('data'), ts: ts('ts').notNull().defaultNow(),
 });
+
+// Post-Time Alignment requests: one row per (examined wallet, token); the memory behind the wallet X-Ray "Past calls" (ADR-0024). No requester data.
+export const walletCalls = pgTable('wallet_calls', {
+  wallet: text('wallet').notNull(), mint: text('mint').notNull(),
+  postTs: ts('post_ts').notNull(), firstAskedAt: ts('first_asked_at').notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.wallet, t.mint] })]);
