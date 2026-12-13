@@ -15,6 +15,7 @@ import { KEEPER_SENT_SWEEP_MS, sweepSent } from '../keeper/sweep.js';
 import { CONFIRM_INTERVAL_MS, confirmFlags } from '../radar/confirm.js';
 import type { Rpc } from '../rpc/client.js';
 import { HEARTBEAT_INTERVAL_MS, writeHeartbeat } from './heartbeat.js';
+import { createRwaJob } from './rwa-job.js';
 
 export const SAVED_INTERVAL_MS = 60_000;
 
@@ -25,7 +26,9 @@ export type WorkerDeps = {
   db: PostgresJsDatabase; redis: Pick<Redis, 'set'>; cg: CgClient; rpc: (c: Cluster) => Rpc; idl: Idl; programId?: string;
   /** Null = no keeper key: the detector runs and every auto-exit answers manual. */
   signer: KeyPairSigner | null;
-  log: { warn(o: object, msg: string): void };
+  log: { warn(o: object, msg: string): void; info?(o: object, msg: string): void };
+  /** RWA allow-list refresh (scry-0ow.54): needs Redis `get` for its cursor. Absent = the job does not start. */
+  rwa?: { redis: Pick<Redis, 'get' | 'set'>; timer?: NonNullable<Parameters<typeof createRwaJob>[0]['timer']> };
   /** Rug Drill (scry-0ow.39): the chain implementation and the usable packs. Absent = the drill jobs do not start and the "drill is up" marker is never written. */
   drill?: Pick<DrillJobDeps, 'chain' | 'packs' | 'upKey' | 'reread'> & { /** PoolFeed.holds: the feed has read the pool of this object. Absent = not checked. */ feedHolds?: (object: string) => boolean } & { log?: DrillJobDeps['log'] };
 } & Pick<DetectorDeps, 'send' | 'now' | 'timer'> & { metrics?: Metrics; keeperRetry?: Parameters<typeof withRetry>[1] };
@@ -47,7 +50,9 @@ export function composeWorker(d: WorkerDeps) {
     setInsider: (o, m) => detector.setInsiderData(o, m), tracked: (o) => detector.objects().includes(o) && (d.drill!.feedHolds?.(o) ?? true),
     log: d.drill.log ?? { warn: (o, m) => d.log.warn(o, m), error: (o, m) => d.log.warn(o, m) }, now: d.now ? () => new Date(d.now!()) : undefined,
   });
+  const rwaJob = d.rwa && createRwaJob({ db: d.db, redis: d.rwa.redis, ...(d.rwa.timer ? { timer: d.rwa.timer } : {}), cg: d.cg, log: { info: (o, m) => (d.log.info ?? d.log.warn)(o, m), warn: (o, m) => d.log.warn(o, m) } });
   const jobs = {
+    rwaBegin: rwaJob && guarded('rwa allow-list', rwaJob.begin),
     heartbeat: guarded('heartbeat', () => writeHeartbeat(d.redis)),
     saved: guarded('saved estimate', () => refreshSaved({ db: d.db, rpc: d.rpc, cg: d.cg, idl: d.idl })),
     sentSweep: guarded('sent execution sweep', async () => {
@@ -58,12 +63,13 @@ export function composeWorker(d: WorkerDeps) {
     flags: guarded('flag confirmation', () => confirmFlags({ db: d.db, cg: d.cg, log: d.log })),
     drill: drillPass && guarded('drill', drillPass),
   };
-  const stopJobs = (): void => { for (const t of timers) clearInterval(t); timers = []; };
+  const stopJobs = (): void => { rwaJob?.stop(); for (const t of timers) clearInterval(t); timers = []; };
   const startJobs = (): void => {
     stopJobs();
     timers = [setInterval(jobs.heartbeat, HEARTBEAT_INTERVAL_MS), setInterval(jobs.saved, SAVED_INTERVAL_MS), setInterval(jobs.flags, CONFIRM_INTERVAL_MS), setInterval(jobs.sentSweep, KEEPER_SENT_SWEEP_MS), ...(jobs.drill ? [setInterval(jobs.drill, DRILL_JOB_MS)] : [])];
     jobs.heartbeat();
     jobs.drill?.();
+    jobs.rwaBegin?.();
   };
   return { detector, metrics, jobs, drillPass, startJobs, stopJobs };
 }
