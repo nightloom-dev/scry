@@ -1,5 +1,5 @@
 // Test helpers and hand-written CoinGecko documents for the X-Ray routes.
-// Every document below: shape per SPEC, not recorded (no API key on the build machine; spike S4 replaces them with live recordings).
+// Documents below follow the SPEC; the ones the S4 spike checked (info is_honeypot, pool volumes, trades/range paging, top_traders balance) have the live shape.
 import { generateKeyPairSync } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { buildInsiderSet } from '../detector/cgshapes.js';
@@ -63,7 +63,7 @@ export const splMint: MintAccount = async () => ({ owner: 'TokenkegQfeZyiNwAJbNb
 
 // ---- documents ----
 export const infoDoc = (over: Record<string, unknown> = {}) => ({ data: { attributes: {
-  address: MINT, name: 'Giga', symbol: 'GIGA', mint_authority: null, freeze_authority: null, is_honeypot: false, gt_score: 80, gt_verified: false,
+  address: MINT, name: 'Giga', symbol: 'GIGA', mint_authority: null, freeze_authority: null, is_honeypot: 'unknown', gt_score: 80, gt_verified: false,
   developer_address: DEV, developer_holding_percentage: 1, coingecko_coin_id: null, holders: { count: 900, distribution_percentage: { top_10: '25.0' } }, ...over } } });
 export const poolAttrs = (over: Record<string, unknown> = {}) => ({ address: POOL, reserve_in_usd: '200000', pool_created_at: ago(10 * 86_400), ...over });
 export const marketDoc = (over: Record<string, unknown> = {}, pool: Record<string, unknown> = {}, dex = 'meteora-damm-v2') => ({
@@ -72,10 +72,10 @@ export const marketDoc = (over: Record<string, unknown> = {}, pool: Record<strin
 });
 export const poolDoc = (over: Record<string, unknown> = {}) => ({ data: { attributes: {
   reserve_in_usd: '200000', pool_created_at: ago(10 * 86_400), locked_liquidity_percentage: '100',
-  transactions: { m5: { buyers: 10, sellers: 5 } }, volume_breakdown: { m5: { buy_volume_usd: '1000', sell_volume_usd: '500' } }, ...over } } });
+  transactions: { m5: { buyers: 10, sellers: 5 } }, buy_volume_usd: { m5: '1000', h1: '2000' }, sell_volume_usd: { m5: '500', h1: '900' }, ...over } } });
 export const priceDoc = (change = 5) => ({ data: { attributes: { token_prices: { [MINT]: '0.5' }, h24_price_change_percentage: { [MINT]: String(change) }, total_reserve_in_usd: { [MINT]: '200000' } } } });
 export const holdersDoc = (pcts: number[], label: (i: number) => string | null = () => null) => ({ data: { attributes: { holders: pcts.map((p, i) => ({ address: addr(i % 10), label: label(i), percentage: String(p) })) } } });
-export const tradersDoc = (rows: Array<[number, number]>) => ({ data: { attributes: { traders: rows.map(([b, s], i) => ({ address: addr(i), total_buy_token_amount: String(b), total_sell_token_amount: String(s) })) } } });
+export const tradersDoc = (rows: Array<[number, number]>) => ({ data: { attributes: { traders: rows.map(([b, s], i) => ({ address: addr(i), total_buy_token_amount: String(b), total_sell_token_amount: String(s), token_balance: i === 0 ? null : '1000' })) } } });
 export const chartDoc = (pairs: Array<[number, number]>) => ({ data: { attributes: { token_holders_list: pairs.map(([secAgo, n]) => [Math.floor((NOW - secAgo * 1000) / 1000), n]) } } });
 export const liqDoc = (rows: Array<{ kind: string; usd: number; secAgo: number; from?: string }>) => ({ data: rows.map((r) => ({ attributes: { kind: r.kind, volume_in_usd: String(r.usd), block_timestamp: ago(r.secAgo), tx_from_address: r.from ?? DEV, tx_hash: TX } })) });
 export const tradesDoc = (rows: Array<{ kind: string; usd?: number; secAgo: number; from?: string; out?: number; slot?: number }>) => ({ data: rows.map((r) => ({ attributes: {
