@@ -1,6 +1,6 @@
 # ADR-0019: Голос Crowd Radar без SGT принимается как невзвешенный
 
-- Статус: proposed
+- Статус: accepted (ack artem 2026-12-12, scry-wisp-5ld; сервер — PR #161)
 - Дата: 2026-12-12
 - Машина/автор: naezo
 - Задача: scry-40v

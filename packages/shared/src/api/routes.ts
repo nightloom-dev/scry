@@ -50,7 +50,7 @@ export const routes = {
   incidentAck: { method: 'POST', path: '/v1/incidents/:id/ack', auth: 'install', body: I.IncidentAckRequest, response: Ok },
 
   discover: { method: 'GET', path: '/v1/discover', auth: 'install', query: C.DiscoverQuery, response: C.DiscoverResponse },
-  radarVote: { method: 'POST', path: '/v1/radar/votes', auth: 'jwt_sgt', body: C.RadarVoteRequest, response: C.RadarVoteResponse },
+  radarVote: { method: 'POST', path: '/v1/radar/votes', auth: 'jwt', body: C.RadarVoteRequest, response: C.RadarVoteResponse },
   radarToken: { method: 'GET', path: '/v1/radar/token/:mint', auth: 'install', response: X.RadarSummary },
   receipt: { method: 'POST', path: '/v1/receipts', auth: 'jwt', body: C.ReceiptRequest, response: C.ReceiptResponse },
   skrStatus: { method: 'GET', path: '/v1/skr/status', auth: 'jwt', response: C.SkrStatusResponse },
