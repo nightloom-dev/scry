@@ -83,7 +83,7 @@ Android / Seeker                                   SCRY backend (VPS, docker com
 2. **Сделка + взвод.** `POST /v1/trade/quote` (порог Arm: ADR-0008 — `arm.floorPct: null` → порог считает сервер, итог в ответе квоты)
    → проверка цены, `[buyTx, armTx]` → замок подписи mint (`use-sign-lock`) → `use-sign-bundle` → кошелёк
    `signAndSendTransactions` → `POST /v1/tx/confirm` (только известные подписи; «статус неизвестен» — без повтора, A-60;
-   4xx — `unconfirmed` и ручной «Retry confirmation», повтор по ADR-0015) → Guard в `GET /v1/guards`
+   4xx — `unconfirmed` и ручной «Check again», повтор по ADR-0015) → Guard в `GET /v1/guards`
    (инвалидация guards/positions — `lib/refresh-guards` через `onSigned`/`onRetried` в guard, trade, exit).
 3. **Тревога.** Helius `accountSubscribe` на vault пула → detector (S1–S8) → keeper `execute`
    (`scry_guard` → CPI DAMM v2/PumpSwap → SOL владельцу) → FCM `type=alarm` → `ScryMessagingService` →

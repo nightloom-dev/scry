@@ -34,7 +34,7 @@ SPEC §4.11: виджет показывает число активных Guard
 - **Плитка** `ScryTileService` (`BIND_QUICK_SETTINGS_TILE`): нажатие → `ClipboardProbeActivity`
   (API 34+ — `startActivityAndCollapse(PendingIntent)`); долгое нажатие — системное
   `QS_TILE_PREFERENCES` на `MainActivity`. Предложение добавить плитку — `StatusBarManager.requestAddTileService`
-  (API 33+) из карточки разрешения `tile` (уже в `PermissionKind`). Вид — по макету Tile (иконка, подпись).
+  (API 33+) из карточки разрешения `tile` (`tile` добавлен в `PermissionKind` задачей scry-edi.19; запрос резолвится из колбэка `requestAddTileService`, scry-edi.23). Вид — по макету Tile (иконка, подпись).
 - **`ClipboardProbeActivity`**: прозрачная, `noHistory`, `excludeFromRecents`; читает буфер только в
   `onWindowFocusChanged(true)`, извлекает сущности (`EntityGrammar`), открывает `OverlayActivity` с текстом,
   `finish()`. Буфер не логируется и не уходит на сервер целиком (§4.3.4). Пусто — короткий тост и `finish()`.
