@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { devices, executions, incidents, installs, watches } from '../db/schema.js';
 import { AUTO_EXIT_IN_PROGRESS, autoExitStatusText, type AutoExit } from '../detector/detector.js';
 import { guardPda } from '../guard/ix.js';
-import { raiseAlarm, updateAlarm } from '../incidents/notifier.js';
+import { REPEAT_AFTER_MS, raiseAlarm, sweepRepeats, updateAlarm } from '../incidents/notifier.js';
 import { createTestDb } from '../testdb.js';
 import { CgClient, CreditGovernor } from '../cg/client.js';
 import { composeWorker } from '../worker/compose.js';
@@ -27,7 +27,7 @@ describe.skipIf(!DB)('sent-execution sweep (Postgres, fake RPC)', () => {
   afterEach(async () => { await tdb.drop(); });
 
   /** A call that gave up after the send: the row stays `sent`, the ring went out as "manual", the audit row is `ageS` seconds old. */
-  const stuck = async (f: Fake, ageS: number, ring: { statusText: string; tts: string } = { statusText: 'Auto-exit did not run: confirmation_timeout. Exit manually', tts: 'SYNTH: liquidity minus 50 percent. Auto exit did not run. Exit manually.' }) => {
+  const stuck = async (f: Fake, ageS: number, ring: { statusText: string; tts: string; exit?: 'in_progress' | 'did_not_run' } = { statusText: 'Auto-exit did not run: confirmation_timeout. Exit manually', tts: 'SYNTH: liquidity minus 50 percent. Auto exit did not run. Exit manually.' }) => {
     const wallet = `W${randomBytes(4).toString('hex')}`, token = `t${randomBytes(4).toString('hex')}`;
     await db.insert(installs).values({ installToken: token, wallet });
     await db.insert(devices).values({ installToken: token, fcmToken: `fcm-${token}` });
@@ -173,6 +173,84 @@ describe.skipIf(!DB)('sent-execution sweep (Postgres, fake RPC)', () => {
     expect((await updateAlarm({ db, send }, s.incidentId, { ...a, statusText: 'Auto-exit did not run: watch_not_armed. Exit manually' })).pushed).toBe(0);
     expect(pushes).toHaveLength(1);
     expect(await storedText(s.incidentId)).toBe('Auto-exit did not run: rpc_unavailable. Exit manually');
+  });
+
+  it('"in progress" pushed, the user exits by hand (watch cancelled and/or incident resolved): the next passes push nothing', async () => {
+    for (const how of ['cancelled', 'resolved', 'both'] as const) {
+      const f = fakeRpc();
+      const s = await stuck(f, 90, { ...AUTO_EXIT_IN_PROGRESS, tts: 'SYNTH: x. Auto exit is in progress.', exit: 'in_progress' });
+      f.blockHeight = 101n; // the stuck transaction expired
+      if (how !== 'resolved') await db.update(watches).set({ status: 'CANCELLED' }).where(eq(watches.id, s.w.id));
+      if (how !== 'cancelled') await db.update(incidents).set({ resolvedAt: new Date() }).where(eq(incidents.id, s.incidentId));
+      if (how === 'resolved') await db.update(watches).set({ mode: 'call_only' }).where(eq(watches.id, s.w.id)); // armed but nothing left to run: the policy answers manual
+      expect(await sweep(s)).toBe(1);
+      expect(await sweep(s)).toBe(0);
+      expect(pushes).toHaveLength(0);
+      expect(await storedText(s.incidentId)).toBe(AUTO_EXIT_IN_PROGRESS.statusText);
+    }
+  });
+
+  it('the watch still armed and the incident open, the exit fails for good: exactly one "did not run" push', async () => {
+    const f = fakeRpc();
+    const s = await stuck(f, 90, { ...AUTO_EXIT_IN_PROGRESS, tts: 'SYNTH: x. Auto exit is in progress.', exit: 'in_progress' });
+    f.blockHeight = 101n;
+    await db.update(watches).set({ mode: 'call_only' }).where(eq(watches.id, s.w.id));
+    expect(await sweep(s)).toBe(1);
+    expect(await sweep(s)).toBe(0);
+    expect(pushes).toHaveLength(1);
+    expect(pushes[0]).toMatchObject({ status: 'manual_needed', statusText: 'Auto-exit did not run: watch_not_auto. Exit manually' });
+    expect((await tdb.pg`select data->>'exit' as e from incident_events where incident_id = ${s.incidentId} and data ? 'push'`)[0]!.e).toBe('did_not_run');
+  });
+
+  it('the rule reads the marker, not the text: with translated texts a second "did not run" is still blocked and auto_executed still replaces it', async () => {
+    const f = fakeRpc();
+    const s = await stuck(f, 90, { statusText: 'XX exit running', tts: 'SYNTH: x. Running.', exit: 'in_progress' });
+    const a = { level: 3 as const, symbol: 'SYNTH', drill: false, reason: 'r', tts: 't', exit: 'did_not_run' as const };
+    expect((await updateAlarm({ db, send }, s.incidentId, { ...a, statusText: 'XX exit failed: A' })).pushed).toBe(1);
+    expect((await updateAlarm({ db, send }, s.incidentId, { ...a, statusText: 'XX exit failed: B' })).pushed).toBe(0);
+    expect(await storedText(s.incidentId)).toBe('XX exit failed: A');
+    expect((await updateAlarm({ db, send }, s.incidentId, { ...a, exit: undefined, signature: 'sig', statusText: 'XX exit done' })).pushed).toBe(1);
+    expect(await storedText(s.incidentId)).toBe('XX exit done');
+  });
+
+  it('a repeat ring keeps the marker: after "did not run" and a repeat, a second "did not run" with other texts pushes nothing, and auto_executed still replaces', async () => {
+    const f = fakeRpc();
+    const s = await stuck(f, 90, { statusText: 'XX exit running', tts: 'SYNTH: x. Running.', exit: 'in_progress' });
+    const a = { level: 3 as const, symbol: 'SYNTH', drill: false, reason: 'r', tts: 't', exit: 'did_not_run' as const };
+    expect((await updateAlarm({ db, send }, s.incidentId, { ...a, statusText: 'XX exit failed: A' })).pushed).toBe(1);
+    await db.update(incidents).set({ callStatus: 'missed', lastRingAt: new Date(Date.now() - 3600_000) }).where(eq(incidents.id, s.incidentId));
+    pushes.length = 0;
+    expect(await sweepRepeats({ db, send }, new Date(Date.now() + REPEAT_AFTER_MS))).toBeGreaterThanOrEqual(1);
+    expect(pushes.filter((p) => p.incidentId === s.incidentId)).toHaveLength(1); // the repeat itself
+    expect((await tdb.pg`select data->>'exit' as e from incident_events where incident_id = ${s.incidentId} and data ? 'push' order by ts desc, seq desc limit 1`)[0]!.e).toBe('did_not_run');
+    pushes.length = 0;
+    expect((await updateAlarm({ db, send }, s.incidentId, { ...a, statusText: 'XX exit failed: B' })).pushed).toBe(0);
+    expect(pushes).toHaveLength(0);
+    expect((await updateAlarm({ db, send }, s.incidentId, { ...a, exit: undefined, signature: 'sig', statusText: 'XX exit done' })).pushed).toBe(1);
+  });
+
+  it('the user exits right after the detector checked the watch: raiseAlarm raises no "did not run" (watch cancelled or incident resolved)', async () => {
+    for (const how of ['cancelled', 'resolved'] as const) {
+      const f = fakeRpc();
+      const s = await stuck(f, 90, { statusText: 'XX exit running', tts: 'SYNTH: x. Running.', exit: 'in_progress' });
+      if (how === 'cancelled') await db.update(watches).set({ status: 'CANCELLED' }).where(eq(watches.id, s.w.id));
+      else await db.update(incidents).set({ resolvedAt: new Date() }).where(eq(incidents.id, s.incidentId));
+      const before = (await tdb.pg`select count(*)::int as n from incident_events where incident_id = ${s.incidentId} and kind = 'call'`)[0]!.n;
+      pushes.length = 0;
+      const r = await raiseAlarm({ db, send }, s.incidentId, { level: 3, symbol: 'SYNTH', drill: false, reason: 'r', statusText: 'XX exit failed: simulation_failed', tts: 't', exit: 'did_not_run' }, { claimed: true });
+      expect(r.pushed).toBe(0);
+      expect(pushes).toHaveLength(0);
+      expect((await tdb.pg`select count(*)::int as n from incident_events where incident_id = ${s.incidentId} and kind = 'call'`)[0]!.n).toBe(before);
+    }
+  });
+
+  it('an old row without a marker but with the English "did not run" prefix still counts as "did not run"', async () => {
+    const f = fakeRpc();
+    const s = await stuck(f, 90); // default ring: English "did not run", written without a marker
+    expect((await tdb.pg`select data ? 'exit' as m from incident_events where incident_id = ${s.incidentId} and data ? 'push'`)[0]!.m).toBe(false);
+    const a = { level: 3 as const, symbol: 'SYNTH', drill: false, reason: 'r', tts: 't', exit: 'did_not_run' as const };
+    expect((await updateAlarm({ db, send }, s.incidentId, { ...a, statusText: 'Auto-exit did not run: other. Exit manually' })).pushed).toBe(0);
+    expect((await updateAlarm({ db, send }, s.incidentId, { ...a, exit: undefined, signature: 'sig', statusText: 'Auto-exit executed in 1.0 s' })).pushed).toBe(1);
   });
 
   it('a fresh sent row (younger than the confirmation wait) is not touched', async () => {
