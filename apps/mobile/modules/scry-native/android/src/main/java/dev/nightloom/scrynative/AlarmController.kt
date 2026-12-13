@@ -34,10 +34,53 @@ object AlarmController {
 
   fun notificationId(incidentId: String) = incidentId.hashCode()
 
+  private class Call(@Volatile var payload: AlarmPayload, val startMs: Long, @Volatile var state: CallState)
+
+  // ponytail: состояние звонков — в памяти процесса; убитый процесс забывает его, повторный alarm тогда звонит заново.
+  private val calls = ConcurrentHashMap<String, Call>()
+  private val listeners = ConcurrentHashMap<String, (AlarmPayload) -> Unit>()
+
+  /** Открытый экран звонка получает обновление повторного alarm по тому же инциденту (на главном потоке). */
+  fun attach(incidentId: String, onUpdate: (AlarmPayload) -> Unit) { listeners[incidentId] = onUpdate }
+
+  fun detach(incidentId: String) { listeners.remove(incidentId) }
+
+  /** Экран закрыт без Dismiss/Exit (например, системой): отвеченный звонок больше не блокирует новый alarm. */
+  fun forgetAnswered(incidentId: String) {
+    if (calls[incidentId]?.state == CallState.ANSWERED) calls.remove(incidentId)
+  }
+
+  /** Пользователь ответил: таймер «пропущенного» и уведомление снимаются, новые alarm по инциденту только обновляют экран. */
+  fun answered(ctx: Context, p: AlarmPayload) {
+    pending.remove(p.incidentId)?.let(main::removeCallbacks)
+    ctx.getSystemService(NotificationManager::class.java).cancel(notificationId(p.incidentId))
+    calls[p.incidentId] = Call(p, System.currentTimeMillis(), CallState.ANSWERED)
+  }
+
   fun ring(ctx: Context, p: AlarmPayload) {
     val nm = ctx.getSystemService(NotificationManager::class.java)
     ensureChannels(ctx, nm)
+    NoticeNotifier.cancel(ctx, p.incidentId) // alarm снимает notice того же инцидента (ADR-0022)
+    val now = System.currentTimeMillis()
+    val call = calls[p.incidentId]
+    val action = alarmAction(call?.state)
+    if (call != null) call.payload = p
+    when (action) {
+      AlarmAction.RING -> {
+        calls[p.incidentId] = Call(p, now, CallState.RINGING)
+        post(ctx, nm, p, update = false, timeoutMs = TIMEOUT_MS)
+        val timer = Runnable { miss(ctx, calls[p.incidentId]?.payload ?: p) }
+        pending.put(p.incidentId, timer)?.let(main::removeCallbacks)
+        main.postDelayed(timer, TIMEOUT_MS)
+      }
+      // Второго звонка нет: уведомление обновляется без повторного сигнала и без продления таймера пропущенного.
+      AlarmAction.UPDATE_RINGING -> post(ctx, nm, p, update = true, timeoutMs = remainingRingMs(call!!.startMs, now, TIMEOUT_MS))
+      AlarmAction.UPDATE_ANSWERED -> Unit
+    }
+    if (action != AlarmAction.RING) listeners[p.incidentId]?.let { cb -> main.post { cb(p) } }
+  }
 
+  private fun post(ctx: Context, nm: NotificationManager, p: AlarmPayload, update: Boolean, timeoutMs: Long) {
     val open = Intent(ctx, IncomingAlarmActivity::class.java).apply {
       p.toExtras().forEach { (k, v) -> putExtra(k, v) }
       flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -59,7 +102,8 @@ object AlarmController {
       .setPriority(NotificationCompat.PRIORITY_MAX)
       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
       .setOngoing(true)
-      .setTimeoutAfter(TIMEOUT_MS)
+      .setOnlyAlertOnce(update)
+      .setTimeoutAfter(timeoutMs)
       .setContentIntent(answer)
       .apply {
         if (Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent()) {
@@ -72,23 +116,21 @@ object AlarmController {
         }
       }
       .build()
-    n.flags = n.flags or Notification.FLAG_INSISTENT
+    if (!update) n.flags = n.flags or Notification.FLAG_INSISTENT
     nm.notify(id, n)
-
-    val timer = Runnable { miss(ctx, p) }
-    pending.put(p.incidentId, timer)?.let(main::removeCallbacks)
-    main.postDelayed(timer, TIMEOUT_MS)
   }
 
   /** Пользователь отреагировал (ответ/Exit/Dismiss): таймер и звонок снимаются. */
   fun resolve(ctx: Context, incidentId: String) {
     pending.remove(incidentId)?.let(main::removeCallbacks)
+    calls.remove(incidentId)
     ctx.getSystemService(NotificationManager::class.java).cancel(notificationId(incidentId))
   }
 
   /** Идемпотентно: вызывается и таймером контроллера, и таймером экрана. */
   fun miss(ctx: Context, p: AlarmPayload) {
     if (pending.remove(p.incidentId) == null) return
+    calls.remove(p.incidentId)
     val nm = ctx.getSystemService(NotificationManager::class.java)
     nm.cancel(notificationId(p.incidentId))
     val n = NotificationCompat.Builder(ctx, MISSED_CHANNEL)
