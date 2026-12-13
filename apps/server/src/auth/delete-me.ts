@@ -27,6 +27,15 @@ export const DELETED_WALLET = 'deleted';
  */
 export async function deleteWallet(db: PostgresJsDatabase, wallet: string): Promise<string[]> {
   return db.transaction(async (tx) => {
+    // Locks first, in the keeper's `finalize` order: the wallet's executions, its watches, its incidents (every writer that takes more than one of
+    // them takes them in this order; `settleExit` takes the incident alone, unless the Guard is gone: then watches, incidents). A writer of an
+    // incident event (a signal, the ring, the acknowledge, `settleExit`) holds the incident row until it commits, so the deletes below never
+    // see a half-written event (FK 23503), and one that starts later finds no watch or no incident. Not covered: an execution claimed after the
+    // first statement (see the module note).
+    const mine = tx.select({ id: watches.id }).from(watches).where(eq(watches.wallet, wallet));
+    await tx.select({ id: executions.id }).from(executions).where(inArray(executions.watchId, mine)).orderBy(executions.id).for('update');
+    await tx.select({ id: watches.id }).from(watches).where(eq(watches.wallet, wallet)).orderBy(watches.id).for('update');
+    await tx.select({ id: incidents.id }).from(incidents).where(inArray(incidents.watchId, mine)).orderBy(incidents.id).for('update');
     const claimed = (await tx.select({ m: sgtClaims.sgtMint }).from(sgtClaims).where(eq(sgtClaims.wallet, wallet))).map((r) => r.m);
     const ws = tx.select({ id: watches.id }).from(watches).where(eq(watches.wallet, wallet));
     const inc = tx.select({ id: incidents.id }).from(incidents).where(inArray(incidents.watchId, ws));
