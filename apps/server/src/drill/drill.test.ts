@@ -594,6 +594,15 @@ describe.skipIf(!DB || !REDIS)('Rug Drill: setup, start, worker job, read (Postg
       clock = t;
     });
 
+    it("stage 'balance' on time: nothing was sent, so nothing is stored even if the error carries a mint or a pool", async () => {
+      const w = wallet(69), chain = new FakeChain(), job = jobFor(chain);
+      await job();
+      chain.setupError = () => Object.assign(new Error('authority short of SOL'), { mint: fake(63), pool: fake(64), stage: 'balance' });
+      expect((await withWorker(job, () => setup(w))).statusCode).toBe(503);
+      expect((await rowsOf(w))[0]).toMatchObject({ status: 'failed', drillMint: null, drillPool: null });
+      expect((await rowsOf(w))[0]!.result).not.toMatchObject({ fundAttempted: true });
+    });
+
     it('N3: a requested row older than the API wait fails without a chain call and does not count', async () => {
       const w = wallet(60), chain = new FakeChain(), job = jobFor(chain);
       const [r] = await db.insert(drills).values({ wallet: w, packSlug: 'fake-rug', status: 'requested', createdAt: new Date(clock - 50_000) }).returning();

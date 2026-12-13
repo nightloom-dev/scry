@@ -12,6 +12,7 @@ export interface DrillChain {
   /**
    * Throws on failure. An error may carry `mint`, `pool` and `stage`: stage 'token' = the second transaction was never sent (no pool, no drip);
    * stage 'pool' = it was sent, so the pool and the drip may exist (the job stores them on the failed row for the 24 h cleanup).
+   * Stage 'balance' = the chain refused before sending anything (e.g. the authority is short of SOL): nothing exists, nothing to store (mint and pool are null).
    * An error without these fields means the chain did nothing that needs cleaning. `cleanup` is a no-op for a pool that never landed.
    */
   setup(a: { wallet: string; fund: boolean }): Promise<DrillSetupResult>;
@@ -24,3 +25,6 @@ export interface DrillChain {
   /** Devnet lamports the authority holds. */
   reserveLamports(): Promise<bigint>;
 }
+
+/** The `name` of the error a chain call throws when it cannot say whether its action took effect (a pull was sent but not confirmed in time): drill/job.ts keeps the row and never repeats the call. */
+export const DRILL_CHAIN_TIMEOUT = 'DrillChainTimeout';

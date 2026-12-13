@@ -9,7 +9,7 @@ import { within } from '../api/errors.js';
 import { deletedDrillWallet } from '../auth/delete-me.js';
 import { drills } from '../db/schema.js';
 import { objectKey, type Detector } from '../detector/detector.js';
-import type { DrillChain } from './chain.js';
+import { DRILL_CHAIN_TIMEOUT, type DrillChain } from './chain.js';
 import {
   DRILL_BATCH, DRILL_CHAIN_LIMIT_MS, DRILL_CLEANUP_AFTER_MS, DRILL_CLEANUP_ATTEMPTS, DRILL_FAIL_AFTER_MS, DRILL_LIMITS, DRILL_MAX_PULL_PCT, DRILL_PULL_AT_MS,
   DRILL_PULL_BATCH, DRILL_PULL_RETRIES, DRILL_REQUEST_MAX_AGE_MS, DRILL_RESERVE_CHECK_MS, DRILL_RESERVE_WARN_EVERY_MS, DRILL_RESERVE_WARN_LAMPORTS,
@@ -35,7 +35,7 @@ type Result = { authority?: string; pullState?: string; pullAttempts?: number; c
 type Row = typeof drills.$inferSelect;
 const merge = (patch: object) => sql`coalesce(${drills.result}, '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb`;
 const errName = (e: unknown) => ({ errName: (e as Error)?.name ?? 'Error' });
-const TIMEOUT = 'DrillChainTimeout';
+const TIMEOUT = DRILL_CHAIN_TIMEOUT;
 const isTimeout = (e: unknown) => (e as Error)?.name === TIMEOUT;
 /** A chain call under its limit; a timeout is an error named DrillChainTimeout. */
 const limited = <T>(ms: number, what: string, fn: () => Promise<T>): Promise<T> =>
@@ -97,10 +97,10 @@ export function createDrillJob(d: DrillJobDeps): () => Promise<void> {
         if (!done) await limited(lim.cleanup, 'cleanup', () => d.chain.cleanup({ pool: s.pool, mint: s.mint })); // the row is gone: nobody owns the pool
       } catch (e) {
         d.log.error(errName(e), 'drill setup failed');
-        // the chain's error carries mint, pool and stage (read structurally). stage 'token': the second transaction was never sent, no pool, no drip.
+        // the chain's error carries mint, pool and stage (read structurally). stage 'token': the second transaction was never sent, no pool, no drip; stage 'balance': nothing was sent.
         // Any other error that carries a mint or a pool: they may exist, the cleanup must find them and the drip counts as made.
         const x = e as { mint?: unknown; pool?: unknown; stage?: unknown };
-        await failRow(x.stage === 'token' ? {} : { mint: typeof x.mint === 'string' ? x.mint : undefined, pool: typeof x.pool === 'string' ? x.pool : undefined });
+        await failRow(x.stage === 'token' || x.stage === 'balance' ? {} : { mint: typeof x.mint === 'string' ? x.mint : undefined, pool: typeof x.pool === 'string' ? x.pool : undefined });
         if (isTimeout(e) && attempt) late(r.id, attempt);
       }
     }
