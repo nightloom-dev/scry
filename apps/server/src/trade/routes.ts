@@ -3,9 +3,11 @@ import { Address as AddressSchema, routes, type Cluster, type Guard, type TxBund
 import { address, isSolanaError, type Address, type Signature } from '@solana/kit';
 import { and, desc, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
+import type { Redis } from 'ioredis';
 import type { z } from 'zod';
 import type { FastifyInstance, FastifyReply, FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
 import { fail } from '../api/errors.js';
+import { hourlyHit } from '../api/rate-limit.js';
 import type { CgClient } from '../cg/client.js';
 import { CG_TTL } from '../cg/ttl.js';
 import { PoolError, WSOL } from '../dex/damm-v2.js';
@@ -31,6 +33,8 @@ export const B_TRIGGER_BPS = 3000; // SPEC 6.2 default
 export const CONFIRM_WAIT_MS = 20_000; // after this tx/confirm answers `pending` and the client retries (ADR-0015)
 export const CONFIRM_POLL_MS = 1_000;
 export const CONFIRM_GRACE_MS = 3_000; // after the polling window: one last call, and everything that follows a confirmation (about 23 s in all)
+/** Quotes per wallet and cluster in the one-hour window of `hourlyHit` (the mobile sheet re-quotes about once a minute and on each amount edit; a loop hits this in a minute). */
+export const QUOTES_PER_HOUR = 240;
 export const MAX_AMOUNT = (1n << 63n) - 1n; // watches.protected_amount is a signed bigint
 
 export type TradeDeps = {
@@ -45,6 +49,10 @@ export type TradeDeps = {
   jupiter?: JupiterClient;
   /** A real mainnet RPC is configured (hasMainnetRpc): mainnet buys are simulated on it; without it they answer 501, never an unsimulated transaction. */
   mainnetRpc?: boolean;
+  /** Counts quotes per wallet; absent = no limit (tests of other routes). Production passes the api Redis. */
+  redis?: Redis;
+  /** Redis key prefix of the limiter (default `scry:`). */
+  keyPrefix?: string;
   now?: () => Date;
   confirmWaitMs?: number;
   /** Test override of CONFIRM_GRACE_MS. */
@@ -224,6 +232,15 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
     const mainnet = b.cluster === 'mainnet' && !!d.jupiter && !!d.mainnetRpc;
     const bad = prepareCommon(reply, req.wallet, b.wallet, b.cluster, mainnet);
     if (bad) return bad;
+    // before any upstream call (Jupiter, CoinGecko, RPC); the wallet is the session's, never the body's
+    if (d.redis) {
+      const key = `${d.keyPrefix ?? 'scry:'}rl:quote:${b.cluster}:${req.wallet}`;
+      if (await hourlyHit(d.redis, key) > QUOTES_PER_HOUR) {
+        const ttl = await d.redis.ttl(key);
+        void reply.header('retry-after', String(ttl > 0 ? ttl : 3600));
+        return fail(reply, 429, 'rate_limited', 'too many quotes');
+      }
+    }
     if (mainnet) return mainnetQuote(req, reply, b);
     const poolAddr = await d.findPool(b.cluster, b.mint);
     if (!poolAddr) return fail(reply, 404, 'pool_not_found', 'no pool for this token');
