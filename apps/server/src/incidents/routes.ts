@@ -21,7 +21,7 @@ function toIncident({ i, w, tx }: Row): Incident {
   const s = Signals.safeParse(i.signals).data ?? { codes: [], symbol: null, drill: false }; // one odd row must not 500 the list
   return Incident.parse({
     id: i.id, mint: w.mint, symbol: s.symbol, level: Number(i.level), signal: s.codes[0] ?? 'S1',
-    status: i.resolvedAt ? 'resolved' : i.executionId ? 'auto_executed' : 'manual_needed',
+    status: i.executionId ? 'auto_executed' : i.resolvedAt ? 'resolved' : 'manual_needed', // a confirmed execution wins: resolved is for incidents closed without one
     drill: s.drill, cluster: w.cluster, headline: i.headline, executionTx: tx ?? null,
     savedUsd: i.savedUsdEst === null ? null : Number(i.savedUsdEst), call: i.lastRingAt ? CallStatus.parse(i.callStatus) : null, // never rang: no call
     createdAt: i.startedAt.toISOString(),

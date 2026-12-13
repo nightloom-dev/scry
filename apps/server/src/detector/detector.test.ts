@@ -294,9 +294,10 @@ describe.skipIf(!DB)('detector (Postgres): replay, dedupe, ring budget, restart'
       expect([sent.length, n.calls]).toEqual([1, 1]);
       await later(feed, o, 440); // 12% off: S1 L2, a heads-up
       expect([sent.length, n.calls]).toEqual([1, 1]);
-      const [inc] = await rows(w.id);
-      expect(inc!.level).toBe('3'); // highest so far, display only
-      expect((await events(inc!.id)).filter((e) => e.kind === 'signal')).toHaveLength(2);
+      const all = await rows(w.id); // two days of quiet closed the old call: the heads-up is a NEW incident
+      expect(all.map((r) => [r.level, r.resolvedAt !== null]).sort()).toEqual([['2', false], ['3', true]]);
+      const inc = all.find((r) => r.level === '2')!;
+      expect((await events(inc.id)).filter((e) => e.kind === 'signal')).toHaveLength(1);
     });
 
     it('(b) the same start, two days later an L3 signal: one call with the new signal reason and one more hook call', async () => {

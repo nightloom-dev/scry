@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { AlarmPush, type I18n } from '@scry/shared';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull, max, ne, sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import { devices, incidentEvents, incidents, installs, watches } from '../db/schema.js';
+import { devices, executions, incidentEvents, incidents, installs, watches } from '../db/schema.js';
 
 /** SPEC §4.10 item 6: no ack within 45 s means the call was missed. */
 export const MISSED_CALL_MS = 45_000;
@@ -10,6 +10,8 @@ export const SWEEP_INTERVAL_MS = 5_000;
 /** SPEC §4.10 item 6: manual mode at level 3 rings again 2 minutes after the previous ring, at most twice. */
 export const REPEAT_AFTER_MS = 120_000;
 export const MAX_REPEATS = 2;
+/** An open incident with no execution whose last signal and last ring are both older than this is closed by the next signal, which opens a new one. */
+export const INCIDENT_QUIET_MS = 6 * 3_600_000;
 
 /** The one place that talks to FCM; tests pass a fake. */
 export type PushTransport = (fcmToken: string, data: Record<string, string>) => Promise<void>;
@@ -104,8 +106,7 @@ type Tx = Pick<PostgresJsDatabase, 'select' | 'update' | 'insert'>;
 
 /**
  * One call per signal: the open incident of the watch gets the signal (timeline event, level raised to the maximum, code added, the
- * headline follows a level at least as high), or a new incident is opened (no call, no push). The detector never resolves an incident
- * for being idle: it stays open until the exit settlement resolves it. The row is read FOR UPDATE inside the transaction, so a row
+ * headline follows a level at least as high), or a new incident is opened (no call, no push). An incident with no execution that has been quiet for INCIDENT_QUIET_MS is closed here and a new one opened; otherwise it stays open until the exit settlement, a cancel or the keeper resolves it. The row is read FOR UPDATE inside the transaction, so a row
  * resolved by someone else is never joined; a concurrent open (another process, a restart racing the old one) hits the partial unique
  * index (SPEC 5.1) and joins the winner.
  */
@@ -113,10 +114,19 @@ export async function openOrJoinIncident(d: NotifierDeps, n: OpenIncident): Prom
   const at = (d.now ?? (() => new Date()))();
   const signal = n.signals[0]!;
   const event = { incidentId: '', ts: at, kind: 'signal' as const, data: { text: { key: `event.signal.${signal}`, params: n.headline.params } } };
-  for (let attempt = 0; ; attempt++) {
+  for (let attempt = 0; ; attempt++) { // a lost race on the unique index joins the winner on the retry
     try {
       return await d.db.transaction(async (tx: Tx) => {
-        const [row] = await tx.select().from(incidents).where(and(eq(incidents.watchId, n.watchId), isNull(incidents.resolvedAt))).for('update');
+        let [row] = await tx.select().from(incidents).where(and(eq(incidents.watchId, n.watchId), isNull(incidents.resolvedAt))).for('update');
+        if (row && row.executionId === null) {
+          // quiet: no execution (finished or in flight), and nothing for INCIDENT_QUIET_MS: close it, a new one opens below
+          const [s] = await tx.select({ t: max(incidentEvents.ts) }).from(incidentEvents).where(and(eq(incidentEvents.incidentId, row.id), eq(incidentEvents.kind, 'signal')));
+          const last = Math.max(row.startedAt.getTime(), s?.t?.getTime() ?? 0, row.lastRingAt?.getTime() ?? 0);
+          if (at.getTime() - last > INCIDENT_QUIET_MS && !(await tx.select({ id: executions.id }).from(executions).where(and(eq(executions.incidentId, row.id), ne(executions.status, 'failed'))).limit(1)).length) {
+            await tx.update(incidents).set({ resolvedAt: at }).where(eq(incidents.id, row.id));
+            row = undefined;
+          }
+        }
         if (row) {
           const sig = row.signals as { codes: string[]; symbol: string | null; drill: boolean };
           const level = Math.max(n.level, Number(row.level)) as 1 | 2 | 3;
@@ -135,7 +145,7 @@ export async function openOrJoinIncident(d: NotifierDeps, n: OpenIncident): Prom
         await tx.insert(incidentEvents).values({ ...event, incidentId: id });
         return { id, level: n.level, executed: false, joined: false };
       });
-    } catch (e) { if (!isUnique(e) || attempt > 0) throw e; }
+    } catch (e) { if (!isUnique(e) || attempt > 1) throw e; }
   }
 }
 
