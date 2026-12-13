@@ -111,7 +111,7 @@ describe.skipIf(!DB || !REDIS)('integration (Postgres + Redis)', () => {
     const rows = await pg`select table_name from information_schema.tables where table_schema = 'public'`;
     const names = rows.map((r) => r.table_name);
     for (const t of ['users', 'watches', 'incidents', 'executions', 'token_index', 'audit_log']) expect(names).toContain(t);
-    expect(names).toHaveLength(22);
+    expect(names).toHaveLength(23);
   });
 
   it('allows one active watch per (wallet, mint, cluster)', async () => {

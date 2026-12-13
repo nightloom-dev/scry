@@ -50,6 +50,13 @@
       "when": 1797151399816,
       "tag": "0006_oval_meggan",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797186782103,
+      "tag": "0007_loose_the_renegades",
+      "breakpoints": true
     }
   ]
 }

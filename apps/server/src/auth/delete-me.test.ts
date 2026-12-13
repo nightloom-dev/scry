@@ -14,7 +14,7 @@ import { createTestDb } from '../testdb.js';
 const DB = process.env.SCRY_TEST_DATABASE_URL;
 const REDIS = process.env.SCRY_TEST_REDIS_URL;
 // tables with nothing per user: not seeded (still searched after the deletion)
-const SHARED = new Set(['token_index', 'rwa_mints', 'xray_verdicts', 'insider_sets', 'credits_usage', '__drizzle_migrations']);
+const SHARED = new Set(['token_index', 'rwa_mints', 'xray_verdicts', 'insider_sets', 'wallet_calls', 'credits_usage', '__drizzle_migrations']);
 
 describe.skipIf(!DB || !REDIS)('DELETE /v1/me (Postgres + Redis)', () => {
   const jwt = generateKeyPairSync('ed25519').privateKey;
