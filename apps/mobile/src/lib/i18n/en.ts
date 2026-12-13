@@ -44,6 +44,8 @@ export const en = {
   'drill.alarm.tts': 'Drill alarm. Liquidity is being pulled from {symbol}. Your position was exited automatically.',
   'drill.banner': 'Drill: replay of a real CoinGecko-recorded incident from {date}. Execution: real devnet transaction on a SCRY training pool',
   'drill.btn.setup': 'Set up drill',
+  'drill.btn.setup_busy': 'Setting up…',
+  'drill.step.setup_busy': 'Creating a test token and pool on devnet… up to a minute.',
   'drill.error': 'Drill failed: {msg}',
   'drill.lp_removed': 'Liquidity pulled: -{pct}%',
   'drill.pack': 'Incident pack: {title}',

@@ -48,6 +48,8 @@ export const ru: Record<keyof typeof en, string> = {
   'drill.alarm.tts': 'Учебная тревога. Из {symbol} выводят ликвидность. Ваша позиция закрыта автоматически.',
   'drill.banner': 'Drill: повтор реального инцидента от {date}, записанного через CoinGecko. Исполнение: настоящая транзакция devnet в учебном пуле SCRY',
   'drill.btn.setup': 'Настроить Drill',
+  'drill.btn.setup_busy': 'Настраиваем…',
+  'drill.step.setup_busy': 'Создаём тестовый токен и пул в devnet… до минуты.',
   'drill.error': 'Drill не удался: {msg}',
   'drill.lp_removed': 'Ликвидность выведена: -{pct}%',
   'drill.pack': 'Пакет инцидента: {title}',

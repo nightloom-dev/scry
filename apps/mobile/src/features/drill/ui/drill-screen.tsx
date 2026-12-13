@@ -171,7 +171,7 @@ export function DrillScreen() {
     ) : !account ? (
       <WalletConnectButton button={<Button disabled={busy} label={t('wallet.connect')} onPress={() => void connect()} testID="wallet-connect" />} />
     ) : !s ? (
-      <Button disabled={setup.isPending} label={t('drill.btn.setup')} onPress={() => setup.mutate(account.address)} testID="drill-setup" />
+      <Button disabled={setup.isPending} label={t(setup.isPending ? 'drill.btn.setup_busy' : setup.isError ? 'ui.try_again' : 'drill.btn.setup')} onPress={() => setup.mutate(account.address)} testID="drill-setup" />
     ) : (
       <Button disabled={start.isPending} label={t('drill.step.start')} onPress={() => start.mutate(s.drillId)} testID="drill-start" />
     )
@@ -180,7 +180,7 @@ export function DrillScreen() {
     <Frame date={s?.pack.incidentDate.slice(0, 10)} footer={action}>
       <Title>{t('drill.title.setup')}</Title>
       <Steps>
-        <Step desc={t(s ? 'drill.step.setup_done' : 'drill.step.setup_todo')} n="01" state={s ? 'done' : 'active'} title={t('drill.step.setup')} />
+        <Step desc={t(s ? 'drill.step.setup_done' : setup.isPending ? 'drill.step.setup_busy' : 'drill.step.setup_todo')} n="01" state={s ? 'done' : setup.isError ? 'failed' : 'active'} title={t('drill.step.setup')} />
         <Step desc={s ? t('drill.step.buy_desc', { symbol: `$${s.symbol}` }) : t('drill.step.buy_desc_pre')} n="02" state={s ? 'active' : 'todo'} title={t('drill.step.buy')} todoLabel={t('drill.state.locked')} />
         <Step desc={t('drill.step.start_desc')} n="03" state={s ? 'open' : 'todo'} title={t('drill.step.start')} todoLabel={t('drill.state.locked')} />
       </Steps>
