@@ -113,6 +113,7 @@ export const incidents = pgTable('incidents', {
 export const incidentEvents = pgTable('incident_events', {
   id: id(), incidentId: uuid('incident_id').notNull().references(() => incidents.id),
   ts: ts('ts').notNull().defaultNow(), kind: text('kind').notNull(), data: jsonb('data').notNull(),
+  seq: bigint('seq', { mode: 'number' }).generatedAlwaysAsIdentity().notNull(), // insertion order: the tiebreak for equal `ts`
 });
 
 export const executions = pgTable('executions', {
