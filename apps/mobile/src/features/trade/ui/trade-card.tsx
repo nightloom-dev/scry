@@ -26,7 +26,7 @@ import { BlinkDot } from '@/lib/ui/motion'
 import { Text } from '@/lib/ui/text'
 import { color, font, radius, space, typography } from '@/lib/ui/tokens'
 import { useTradeQuote } from '../data-access/use-trade'
-import { buttonMode, CHECK_TONE, deviationText, isAmbiguousAmount, paidPriceUsd, parseAmount, priceNote, PRESETS } from '../util/trade'
+import { buttonMode, CHECK_TONE, deviationText, doneView, isAmbiguousAmount, paidPriceUsd, parseAmount, priceNote, PRESETS } from '../util/trade'
 
 type Unit = 'SOL' | 'USD'
 type Sign = ReturnType<typeof useSignBundle>
@@ -75,7 +75,7 @@ function TradeResult({ exec, filled, symbol, address, onArm, onDone, locked }: {
   const sym = symbol ? `$${symbol}` : t('trade.token_fallback')
   const sig = r.signatures[0]
   const cluster = exec.variables?.cluster
-  const paid = q && filled ? paidPriceUsd(filled.unit, filled.value, q.quotedOutUi) : null
+  const view = q && filled ? doneView(q.quotedOutUi, paidPriceUsd(filled.unit, filled.value, q.quotedOutUi), r.fill) : null
   const closeBtn = onDone ? <Button label={t('trade.close')} onPress={onDone} variant="secondary" /> : null
   if (isPendingOutcome(r) && !r.confirms.includes('failed')) {
     return (
@@ -90,11 +90,11 @@ function TradeResult({ exec, filled, symbol, address, onArm, onDone, locked }: {
     <View style={{ gap: space[4] }}>
       {!r.confirms.includes('failed') ? <Text tone="inkFaint" variant="label">{t('trade.confirmed')}</Text> : null}
       <Text accessibilityRole="header" variant="heading">
-        {done && q && filled ? t('trade.bought', { out: `${formatNum(q.quotedOutUi)}${symbol ? ` ${symbol}` : ''}`, paid: filled.unit === 'USD' ? formatUsd(filled.value) : `${filled.value} SOL` }) : t(key)}
+        {done && q && filled ? t('trade.bought', { out: `${formatNum(view?.out ?? q.quotedOutUi)}${symbol ? ` ${symbol}` : ''}`, paid: filled.unit === 'USD' ? formatUsd(filled.value) : `${filled.value} SOL` }) : t(key)}
       </Text>
       {done && q ? (
         <FactList>
-          {paid !== null ? <FactRow label={t('trade.paid')} value={formatPrice(paid)} /> : null}
+          {view?.price != null ? <FactRow label={t(view.executed ? 'trade.paid_fill' : 'trade.paid')} value={formatPrice(view.price)} /> : null}
           {q.refPriceUsd !== null ? <FactRow label={t('trade.cg_quote')} value={formatPrice(q.refPriceUsd)} /> : null}
           {sig && cluster ? <FactRow label={t('trade.tx')} onPressValue={() => void Linking.openURL(explorerTxUrl(sig, cluster))} value={ellipsify(sig, 4)} /> : null}
           {armed ? <LabelRow label={t('trade.hatch')}><GuardBadge status="ARMED" /></LabelRow> : null}
@@ -216,6 +216,7 @@ export function TradeCard({ mint, guardSupported, onArm, onDone }: { mint: strin
           <View style={{ marginTop: space[1] }}>
             <FactList>
               <LabelRow label={t('trade.you_receive')}><Text variant="data">{`≈ ${formatNum(shown.quotedOutUi)}${symbol ? ` ${symbol}` : ''}`}</Text></LabelRow>
+              {shown.feeUsd != null ? <FactRow label={t('trade.fee')} value={`≈ ${formatUsd(shown.feeUsd)}`} /> : null}
               <FactRow label={t('trade.vs_coingecko')} tone={tone} value={`${deviationText(shown.deviationBps) ?? '—'}${shown.lossUsd !== null ? ` · ${formatUsd(shown.lossUsd)}` : ''}`} />
               <FactRow label={t('trade.impact_label')} tone={tone} value={`${formatNum(shown.priceImpactPct)}%`} />
               {shown.floorPct !== null ? <FactRow label={t('guard.floor_title')} value={t('guard.floor_value_auto', { pct: shown.floorPct })} /> : null}

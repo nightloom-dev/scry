@@ -270,3 +270,15 @@ describe('retryAndNotify / watchSession', () => {
     expect(onExpired).not.toHaveBeenCalled();
   });
 });
+
+describe('fill из txConfirm (ADR-0024)', () => {
+  const fill = { outUi: 98, priceUsd: 0.26 };
+  it('settleSign берёт fill подтверждённой покупки; без fill — undefined', async () => {
+    const withFill = async (p: { purpose: string }) => ({ status: 'confirmed' as const, fill: p.purpose === 'buy' ? fill : null });
+    expect((await settleSign('mwa', b, ['s1', 's2'], undefined, withFill as never)).fill).toEqual(fill);
+    expect((await settleSign('mwa', b, ['s1'], undefined, (async () => ({ status: 'confirmed' as const })) as never)).fill).toBeUndefined();
+  });
+  it('fill не берём у непринятой покупки', async () => {
+    expect((await settleSign('mwa', b, ['s1'], undefined, (async () => ({ status: 'failed' as const, fill })) as never)).fill).toBeUndefined();
+  });
+});

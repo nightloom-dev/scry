@@ -40,14 +40,27 @@ export function pairSignatures(bundle: TxBundle, sigs: string[]) {
 
 /** 'unconfirmed' — сервер отверг txConfirm (4xx/401): подпись ему не известна, guard не отслеживается; нужен ручной повтор. */
 export type Confirm = 'confirmed' | 'failed' | 'unknown' | 'unconfirmed';
-export type Outcome = { unknown: boolean; partial: boolean; confirms: Confirm[] };
+/** Исполнение покупки из txConfirm (ADR-0024): получено и цена исполнения. */
+export type Fill = { outUi: number; priceUsd: number | null };
+export type Outcome = { unknown: boolean; partial: boolean; confirms: Confirm[]; fill?: Fill };
 
 /** Отказ txConfirm: 4xx/401 -> 'unconfirmed'; сеть, таймаут, 5xx, неясный ответ -> 'unknown' (pending). */
 export function confirmFailure(e: unknown): Confirm {
   return isClientError(e) ? 'unconfirmed' : 'unknown';
 }
 
-export type ConfirmFn = (p: ReturnType<typeof pairSignatures>[number]) => Promise<Pick<ReturnType<typeof TxConfirmResponse.parse>, 'status'>>;
+export type ConfirmFn = (p: ReturnType<typeof pairSignatures>[number]) => Promise<Pick<ReturnType<typeof TxConfirmResponse.parse>, 'status' | 'fill'>>;
+
+/** Подхватывает `fill` подтверждённой покупки из ответов txConfirm; get() — последний пришедший. */
+export function trackFill(confirm: ConfirmFn) {
+  let fill: Fill | undefined;
+  const fn: ConfirmFn = async (p) => {
+    const r = await confirm(p);
+    if (p.purpose === 'buy' && r.status === 'confirmed' && r.fill) fill = r.fill;
+    return r;
+  };
+  return { fn, get: () => fill };
+}
 
 async function confirmOne(confirm: ConfirmFn, p: Parameters<ConfirmFn>[0]): Promise<Confirm> {
   try {
@@ -67,8 +80,9 @@ export async function confirmKnown(bundle: TxBundle, sigs: string[], confirm: Co
 export async function retryConfirm<R extends Outcome & { signatures: string[] }>(bundle: TxBundle, prev: R, confirm: ConfirmFn): Promise<R> {
   // Финальные confirmed/failed не перезапрашиваем: идемпотентность txConfirm в контракте не описана.
   const pairs = pairSignatures(bundle, prev.signatures);
-  const confirms = await Promise.all(prev.confirms.map((c, i) => (c === 'confirmed' || c === 'failed' ? c : confirmOne(confirm, pairs[i]))));
-  return { ...prev, confirms };
+  const tr = trackFill(confirm);
+  const confirms = await Promise.all(prev.confirms.map((c, i) => (c === 'confirmed' || c === 'failed' ? c : confirmOne(tr.fn, pairs[i]))));
+  return { ...prev, confirms, fill: tr.get() ?? prev.fill };
 }
 
 /** Побочный колбэк (сохранение memo, инвалидация) не должен превращать подтверждённую подпись в ошибку. */
@@ -108,10 +122,12 @@ export async function settleSign(path: WalletPath, bundle: TxBundle, sigs: strin
   // MWA без ошибки, но подписей меньше, чем транзакций: кошелёк ответил неполно — неизвестный исход (A-63), Buy не разблокируем.
   const unknown = error !== undefined ? isStatusUnknownFor(path, error) : path === 'mwa' && sigs.length < bundle.transactions.length;
   if (error !== undefined && !unknown && !sigs.length) throw error;
-  const confirms = await confirmKnown(bundle, sigs, confirm);
+  const tr = trackFill(confirm);
+  const confirms = await confirmKnown(bundle, sigs, tr.fn);
   return {
     signatures: sigs,
     confirms,
+    fill: tr.get(),
     partial: !unknown && sigs.length < bundle.transactions.length,
     unknown,
     walletError: error !== undefined && !unknown ? error : undefined,

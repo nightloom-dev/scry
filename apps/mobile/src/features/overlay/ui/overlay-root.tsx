@@ -42,7 +42,7 @@ function FrameView({ frame, push, back, onReady }: { frame: Frame; push: (f: Fra
       return full || target.postTimes?.length
         ? <XrayWalletCard address={target.address} onReady={onReady} postTimes={target.postTimes} token={target.token} />
         : <WalletSheet address={target.address} onFull={() => setFull(true)} onReady={onReady} token={target.token} />
-    case 'rwa': return <XrayRwaCard onReady={onReady} onOpenToken={(mint) => open(tokenTarget(mint))} query={target.query} />
+    case 'rwa': return <XrayRwaCard onReady={onReady} onOpenToken={(mint) => open(tokenTarget(mint))} onTrade={(mint) => push({ name: 'trade', mint, arm: false })} query={target.query} />
     case 'ticker':
       return !full
         ? <TickerSheet onFull={() => setFull(true)} onOpenRwa={(query) => open({ kind: 'rwa', query })} onOpenToken={(mint) => open(tokenTarget(mint))} onReady={onReady} symbol={target.symbol} />
