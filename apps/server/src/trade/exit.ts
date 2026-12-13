@@ -184,7 +184,7 @@ export async function settleExit(d: TradeDeps, a: { wallet: string; refId: strin
     emptied = !tokenAcc || amountAt64(bytesOf(tokenAcc.data as unknown as [string, string])) === 0n;
   }
   await d.db.transaction(async (tx) => {
-    if (guardGone) await cancelIfClosed(tx, row, false);
+    if (guardGone) await cancelIfClosed(tx, row, false, clock(d));
     if (!inc) return;
     // the incident row lock serializes concurrent confirms of one signature: the check below and the insert cannot interleave
     await tx.select({ id: incidents.id }).from(incidents).where(eq(incidents.id, inc.i.id)).for('update');

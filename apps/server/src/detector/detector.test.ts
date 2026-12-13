@@ -196,9 +196,8 @@ describe.skipIf(!DB)('detector (Postgres): replay, dedupe, ring budget, restart'
     d.setWatches([w]); sent.length = 0;
     await db.update(watches).set({ status: 'CANCELLED' }).where(eq(watches.id, w.id));
     await crash(feed, o);
-    expect(await rows(w.id)).toHaveLength(1);
+    expect(await rows(w.id)).toHaveLength(0); // a finished watch gets no incident at all
     expect(sent).toHaveLength(0);
-    expect((await rows(w.id))[0]!.lastRingAt).toBeNull();
   });
 
   it('restart: the open incident is found again and the same (watch, signal) does not ring twice', async () => {

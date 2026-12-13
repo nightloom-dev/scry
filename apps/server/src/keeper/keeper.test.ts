@@ -326,10 +326,9 @@ describe.skipIf(!DB)('keeper autoExit (Postgres, fake RPC)', () => {
     const [row] = await db.select().from(incidents).where(sql`id = ${i!.id}`);
     expect(row!.resolvedAt).not.toBeNull(); // an executed auto-exit closes the incident in the same transaction
     expect(row!.executionId).not.toBeNull();
-    // a new signal on the same watch opens a NEW incident (see incidents/closing.test.ts for the status and the race tests)
+    // a signal after the finalize opens nothing on an EXECUTED watch
     const o = await openOrJoinIncident({ db }, { watchId, level: 3, signals: ['S1'], symbol: null, drill: false, headline: { key: 'h', params: {} } });
-    expect(o).toMatchObject({ joined: false });
-    expect(o.id).not.toBe(i!.id);
+    expect(o).toBeNull(); // the watch is EXECUTED now: no incident is opened for it
   });
 
   it('a finalize on an incident the user already resolved by hand records the execution, keeps resolved_at and does not fail', async () => {

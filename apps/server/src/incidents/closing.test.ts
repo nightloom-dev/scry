@@ -32,7 +32,8 @@ describe.skipIf(!DB || !REDIS)('closing incidents (Postgres)', () => {
   const MINT = 'GMMthHrj6JBSHntQHCDy2NdAAVy3EY797bC7nU1zyZdT', B58 = 'abcdefghijkmnopqrstuvwxyz';
   const mintOf = () => { const k = n++; return `${MINT.slice(0, 42)}${B58[k % 25]}${B58[Math.floor(k / 25)]}`; };
   const newWatch = async () => (await db.insert(watches).values({ wallet: WALLET, mint: mintOf(), pool: 'p', dex: 'other', cluster: 'devnet', mode: 'auto', sensitivity: 'normal', status: 'ARMED', guardPda: `g${n}` }).returning())[0]!;
-  const sig = (watchId: string, now: Date) => openOrJoinIncident({ db, now: () => now }, { watchId, level: 2, signals: ['S1'], symbol: null, drill: false, headline: { key: 'h', params: {} } });
+  const sigRaw = (watchId: string, now: Date) => openOrJoinIncident({ db, now: () => now }, { watchId, level: 2, signals: ['S1'], symbol: null, drill: false, headline: { key: 'h', params: {} } });
+  const sig = async (watchId: string, now: Date) => (await sigRaw(watchId, now))!;
   const row = async (id: string) => (await db.select().from(incidents).where(eq(incidents.id, id)))[0]!;
   const openCount = async (watchId: string) => (await db.select().from(incidents).where(and(eq(incidents.watchId, watchId), isNull(incidents.resolvedAt)))).length;
   const getAs = async (id: string) => {
@@ -121,7 +122,7 @@ describe.skipIf(!DB || !REDIS)('closing incidents (Postgres)', () => {
       expect(await openCount(w.id)).toBeLessThanOrEqual(1);
       void a;
     }
-  });
+  }, 60_000);
 
   it('sweepRepeats does not ring for a resolved incident', async () => {
     const w = await newWatch();
@@ -131,4 +132,29 @@ describe.skipIf(!DB || !REDIS)('closing incidents (Postgres)', () => {
     await sweepRepeats({ db }, at(10 * REPEAT_AFTER_MS));
     expect((await row(a.id)).ringCount).toBe(before);
   });
+  const allOf = async (watchId: string) => db.select().from(incidents).where(eq(incidents.watchId, watchId));
+  const finish = (watchId: string, how: 'exec' | 'cancel') => how === 'exec'
+    ? db.transaction(async (tx) => { await tx.update(watches).set({ status: 'EXECUTED' }).where(eq(watches.id, watchId)); await tx.update(incidents).set({ resolvedAt: new Date() }).where(and(eq(incidents.watchId, watchId), isNull(incidents.resolvedAt))); })
+    : db.select().from(watches).where(eq(watches.id, watchId)).then(([w]) => cancelIfClosed(db, w!, false));
+
+  it('a signal after the keeper finalized (EXECUTED) or after a cancel opens no incident and records nothing', async () => {
+    for (const how of ['exec', 'cancel'] as const) {
+      const w = await newWatch();
+      const a = await sig(w.id, T0);
+      await finish(w.id, how);
+      expect(await sigRaw(w.id, at(4000))).toBeNull();
+      expect((await allOf(w.id)).map((r) => r.id)).toEqual([a.id]);
+      expect((await row(a.id)).resolvedAt).not.toBeNull();
+    }
+  });
+
+  it('a signal racing the keeper finalize or a cancel (25 pairs each): never an open incident on a finished watch', async () => {
+    for (const how of ['exec', 'cancel'] as const) for (let i = 0; i < 25; i++) {
+      const w = await newWatch();
+      await sig(w.id, T0);
+      const r = await Promise.allSettled([sigRaw(w.id, at(100 + i)), finish(w.id, how), sigRaw(w.id, at(200 + i))]);
+      expect(r.map((x) => x.status)).toEqual(['fulfilled', 'fulfilled', 'fulfilled']);
+      expect(await openCount(w.id)).toBe(0);
+    }
+  }, 60_000);
 });

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { AlarmPush, type I18n } from '@scry/shared';
 import { and, eq, isNull, max, ne, sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
+import { FINISHED } from '../trade/watches.js';
 import { devices, executions, incidentEvents, incidents, installs, watches } from '../db/schema.js';
 
 /** SPEC §4.10 item 6: no ack within 45 s means the call was missed. */
@@ -106,17 +107,21 @@ type Tx = Pick<PostgresJsDatabase, 'select' | 'update' | 'insert'>;
 
 /**
  * One call per signal: the open incident of the watch gets the signal (timeline event, level raised to the maximum, code added, the
- * headline follows a level at least as high), or a new incident is opened (no call, no push). An incident with no execution that has been quiet for INCIDENT_QUIET_MS is closed here and a new one opened; otherwise it stays open until the exit settlement, a cancel or the keeper resolves it. The row is read FOR UPDATE inside the transaction, so a row
+ * headline follows a level at least as high), or a new incident is opened (no call, no push); a finished (EXECUTED / CANCELLED) watch gets neither and the answer is null. An incident with no execution that has been quiet for INCIDENT_QUIET_MS is closed here and a new one opened; otherwise it stays open until the exit settlement, a cancel or the keeper resolves it. The row is read FOR UPDATE inside the transaction, so a row
  * resolved by someone else is never joined; a concurrent open (another process, a restart racing the old one) hits the partial unique
  * index (SPEC 5.1) and joins the winner.
  */
-export async function openOrJoinIncident(d: NotifierDeps, n: OpenIncident): Promise<OpenState> {
+export async function openOrJoinIncident(d: NotifierDeps, n: OpenIncident): Promise<OpenState | null> {
   const at = (d.now ?? (() => new Date()))();
   const signal = n.signals[0]!;
   const event = { incidentId: '', ts: at, kind: 'signal' as const, data: { text: { key: `event.signal.${signal}`, params: n.headline.params } } };
   for (let attempt = 0; ; attempt++) { // a lost race on the unique index joins the winner on the retry
     try {
       return await d.db.transaction(async (tx: Tx) => {
+        // The watch row is read FOR SHARE first (watches before incidents, like every writer): the keeper's finalize and a cancel hold it
+        // until they commit, so a signal that follows sees EXECUTED / CANCELLED and opens nothing. A finished watch gets no incident.
+        const [w] = await tx.select({ status: watches.status }).from(watches).where(eq(watches.id, n.watchId)).for('share');
+        if (!w || (FINISHED as readonly string[]).includes(w.status)) return null;
         let [row] = await tx.select().from(incidents).where(and(eq(incidents.watchId, n.watchId), isNull(incidents.resolvedAt))).for('update');
         if (row && row.executionId === null) {
           // quiet: no execution (finished or in flight), and nothing for INCIDENT_QUIET_MS: close it, a new one opens below
