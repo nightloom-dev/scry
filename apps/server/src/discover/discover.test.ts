@@ -1,5 +1,6 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { ApiError, routes } from '@scry/shared';
+import { getAddressDecoder } from '@solana/kit';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../api/app.js';
 import type { AuthDeps } from '../auth/index.js';
@@ -226,13 +227,48 @@ describe('GET /v1/discover', () => {
     });
   });
 
-  it('stocks: one megafilter call with the rwa_stock preset, by 24 h volume; the rwa_mints table is not read', async () => {
-    const { app, urls } = mk(() => res(200, poolsDoc([pool(M1, { name: 'NVDAx / USDC' })], [tokenInc(M1, 'NVDAx')])));
+  // Shaped like the live megafilter answer (S4): memecoin base, tokenized stock quote, tokens and dex in `included`.
+  const livePool = {
+    id: `solana_${POOL1}`, type: 'pool',
+    attributes: { address: POOL1, name: 'MEME / NVDAx', base_token_price_usd: '0.0172', quote_token_price_usd: '129.35', price_change_percentage: { h24: '17.8' }, reserve_in_usd: '486779.52' },
+    relationships: { base_token: { data: { id: `solana_${M2}`, type: 'token' } }, quote_token: { data: { id: `solana_${M1}`, type: 'token' } }, dex: { data: { id: 'raydium', type: 'dex' } } },
+  };
+  const liveDoc = { data: [livePool], included: [tokenInc(M1, 'NVDAx'), tokenInc(M2, 'MEME'), { id: 'raydium', type: 'dex', attributes: { name: 'Raydium' } }] };
+
+  it('stocks: one megafilter call with the rwa_stock preset and include, by 24 h volume; the stock is the QUOTE token of the pool', async () => {
+    const { app, urls } = mk(() => res(200, liveDoc));
     const b = await parse(app, 'stocks');
-    expect(b.items.map((i) => [i.mint, i.symbol, i.level, i.note])).toEqual([[M1, 'NVDAx', null, null]]);
+    expect(b.items.map((i) => [i.mint, i.symbol, i.name, i.logoUrl, i.priceUsd, i.change24hPct, i.level, i.note])).toEqual([[M1, 'NVDAx', 'NVDAx coin', 'https://img.example/NVDAx.png', 129.35, null, null, null]]);
     expect(urls).toHaveLength(1);
     expect(urls[0]).toContain('quote_token_preset=rwa_stock');
     expect(urls[0]).toContain('sort=h24_volume_usd_desc');
+    expect(decodeURIComponent(urls[0]!)).toContain('include=base_token,quote_token,dex');
+  });
+
+  it('stocks: a stock listed in several pools shows once; the quote symbol falls back to the pool name', async () => {
+    const second = { ...livePool, relationships: { ...livePool.relationships, base_token: { data: { id: `solana_${M3}`, type: 'token' } } } };
+    const { app } = mk(() => res(200, { data: [livePool, second], included: [{ ...tokenInc(M1, 'X'), attributes: { address: M1 } }] }));
+    const b = await parse(app, 'stocks');
+    expect(b.items.map((i) => [i.mint, i.symbol])).toEqual([[M1, 'NVDAx']]);
+  });
+
+  it('every pool megafilter feed sends include=base_token,quote_token,dex and reads the base token with its name and logo', async () => {
+    for (const f of ['fresh', 'lp_dumps'] as const) {
+      const { app, urls } = mk((u) => (u.includes('/megafilter') ? res(200, liveDoc) : res(200, liqDoc([]))));
+      const b = await parse(app, f);
+      expect(decodeURIComponent(urls[0]!)).toContain('include=base_token,quote_token,dex');
+      if (f === 'fresh') expect(b.items.map((i) => [i.mint, i.symbol, i.name, i.logoUrl, i.priceUsd, i.change24hPct])).toEqual([[M2, 'MEME', 'MEME coin', 'https://img.example/MEME.png', 0.0172, 17.8]]);
+    }
+    const g = mk(() => res(200, liveDoc));
+    await parse(g.app, 'clean_gainers');
+    expect(decodeURIComponent(g.urls[0]!)).toContain('include=base_token,quote_token,dex');
+  });
+
+  it('radar: up to 50 mints go into one tokens/multi call', async () => {
+    const mints = Array.from({ length: 55 }, (_, i) => getAddressDecoder().decode(new Uint8Array(32).fill(i + 1)));
+    const { urls, app } = mk((u) => (u.includes('/multi/') ? res(200, multiDoc([])) : res(200, priceDoc({}))), { store: { radar: async () => mints.map((mint) => ({ mint, checks: 1, votes: 0 })) } });
+    await get(app, 'radar');
+    expect(urls.find((u) => u.includes('/multi/'))!.split('/multi/')[1]!.split('?')[0]!.split(',')).toHaveLength(50);
   });
 
   it('stocks: an empty answer is an empty list', async () => {

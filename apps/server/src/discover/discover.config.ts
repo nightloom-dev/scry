@@ -22,7 +22,7 @@ export const LP_EVENTS_PER_PAGE = 50; // SPEC 5.3 liquidity_events row
 export const LP_MIN_PCT = 20; // ASSUMED: smallest removed share of liquidity worth listing
 export const LP_DANGER_PCT = 40; // ASSUMED: at or above this the item is DANGER, below it CAUTION
 
-export const ENRICH_MAX_MINTS = 30; // SPEC 5.3: tokens/multi takes up to 30
+export const ENRICH_MAX_MINTS = 50; // live limit of tokens/multi (S4: 80 addresses answer 400)
 export const RADAR_WINDOW_SEC = 3600; // SPEC: checks and votes "per hour"
 export const RADAR_MIN_ACTIVITY = 1; // ASSUMED: checks + votes needed to appear
 

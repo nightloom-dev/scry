@@ -35,23 +35,26 @@ export function parseMulti(doc: unknown, valid: (a: string) => boolean): MultiRo
 }
 
 export interface PoolRow extends Tok { pool: string | null; dex: string | null; priceUsd: number | null; change24hPct: number | null }
-/** `{data:[pool…], included:[token…]}` of megafilter and trending lists: one row per pool, its base token resolved (rows without a valid base address are dropped). */
-export function parsePools(doc: unknown, valid: (a: string) => boolean): PoolRow[] {
+/**
+ * `{data:[pool…], included:[token…]}` of megafilter and trending lists: one row per pool, its `side` token resolved (rows without a valid address are dropped).
+ * `quote` reads the quote token and its USD price; the pool's 24 h change belongs to the base token, so it is null there.
+ */
+export function parsePools(doc: unknown, valid: (a: string) => boolean, side: 'base' | 'quote' = 'base'): PoolRow[] {
   const tokens = includedTokens(doc);
   const rows: PoolRow[] = [];
   for (const p of arr(obj(doc).data)) {
     const o = obj(p);
     const a = obj(o.attributes);
     const rel = obj(o.relationships);
-    const base = bare(str(obj(obj(rel.base_token).data).id));
+    const base = bare(str(obj(obj(rel[`${side}_token`]).data).id));
     const t = (base && tokens.get(base)) || undefined;
     const address = t?.address ?? base;
     if (!address || !valid(address)) continue;
     const poolAddr = [str(a.address), bare(str(o.id))].find((x): x is string => !!x && valid(x)) ?? null;
     rows.push({
-      address, symbol: t?.symbol ?? str(a.name)?.split(' / ')[0] ?? null, name: t?.name ?? null, logoUrl: t?.logoUrl ?? null,
+      address, symbol: t?.symbol ?? str(a.name)?.split(' / ')[side === 'quote' ? 1 : 0] ?? null, name: t?.name ?? null, logoUrl: t?.logoUrl ?? null,
       pool: poolAddr, dex: str(obj(obj(rel.dex).data).id) ?? null, reserveUsd: num(a.reserve_in_usd),
-      priceUsd: num(a.base_token_price_usd), change24hPct: num(obj(a.price_change_percentage).h24),
+      priceUsd: num(a[`${side}_token_price_usd`]), change24hPct: side === 'base' ? num(obj(a.price_change_percentage).h24) : null,
     });
   }
   return rows;
