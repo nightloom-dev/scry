@@ -106,7 +106,7 @@ export function createKeeper(d: KeeperDeps) {
       const upd = await tx.update(executions).set({ status: CONFIRMED, amountIn: ev?.amountIn ?? null, amountOut: ev?.amountOut ?? null, latencyMs }).where(eq(executions.id, row.id)).returning({ id: executions.id });
       if (!upd.length) return 'gone' as const; // the row was deleted meanwhile (account deletion): nothing to finish
       await tx.update(watches).set({ status: 'EXECUTED' }).where(eq(watches.id, w.id)); // EXECUTED wins over CANCELLED
-      await tx.update(incidents).set({ executionId: row.id }).where(inArray(incidents.id, [...new Set([home, incidentId])]));
+      await tx.update(incidents).set({ executionId: row.id, resolvedAt: sql`coalesce(${incidents.resolvedAt}, now())` }).where(inArray(incidents.id, [...new Set([home, incidentId])]));
       await tx.execute(sql`
         insert into incident_events (incident_id, kind, data)
         select ${home}::uuid, 'tx', ${JSON.stringify({ text: { key: 'event.auto_exit', params: { sec: Math.round(latencyMs / 1000) } }, tx: row.signature })}::jsonb
@@ -155,7 +155,7 @@ export function createKeeper(d: KeeperDeps) {
   async function answerConfirmed(rowId: string, incidentId: string): Promise<AutoExitResult> {
     const [row] = await d.db.select().from(executions).where(eq(executions.id, rowId));
     if (!row) return manual('execution_removed');
-    await keeperTx(d.db, row.watchId, (tx) => tx.update(incidents).set({ executionId: row.id }).where(eq(incidents.id, incidentId))); // same timeouts and lock order as finalize
+    await keeperTx(d.db, row.watchId, (tx) => tx.update(incidents).set({ executionId: row.id, resolvedAt: sql`coalesce(${incidents.resolvedAt}, now())` }).where(eq(incidents.id, incidentId))); // same timeouts and lock order as finalize
     const [i] = await d.db.select({ s: incidents.savedUsdEst }).from(incidents).where(eq(incidents.id, row.incidentId ?? incidentId));
     return { status: 'executed', stage: row.stage as 'A' | 'B', signature: row.signature, executionId: row.id, amountOut: row.amountOut, latencyMs: row.latencyMs ?? 0, savedUsdEst: i?.s == null ? null : Number(i.s) };
   }

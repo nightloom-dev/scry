@@ -88,6 +88,26 @@ describe.skipIf(!DB)('sent-execution sweep (Postgres, fake RPC)', () => {
     expect(await sweep(s)).toBe(0);
   });
 
+  it('the incident is closed exactly once and the auto_executed push goes out once, whether the sweep (autoExit) or the reconcile path confirms it', async () => {
+    for (const age of [90, 700]) { // 90 s: the sweep re-asks autoExit; 700 s: only reconcile
+      const f = fakeRpc();
+      const s = await stuck(f, age);
+      f.confirmFrom = 0;
+      expect(await sweep(s)).toBe(1);
+      const closed = (await db.select().from(incidents).where(eq(incidents.id, s.incidentId)))[0]!;
+      expect(closed.executionId).not.toBeNull();
+      expect(closed.resolvedAt).not.toBeNull();
+      expect(pushes.filter((p) => p.status === 'auto_executed')).toHaveLength(1);
+      expect(await sweep(s)).toBe(0);
+      await s.keeper.autoExit({ incidentId: s.incidentId, watchId: s.w.id }); // a late detector-path call on the same execution
+      const again = (await db.select().from(incidents).where(eq(incidents.id, s.incidentId)))[0]!;
+      expect(again.resolvedAt).toEqual(closed.resolvedAt); // closed once, not rewritten
+      expect(await txEvents(s.incidentId)).toHaveLength(1);
+      expect(pushes.filter((p) => p.status === 'auto_executed')).toHaveLength(1);
+      pushes.length = 0;
+    }
+  });
+
   it('a fresh sent row (younger than the confirmation wait) is not touched', async () => {
     const f = fakeRpc();
     const s = await stuck(f, 1);

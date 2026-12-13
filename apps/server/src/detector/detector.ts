@@ -123,6 +123,7 @@ export class Detector {
     const nd = this.nd(now);
     // The database decides: the signal joins whatever incident is open right now (or opens one); a resolved row gets nothing.
     const o = await openOrJoinIncident(nd, { watchId: w.id, level: s.level, signals: [s.id], symbol: w.symbol, drill: w.drill, headline: tx.headline });
+    if (!o) return; // the watch finished meanwhile (executed or cancelled): nothing to record or ring
     // The action comes from THIS signal; the incident row's level is the highest so far and is for display only.
     const action = decideAction(s.level, w.sensitivity, w.mode, w.status);
     if (!PUSH_ACTIONS.has(action)) return;

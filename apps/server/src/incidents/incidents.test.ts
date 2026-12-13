@@ -59,6 +59,7 @@ describe.skipIf(!DB || !REDIS)('incidents, devices, notifier (Postgres)', () => 
   const createIncident = async (d: NotifierDeps, n: ReturnType<typeof inc> & { ring: boolean }) => {
     await d.db.update(incidents).set({ resolvedAt: d.now?.() ?? new Date() }).where(and(eq(incidents.watchId, n.watchId), isNull(incidents.resolvedAt)));
     const o = await openOrJoinIncident(d, { watchId: n.watchId, level: n.level, signals: n.signals, symbol: n.symbol, drill: n.drill, headline: n.headline });
+    if (!o) throw new Error('no incident');
     const r = n.ring ? await raiseAlarm(d, o.id, { level: n.level, symbol: n.symbol, drill: n.drill, reason: n.reason, statusText: n.statusText, tts: n.tts }) : { pushed: 0 };
     return { id: o.id, pushed: r.pushed };
   };
