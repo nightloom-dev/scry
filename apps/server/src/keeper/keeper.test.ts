@@ -106,7 +106,7 @@ describe.skipIf(!DB)('keeper autoExit (Postgres, fake RPC)', () => {
     expect(await watchStatus(watchId)).toBe('EXECUTED');
     const ev = await tdb.pg`select kind, data from incident_events where incident_id = ${incidentId}`;
     expect(ev).toHaveLength(1);
-    expect(ev[0]).toMatchObject({ kind: 'tx', data: { tx: f.sends[0], text: { key: 'event.auto_exit', params: { sec: 0 } } } });
+    expect(ev[0]).toMatchObject({ kind: 'tx', data: { tx: f.sends[0], text: { key: 'event.auto_exit', params: { sec: expect.any(Number) } } } }); // seconds from decision to confirm: wall clock, not asserted exactly
     expect(metrics.some(([k]) => k === 'keeper_decision_to_confirm_ms')).toBe(true);
   });
 

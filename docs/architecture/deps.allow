@@ -66,7 +66,6 @@ expo-router ADR-0003
 expo-splash-screen ADR-0003
 expo-status-bar ADR-0003
 expo-system-ui ADR-0003
-heroui-native ADR-0003
 nanostores ADR-0003
 react ADR-0003
 react-dom ADR-0003
@@ -79,8 +78,4 @@ react-native-safe-area-context ADR-0003
 react-native-screens ADR-0003
 react-native-svg ADR-0003
 react-native-worklets ADR-0003
-tailwind-merge ADR-0003
-tailwind-variants ADR-0003
-tailwindcss ADR-0003
-uniwind ADR-0003
 @types/react ADR-0003

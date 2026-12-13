@@ -17,10 +17,11 @@ export type Market = {
 };
 
 /** One read of everything a quote needs: pool, base mint (token program and decimals), user balance, quote vault. */
-export async function loadMarket(rpc: Rpc, pool: string, mint: string, wallet: string, o: { anyQuote?: boolean } = {}): Promise<Market> {
+export async function loadMarket(rpc: Rpc, pool: string, mint: string, wallet: string, o: { anyQuote?: boolean; timed?: <T>(call: { send(): Promise<T> }) => Promise<T> } = {}): Promise<Market> {
+  const timed = o.timed ?? ((call: { send(): Promise<any> }) => call.send()); // eslint-disable-line @typescript-eslint/no-explicit-any
   const poolAddr = address(pool);
   const mintAddr = address(mint);
-  const [poolAcc, mintAcc] = (await rpc.getMultipleAccounts([poolAddr, mintAddr], { encoding: 'base64' }).send()).value;
+  const [poolAcc, mintAcc] = (await timed(rpc.getMultipleAccounts([poolAddr, mintAddr], { encoding: 'base64' }))).value;
   if (!poolAcc || !mintAcc) throw new PoolError('pool or mint account missing');
   const state = parsePool(bytesOf(poolAcc.data as unknown as [string, string]));
   const tokenProgram = mintAcc.owner as Address;
@@ -30,7 +31,7 @@ export async function loadMarket(rpc: Rpc, pool: string, mint: string, wallet: s
   if ((quoteIsA ? state.tokenBMint : state.tokenAMint) !== mintAddr) throw new PoolError('pool does not trade this mint');
   const userAta = await ata(address(wallet), mintAddr, tokenProgram);
   const quoteVault = quoteIsA ? state.tokenAVault : state.tokenBVault;
-  const [vaultAcc, ataAcc] = (await rpc.getMultipleAccounts([quoteVault, userAta], { encoding: 'base64' }).send()).value;
+  const [vaultAcc, ataAcc] = (await timed(rpc.getMultipleAccounts([quoteVault, userAta], { encoding: 'base64' }))).value;
   if (!vaultAcc) throw new PoolError('quote vault missing');
   return {
     pool: poolAddr, state, mint: mintAddr, tokenProgram, quoteIsA, quoteVault,

@@ -287,13 +287,30 @@ impl Env {
     }
 
     pub fn cancel_as(&mut self, signer: &Keypair, s: &Scn) -> TransactionResult {
+        self.cancel_signed(signer, s, s.base_prog)
+    }
+
+    /// `cancel` with an explicit token program, to test the binding to the account's owner program.
+    pub fn cancel_with_program(&mut self, s: &Scn, token_program: Pubkey) -> TransactionResult {
+        let o = self.owner.insecure_clone();
+        self.cancel_signed(&o, s, token_program)
+    }
+
+    fn cancel_signed(&mut self, signer: &Keypair, s: &Scn, token_program: Pubkey) -> TransactionResult {
         let ix = Ix {
             program_id: ID,
-            accounts: accounts::Cancel { owner: signer.pubkey(), guard: self.guard_pda(&s.mint), token_account: s.ta, token_program: s.base_prog }
+            accounts: accounts::Cancel { owner: signer.pubkey(), guard: self.guard_pda(&s.mint), token_account: s.ta, token_program }
                 .to_account_metas(None),
             data: instruction::Cancel {}.data(),
         };
         self.send(&[ix], signer)
+    }
+
+    /// Issuer freezes (`true`) or thaws the token account: state byte 108 is 2 = Frozen, 1 = Initialized.
+    pub fn freeze(&mut self, k: &Pubkey, frozen: bool) {
+        let mut a = self.svm.get_account(k).unwrap();
+        a.data[108] = if frozen { 2 } else { 1 };
+        self.svm.set_account(*k, a).unwrap();
     }
 
     pub fn cancel(&mut self, s: &Scn) -> TransactionResult {

@@ -83,7 +83,7 @@ Android / Seeker                                   SCRY backend (VPS, docker com
 2. **Сделка + взвод.** `POST /v1/trade/quote` (порог Arm: ADR-0008 — `arm.floorPct: null` → порог считает сервер, итог в ответе квоты)
    → проверка цены, `[buyTx, armTx]` → замок подписи mint (`use-sign-lock`) → `use-sign-bundle` → кошелёк
    `signAndSendTransactions` → `POST /v1/tx/confirm` (только известные подписи; «статус неизвестен» — без повтора, A-60;
-   4xx — `unconfirmed` и ручной «Retry confirmation», повтор по ADR-0015) → Guard в `GET /v1/guards`
+   4xx — `unconfirmed` и ручной «Check again», повтор по ADR-0015) → Guard в `GET /v1/guards`
    (инвалидация guards/positions — `lib/refresh-guards` через `onSigned`/`onRetried` в guard, trade, exit).
 3. **Тревога.** Helius `accountSubscribe` на vault пула → detector (S1–S8) → keeper `execute`
    (`scry_guard` → CPI DAMM v2/PumpSwap → SOL владельцу) → FCM `type=alarm` → `ScryMessagingService` →
@@ -119,5 +119,6 @@ ADR-0015 (идемпотентный `tx/confirm`), ADR-0016 (`ago` — целы
 ADR-0007 (ack инцидента по installToken), ADR-0008 (порог Arm по умолчанию считает сервер, `floorPct` nullable),
 ADR-0011 (`RadarSummary.savingFlagIds`), ADR-0020 (`scry-native.shareImage` вместо expo-sharing),
 ADR-0021 (дизайн-система v2: токены, Geist, только тёмная тема, анимации reanimated/ValueAnimator; макеты — `docs/design/v2`),
+ADR-0022 (пуш без звонка `NoticePush` L1/L2, повторный `alarm` по инциденту без второго звонка),
 ADR-0023 (виджет — нативный `RemoteViews`, плитка `ScryTileService` + `ClipboardProbeActivity`). Серверные ADR artem (0017+) — в `adr/`.
 Proposed: ADR-0019 (голос Crowd Radar без SGT — `weighted: false`, `radarVote.auth: jwt`).

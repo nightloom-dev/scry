@@ -354,7 +354,7 @@ describe.skipIf(!DB)('trade routes (Postgres)', () => {
     const { app, guard } = await armed(w, accounts, statuses, OUT, sig('6'));
     await db.execute(sql`insert into watches (wallet, mint, pool, dex, cluster, mode, sensitivity, status) values (${w}, ${MINT}, ${POOL}, 'damm_v2', 'devnet', 'call_only', 'quiet', 'NEEDS_RESIGN')`);
     const wrong = await call(app, 'POST', routes.txConfirm.path, { signature: sig('6'), purpose: 'arm', refId: guard, cluster: 'mainnet' }, w);
-    expect([wrong.statusCode, ApiError.parse(wrong.json()).error.code]).toEqual([409, 'guard_account_mismatch']);
+    expect([wrong.statusCode, ApiError.parse(wrong.json()).error.code]).toEqual([409, 'cluster_mismatch']);
     expect((await confirm(app, 'arm', guard, sig('6'), w)).json().status).toBe('confirmed');
     const rows = await db.execute(sql`select status, mode, armed_signature, cluster from watches where wallet = ${w}`);
     expect(rows).toEqual([{ status: 'ARMED', mode: 'auto', armed_signature: sig('6'), cluster: 'devnet' }]);

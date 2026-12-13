@@ -36,6 +36,8 @@
   `radius-sm/md/lg`. В коде — одно место: `@theme` в `apps/mobile/src/global.css` (классы uniwind) и
   `apps/mobile/src/lib/ui/tokens.ts` (для SVG, reanimated, нативного кода), значения совпадают; в Kotlin —
   `scry-native/android/src/main/res/values/colors.xml` с теми же именами (`scry_bg_000` …).
+  _Дополнение 2026-12-13 (scry-8b8): uniwind/tailwindcss и `global.css` удалены — className в коде нет;
+  токены в JS живут только в `lib/ui/tokens.ts`, тёмную тему процесса держит `Appearance.setColorScheme('dark')`._
 - **Только тёмная тема.** `userInterfaceStyle: "dark"`, фон сплэша `#07090b`, переключатель темы убран
   (в макете Settings его нет), `values-night` в `scry-native` не нужен. Светлой темы нет — это решение человека.
 - **Шрифты** Geist (Regular, Medium, SemiBold) и Geist Mono (Regular, Medium), OFL 1.1, файлы в

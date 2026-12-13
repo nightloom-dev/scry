@@ -1,4 +1,4 @@
-// Токены дизайн-системы v2 (docs/design/v2/tokens.json, ADR-0021). Цвета те же, что в global.css (@theme).
+// Токены дизайн-системы v2 (docs/design/v2/tokens.json, ADR-0021).
 import type { TextStyle } from 'react-native';
 
 export const color = {

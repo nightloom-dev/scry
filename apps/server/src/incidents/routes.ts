@@ -3,11 +3,11 @@ import { and, desc, eq, inArray, ne } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { Uuid } from '../api/ids.js';
 import { fail } from '../api/errors.js';
 import { devices, executions, incidentEvents, incidents, installs, watches } from '../db/schema.js';
 
 type Hook = (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
-export const Uuid = z.uuid();
 const Signals = z.object({ codes: z.array(z.string()), symbol: z.string().nullable(), drill: z.boolean() });
 const ACK_STATUS = { answer: 'answered', exit_100: 'answered', exit_50: 'answered', decline: 'declined', dismiss: 'declined', missed: 'missed' } as const;
 
@@ -50,14 +50,14 @@ export async function incidentRoutes(app: FastifyInstance, o: { db: PostgresJsDa
 
   const r2 = routes.incidents;
   app.route({ method: r2.method, url: r2.path, preHandler: o.jwt, handler: async (req) =>
-    r2.response.parse({ incidents: (await select(db).where(eq(watches.wallet, req.wallet!)).orderBy(desc(incidents.startedAt)).limit(100)).map(toIncident) }) });
+    r2.response.parse({ incidents: (await select(db).where(eq(watches.wallet, req.wallet!)).orderBy(desc(incidents.startedAt), desc(incidents.id)).limit(100)).map(toIncident) }) });
 
   const r3 = routes.incident;
   app.route({ method: r3.method, url: r3.path, preHandler: o.jwt, handler: async (req, reply) => {
     const id = Uuid.safeParse((req.params as { id: string }).id);
     const [row] = id.success ? await select(db).where(and(eq(incidents.id, id.data), eq(watches.wallet, req.wallet!))).limit(1) : [];
     if (!row) return fail(reply, 404, 'not_found', 'incident not found');
-    const ev = await db.select().from(incidentEvents).where(eq(incidentEvents.incidentId, row.i.id)).orderBy(incidentEvents.ts);
+    const ev = await db.select().from(incidentEvents).where(eq(incidentEvents.incidentId, row.i.id)).orderBy(incidentEvents.ts, incidentEvents.seq);
     const events = ev.map((e) => {
       const d = e.data as { text?: unknown; tx?: string };
       return { at: e.ts.toISOString(), kind: e.kind, text: d.text ?? { key: `event.${e.kind}` }, tx: d.tx ?? null };

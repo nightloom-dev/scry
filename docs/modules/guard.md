@@ -54,7 +54,7 @@ quote (создаётся идемпотентно), `treasury_quote` = ATA(conf
 
 NotAdmin 6000, BadFee 6001 (не используется), QuoteMintNotAllowed 6002, BadDex 6003, BadPool 6004, ZeroAmount 6005, BadParams 6006,
 DangerousExtension 6007, NotKeeper 6008, Paused 6009, DelegateMismatch 6010, NothingToSell 6011, SlippageExceeded 6012,
-StageBNotTriggered 6013, BadAccounts 6014, MathOverflow 6015, NotStale 6016, FeeTooHigh 6017, NotAta 6018.
+StageBNotTriggered 6013, BadAccounts 6014, MathOverflow 6015, NotStale 6016, FeeTooHigh 6017, NotAta 6018, WrongTokenProgram 6019.
 
 ### Поведение
 
@@ -63,9 +63,9 @@ StageBNotTriggered 6013, BadAccounts 6014, MathOverflow 6015, NotStale 6016, Fee
   Минты проходят проверку расширений Token-2022 (permanent delegate, transfer hook, pausable, non-transferable, transfer fee > 0).
   `ConfidentialTransfer` не отвергается (открытый вопрос). `approve_checked` перезаписывает прежнего делегата токен-аккаунта.
 - `update`: те же проверки порога и Ступени B, что в `arm`; повторный `approve_checked` на новый объём.
-- `cancel`: закрывает Guard (рента владельцу); `revoke` только если текущий делегат — Guard (чужого делегата не трогает). Если владелец закрыл токен-аккаунт, он считается устаревшим: revoke пропускается, Guard закрывается. Пауза не мешает (I8).
+- `cancel`: `token_program` должен быть владельцем `token_account` (закрытый аккаунт принимает любую; иначе `WrongTokenProgram`). Закрывает Guard (рента владельцу); `revoke` только если текущий делегат — Guard (чужого делегата не трогает). Если владелец закрыл токен-аккаунт, он считается устаревшим: revoke пропускается, Guard закрывается. Замороженный аккаунт: токен-программа отвергает revoke, поэтому `cancel` его пропускает и всё равно закрывает Guard. Делегирование, оставшееся на замороженном аккаунте, безвредно: аккаунта Guard больше нет, `execute` не на чем запускать, а PDA подписывает только внутри этой программы (тест `a_frozen_account_cancelled_and_thawed_later_cannot_be_executed`). Пауза не мешает (I8).
 - `refresh_reference`: подписывает **владелец Guard**, не keeper (отклонение от SPEC 6.3; запись допущения - у лида). Мгновенный баланс vault можно атомарно раздуть (покупка, refresh, продажа обратно) и открыть Ступень B, поэтому keeper поднимать эталон не может. `reference = max(reference, баланс vault)`, vault сверяется с пулом.
-- `close_stale`: keeper или владелец; закрытый, пустой или чужой токен-аккаунт, делегат не Guard или нулевой баланс = устарел.
+- `close_stale`: keeper или владелец; устарел (SPEC 6.3) = токен-аккаунт закрыт или чужой, делегат не Guard, делегированная сумма или баланс равны нулю. Заморозка не делает Guard устаревшим.
 - Комиссия: `exec_fee_bps <= MAX_EXEC_FEE_BPS = 100` (1%), проверяется в `init_config` и `set_config` (`FeeTooHigh`).
 - `arm` принимает только ATA владельца (его можно закрыть и создать заново по тому же адресу), а ещё отвергает минт с `DefaultAccountState = Frozen` (временный input-аккаунт создавался бы замороженным).
 - Проверка `out >= min_out` после свопа в `execute` защитная: DEX сам держит `min_out`, с реальными бинарниками она не срабатывает и отдельного теста нет.
@@ -80,8 +80,8 @@ StageBNotTriggered 6013, BadAccounts 6014, MathOverflow 6015, NotStale 6016, Fee
 
 ### Compute units (LiteSVM, реальные бинарники DEX)
 
-Замеры `execute`, CU гуляют из-за поиска bump; диапазоны по прогонам автора и ревьюера: DAMM v2 wSOL 91k-109k; DAMM v2 USDC 116k-168k (с комиссией до ~168k);
-PumpSwap wSOL 165k-183k. Keeper всегда запрашивает `set_compute_unit_limit` 300 000 явно (дефолтные 200k оставляют мало запаса).
+Замеры `execute`, CU гуляют из-за поиска bump; диапазоны по прогонам автора и ревьюера: DAMM v2 wSOL 91k-154k; DAMM v2 USDC 116k-186k (с комиссией до ~186k);
+PumpSwap wSOL 165k-186k. Keeper всегда запрашивает `set_compute_unit_limit` 300 000 явно (дефолтные 200k оставляют мало запаса).
 
 ### Известные ограничения
 
@@ -89,6 +89,11 @@ PumpSwap wSOL 165k-183k. Keeper всегда запрашивает `set_compute
 - `TransferFeeConfig` с 0 bps не отвергается, хотя его авторитет может поднять комиссию позже: тогда `execute` упадёт, токены у владельца.
 - `set_config` не меняет `admin` (ротации admin нет).
 - `base_is_a = true` (DAMM v2, база - токен A) ни разу не прогонялась через реальный пул: учебный пул для devnet брать в проверенной ориентации (база - токен B, quote - токен A).
+- Freeze authority минта может позже переключить `DefaultAccountState` в Frozen (проверяется только при `arm`) или заморозить ATA владельца: `execute` тогда падает, пока аккаунт заморожен (создание временного input-аккаунта или перевод). Заморозка только приостанавливает `execute`: Guard остаётся, после разморозки защита работает снова (keeper закрыть его не может: `close_stale` вернёт `NotStale`). Пока аккаунт заморожен, владелец может `cancel` (рента возвращается), но перевзвести защиту нельзя.
+- `arm` и `refresh_reference`, подписанные владельцем, можно зажать в сэндвич между транзакциями бандла (раздутый vault в момент `arm` задаёт завышенный эталон Ступени B; защита - только сервер, который собирает транзакцию и проверяет цену).
+- CU: разброс большой (поиск bump PDA/ATA со случайными ключами). Наибольшие значения: DAMM v2 с wSOL, Ступень A, 118k (8 прогонов `execute` в LiteSVM; Ступень B 123k), ревьюер видел 154k в одном прогоне; DAMM v2 USDC с комиссией до 186k; PumpSwap до ~186k. Лимит keeper 300k задаётся явно.
+- Ошибки нельзя классифицировать по одному номеру: DEX возвращает те же 6002/6004 через CPI, что и наши `QuoteMintNotAllowed`/`BadPool`. Смотреть id упавшей программы в логах (`Program <id> failed`): наш Program ID или DEX.
+- Ступень B читает мгновенный баланс vault, а `min_out_b` задаёт keeper: keeper с базовыми токенами в одной транзакции [продажа токена в пул, `execute(B, 1)`, обратная покупка] отдаёт владельцу около -61% против честной Ступени A. Пол Ступени B от владельца (доля от `floor` Ступени A, задаётся при `arm`) не сделан: меняет `ArmParams`, IDL, сборку `arm` на сервере и контракт `@scry/shared` (решение через ADR); пока известное ограничение.
 - Один пул каждого DEX проверен на дампе; PumpSwap #22 без правила вывода, список аккаунтов может измениться.
 
 ### init_config и деплой

@@ -13,7 +13,7 @@
 RN-точка входа `ScryOverlay`, нативный скелет `scry_overlay_skeleton.xml` до первого кадра RN), точки входа
 (PROCESS_TEXT, SEND text/image, SEND_MULTIPLE image, VIEW `scry://xray/*` → шторка; `scry://{incident,drill,receipt,
 sign,exit}` → `MainActivity` — config plugin `app.plugin.js`, A-49; он же подключает `google-services.json`), OCR ML Kit,
-`ScryMessagingService` (FCM) и Red Phone (`IncomingAlarmActivity`, канал `scry_red_phone`, TTS),
+`ScryMessagingService` (FCM), Red Phone (`IncomingAlarmActivity`, канал `scry_red_phone`, TTS) и пуш без звонка `notice` (`NoticeNotifier`, ADR-0022),
 права, пузырь (`BubbleService`), ассистент (`ScryVoiceInteractionService`); плитка `ScryTileService` и `ClipboardProbeActivity` (ADR-0023, scry-edi.19).
 SPEC: §4.1 (178–196), §4.2 (198–231), §4.3 (233–266), §4.10 (345–360).
 
@@ -63,13 +63,15 @@ Foreground `specialUse`, subtype `floating_token_monitor`. ponytail: стату�
   scry-wisp-4mh); release APK — `.github/workflows/release.yml` (корень). Без `google-services.json` prebuild
   собирает APK без FCM: Red Phone только по `alarm.test` (release — scry-ub6.4).
 - Скриншоты, буфер и текст не покидают устройство и не логируются (§11.3).
+- Пуш `notice` (ADR-0022): `quiet` → канал `scry_quiet` (LOW, только шторка), `headsup` → `scry_headsup` (HIGH, без full-screen) с кнопками `Exit 100%` (`exit=1`) и `Open`; тап → `scry://incident/<id>`; текст `detail · Data: CoinGecko`.
+  Кнопки `Exit 100%` и `Open` идут через `NoticeActionActivity` (прозрачная): снимают notice и открывают `noticeLink` — `exitDeepLink(id, 100)` (`scry://exit?incident=<id>&pct=100`) или `scry://incident/<id>`. `alarm` снимает notice инцидента; notice, пришедший пока тот же инцидент звонит или звонок отвечен (`AlarmController.callState`), не показывается (`shouldShowNotice`, решение лида к ADR-0022). Повторный `alarm` по звонящему/отвеченному инциденту: второго звонка нет, уведомление обновляется (`setOnlyAlertOnce`, таймер пропущенного не сбрасывается), открытый `IncomingAlarmActivity` обновляется на месте (в т.ч. тон `redPhoneTone` при росте level 2→3), TTS не перечитывается.
 - Видимые строки — только `res/values/strings.xml` + `values-ru/strings.xml` (одинаковый набор `<string>`; машинной
   проверки паритета нет). Текст TTS Red Phone приходит в FCM (`tts`, язык — `prefs.locale` из `POST /v1/devices`),
   голос — `Locale.getDefault()`; `Session.locale` хранится, но нативом пока не читается.
 - Kotlin дублирует контракт (без JS в рантайме). INV-11 (`contract.test.ts`), список копий = список кейсов:
   `IncidentAck.kt` (заголовки, действия ack ← `auth.ts`, `incidents.ts`; путь ← `routes.incidentAck`), `AlarmPayload.kt`
   (поля, `fromMap`, `PUSH_KEYS` ← `AlarmPush`; `"alarm"`, `"auto_executed"`), `AssistChips.kt` (путь resolve/quick, лимит 20, `Level` ← `routes.ts`, `xray.ts`), `ScryUi.kt` (`levelTone`: строки `Level`), `BubbleLogic.kt` (ключи `Pin`),
-  `Permissions.kt` (`KINDS` ← `PERMISSION_KINDS`, статусы ← `PERMISSION_STATUSES`), `Events(...)`, `sendEvent`/`OnStartObserving` и payload событий (`onPushToken`, `onBubble` ← `BubbleEvent`, `BubbleService.kt`) ↔ `addListener` в
+  `NoticeLogic.kt` (`type`, ключи, значения `level/style/exit/drill` ← `NoticePush`; каналы по `style`), `Permissions.kt` (`KINDS` ← `PERMISSION_KINDS`, статусы ← `PERMISSION_STATUSES`), `Events(...)`, `sendEvent`/`OnStartObserving` и payload событий (`onPushToken`, `onBubble` ← `BubbleEvent`, `BubbleService.kt`) ↔ `addListener` в
   `index.ts`/`native.ts`, ключи `setSession` (`ScryNativeModule.kt`, `Session.kt`) ← `SessionInput`, `LaunchParser.kt`
   (source ⊂ `LAUNCH_SOURCES`, ключи ⊂ `LaunchPayload`, entity ⊂ `EntityInput`), `"ScryOverlay"` ↔ `overlay-entry.tsx`.
   Мета-кейс: каждый `.kt` с `sendEvent(`/`Events(`/`fromMap`/`getString("…")` читается через `kt('<Имя>')` либо в списке

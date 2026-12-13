@@ -81,7 +81,7 @@ export async function sweepRepeats(d: NotifierDeps, now: Date = new Date()): Pro
       where coalesce((i.signals ->> 'ringLevel')::int, i.level::int) = 3 and i.execution_id is null and i.resolved_at is null and i.call_status = 'missed'
         and i.last_ring_at <= ${cutoff}::timestamptz and coalesce((i.signals ->> 'repeats')::int, 0) < ${MAX_REPEATS}
       returning i.id, coalesce((i.signals ->> 'repeats')::int, 1) as n,
-        (select e.data -> 'push' from incident_events e where e.incident_id = i.id and e.data ? 'push' order by e.ts desc limit 1) as push,
+        (select e.data -> 'push' from incident_events e where e.incident_id = i.id and e.data ? 'push' order by e.ts desc, e.seq desc limit 1) as push,
         (select w.wallet from watches w where w.id = i.watch_id) as wallet),
     ins as (
       insert into incident_events (incident_id, ts, kind, data)
@@ -216,6 +216,6 @@ export async function updateAlarm(d: NotifierDeps, id: string, a: Alarm): Promis
   const { push, wallet } = await pushOf(d, id, a);
   await d.db.execute(sql`
     update incident_events set data = jsonb_set(data, '{push}', ${JSON.stringify(push)}::jsonb)
-    where id = (select e.id from incident_events e where e.incident_id = ${id}::uuid and e.data ? 'push' order by e.ts desc limit 1)`);
+    where id = (select e.id from incident_events e where e.incident_id = ${id}::uuid and e.data ? 'push' order by e.ts desc, e.seq desc limit 1)`);
   return { pushed: await pushTo(d, wallet, flat(push)) };
 }

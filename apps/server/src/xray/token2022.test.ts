@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { dangerousExtensions, EXT, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from './token2022.js';
+import { TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from '../trade/tx.js';
+import { dangerousExtensions, EXT } from './token2022.js';
 import { token22 } from './token2022.fixture.js';
 
 describe('dangerousExtensions (R17)', () => {

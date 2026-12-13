@@ -28,9 +28,15 @@ export function createClusterRpc(cfg: UrlCfg): (cluster: Cluster) => Rpc {
   };
 }
 
-/** Time budget of one server-side RPC call (tx/confirm, SKR); a timeout answers 502 rpc_unavailable. */
-export const RPC_BUDGET_MS = 8_000;
+/** Time budget of one server-side RPC call (tx/confirm, exit, SKR); a timeout answers 502 rpc_unavailable. */
+export const RPC_BUDGET_MS = 3_000;
 
-/** Runs an RPC call with a time budget; a timeout rejects with a `TimeoutError`. */
-export const timedRpc = <T>(call: { send(): Promise<T> }, ms: number): Promise<T> =>
-  within(call.send(), ms, () => Object.assign(new Error('rpc timeout'), { name: 'TimeoutError' }));
+/**
+ * Runs an RPC call with a time budget; a timeout rejects with a `TimeoutError`. `left` is what remains until an overall deadline
+ * (ms): the call gets the smaller of the two, and with nothing left it is not sent at all.
+ */
+export const timedRpc = <T>(call: { send(): Promise<T> }, ms: number, left?: number): Promise<T> => {
+  const timeout = () => Object.assign(new Error('rpc timeout'), { name: 'TimeoutError' });
+  const cap = left === undefined ? ms : Math.min(ms, left);
+  return cap <= 0 ? Promise.reject(timeout()) : within(call.send(), cap, timeout);
+};

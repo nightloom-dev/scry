@@ -3,15 +3,16 @@ import { address, type Address } from '@solana/kit';
 import { eq } from 'drizzle-orm';
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import fixture from '../../../../packages/shared/fixtures/exitPrepare.json';
 import { buildApp } from '../api/app.js';
 import { DAMM_V2_PROGRAM, estimateOut, parsePool, WSOL } from '../dex/damm-v2.js';
-import { executions, incidentEvents, incidents, tokenIndex, watches } from '../db/schema.js';
+import { auditLog, executions, incidentEvents, incidents, tokenIndex, votes, watches } from '../db/schema.js';
 import { guardPda, guardProgramId, loadIdl } from '../guard/ix.js';
 import type { Rpc } from '../rpc/client.js';
+import type { SkrConfig } from '../skr/skr.js';
 import { createTestDb } from '../testdb.js';
-import { acc, authDeps, BLOCKHASH, cgWith, decode, jwtFor, mintAcc, poolDataOf, rnd, tokenAcc } from './testkit.js';
+import { acc, authDeps, BLOCKHASH, cgWith, decode, hangingCg, jwtFor, mintAcc, poolDataOf, rnd, SQRT, tokenAcc } from './testkit.js';
 import { ata, TOKEN_2022_PROGRAM, TOKEN_PROGRAM } from './tx.js';
 
 const idl = loadIdl();
@@ -20,7 +21,7 @@ const USDC = rnd();
 const ATA_PROGRAM = 'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL';
 const SYSTEM = '11111111111111111111111111111111';
 
-type Tok = { mint: Address; pool: Address; vaultA: Address; vaultB: Address; program: Address; quote: Address; baseIsA: boolean; liquidity?: bigint };
+type Tok = { mint: Address; pool: Address; vaultA: Address; vaultB: Address; program: Address; quote: Address; baseIsA: boolean; liquidity?: bigint; sqrtMax?: bigint };
 const token = (o: Partial<Tok> = {}): Tok => ({ mint: rnd(), pool: rnd(), vaultA: rnd(), vaultB: rnd(), program: TOKEN_2022_PROGRAM, quote: WSOL, baseIsA: false, ...o });
 
 /** Fake chain: the accounts a sale reads (pool, mint, quote vault, the wallet's token account, Guard accounts). */
@@ -34,21 +35,25 @@ function chain(toks: Tok[], wallet: string, balances: Map<string, bigint>, hang 
     const bal = balances.get(t.mint);
     if (bal !== undefined) accounts.set(await ata(address(wallet), t.mint, t.program), acc(tokenAcc(bal), t.program));
   }));
-  const wrap = <T>(addrs: string[], v: () => T) => ({
+  const beh = { hook: undefined as undefined | ((method: string) => void), hangOn: new Set<string>(), statusDelayMs: 0, statusNull: false, readDelayMs: 0 };
+  const wrap = <T>(method: string, addrs: string[], v: () => T) => ({
     send: async () => {
-      if (hang) return new Promise<T>(() => {});
+      beh.hook?.(method);
+      if (hang || addrs.some((a) => beh.hangOn.has(a))) return new Promise<T>(() => {});
+      if (method === 'getMultipleAccounts' && beh.readDelayMs) await new Promise((r) => setTimeout(r, beh.readDelayMs));
+      if (method === 'getSignatureStatuses' && beh.statusDelayMs) await new Promise((r) => setTimeout(r, beh.statusDelayMs));
       if (addrs.some((a) => failing.has(a))) throw Object.assign(new Error('rpc timeout'), { name: 'TimeoutError' });
       return v();
     },
   });
   return {
-    ready, accounts, failing,
+    ready, accounts, failing, beh,
     setBalance: async (t: Tok, v: bigint) => { accounts.set(await ata(address(wallet), t.mint, t.program), acc(tokenAcc(v), t.program)); },
     rpc: {
-      getMultipleAccounts: (addrs: Address[]) => wrap(addrs, () => ({ value: addrs.map((a) => accounts.get(a) ?? null) })),
-      getAccountInfo: (a: Address) => wrap([a], () => ({ value: accounts.get(a) ?? null })),
-      getLatestBlockhash: () => wrap([], () => ({ value: { blockhash: BLOCKHASH, lastValidBlockHeight: 1n } })),
-      getSignatureStatuses: () => wrap([], () => ({ value: [{ err: null, confirmationStatus: 'confirmed', slot: 9n }] })),
+      getMultipleAccounts: (addrs: Address[]) => wrap('getMultipleAccounts', addrs, () => ({ value: addrs.map((a) => accounts.get(a) ?? null) })),
+      getAccountInfo: (a: Address) => wrap('getAccountInfo', [a], () => ({ value: accounts.get(a) ?? null })),
+      getLatestBlockhash: () => wrap('getLatestBlockhash', [], () => ({ value: { blockhash: BLOCKHASH, lastValidBlockHeight: 1n } })),
+      getSignatureStatuses: () => wrap('getSignatureStatuses', [], () => ({ value: [beh.statusNull ? null : { err: null, confirmationStatus: 'confirmed', slot: 9n }] })),
     } as unknown as Rpc,
   };
 }
@@ -62,7 +67,7 @@ describe.skipIf(!DB)('exit prepare (Postgres)', () => {
   afterAll(async () => { await Promise.all(apps.map((a) => a.close())); await tdb.drop(); });
 
   /** One wallet with the given tokens; `armed` tokens get an active Guard row. Pool known to `findPool` unless `noPool`. */
-  async function world(toks: Tok[], o: { balance?: bigint; armed?: Tok[]; noPool?: boolean; hang?: boolean; cg?: ReturnType<typeof cgWith>; budget?: number; balances?: Map<string, bigint>; limits?: { exitDeadlineMs?: number; exitMaxTxs?: number; now?: () => Date } } = {}) {
+  async function world(toks: Tok[], o: { balance?: bigint; armed?: Tok[]; noPool?: boolean; hang?: boolean; cg?: ReturnType<typeof cgWith>; budget?: number; balances?: Map<string, bigint>; limits?: { exitDeadlineMs?: number; exitMaxTxs?: number; now?: () => Date; confirmWaitMs?: number | undefined; skr?: SkrConfig } } = {}) {
     const wallet = rnd();
     const bal = o.balance ?? 1_000_000_000n;
     const c = chain(toks, wallet, new Map(toks.map((t) => [t.mint, o.balances?.get(t.mint) ?? bal])), o.hang);
@@ -265,16 +270,31 @@ describe.skipIf(!DB)('exit prepare (Postgres)', () => {
   });
 
   // ---- drained pools
-  it('zero liquidity and a zero estimate are 409 no_liquidity; minOut is never 0', async () => {
+  it('zero liquidity is 409 no_liquidity, dust that pays 0 is 400 amount_too_small; minOut is never 0', async () => {
     const dead = token({ liquidity: 0n });
     const a = await world([dead]);
     expect(err(await post(a.app, body(a.wallet, pos(dead)), a.wallet))).toEqual([409, 'no_liquidity']);
     const t = token();
-    const b = await world([t], { balance: 1n }); // one atom pays out 0 lamports
-    expect(err(await post(b.app, body(b.wallet, pos(t)), b.wallet))).toEqual([409, 'no_liquidity']);
+    const b = await world([t], { balance: 1n }); // one atom pays out 0 lamports: dust, the pool is fine
+    expect(err(await post(b.app, body(b.wallet, pos(t)), b.wallet))).toEqual([400, 'amount_too_small']);
     const c = await world([t], { balance: 16n }); // 16 atoms pay 1 lamport: 99% of it floors to 0
     const swap = decode((await ok(await post(c.app, body(c.wallet, pos(t)), c.wallet))).bundle.transactions[0]!.tx).ixs[1]!;
     expect(new DataView(swap.data.buffer, swap.data.byteOffset).getBigUint64(16, true)).toBe(1n);
+  });
+
+  it('a sale beyond the price range is 409 no_liquidity, not "too small"', async () => {
+    const t = token({ sqrtMax: SQRT + 1n }); // any sale moves the price above the pool's range
+    const w = await world([t]);
+    expect(err(await post(w.app, body(w.wallet, pos(t)), w.wallet))).toEqual([409, 'no_liquidity']);
+  });
+
+  it('every RPC call of a position has its own cap: two reads of 70 ms fit a 100 ms budget', async () => {
+    const t = token();
+    const w = await world([t], { budget: 100, limits: { exitDeadlineMs: 5_000 } });
+    w.c.beh.readDelayMs = 70;
+    expect((await post(w.app, body(w.wallet, pos(t)), w.wallet)).statusCode).toBe(200);
+    w.c.beh.readDelayMs = 150; // one read over its own cap is still a 502
+    expect(err(await post(w.app, body(w.wallet, pos(t)), w.wallet))).toEqual([502, 'rpc_unavailable']);
   });
 
   it('the estimate itself never divides by zero', () => {
@@ -300,18 +320,46 @@ describe.skipIf(!DB)('exit prepare (Postgres)', () => {
     expect(err(await post(w2.app, body(w2.wallet, { kind: 'all' }), w2.wallet))).toEqual([409, 'no_liquidity']);
   });
 
-  it('target all: positions beyond the transaction cap and beyond the deadline are skipped', async () => {
+  it('target all: positions beyond the transaction cap are skipped', async () => {
     const toks = [token(), token(), token()];
     const capped = await world(toks, { armed: toks, limits: { exitMaxTxs: 2 } });
     expect((await ok(await post(capped.app, body(capped.wallet, { kind: 'all' }), capped.wallet))).bundle.transactions).toHaveLength(2);
-    // the clock moves one second per reading: the start is read first, then once per position
-    let ticks = 0;
-    const slow = await world(toks, { armed: toks, limits: { exitDeadlineMs: 1500, now: () => new Date(1_000_000 + 1_000 * ticks++) } });
+  });
+
+  it('target all: the deadline is checked per call as well as between positions (injected clock)', async () => {
+    const toks = [token(), token(), token()];
+    let ms = 1_000_000;
+    const slow = await world(toks, { armed: toks, limits: { exitDeadlineMs: 1500, now: () => new Date(ms) } });
+    slow.c.beh.hook = (m) => { if (m === 'getAccountInfo') ms += 1_000; }; // each Guard read costs a second
     const res = await ok(await post(slow.app, body(slow.wallet, { kind: 'all' }), slow.wallet));
-    expect(res.bundle.transactions.map((x) => x.refId)).toEqual([slow.rows[0]!.guardPda]);
-    let late = 0; // every position is already past the deadline: nothing sold is an error
-    const none = await world(toks, { armed: toks, limits: { exitDeadlineMs: 500, now: () => new Date(1_000_000 + 1_000 * late++) } });
+    expect(res.bundle.transactions.map((x) => x.refId)).toEqual([slow.rows[0]!.guardPda, slow.rows[1]!.guardPda]); // the third is past the deadline
+    ms = 1_000_000;
+    const none = await world(toks, { armed: toks, limits: { exitDeadlineMs: 500, now: () => new Date(ms) } });
+    none.c.beh.hook = (m) => { if (m === 'getLatestBlockhash') ms += 1_000; };
     expect(err(await post(none.app, body(none.wallet, { kind: 'all' }), none.wallet))).toEqual([502, 'rpc_unavailable']);
+  });
+
+  it('a call that hangs in the middle of a position ends at the deadline, not at the per-call budget', async () => {
+    const toks = [token(), token()];
+    const w = await world(toks, { armed: toks, budget: 5_000, limits: { exitDeadlineMs: 150 } });
+    w.c.beh.hangOn.add(w.rows[0]!.guardPda!); // the Guard read of the first position never answers
+    const t0 = Date.now();
+    expect(err(await post(w.app, body(w.wallet, { kind: 'all' }), w.wallet))).toEqual([502, 'rpc_unavailable']);
+    expect(Date.now() - t0).toBeLessThan(1_000);
+    const one = await world([toks[0]!], { armed: [toks[0]!], budget: 5_000, limits: { exitDeadlineMs: 150 } });
+    one.c.beh.hangOn.add(one.rows[0]!.guardPda!);
+    const t1 = Date.now();
+    expect(err(await post(one.app, body(one.wallet, pos(toks[0]!)), one.wallet))).toEqual([502, 'rpc_unavailable']);
+    expect(Date.now() - t1).toBeLessThan(1_000);
+  });
+
+  it('a CoinGecko call that never answers does not hold the request past the deadline: expectedOutUsd is null', async () => {
+    const t = token();
+    const w = await world([t], { cg: hangingCg(), budget: 5_000, limits: { exitDeadlineMs: 300 } });
+    const t0 = Date.now();
+    const res = await ok(await post(w.app, body(w.wallet, pos(t)), w.wallet));
+    expect(res.expectedOutUsd).toBeNull();
+    expect(Date.now() - t0).toBeLessThan(1_500);
   });
 
   // ---- tx/confirm of an exit
@@ -387,7 +435,7 @@ describe.skipIf(!DB)('exit prepare (Postgres)', () => {
     const { wallet, app, rows, c } = await world([t], { armed: [t] });
     const inc = await incidentOf(rows[0]!.id);
     c.accounts.delete(rows[0]!.guardPda!);
-    for (const ref of [inc.id, rows[0]!.guardPda!]) expect(err(await confirmAs(app, wallet, ref, 'mainnet'))).toEqual([409, 'guard_account_mismatch']);
+    for (const ref of [inc.id, rows[0]!.guardPda!]) expect(err(await confirmAs(app, wallet, ref, 'mainnet'))).toEqual([409, 'cluster_mismatch']);
     expect(await statusOf(rows[0]!.id)).toBe('ARMED');
     expect(await eventsOf(inc.id)).toHaveLength(0);
   });
@@ -411,6 +459,78 @@ describe.skipIf(!DB)('exit prepare (Postgres)', () => {
     c.accounts.delete(rows[0]!.guardPda!);
     expect((await confirmAs(app, wallet, rows[0]!.guardPda!)).statusCode).toBe(200);
     expect(await statusOf(rows[0]!.id)).toBe('CANCELLED');
+  });
+
+  it('confirm with the mint account gone settles: the position is gone, the balance is zero', async () => {
+    const t = token();
+    const { wallet, app, rows, c } = await world([t], { armed: [t] });
+    const inc = await incidentOf(rows[0]!.id);
+    c.accounts.delete(t.mint); c.accounts.delete(rows[0]!.guardPda!);
+    for (let i = 0; i < 2; i++) expect((await confirmAs(app, wallet, inc.id)).statusCode).toBe(200);
+    expect((await db.select().from(incidents).where(eq(incidents.id, inc.id)))[0]!.resolvedAt).not.toBeNull();
+    expect(await statusOf(rows[0]!.id)).toBe('CANCELLED');
+  });
+
+  describe('tx/confirm total deadline (fake timers, every purpose)', () => {
+    afterEach(() => { vi.useRealTimers(); });
+    /** Answer time in fake milliseconds. The token is signed first: jose and the pool stay on real time. */
+    async function timeOf(app: FastifyInstance, wallet: string, payload: unknown) {
+      const authorization = `Bearer ${await jwtFor(wallet)}`;
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+      const t0 = Date.now();
+      const p = app.inject({ method: 'POST', url: routes.txConfirm.path, payload: payload as never, headers: { authorization } });
+      let done: Awaited<typeof p> | undefined;
+      let end = t0;
+      void p.then((r) => { done = r; end = Date.now(); });
+      // jump from timer to timer while the route waits on one; otherwise give real time to the database and the HTTP stack
+      for (let n = 0; !done && n < 100_000; n++) {
+        if (vi.getTimerCount() > 0) await vi.advanceTimersToNextTimerAsync();
+        else await new Promise((r) => setImmediate(r));
+      }
+      return { res: done!, ms: end - t0 };
+    }
+    const sig = 'e'.repeat(87) + '1';
+    
+    it.each(['exit', 'cancel', 'update', 'arm'])('purpose %s: a node that answers "not yet" slowly gets a pending answer within about 23 s', async (purpose) => {
+      const t = token();
+      const { wallet, app, rows, c } = await world([t], { armed: [t], budget: 3_000, limits: { confirmWaitMs: undefined } });
+      c.beh.statusDelayMs = 2_900; c.beh.statusNull = true; // each status call is slow, the signature never shows up
+      const refId = purpose === 'exit' ? undefined : rows[0]!.guardPda!;
+      if (purpose === 'arm') await db.insert(auditLog).values({ wallet, action: 'guard.arm.prepare', data: { guardId: refId, mint: t.mint, cluster: 'devnet', pool: t.pool, dex: 'damm_v2', sensitivity: 'normal', floorPct: 30 } });
+      const { res, ms } = await timeOf(app, wallet, { signature: sig, purpose, refId, cluster: 'devnet' });
+      expect([res.statusCode, res.json().status]).toEqual([200, 'pending']); // it reached the node and polled until the window closed
+      expect(ms).toBeGreaterThanOrEqual(20_000);
+      expect(ms).toBeLessThanOrEqual(23_100);
+    });
+
+    it('a hanging node answers 502 rpc_unavailable after one call budget (3 s), not 8 s', async () => {
+      const t = token();
+      const { wallet, app, c } = await world([t], { budget: 3_000, limits: { confirmWaitMs: undefined } });
+      c.beh.statusDelayMs = 3_600_000; // longer than any budget
+      const { res, ms } = await timeOf(app, wallet, { signature: sig, purpose: 'exit', cluster: 'devnet' });
+      expect([res.statusCode, res.json().error.code]).toEqual([502, 'rpc_unavailable']);
+      expect(ms).toBeLessThanOrEqual(3_100);
+    });
+
+    it('tip: the confirmed tip reaches the SKR mint read, which hangs and is cut at one call budget', async () => {
+      const t = token();
+      const skr = { mint: rnd(), cluster: 'devnet' as const };
+      const { wallet, app, c } = await world([t], { budget: 3_000, limits: { confirmWaitMs: undefined, skr } });
+      const [flag] = await db.insert(votes).values({ sgtMint: rnd(), mint: rnd(), label: 'danger', wallet: rnd(), confirmedAt: new Date() }).returning({ id: votes.id });
+      c.beh.hangOn.add(skr.mint);
+      const { res, ms } = await timeOf(app, wallet, { signature: sig, purpose: 'tip', refId: flag!.id, cluster: 'devnet' });
+      expect([res.statusCode, res.json().error.code]).toEqual([502, 'rpc_unavailable']);
+      expect(ms).toBeGreaterThanOrEqual(2_900);
+      expect(ms).toBeLessThanOrEqual(3_100);
+    });
+
+    it('tip on another cluster than the SKR one is 409 cluster_mismatch', async () => {
+      const t = token();
+      const { wallet, app } = await world([t], { limits: { skr: { mint: rnd(), cluster: 'mainnet' } } });
+      const r = await app.inject({ method: 'POST', url: routes.txConfirm.path, payload: { signature: sig, purpose: 'tip', refId: 'some-flag', cluster: 'devnet' }, headers: { authorization: `Bearer ${await jwtFor(wallet)}` } });
+      expect(r.statusCode).toBe(409);
+      expect(ApiError.parse(r.json()).error.code).toBe('cluster_mismatch');
+    });
   });
 
   it('an executed Guard is never rewritten as a cancel by an exit confirm', async () => {

@@ -16,7 +16,7 @@ import { Body, ChooseBody, EmptyBody, MessageBody, OcrBody } from './sheet-state
 /** Стек шторки §4.5: Resolve → XRay (→ Trade | ArmGuard). Resolve — корень, не кадр. */
 type Frame = { name: 'xray'; target: Target } | { name: 'trade'; mint: string; arm: boolean } | { name: 'armguard'; mint: string }
 
-// Откладываем только модули карточек (scry-0ow.20): zod/heroui/кошелёк остаются в старте бандла (inlineRequires выключен).
+// Откладываем только модули карточек (scry-0ow.20): zod/кошелёк остаются в старте бандла (inlineRequires выключен).
 const XrayRwaCard = lazy(() => import('@/features/xray/ui/rwa-card').then((m) => ({ default: m.XrayRwaCard })))
 const XrayTickerCard = lazy(() => import('@/features/xray/ui/ticker-card').then((m) => ({ default: m.XrayTickerCard })))
 const ArmGuardCard = lazy(() => import('@/features/guard/ui/arm-guard-card').then((m) => ({ default: m.ArmGuardCard })))

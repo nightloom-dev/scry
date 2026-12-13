@@ -64,10 +64,10 @@ type ParsedIx = { program?: string; programId?: string; parsed?: { type?: string
  * hidden in a CPI does not count.
  */
 export async function confirmTip(
-  d: { db: PostgresJsDatabase; rpc: Rpc; cfg: SkrConfig; budgetMs?: number },
+  d: { db: PostgresJsDatabase; rpc: Rpc; cfg: SkrConfig; budgetMs?: number; timed?: Timed },
   wallet: string, signature: string, flagId: string,
 ): Promise<null | 'pending' | Refusal> {
-  const timed = timedBy(d.budgetMs ?? RPC_BUDGET_MS);
+  const timed = d.timed ?? timedBy(d.budgetMs ?? RPC_BUDGET_MS);
   const flag = await tippableFlag(d.db, flagId, wallet, false);
   if (refused(flag)) return flag;
   const { decimals, program } = await mintInfo(d.rpc, d.cfg.mint, timed);
