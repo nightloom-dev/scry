@@ -51,6 +51,7 @@ RPC-прокси `POST /v1/rpc/:cluster`: `HELIUS_API_KEY`, `HELIUS_MAINNET_URL`
 - `createIncident` (`src/incidents/notifier.ts`) — единственный писатель `incidents`: инцидент, событие `signal` и (при `ring`) событие `call` одной транзакцией, пуш после коммита. Тревога без ack 45 с — `missed`; уровень 3 без исполнения повторно звонит через 2 мин, не более 2 повторов (`sweepMissed`, `sweepRepeats` в worker).
 - `incidents.last_ring_at` и `incidents.ring_count` — сверх SPEC §10: состояние звонка живёт в строке (события — только журнал). `sweepMissed`: `call_status = 'pending' and last_ring_at <= now - 45 с`; `sweepRepeats`: в одном UPDATE ставит `pending`, `last_ring_at = now`, `ring_count + 1`, пока `ring_count < 1 + MAX_REPEATS`. Инцидент без звонка (`ring = false`) имеет `last_ring_at = null` и в API `call: null`.
 - Контракт для детектора (scry-0ow.38): повторные звонки прекращает ack пользователя (ответ или отбой), а со стороны детектора — только понижение `incidents.level`, выставленный `resolved_at` или привязанное исполнение (`execution_id`); других причин остановки нет.
+- Порядок: `incident_events.seq` (bigint identity, миграция 0005) — порядок вставки; лента `GET /v1/incidents/{id}` и выбор «последнего push» сортируют по `ts`, затем `seq`; список `GET /v1/incidents` — по `started_at desc`, затем `id desc`.
 
 ## Детектор (scry-0ow.38)
 

@@ -65,6 +65,32 @@ describe.skipIf(!DB || !REDIS)('incidents, devices, notifier (Postgres)', () => 
   const inc = (watchId: string) => ({ watchId, level: 3 as const, signals: ['S1'], symbol: 'DRILL', drill: true,
     headline: { key: 'headline.lp_removed', params: { pct: 42 } }, ring: true, reason: 'LP -42% in 12 s', statusText: 'Manual exit needed', tts: 'DRILL: liquidity minus forty two percent.' });
 
+  it('incident list order is stable for incidents with the same started_at', async () => {
+    const w = await newWatch(WALLET);
+    const at = new Date('2026-01-01T00:00:00Z');
+    const ids = [] as string[];
+    for (let k = 0; k < 6; k++) ids.push((await createIncident({ db, send, now: () => at }, { ...inc(w), ring: false })).id);
+    const expected = [...ids].sort().reverse();
+    for (let k = 0; k < 3; k++) {
+      const res = await app.inject({ method: 'GET', url: routes.incidents.path, headers: await bearer(WALLET) });
+      const got = IncidentsResponse.parse(res.json()).incidents.filter((i) => ids.includes(i.id)).map((i) => i.id);
+      expect(got).toEqual(expected);
+    }
+  });
+
+  it('timeline: events with the same ts come back in insertion order', async () => {
+    const w = await newWatch(WALLET);
+    for (let k = 0; k < 8; k++) {
+      const { id } = await createIncident({ db, send, now: () => new Date('2026-01-01T00:00:00Z') }, { ...inc(w), ring: false });
+      const at = new Date('2026-01-01T00:00:05Z').toISOString();
+      const kinds = k % 2 ? ['ack', 'tx', 'call'] : ['tx', 'ack', 'call']; // both orders; the id (random uuid) must not matter
+      for (const kind of kinds) await pg`insert into incident_events (incident_id, ts, kind, data) values (${id}, ${at}::timestamptz, ${kind}, '{}'::jsonb)`;
+      await pg`update incident_events set data = '{"x":1}'::jsonb where incident_id = ${id} and kind = 'tx'`; // a rewrite moves the physical row, not its position in the timeline
+      const res = await app.inject({ method: 'GET', url: routes.incident.path.replace(':id', id), headers: await bearer(WALLET) });
+      expect(IncidentDetail.parse(res.json()).events.map((e) => e.kind).slice(1)).toEqual(kinds);
+    }
+  });
+
   it('devices upserts by install token; a new FCM token replaces the old one', async () => {
     const t = await newInstall(WALLET);
     expect((await putDevice(t, 'fcm-1')).json()).toEqual({ ok: true });
