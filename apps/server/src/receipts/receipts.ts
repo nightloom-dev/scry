@@ -13,16 +13,13 @@ import { receipts, xrayVerdicts } from '../db/schema.js';
 import { RPC_BUDGET_MS, timedRpc, type Rpc } from '../rpc/client.js';
 import { memoIx } from '../skr/skr.js';
 import { unsignedV0 } from '../trade/tx.js';
+import { canonicalJson } from './canonical.js';
 import { CSP, MAX_FACTS, renderReceipt } from './page.js';
 
 /** `baseUrl`: origin of the receipt links; `cluster`: where the memo goes and the explorer links point. */
 export type ReceiptConfig = { key?: KeyObject; baseUrl: string; cluster: Cluster };
 export const receiptMemo = (verdictHash: string) => `scry:receipt:v1:${verdictHash}`;
-/** JSON with every object's keys sorted and no whitespace: the same value always gives the same bytes. */
-export const canonicalJson = (v: unknown): string =>
-  Array.isArray(v) ? `[${v.map(canonicalJson).join(',')}]`
-    : v !== null && typeof v === 'object' ? `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canonicalJson((v as Record<string, unknown>)[k])}`).join(',')}}`
-      : JSON.stringify(v);
+export { canonicalJson };
 
 const b58 = getBase58Decoder();
 /** The signed bytes: UTF-8 of `canonicalJson(payload)`. */
