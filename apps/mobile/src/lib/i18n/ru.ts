@@ -49,7 +49,6 @@ export const ru: Record<keyof typeof en, string> = {
   'drill.banner': 'Drill: повтор реального инцидента от {date}, записанного через CoinGecko. Исполнение: настоящая транзакция devnet в учебном пуле SCRY',
   'drill.btn.setup': 'Настроить Drill',
   'drill.btn.setup_busy': 'Настраиваем…',
-  'drill.btn.retry': 'Повторить',
   'drill.step.setup_busy': 'Создаём тестовый токен и пул в devnet… до минуты.',
   'drill.error': 'Drill не удался: {msg}',
   'drill.lp_removed': 'Ликвидность выведена: -{pct}%',

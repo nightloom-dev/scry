@@ -45,7 +45,6 @@ export const en = {
   'drill.banner': 'Drill: replay of a real CoinGecko-recorded incident from {date}. Execution: real devnet transaction on a SCRY training pool',
   'drill.btn.setup': 'Set up drill',
   'drill.btn.setup_busy': 'Setting up…',
-  'drill.btn.retry': 'Try again',
   'drill.step.setup_busy': 'Creating a test token and pool on devnet… up to a minute.',
   'drill.error': 'Drill failed: {msg}',
   'drill.lp_removed': 'Liquidity pulled: -{pct}%',
