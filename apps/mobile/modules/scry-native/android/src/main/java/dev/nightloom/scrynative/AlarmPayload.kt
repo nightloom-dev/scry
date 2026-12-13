@@ -56,6 +56,9 @@ fun exitDeepLink(incidentId: String, pct: Int) =
 /** `scry://incident/<id>` — экран инцидента («Open incident» в пропущенном звонке). */
 fun incidentDeepLink(incidentId: String) = "scry://incident/" + URLEncoder.encode(incidentId, "UTF-8").replace("+", "%20")
 
+/** Id уведомления звонка по инциденту (чистое правило, без Android). */
+fun callNotificationId(incidentId: String) = incidentId.hashCode()
+
 /** Локальный тест (`alarm.test`): инцидента на сервере нет, открывать нечего. */
 fun isLocalTest(incidentId: String) = incidentId.startsWith("test-")
 

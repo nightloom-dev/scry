@@ -46,6 +46,10 @@ class IncomingAlarmActivity : Activity() {
   private var animate = true
   private var fg = Color.WHITE
   private var bg = Color.BLACK
+  private var red = false
+  private var accent = Color.WHITE
+  private var answeredOnce = false
+  private val updateCb: (AlarmPayload) -> Unit = { onUpdate(it) }
 
   private fun <T : View> v(id: Int): T = findViewById(id)
   private fun dp(x: Float) = x * resources.displayMetrics.density
@@ -59,6 +63,7 @@ class IncomingAlarmActivity : Activity() {
     setContentView(R.layout.scry_red_phone)
     bindView()
     handler.postDelayed({ AlarmController.miss(this, p); finish() }, AlarmController.TIMEOUT_MS)
+    AlarmController.attach(p.incidentId, updateCb)
     if (intent.getBooleanExtra(AlarmController.EXTRA_ANSWER, false)) answer()
   }
 
@@ -74,10 +79,10 @@ class IncomingAlarmActivity : Activity() {
   }
 
   private fun bindView() {
-    val red = redPhoneTone(p) == RedPhoneTone.RED
+    red = redPhoneTone(p) == RedPhoneTone.RED
     bg = color(if (red) R.color.scry_danger else R.color.scry_bg_000)
     fg = color(if (red) R.color.scry_ink_inverse else R.color.scry_ink)
-    val accent = if (red) fg else color(R.color.scry_danger) // метка, счётчик, мигающий квадрат, линия
+    accent = if (red) fg else color(R.color.scry_danger) // метка, счётчик, мигающий квадрат, линия
     val semi = ScryUi.semi(this)
     val mono = ScryUi.mono(this)
 
@@ -99,11 +104,10 @@ class IncomingAlarmActivity : Activity() {
     style(R.id.rp_avatar_letter, mono, fg).text = avatarLetter(p.symbol)
     style(R.id.rp_ticker, semi, fg).text = tickerLabel(p.symbol)
     style(R.id.rp_mint, mono, fg, tabular = true).text = shortMint(p.mint)
-    style(R.id.rp_headline, semi, accent).text = p.reason
+    style(R.id.rp_headline, semi, accent)
     style(R.id.rp_status_label, mono, fg)
-    val (title, sub) = splitStatus(p.statusText)
-    style(R.id.rp_status_title, semi, fg).text = title
-    style(R.id.rp_status_sub, mono, fg, tabular = true).apply { text = sub ?: ""; visibility = if (sub == null) View.GONE else View.VISIBLE }
+    style(R.id.rp_status_title, semi, fg)
+    style(R.id.rp_status_sub, mono, fg, tabular = true)
     style(R.id.rp_says, mono, fg)
     style(R.id.rp_tts, semi, fg)
     style(R.id.rp_powered, mono, fg).background = box(Color.TRANSPARENT, fg, 4f)
@@ -114,11 +118,7 @@ class IncomingAlarmActivity : Activity() {
     }
 
     v<View>(R.id.rp_card).background = box(Color.TRANSPARENT, fg, 8f)
-    val diamond = statusGlyph(p) == StatusGlyph.DIAMOND
-    v<ImageView>(R.id.rp_glyph).apply {
-      setImageResource(if (diamond) R.drawable.scry_rp_glyph_diamond else R.drawable.scry_rp_glyph_triangle)
-      setColorFilter(if (!red && diamond) color(R.color.scry_info) else accent)
-    }
+    bindStatus()
     v<View>(R.id.rp_blink).setBackgroundColor(accent)
     v<View>(R.id.rp_ring).apply { setBackgroundColor(accent); alpha = 0.5f }
 
@@ -147,6 +147,27 @@ class IncomingAlarmActivity : Activity() {
 
     startChrome()
     startTimer(call = false)
+  }
+
+  /** Причина, статус и значок — из текущего [p]; вызывается и при повторном alarm по тому же инциденту (на месте). */
+  private fun bindStatus() {
+    v<TextView>(R.id.rp_headline).text = p.reason
+    val (title, sub) = splitStatus(p.statusText)
+    v<TextView>(R.id.rp_status_title).text = title
+    v<TextView>(R.id.rp_status_sub).apply { text = sub ?: ""; visibility = if (sub == null) View.GONE else View.VISIBLE }
+    val diamond = statusGlyph(p) == StatusGlyph.DIAMOND
+    v<ImageView>(R.id.rp_glyph).apply {
+      setImageResource(if (diamond) R.drawable.scry_rp_glyph_diamond else R.drawable.scry_rp_glyph_triangle)
+      setColorFilter(if (!red && diamond) color(R.color.scry_info) else accent)
+    }
+  }
+
+  /** Повторный alarm по тому же incidentId (ADR-0022): без recreate, TTS и таймеры не трогаем; после ответа новый tts не читается. */
+  private fun onUpdate(np: AlarmPayload) {
+    if (isDestroyed || np.incidentId != p.incidentId) return
+    p = np
+    bindStatus()
+    if (!answeredOnce) v<TextView>(R.id.rp_tts).text = p.tts
   }
 
   /** k-blink (1 s, ступенька) и r-ring (линия сверху вниз, 1.6 s linear, бесконечно). Без анимаций — квадрат и линия на месте. */
@@ -238,10 +259,14 @@ class IncomingAlarmActivity : Activity() {
   private fun ack(action: String) = IncidentAck.postAsync(this, p.incidentId, action)
 
   private fun answer() {
+    if (answeredOnce) return
+    answeredOnce = true
     ack("answer")
-    done()
+    handler.removeCallbacksAndMessages(null)
+    AlarmController.answered(this, p)
     showAnswered()
     if (tts != null) return
+    val text = p.tts
     tts = TextToSpeech(this) { status ->
       val t = tts ?: return@TextToSpeech
       if (status != TextToSpeech.SUCCESS) return@TextToSpeech
@@ -253,7 +278,7 @@ class IncomingAlarmActivity : Activity() {
         override fun onDone(id: String?) { releaseAudioRoute(); runOnUiThread { setVoice(false) } }
         @Deprecated("Deprecated in Java") override fun onError(id: String?) { releaseAudioRoute(); runOnUiThread { setVoice(false) } }
       })
-      t.speak(p.tts, TextToSpeech.QUEUE_FLUSH, null, p.incidentId)
+      t.speak(text, TextToSpeech.QUEUE_FLUSH, null, p.incidentId)
     }
   }
 
@@ -304,11 +329,18 @@ class IncomingAlarmActivity : Activity() {
     })
   }
 
-  /** Новая тревога при открытом экране: singleTask доставляет её сюда, показываем свежую. */
+  /** Новая тревога при открытом экране (singleTask): тот же инцидент — обновляем на месте, другой — показываем свежую. */
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
-    recreate()
+    val ex = intent.extras
+    val np = AlarmPayload.fromMap(ex?.keySet()?.associateWith { ex.get(it) })
+    if (np.incidentId != p.incidentId) {
+      AlarmController.forgetAnswered(p.incidentId)
+      return recreate()
+    }
+    onUpdate(np)
+    if (intent.getBooleanExtra(AlarmController.EXTRA_ANSWER, false)) answer()
   }
 
   /** «Назад» = Dismiss: звонок снят, рингтон остановлен. */
@@ -327,6 +359,8 @@ class IncomingAlarmActivity : Activity() {
   }
 
   override fun onDestroy() {
+    AlarmController.detach(p.incidentId, updateCb)
+    if (isFinishing) AlarmController.forgetAnswered(p.incidentId)
     releaseAudioRoute()
     timerAnim?.cancel()
     animators.forEach { it.cancel() }

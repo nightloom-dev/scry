@@ -2,7 +2,7 @@
 // Kotlin читается как текст (Gradle не нужен); расхождение молча ломает тревогу.
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { AUTH_HEADER, AlarmPush, Cluster, EntityInput, GuardsResponse, GuardStatus, IncidentAckRequest, INSTALL_HEADER, Level, ResolveQuickRequest, routes, WidgetPush } from '@scry/shared';
+import { AUTH_HEADER, AlarmPush, Cluster, EntityInput, GuardsResponse, GuardStatus, IncidentAckRequest, INSTALL_HEADER, Level, NoticePush, ResolveQuickRequest, routes, WidgetPush } from '@scry/shared';
 import {
   LAUNCH_SOURCES,
   PERMISSION_KINDS,
@@ -154,6 +154,25 @@ describe('Kotlin ↔ контракт', () => {
     const src = kt('AlarmPayload');
     expect(must(src, /data\["type"\] == "(\w+)"/)).toBe(AlarmPush.shape.type.value);
     expect(AlarmPush.shape.status.options).toContain(must(src, /^[^/\n]*status == "(\w+)"/m));
+  });
+
+  it('NoticeLogic: type, обязательные ключи, значения level/style/exit/drill и каналы = NoticePush', () => {
+    const src = kt('NoticeLogic');
+    expect(must(src, /const val TYPE = "(\w+)"/)).toBe(NoticePush.shape.type.value);
+    const required = Object.entries(NoticePush.shape)
+      .filter(([k, v]) => k !== 'type' && !v.isOptional())
+      .map(([k]) => k);
+    expect(listOf(src, /PUSH_KEYS = listOf\(([^)]*)\)/).sort()).toEqual(required.sort());
+    expect(listOf(src, /val LEVELS = listOf\(([^)]*)\)/)).toEqual([...NoticePush.shape.level.options]);
+    expect(listOf(src, /val FLAGS = listOf\(([^)]*)\)/)).toEqual([...NoticePush.shape.drill.options]);
+    expect(NoticePush.shape.exit.options).toEqual(NoticePush.shape.drill.options);
+    // стили: wire-значения enum NoticeStyle
+    const styles = [...src.matchAll(/^\s+(?:QUIET|HEADSUP)\("(\w+)", "scry_\w+"\)/gm)].map((m) => m[1]);
+    expect(styles.sort()).toEqual([...NoticePush.shape.style.options].sort());
+    // fromPush читает optional-поле detail и обязательные поля по ключам провода
+    const body = /fun fromPush[\s\S]*?\n {4}}\n/.exec(src)?.[0] ?? '';
+    const wire = new Set([...body.matchAll(/data\["(\w+)"\]/g)].map((m) => m[1]!));
+    for (const k of ['type', 'incidentId', 'style', 'symbol', 'reason', 'detail', 'exit']) expect(wire.has(k), k).toBe(true);
   });
 
   it('IncidentAck: путь = routes.incidentAck.path', () => {
