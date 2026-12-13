@@ -12,7 +12,7 @@ const RnWebSocket = WebSocket as unknown as new (url: string, protocols?: undefi
 const MOCK_TICK_MS = 1500
 
 /** Подключение: мок — таймер по фикстуре, иначе WS `/v1/live?pool=&token=`. Возвращает отписку. */
-function connect(pool: string, mint: string, onMessage: (raw: unknown) => void, onClosed: () => void): () => void {
+function connect(pool: string, mint: string, onMessage: (raw: unknown) => void, onClosed: () => void, sock: { send?: () => void }): () => void {
   if (apiEnv.mock) {
     let i = 0
     // tx уникален на каждом круге: он ключ строки ленты.
@@ -38,6 +38,8 @@ function connect(pool: string, mint: string, onMessage: (raw: unknown) => void, 
       // token — mint для insider set (SPEC §5.2), install-auth — заголовком.
       const url = `${apiBase().replace(/^http/, 'ws')}${wsRoutes.live.path}?${new URLSearchParams({ pool, token: mint })}`
       ws = new RnWebSocket(url, undefined, install ? { headers: { [INSTALL_HEADER]: install } } : undefined)
+      const s = ws
+      sock.send = () => { if (s.readyState === WebSocket.OPEN) s.send('ping') } // любой текстовый кадр держит поток
       ws.onmessage = (e) => { if (!closed) onMessage(e.data) }
       ws.onclose = close
       ws.onerror = close
@@ -56,8 +58,11 @@ export function useLiveStream(pool: string | undefined, mint: string) {
   useEffect(() => {
     dispatch({ type: 'reset' }) // другой пул (шторка переиспользует карточку) — старые данные не показываем
     if (!pool) return
-    const live = openLive(() =>
-      connect(pool, mint, (raw) => { const m = parseLive(raw); if (m) dispatch(m) }, () => dispatch({ type: 'closed' })),
+    const sock: { send?: () => void } = {}
+    const live = openLive(
+      () => connect(pool, mint, (raw) => { const m = parseLive(raw); if (m) dispatch(m) }, () => dispatch({ type: 'closed' }), sock),
+      undefined,
+      () => sock.send?.(),
     )
     touch.current = live.touch
     return live.close

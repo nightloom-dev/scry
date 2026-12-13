@@ -25,6 +25,9 @@ export const apiErrorKey = (e: unknown) => (e instanceof ApiClientError && `erro
 /** Текст ошибки (API, кошелёк) для показа пользователю. */
 export function formatError(error: unknown) {
   const key = apiErrorKey(error)
+  if (key === 'error.rate_limited' && error instanceof ApiClientError && error.retryAfterSec) {
+    return t('error.rate_limited_in', { min: String(Math.ceil(error.retryAfterSec / 60)) })
+  }
   if (key) {
     return t(key)
   }

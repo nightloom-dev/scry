@@ -4,6 +4,8 @@ import { ellipsify } from '../../../lib/format'
 
 /** Бездействие = нет касаний карточки 10 мин (§4.6). */
 export const LIVE_IDLE_MS = 10 * 60 * 1000
+/** Сервер закрывает поток через 10 мин без текстового кадра клиента: шлём не чаще раза в минуту. */
+export const LIVE_KEEPALIVE_MS = 60 * 1000
 export const LIVE_MAX_TRADES = 20
 
 type Stats = Extract<LiveMessage, { type: 'stats' }>
@@ -44,8 +46,9 @@ export const buyerShare = (s: Stats | null) => {
  * Жизненный цикл потока: `connect` открывает источник и возвращает его закрытие.
  * close() — отписка (размонтирование); само закрывается через idleMs после последнего touch().
  */
-export function openLive(connect: () => () => void, idleMs = LIVE_IDLE_MS) {
+export function openLive(connect: () => () => void, idleMs = LIVE_IDLE_MS, send?: () => void) {
   const disconnect = connect()
+  let sentAt = Date.now() // соединение только открыто: серверный таймер идёт с этого момента
   let timer: ReturnType<typeof setTimeout>
   let done = false
   const close = () => {
@@ -58,6 +61,10 @@ export function openLive(connect: () => () => void, idleMs = LIVE_IDLE_MS) {
     if (done) return
     clearTimeout(timer)
     timer = setTimeout(close, idleMs)
+    if (send && Date.now() - sentAt >= LIVE_KEEPALIVE_MS) {
+      sentAt = Date.now()
+      send()
+    }
   }
   touch()
   return { touch, close }
