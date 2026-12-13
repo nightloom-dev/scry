@@ -37,6 +37,7 @@ const schema = z.object({
   SKR_CLUSTER: z.enum(['mainnet', 'devnet']).default('mainnet'),
   SKR_PREMIUM_MIN: z.coerce.number().positive().optional(),
   HOST: z.string().default('0.0.0.0'),
+  JUPITER_API_KEY: z.string().optional(), // Jupiter Swap API v2 key (x-api-key), server only; unset = mainnet quotes answer 501
   HELIUS_API_KEY: z.string().optional(),
   HELIUS_MAINNET_URL: z.string().default('https://mainnet.helius-rpc.com'),
   HELIUS_DEVNET_URL: z.string().default('https://devnet.helius-rpc.com'),
