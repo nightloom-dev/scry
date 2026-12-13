@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { SYNTHETIC_SGT_KEY_LIKE } from '../radar/config.js';
+import { radarVotes } from '../radar/radar.js';
 
 export interface RadarRow { mint: string; checks: number; votes: number }
 /** A failed database read (answered as 503, not as a CoinGecko problem). */
@@ -12,12 +13,15 @@ export class StoreError extends Error {
 export interface DiscoverStore {
   /** Mints ranked by Seeker-owner checks + votes since `since`. Counts only, never wallets or SGT mints; synthetic keys (containing `:`: unweighted votes, `DEV_KEY_PREFIX` rows) are excluded. */
   radar(since: Date, limit: number): Promise<RadarRow[]>;
+  /** Crowd Radar votes (real SGTs, creator and insiders left out) for a list of mints, one batched read; absent = no database, R19 not asked. */
+  radarVotes?(mints: string[]): Promise<Map<string, { danger: number; clone: number; safe: number }>>;
 }
 
 export const emptyStore: DiscoverStore = { radar: async () => [] };
 
 export function pgStore(db: PostgresJsDatabase): DiscoverStore {
   return {
+    radarVotes: (mints) => radarVotes(db, mints),
     async radar(since, limit) {
       const iso = since.toISOString();
       const rows = await db.execute<{ mint: string; checks: number; votes: number }>(sql`

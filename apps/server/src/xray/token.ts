@@ -7,7 +7,7 @@ import { fail, within } from '../api/errors.js';
 import { CgError, type CgClient, type CgResult, type Priority } from '../cg/client.js';
 import { CG_TTL } from '../cg/ttl.js';
 import { cloneRule, type Cand } from './clones.js';
-import { crowdRule, type RadarReader, type RadarSummary } from './crowd.js';
+import { crowdRule, type CrowdVotes, type RadarReader, type RadarSummary } from './crowd.js';
 import { EP } from './endpoints.js';
 import type { Headline, Personal } from './extras.js';
 import { addrOf, attrsOf, isObj, isoOrNull, logoOf, ms, num, poolOf, str, supplyOf, txt } from './parse.js';
@@ -53,9 +53,10 @@ export function dexOf(id: string | undefined, ids: DexIds) {
 /** Optional inputs beyond the two fast sources. Without `deep` the verdict is the fast one, exactly as before. */
 /**
  * `radar`: the Crowd Radar of the token (R19 and the answer's `radar` field); undefined when no database is wired, so R19 is not asked for.
+ * `crowd`: only the votes (R19), for the overlay and Discover, which read `radarVotes`; it is used for R19 before `radar`.
  * `personal`, `news` and `insight`: deep-path extras; they never change `partial`.
  */
-export type Ext = { rwa?: RwaState; price?: Slot<Price>; deep?: Deep; radar?: Slot<RadarSummary>; personal?: Personal | null; news?: Got<Headline>; insight?: Got<Headline> };
+export type Ext = { rwa?: RwaState; price?: Slot<Price>; deep?: Deep; radar?: Slot<RadarSummary>; crowd?: Slot<CrowdVotes>; personal?: Personal | null; news?: Got<Headline>; insight?: Got<Headline> };
 
 /** A CoinGecko document that is shaped like one: `data.attributes` is an object and `included`, when present, an array. */
 export const docOk = (d: unknown): boolean => attrsOf(d) !== null && (!isObj(d) || d.included === undefined || Array.isArray(d.included));
@@ -97,7 +98,7 @@ export function buildXray(mint: string, info: Src, market0: Src | undefined, dex
       cloneStatus = cloneRule(s, deep.clones, self, deep.nowMs, { top10 });
     } else s.take(deep.clones); // nothing to search by
   }
-  crowdRule(s, ext.radar); // R19: only votes of real SGTs (the summary never counts unweighted ones)
+  crowdRule(s, ext.crowd ?? ext.radar); // R19: only votes of real SGTs (the summary never counts unweighted ones)
   const nowMs = deep?.nowMs ?? Date.now();
   for (const [rule, key, endpoint, item] of [['N01', 'fact.news', EP.news, ext.news], ['N02', 'fact.insight', EP.insights, ext.insight]] as const) {
     if (!item) continue;
