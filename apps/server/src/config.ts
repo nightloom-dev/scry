@@ -11,7 +11,7 @@ const schema = z.object({
   RECEIPT_BASE_URL: z.string().optional(), // origin of receipt links; unset = the origin of SIWS_URI
   SIWS_DOMAIN: z.string().default('scry.nightloom.dev'),
   SIWS_URI: z.string().default('https://scry.nightloom.dev'),
-  SOLANA_RPC_URL: z.string().optional(), // explicit override for the SGT lookup; else Helius if keyed, else the public endpoint
+  SOLANA_RPC_URL: z.string().optional(), // mainnet RPC override: the SGT lookup and the simulation of mainnet buys (MUST be a mainnet URL: a devnet one makes every mainnet buy 502); else Helius if keyed, else the public endpoint
   TRUST_PROXY: z.string().optional(), // Fastify trustProxy: comma-separated IPs, CIDRs or loopback/linklocal/uniquelocal; unset = never trust forwarded headers
   COINGECKO_API_KEY: z.string().optional(),
   CG_DAILY_CREDIT_BUDGET: z.coerce.number().int().positive().default(16000),

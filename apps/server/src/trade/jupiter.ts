@@ -11,13 +11,15 @@ export const JUPITER_TIMEOUT_MS = 4_000;
 /** The only 400 body the documentation names for "no route": `{"error":"No routes found"}`. Matched, never logged or echoed. */
 const NO_ROUTES = 'No routes found';
 /**
- * Most we let Jupiter's priority fee cost the user, lamports (price x compute unit limit). We do not simulate yet (scry-9t0.72), so the
- * limit is the one in the answer or the network default; this bounds the worst case. 5_000_000 lamports = 0.005 SOL.
+ * Most we let Jupiter's priority fee cost the user, lamports (price x compute unit limit). The limit is the answer's own, else the
+ * simulated one (see `finalize`), else (for the transaction we simulate) the network default; this bounds the worst case. 5_000_000 lamports = 0.005 SOL.
  */
 export const MAX_PRIORITY_FEE_LAMPORTS = 5_000_000n;
 const COMPUTE_BUDGET = address('ComputeBudget111111111111111111111111111111');
 const CU_PER_INSTRUCTION = 200_000n; // network default limit per non-ComputeBudget instruction
 const CU_MAX = 1_400_000n;
+/** Headroom over the compute units a simulation used: the limit we set is consumed x 12 / 10 (the limit instruction itself also costs a few units). */
+export const CU_MARGIN = { num: 12n, den: 10n };
 
 /** `kind`: no_route (documented "No routes found"), upstream (everything else). The message holds a status or an error name only. */
 export class JupiterError extends Error {
@@ -31,6 +33,8 @@ const Ix = z.object({
 // Only the fields we read; Jupiter sends more.
 const Build = z.object({
   inputMint: z.string(), outputMint: z.string(), inAmount: z.string().regex(/^\d+$/), outAmount: z.string().regex(/^\d+$/),
+  // documented: "Minimum output amount after slippage" (developers.jup.ag/docs/api-reference/swap/build.md)
+  otherAmountThreshold: z.string().regex(/^\d+$/), slippageBps: z.number().int(),
   // decimal ratio ("0.001" = 0.1%); a plain decimal string that is finite. The documentation does not define a negative value for /build.
   priceImpactPct: z.string().regex(/^-?\d+(\.\d+)?([eE][-+]?\d+)?$/).refine((x) => Number.isFinite(Number(x))),
   computeBudgetInstructions: z.array(Ix), setupInstructions: z.array(Ix), swapInstruction: Ix,
@@ -40,10 +44,23 @@ const Build = z.object({
   blockhashWithMetadata: z.object({ blockhash: z.array(z.number().int().min(0).max(255)).length(32), lastValidBlockHeight: z.number().int() }),
 });
 
-export type JupiterSwap = { inputMint: string; outputMint: string; inAmount: string; outAmount: string; priceImpactPct: number; /** unsigned v0 transaction, base64, fee payer = taker */ transaction: string };
+export type Lookup = { table: string; entries: { index: number; address: string }[] };
+export type JupiterSwap = { inputMint: string; outputMint: string; inAmount: string; outAmount: string; priceImpactPct: number;
+  /** `otherAmountThreshold`: the least of the output mint the swap may pay out, atoms */ minOut: string;
+  /** per lookup table of `transaction`: every index it loads and the address the answer claims there */ lookups: Lookup[];
+  /** the wallet (fee payer) and every writable account of `transaction`, static keys and lookup-table addresses, no duplicates */ writable: string[];
+  /** unsigned v0 transaction, base64, fee payer = taker: this is the one to simulate */ transaction: string;
+  /** priority fee of `transaction`, lamports (worst case, see priorityFeeLamports) */ priorityFee: bigint;
+  /**
+   * The transaction to hand over, given the compute units its simulation consumed: `transaction` plus one SetComputeUnitLimit
+   * (consumed x CU_MARGIN, at most 1 400 000); unchanged if the answer set a limit itself. The limit does not change what the swap does.
+   * Throws when the priority fee at the real limit is over the cap or the result is over the size limit.
+   */
+  finalize(consumed: bigint): string };
 export type JupiterFetch = (url: string, init: { headers: Record<string, string>; signal: AbortSignal }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 export type JupiterClient = { build(p: { inputMint: string; outputMint: string; amount: bigint; taker: string; slippageBps: number }): Promise<JupiterSwap> };
 
+const isLimit = (ix: Instruction) => ix.programAddress === COMPUTE_BUDGET && ix.data?.[0] === 2;
 const ROLE = (a: { isSigner: boolean; isWritable: boolean }) =>
   a.isSigner ? (a.isWritable ? AccountRole.WRITABLE_SIGNER : AccountRole.READONLY_SIGNER) : a.isWritable ? AccountRole.WRITABLE : AccountRole.READONLY;
 const toIx = (i: z.infer<typeof Ix>): Instruction => ({
@@ -74,6 +91,26 @@ export function priorityFeeLamports(ixs: Instruction[]): bigint {
   return (price * cu + 999_999n) / 1_000_000n;
 }
 
+/**
+ * What the answer claims about a compiled transaction: the fee payer and every writable account (writable static keys, then the writable
+ * entries of its lookup tables), and, per lookup table, every (index, address) the message loads through it, writable and read-only alike.
+ * The table contents are the answer's claims: swapsim.ts checks them against the chain before `writable` is used.
+ */
+function claimsOf(compiled: ReturnType<typeof compileV0>, tables: Record<Address, Address[]>): { writable: string[]; lookups: Lookup[] } {
+  const m = getCompiledTransactionMessageDecoder().decode(compiled.messageBytes);
+  const { numSignerAccounts: sig, numReadonlySignerAccounts: roSig, numReadonlyNonSignerAccounts: roNon } = m.header;
+  const keys = m.staticAccounts, out = keys.filter((_, i) => i < sig - roSig || (i >= sig && i < keys.length - roNon)) as string[];
+  const lookups: Lookup[] = [];
+  if (m.version === 0) {
+    for (const l of m.addressTableLookups ?? []) {
+      const at = (x: number) => ({ index: x, address: tables[l.lookupTableAddress]![x]! as string });
+      lookups.push({ table: l.lookupTableAddress, entries: [...l.writableIndexes, ...l.readonlyIndexes].map(at) });
+      for (const x of l.writableIndexes) out.push(at(x).address);
+    }
+  }
+  return { writable: [...new Set(out)], lookups };
+}
+
 export function createJupiter(o: { apiKey: string; fetch?: JupiterFetch; timeoutMs?: number; base?: string }): JupiterClient {
   const f = o.fetch ?? (globalThis.fetch as unknown as JupiterFetch);
   return {
@@ -100,10 +137,32 @@ export function createJupiter(o: { apiKey: string; fetch?: JupiterFetch; timeout
         const ixs = [...r.computeBudgetInstructions, ...r.setupInstructions, r.swapInstruction, ...(r.cleanupInstruction ? [r.cleanupInstruction] : []), ...r.otherInstructions, ...(r.tipInstruction ? [r.tipInstruction] : [])].map(toIx);
         const tables = Object.fromEntries(Object.entries(r.addressesByLookupTableAddress ?? {}).map(([t, a]) => [t, a.map((x) => address(x))])) as Record<Address, Address[]>;
         if (priorityFeeLamports(ixs) > MAX_PRIORITY_FEE_LAMPORTS) throw new Error('priority fee over the cap');
-        const compiled = compileV0(address(p.taker), bh, ixs, tables);
+        // the floor of the answer must be the requested slippage under outAmount (outAmount itself is anchored by the price check against the reference price)
+        const out = BigInt(r.outAmount), floor = (out * BigInt(10_000 - p.slippageBps)) / 10_000n, min = BigInt(r.otherAmountThreshold);
+        if (r.slippageBps !== p.slippageBps || min < floor || min > out) throw new Error('minimum out does not match the requested slippage');
+        const assemble = (list: Instruction[]) => compileV0(address(p.taker), bh, list, tables);
+        const compiled = assemble(ixs);
         if (!isTransactionWithinSizeLimit(compiled)) throw new Error('transaction over the size limit'); // 1232 bytes, signatures included
         const transaction = getBase64EncodedWireTransaction(compiled);
-        return { inputMint: r.inputMint, outputMint: r.outputMint, inAmount: r.inAmount, outAmount: r.outAmount, priceImpactPct: Math.abs(Number(r.priceImpactPct)) * 100, transaction };
+        const finalize = (consumed: bigint) => {
+          if (ixs.some(isLimit)) return transaction;
+          let units = (consumed * CU_MARGIN.num + CU_MARGIN.den - 1n) / CU_MARGIN.den;
+          if (units > CU_MAX) units = CU_MAX;
+          if (units < 1n) throw new Error('no compute units consumed');
+          const data = new Uint8Array(5);
+          data[0] = 2;
+          new DataView(data.buffer).setUint32(1, Number(units), true);
+          const limitIx: Instruction = { programAddress: COMPUTE_BUDGET, data };
+          const all = [limitIx, ...ixs];
+          if (priorityFeeLamports(all) > MAX_PRIORITY_FEE_LAMPORTS) throw new Error('priority fee over the cap at the real limit');
+          const t = assemble(all);
+          if (!isTransactionWithinSizeLimit(t)) throw new Error('transaction over the size limit');
+          return getBase64EncodedWireTransaction(t);
+        };
+        return {
+          inputMint: r.inputMint, outputMint: r.outputMint, inAmount: r.inAmount, outAmount: r.outAmount, minOut: r.otherAmountThreshold,
+          priceImpactPct: Math.abs(Number(r.priceImpactPct)) * 100, transaction, priorityFee: priorityFeeLamports(ixs), ...claimsOf(compiled, tables), finalize,
+        };
       } catch (e) {
         throw new JupiterError('upstream', `unusable answer: ${(e as Error).name}`);
       }
@@ -115,7 +174,7 @@ export function createJupiter(o: { apiKey: string; fetch?: JupiterFetch; timeout
  * Cheap structural check of an unsigned swap transaction before it goes to the user: decodes as a v0 message that is exactly the bytes
  * received (no trailing bytes), the fee payer (first account) is `wallet`, `wallet` is the only required signer, and no signature is
  * present. Returns the reason, or null if fine.
- * Not checked: which programs it calls, where tokens and SOL go, the blockhash, or a simulation (scry-9t0.72).
+ * Not checked here: which programs it calls, where tokens and SOL go, the blockhash. What it does is checked by the simulation (trade/swapsim.ts).
  */
 export function swapTxProblem(b64: string, wallet: string): string | null {
   try {
