@@ -9,7 +9,9 @@ x-app-env: &app-env
   HELIUS_DEVNET_URL: ${HELIUS_DEVNET_URL:-}
   COINGECKO_API_KEY: ${COINGECKO_API_KEY:-}
   CG_DAILY_CREDIT_BUDGET: ${CG_DAILY_CREDIT_BUDGET:-}
-  DRILL_PACK: ${DRILL_PACK:-}
+  SOLANA_RPC_URL: ${SOLANA_RPC_URL:-}
+  SCRY_GUARD_PROGRAM_ID: ${SCRY_GUARD_PROGRAM_ID:-}
+  DRILL_ALLOW_SYNTHETIC: ${DRILL_ALLOW_SYNTHETIC:-}
 
 # drill-packs/ is not in the image (infra/Dockerfile.dockerignore): both services read it from the checkout, where the server looks for it (<repo root>/drill-packs = /app/drill-packs).
 x-packs: &packs ["../drill-packs:/app/drill-packs:ro"]
@@ -62,7 +64,12 @@ services:
       RECEIPT_SIGNING_KEY: ${RECEIPT_SIGNING_KEY:-}
       RECEIPT_CLUSTER: ${RECEIPT_CLUSTER:-}
       RECEIPT_BASE_URL: https://${DOMAIN}
-      SOLANA_RPC_URL: ${SOLANA_RPC_URL:-}
+      JUPITER_API_KEY: ${JUPITER_API_KEY:-}
+      DRILL_PACK: ${DRILL_PACK:-}
+      DEVNET_DAMM_POOLS: ${DEVNET_DAMM_POOLS:-}
+      SKR_MINT: ${SKR_MINT:-}
+      SKR_CLUSTER: ${SKR_CLUSTER:-}
+      SKR_PREMIUM_MIN: ${SKR_PREMIUM_MIN:-}
       CG_DEX_IDS: ${CG_DEX_IDS:-}
       TRUST_PROXY: uniquelocal # api port is unpublished: only compose-network peers (caddy) reach it
     healthcheck:
@@ -75,13 +82,20 @@ services:
   worker:
     <<: *server
     command: ["pnpm", "run", "worker"]
+    # the worker does not migrate: wait for the api (which does) to be healthy
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      api: { condition: service_healthy }
     stop_grace_period: 30s # cg.drain waits up to 20 s for in-flight CoinGecko calls (Docker default is 10 s)
     deploy: { replicas: 1 }
-    volumes: *packs
+    # key files for KEEPER_KEYPAIR / DRILL_AUTHORITY_KEYPAIR live in infra/secrets/ on the host (git-ignored, not in the image); worker only
+    volumes: ["../drill-packs:/app/drill-packs:ro", "./secrets:/run/scry-secrets:ro"]
     environment:
       <<: *app-env
-      # worker-only (the api does not read this)
+      # worker-only (the api does not read these). FCM_SERVICE_ACCOUNT is inline JSON; the two keypair vars are file paths under /run/scry-secrets/
       FCM_SERVICE_ACCOUNT: ${FCM_SERVICE_ACCOUNT:-}
+      KEEPER_KEYPAIR: ${KEEPER_KEYPAIR:-}
       DRILL_AUTHORITY_KEYPAIR: ${DRILL_AUTHORITY_KEYPAIR:-}
 
   caddy:
