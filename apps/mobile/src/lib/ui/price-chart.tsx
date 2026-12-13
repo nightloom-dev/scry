@@ -9,6 +9,9 @@ import { t } from '../i18n';
 import { Text } from './text';
 import { color, space } from './tokens';
 
+/** Линия рисуется под строкой подписи: строка label (16) + зазор. */
+const top = space[4] + space[1];
+
 /** График цены макета (Incident.dc.html): линия ink 1.5, подпись и изменение за период слева сверху, нижняя линия line. */
 export function PriceChart({ chart, label, height = 120 }: { chart: [number, number][]; label: string; height?: number }) {
   const [w, setW] = useState(0);
@@ -17,8 +20,8 @@ export function PriceChart({ chart, label, height = 120 }: { chart: [number, num
   return (
     <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ borderBottomColor: color.line, borderBottomWidth: 1, height }}>
       {w > 0 ? (
-        <Svg accessibilityLabel={t('chart.label')} height={height} style={{ left: 0, position: 'absolute', top: 0 }} width={w}>
-          <Polyline fill="none" points={chartLine(points, w, height)} stroke={color.ink} strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} />
+        <Svg accessibilityLabel={t('chart.label')} height={height - top} style={{ left: 0, position: 'absolute', top }} width={w}>
+          <Polyline fill="none" points={chartLine(points, w, height - top)} stroke={color.ink} strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} />
         </Svg>
       ) : null}
       <View style={{ flexDirection: 'row', gap: space[3], left: 0, position: 'absolute', top: 0 }}>
