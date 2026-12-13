@@ -71,12 +71,12 @@ describe('marketClosed (NYSE calendar)', () => {
 });
 
 describe('rwa multi batches', () => {
-  it('tokens/multi is chunked to at most 30 addresses', async () => {
+  it('tokens/multi is chunked to at most 50 addresses', async () => {
     const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
-    const rows = Array.from({ length: 31 }, (_, i) => ({ ...row, mint: `${'2'.repeat(31)}${B58[i]}` }));
+    const rows = Array.from({ length: 51 }, (_, i) => ({ ...row, mint: `${'2'.repeat(31)}${B58[i]}` }));
     const { app, urls } = appWith(table(), { rwa: memRwa(rows) });
     expect((await getJson(app, '/v1/xray/rwa/NVDA')).status).toBe(200);
     const calls = urls.filter((u) => u.includes('tokens/multi'));
-    expect(calls.map((u) => /multi\/([^?]*)/.exec(u)![1]!.split(',').length).sort()).toEqual([2, 30]); // 32 mints: 31 rows + the API token
+    expect(calls.map((u) => /multi\/([^?]*)/.exec(u)![1]!.split(',').length).sort()).toEqual([2, 50]); // 52 mints: 51 rows + the API token
   });
 });

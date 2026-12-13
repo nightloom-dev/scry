@@ -246,6 +246,8 @@ export interface CgGetOptions {
   /** TTL of the cached response in seconds; 0 disables the cache. */
   ttlSec: number;
   priority: Priority;
+  /** Per-attempt timeout for this call only (default: the client's). */
+  timeoutMs?: number;
 }
 
 const realFetch: CgFetch = (url, init) => fetch(url, init);
@@ -337,7 +339,7 @@ export class CgClient {
     }
     this.active++;
     let body: unknown;
-    try { body = await this.fetchWithRetry(rel, opts.priority); } finally { this.active--; }
+    try { body = await this.fetchWithRetry(rel, opts.priority, opts.timeoutMs ?? this.timeoutMs); } finally { this.active--; }
     const fetchedAt = new Date(this.now()).toISOString();
     if (opts.ttlSec > 0) {
       // Not awaited: a slow or dead Redis must not delay an answer we already paid for.
@@ -348,13 +350,13 @@ export class CgClient {
     return { data: body as T, fetchedAt };
   }
 
-  private async fetchWithRetry(rel: string, priority: Priority): Promise<unknown> {
+  private async fetchWithRetry(rel: string, priority: Priority, timeoutMs: number): Promise<unknown> {
     let last: CgError | undefined;
     for (let attempt = 1; attempt <= CG_MAX_RETRIES + 1; attempt++) {
       if (attempt > 1) await this.sleep(this.backoff(attempt, last));
       this.o.governor.charge(priority); // every HTTP attempt is billed, conservatively
       const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), this.timeoutMs);
+      const timer = setTimeout(() => ctl.abort(), timeoutMs);
       let failure: CgError;
       try {
         const res = await this.fetchFn(this.baseUrl + rel, {
@@ -373,7 +375,7 @@ export class CgClient {
           failure = e;
         } else {
           failure = ctl.signal.aborted
-            ? new CgError('timeout', `coingecko timeout after ${this.timeoutMs} ms`)
+            ? new CgError('timeout', `coingecko timeout after ${timeoutMs} ms`)
             : new CgError('network', 'coingecko network error'); // original message dropped: may carry URL/headers
         }
       } finally {

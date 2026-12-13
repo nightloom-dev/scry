@@ -13,6 +13,14 @@ export type RwaState = RwaHit | null | 'unknown';
 
 export type Core = { ia: Obj; ma: Obj; infoAt: string; marketAt?: string; rwa: RwaState; mint22?: Slot<Ext22> };
 
+/** `is_honeypot` of /info: a boolean, or a string yes/no/unknown (live). 'bad' = missing or unrecognised. */
+export function honeypotOf(v: unknown): 'yes' | 'no' | 'unknown' | 'bad' {
+  const x = typeof v === 'string' ? v.trim().toLowerCase() : v;
+  if (x === true || x === 'yes' || x === 'true') return 'yes';
+  if (x === false || x === 'no' || x === 'false') return 'no';
+  return x === 'unknown' ? 'unknown' : 'bad';
+}
+
 export function coreRules(s: Sink, c: Core, deep: boolean): void {
   const { ia } = c;
   const infoSrc = ref(EP.info, c.infoAt);
@@ -36,8 +44,12 @@ export function coreRules(s: Sink, c: Core, deep: boolean): void {
     const f = present('freeze');
     if (!f) s.skip(); else if (f.set) s.add({ rule: 'R02', severity: 'critical', group: 'creator', key: 'fact.freeze_authority_active', pts: PENALTY.critical, sources: f.src });
   }
-  if (deep && typeof ia.is_honeypot !== 'boolean') s.skip(); // honeypot status unknown
-  if (ia.is_honeypot === true) s.add({ rule: 'R03', severity: 'critical', group: 'flow', key: 'fact.honeypot', pts: PENALTY.critical, sources: infoSrc });
+  // Live CoinGecko sends a string ("unknown" on every token seen, spike S4); a boolean is accepted too. "unknown" is an answer
+  // ("no data for this token"): R03 cannot fire, the verdict stays complete (else every deep verdict would be partial forever).
+  // A missing, null or unrecognised value is a source defect: skip, partial.
+  const honey = honeypotOf(ia.is_honeypot);
+  if (deep && honey === 'bad') s.skip();
+  if (honey === 'yes') s.add({ rule: 'R03', severity: 'critical', group: 'flow', key: 'fact.honeypot', pts: PENALTY.critical, sources: infoSrc });
   if (str(ia.coingecko_coin_id) && ia.gt_verified === true) s.add({ rule: 'R20', severity: 'positive', group: 'context', key: 'fact.listed_verified', sources: infoSrc });
   const lp = ia.launchpad_details ?? c.ma.launchpad_details;
   if ((lp as { completed?: unknown } | undefined)?.completed === false) {
