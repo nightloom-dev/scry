@@ -27,7 +27,7 @@ export function entityHref(input: string): string | null {
   return null;
 }
 
-/** Порядок карточек шага 3 (§4.12). Плитка — системная, из приложения не запрашивается. */
+/** Порядок карточек шага 3 (§4.12). Плитка QS вне списка: состояние — `tileState`, запрос — системный диалог на API 33+. */
 export const PERMISSION_ORDER: readonly PermissionKind[] = [
   'notifications',
   'fullScreenIntent',
@@ -36,6 +36,14 @@ export const PERMISSION_ORDER: readonly PermissionKind[] = [
   'assistant',
   'overlay',
 ];
+
+/** Первый API, где плитку можно предложить системным диалогом (requestAddTileService); ниже — только вручную. */
+const TILE_REQUEST_API = 33;
+export type TileState = 'granted' | 'allow' | 'manual';
+
+/** Плитка QS: добавлена → granted; запрос возможен (API 33+) → allow; иначе подсказка «добавьте сами». */
+export const tileState = (s: PermissionStatus | undefined, api: number): TileState =>
+  s === 'granted' ? 'granted' : api >= TILE_REQUEST_API ? 'allow' : 'manual';
 
 export type PermissionUiState = 'granted' | 'needs_action' | 'unavailable';
 

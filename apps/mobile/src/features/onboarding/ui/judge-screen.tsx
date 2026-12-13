@@ -1,5 +1,4 @@
 import { Stack, useRouter, type Href } from 'expo-router'
-import type { ReactNode } from 'react'
 import { Pressable, useWindowDimensions, View } from 'react-native'
 
 import { usePermissions } from '@/features/onboarding/data-access/use-permissions'
@@ -9,6 +8,7 @@ import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
 import { ellipsify } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { Button } from '@/lib/ui/button'
+import { LabelRow } from '@/lib/ui/fact-row'
 import { Icon } from '@/lib/ui/icons'
 import { Screen } from '@/lib/ui/screen'
 import { Text } from '@/lib/ui/text'
@@ -29,15 +29,6 @@ function ModeCard({ n, onPress, testID, compact }: { n: 'sandbox' | 'drill'; onP
         </>
       )}
     </Pressable>
-  )
-}
-
-function CheckRow({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <View style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[4], justifyContent: 'space-between', minHeight: 44 }}>
-      <Text tone="inkFaint" variant="label">{label}</Text>
-      {children}
-    </View>
   )
 }
 
@@ -68,18 +59,18 @@ export function JudgeScreen() {
     <>
       <Text style={{ marginTop: space[6] }} tone="inkFaint" variant="label">{t('judge.before')}</Text>
       <View style={{ borderBottomColor: color.line, borderBottomWidth: 1, marginTop: space[2] }}>
-        <CheckRow label={t('judge.wallet')}>
+        <LabelRow label={t('judge.wallet')}>
           <Text testID={account ? 'wallet-account' : undefined} variant="data">
             {account ? t('judge.wallet_connected', { address: ellipsify(account.address) }) : t('judge.wallet_none')}
           </Text>
-        </CheckRow>
-        <CheckRow label={t('judge.red_phone')}>
+        </LabelRow>
+        <LabelRow label={t('judge.red_phone')}>
           {redPhoneAllowed ? (
             <Text variant="data">{t('permissions.granted')}</Text>
           ) : (
             <Underlined label={t('judge.allow')} onPress={() => router.push('/onboarding/3' as Href)} testID="judge-allow" />
           )}
-        </CheckRow>
+        </LabelRow>
       </View>
       {account ? null : (
         <View style={{ marginTop: space[3] }}>

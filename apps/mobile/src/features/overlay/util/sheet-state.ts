@@ -1,12 +1,13 @@
 import { extractEntities, type EntityInput } from '@scry/shared'
 
+import type { LaunchSource } from '../../../../modules/scry-native'
 import { ellipsify } from '../../../lib/format'
 import { type Decision, payloadText, type PayloadLike } from './overlay-flow'
 
 /** Какое состояние шторки рисуем (макеты SheetLoading/Ocr/Found/Tx/Empty/NotFound/Offline). */
 export type SheetKind = 'ocr' | 'loading' | 'result' | 'choose' | 'tx' | 'empty' | 'notfound' | 'offline' | 'error'
 
-type PendingPayload = (PayloadLike & { imageUri?: string | null }) | null | undefined
+type PendingPayload = (PayloadLike & { imageUri?: string | null; source?: LaunchSource }) | null | undefined
 
 /** Сетевой сбой fetch в RN — TypeError «Network request failed»; ответ сервера (ApiClientError) сюда не попадает. */
 export const isOffline = (e: unknown) => e instanceof TypeError && /network request/i.test(e.message)
@@ -71,6 +72,7 @@ export function pendingLabel(p: PendingPayload): string | null {
 /** Шапка состояний без цели: скриншот / выделение / экран; chars — число символов выделения. */
 export function sourceHeader(p: PendingPayload): { titleKey: string; glyph: string; chars?: number } {
   if (p?.imageUri) return { titleKey: 'overlay.src.screenshot', glyph: '▣' }
+  if (p?.source === 'tile' || p?.source === 'clipboard') return { titleKey: 'overlay.src.clipboard', glyph: '–', chars: p.text?.length }
   if (p?.text) return { titleKey: 'overlay.src.selection', glyph: '–', chars: p.text.length }
   return { titleKey: 'overlay.src.screen', glyph: '–' }
 }

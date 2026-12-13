@@ -25,8 +25,14 @@ name: Design v2 screenshots (mock)
     text: "(?i)discover"
     optional: true
 - takeScreenshot: Discover
+# Чип Stocks — последний в горизонтальной ленте фильтров: на 320 dp он за краем, сначала листаем ленту.
+- swipe:
+    from:
+      id: "discover-filter"
+    direction: LEFT
+    optional: true
 - tapOn:
-    text: "(?i)stocks"
+    id: "discover-filter-stocks"
     optional: true
 - takeScreenshot: DiscoverStocks
 - tapOn:
@@ -37,8 +43,14 @@ name: Design v2 screenshots (mock)
     text: "(?i)settings"
     optional: true
 - takeScreenshot: Settings
-# Components: scry://design — после хостов design/sandbox в app.plugin.js; optional не спасает от «unable to resolve Intent».
-# SandboxChat: scry://sandbox — после хостов design/sandbox в app.plugin.js; optional не спасает от «unable to resolve Intent».
+- openLink:
+    link: "scry://design"
+    optional: true
+- takeScreenshot: Components
+- openLink:
+    link: "scry://sandbox"
+    optional: true
+- takeScreenshot: SandboxChat
 - openLink:
     link: "scry://drill"
     optional: true

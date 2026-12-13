@@ -1,4 +1,6 @@
 // Общее форматирование цен и сумм (X-Ray, инцидент, History).
+import { ApiClientError } from './api/client'
+import { en } from './i18n/en'
 import { lang, t } from './i18n'
 
 const fmt = (n: number, o: Intl.NumberFormatOptions) => n.toLocaleString('en-US', o);
@@ -17,8 +19,15 @@ export function ellipsify(value: string, length = 6) {
   return value.length > length * 2 ? `${value.slice(0, length)}...${value.slice(-length)}` : value;
 }
 
+/** Ключ `error.<код сервера>` для ApiClientError, если он есть в словаре, иначе null. */
+export const apiErrorKey = (e: unknown) => (e instanceof ApiClientError && `error.${e.code}` in en ? `error.${e.code}` : null);
+
 /** Текст ошибки (API, кошелёк) для показа пользователю. */
 export function formatError(error: unknown) {
+  const key = apiErrorKey(error)
+  if (key) {
+    return t(key)
+  }
   if (error instanceof Error) {
     return error.message
   }

@@ -60,7 +60,25 @@ export const WidgetPush = z.object({
   heartbeatAt: z.string(),
   lastEvent: z.string().optional(),
 });
-export const Push = z.discriminatedUnion('type', [AlarmPush, WidgetPush]);
+/**
+ * Пуш без звонка (ADR-0022, SPEC §7.4): L1 — тихое уведомление только в шторке, L2 — heads-up с кнопкой выхода.
+ * Звонок (`alarm`) по тому же инциденту снимает уведомление.
+ */
+export const NoticePush = z.object({
+  type: z.literal('notice'),
+  incidentId: z.string(),
+  level: z.enum(['1', '2']),
+  style: z.enum(['quiet', 'headsup']),
+  mint: Address,
+  symbol: z.string(),
+  logoUrl: z.string().optional(),
+  reason: z.string(), // уже локализованная главная причина: «Insiders are selling now»
+  detail: z.string().optional(), // уже локализованная вторая строка: «Early buyers sold 9% in 10 min. Guard is call-only.»
+  exit: z.enum(['0', '1']), // '1' — показать «Exit 100%» (у пользователя есть позиция, выход возможен)
+  cluster: Cluster,
+  drill: z.enum(['0', '1']),
+});
+export const Push = z.discriminatedUnion('type', [AlarmPush, NoticePush, WidgetPush]);
 
 /** WS /v1/live?pool=&token= (§4.6 «Живой поток»). */
 export const LiveMessage = z.discriminatedUnion('type', [
@@ -74,4 +92,5 @@ export const PinMessage = z.object({ type: z.literal('pin'), mint: Address, leve
 export type Incident = z.infer<typeof Incident>;
 export type IncidentDetail = z.infer<typeof IncidentDetail>;
 export type AlarmPush = z.infer<typeof AlarmPush>;
+export type NoticePush = z.infer<typeof NoticePush>;
 export type LiveMessage = z.infer<typeof LiveMessage>;

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 
 import { api as request } from '@/lib/api/secure-store'
 
@@ -9,6 +9,7 @@ export const useXrayWallet = (address: string, token?: string, postTs?: string) 
   useQuery({
     queryKey: ['xray-wallet', address, token, postTs],
     queryFn: () => request('xrayWallet', { params: { address }, query: { token, postTs } }),
+    placeholderData: keepPreviousData,
   })
 
 export const useXrayRwa = (query: string) =>

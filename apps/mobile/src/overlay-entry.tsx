@@ -1,5 +1,3 @@
-import './global.css'
-
 import { AppRegistry } from 'react-native'
 
 import { AppProviders } from '@/features/core/data-access/app-providers'

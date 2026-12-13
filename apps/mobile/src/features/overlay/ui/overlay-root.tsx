@@ -7,37 +7,46 @@ import { ErrorState } from '@/lib/ui/states'
 import { space } from '@/lib/ui/tokens'
 import { ScryNative } from '../../../../modules/scry-native'
 import { useLaunchPayload, useOverlayResolve } from '../data-access/use-overlay-resolve'
-import { routeBack, type Target } from '../util/overlay-flow'
+import { routeBack, targetKey, type Target } from '../util/overlay-flow'
 import { pendingLabel, sheetKind, sourceHeader } from '../util/sheet-state'
 import { SheetFrame, SheetHeader, SheetStatus } from './sheet-frame'
 import { SheetReveal, SheetSkeleton } from './sheet-reveal'
 import { Body, ChooseBody, EmptyBody, MessageBody, OcrBody } from './sheet-states'
 
 /** Стек шторки §4.5: Resolve → XRay (→ Trade | ArmGuard). Resolve — корень, не кадр. */
-type Frame = { name: 'xray'; target: Target } | { name: 'trade'; mint: string; guardSupported: boolean } | { name: 'armguard'; mint: string }
+type Frame = { name: 'xray'; target: Target } | { name: 'trade'; mint: string; arm: boolean } | { name: 'armguard'; mint: string }
 
-// Откладываем только модули карточек: zod/heroui/кошелёк остаются в старте бандла (inlineRequires выключен).
+// Откладываем только модули карточек: zod/кошелёк остаются в старте бандла (inlineRequires выключен).
 const XrayRwaCard = lazy(() => import('@/features/xray/ui/rwa-card').then((m) => ({ default: m.XrayRwaCard })))
 const XrayTickerCard = lazy(() => import('@/features/xray/ui/ticker-card').then((m) => ({ default: m.XrayTickerCard })))
 const ArmGuardCard = lazy(() => import('@/features/guard/ui/arm-guard-card').then((m) => ({ default: m.ArmGuardCard })))
 const TradeCard = lazy(() => import('@/features/trade/ui/trade-card').then((m) => ({ default: m.TradeCard })))
 const TokenFrame = lazy(() => import('./token-frame').then((m) => ({ default: m.TokenFrame })))
+const WalletSheet = lazy(() => import('@/features/xray/ui/wallet-sheet').then((m) => ({ default: m.WalletSheet })))
+const TickerSheet = lazy(() => import('@/features/xray/ui/ticker-sheet').then((m) => ({ default: m.TickerSheet })))
 const XrayWalletCard = lazy(() => import('@/features/xray/ui/wallet-card').then((m) => ({ default: m.XrayWalletCard })))
 
 const tokenTarget = (mint: string): Target => ({ kind: 'token', mint, symbol: null, name: null })
 
 function FrameView({ frame, push, back, onReady }: { frame: Frame; push: (f: Frame) => void; back: () => void; onReady: () => void }) {
+  // Кошелёк и тикер в шторке — компактные (SheetWallet/SheetTicker); «Full X-Ray» раскрывает полную карточку на месте.
+  const [full, setFull] = useState(false)
   if (frame.name === 'armguard') return <ArmGuardCard mint={frame.mint} onDone={back} />
-  if (frame.name === 'trade') return <TradeCard guardSupported={frame.guardSupported} mint={frame.mint} onArm={() => push({ name: 'armguard', mint: frame.mint })} onDone={back} />
+  if (frame.name === 'trade') return <TradeCard guardSupported={frame.arm} mint={frame.mint} onArm={() => push({ name: 'armguard', mint: frame.mint })} onDone={back} />
   const { target } = frame
   const open = (x: Target) => push({ name: 'xray', target: x })
   switch (target.kind) {
     case 'token':
-      return <TokenFrame mint={target.mint} onReady={onReady} onArm={() => push({ name: 'armguard', mint: target.mint })} onOpenToken={(mint) => open(tokenTarget(mint))} onTrade={(guardSupported) => push({ name: 'trade', mint: target.mint, guardSupported })} />
-    case 'wallet': return <XrayWalletCard address={target.address} onReady={onReady} postTimes={target.postTimes} token={target.token} />
+      return <TokenFrame mint={target.mint} onReady={onReady} onArm={() => push({ name: 'armguard', mint: target.mint })} onOpenToken={(mint) => open(tokenTarget(mint))} onTrade={(arm) => push({ name: 'trade', mint: target.mint, arm })} />
+    case 'wallet':
+      return full || target.postTimes?.length
+        ? <XrayWalletCard address={target.address} onReady={onReady} postTimes={target.postTimes} token={target.token} />
+        : <WalletSheet address={target.address} onFull={() => setFull(true)} onReady={onReady} token={target.token} />
     case 'rwa': return <XrayRwaCard onReady={onReady} onOpenToken={(mint) => open(tokenTarget(mint))} query={target.query} />
     case 'ticker':
-      return <XrayTickerCard onReady={onReady} onOpenRwa={(query) => open({ kind: 'rwa', query })} onOpenToken={(mint) => open(tokenTarget(mint))} symbol={target.symbol} />
+      return !full
+        ? <TickerSheet onFull={() => setFull(true)} onOpenRwa={(query) => open({ kind: 'rwa', query })} onOpenToken={(mint) => open(tokenTarget(mint))} onReady={onReady} symbol={target.symbol} />
+        : <XrayTickerCard onReady={onReady} onOpenRwa={(query) => open({ kind: 'rwa', query })} onOpenToken={(mint) => open(tokenTarget(mint))} symbol={target.symbol} />
   }
 }
 
@@ -53,7 +62,7 @@ function ResultSheet({ frame, label, canPop, back, push }: { frame: Frame; label
             <Button label={t('overlay.back')} onPress={back} variant="text" />
           </View>
         ) : null}
-        <Suspense fallback={null}><FrameView back={back} frame={frame} onReady={onReady} push={push} /></Suspense>
+        <Suspense fallback={null}><FrameView back={back} frame={frame} key={frame.name === 'xray' ? targetKey(frame.target) : frame.name} onReady={onReady} push={push} /></Suspense>
       </View>
     </SheetReveal>
   )

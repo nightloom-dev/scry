@@ -1,7 +1,12 @@
-import { Alert, Image, Pressable, Share, Text, View } from 'react-native'
+import { Stack, useRouter } from 'expo-router'
+import { Alert, Image, Pressable, ScrollView, Share, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 import { t } from '@/lib/i18n'
+import { DevnetBadge } from '@/lib/ui/badge'
+import { Icon } from '@/lib/ui/icons'
+import { Text } from '@/lib/ui/text'
+import { color, font, space } from '@/lib/ui/tokens'
 import { ScryNative } from '../../../../modules/scry-native'
 import { assetCacheFileUri } from '../util/asset-file'
 import { type IMAGE_KEYS, sandboxPosts, type SandboxPost } from '../util/sandbox-config'
@@ -22,36 +27,52 @@ async function shareImage(key: keyof typeof IMAGES) {
   }
 }
 
+/** Пост макета SandboxChat: автор над пузырём, пузырь bg-200 с острым левым нижним углом; выделение текста и шаринг как раньше. */
 function Post({ post }: { post: SandboxPost }) {
   const { image } = post
   return (
-    <View className="max-w-[88%] gap-2 self-start rounded-2xl rounded-tl-sm bg-neutral-100 p-3 dark:bg-neutral-800">
-      <Text className="text-xs font-semibold text-muted">{post.author}</Text>
-      <Text className="text-foreground" selectable>
-        {post.text}
-      </Text>
-      {image ? (
-        <Pressable accessibilityLabel={t('sandbox.image.share')} onLongPress={() => shareImage(image)}>
-          <Image className="h-32 w-full rounded-lg" resizeMode="contain" source={IMAGES[image]} />
+    <View style={{ alignSelf: 'flex-start', maxWidth: 300 }}>
+      <Text style={{ paddingBottom: space[1], paddingLeft: space[1] }} tone="inkFaint" variant="bodySm">{post.author}</Text>
+      <View style={{ backgroundColor: color.bg200, borderBottomLeftRadius: 4, borderBottomRightRadius: 16, borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingHorizontal: 14, paddingVertical: 10 }}>
+        <Text selectable style={{ fontSize: 15 }}>{post.text}</Text>
+        {image ? (
+          <Pressable accessibilityLabel={t('sandbox.image.share')} onLongPress={() => shareImage(image)} style={{ marginTop: space[2] }}>
+            <Image resizeMode="contain" source={IMAGES[image]} style={{ borderRadius: 10, height: 128, width: 232 }} />
+          </Pressable>
+        ) : null}
+        <Pressable accessibilityRole="button" hitSlop={space[2]} onPress={() => (image ? shareImage(image) : Share.share({ message: post.text }))} style={{ alignSelf: 'flex-start', marginTop: space[2] }}>
+          <Text tone="inkMuted" variant="label">{t('sandbox.share')}</Text>
         </Pressable>
-      ) : null}
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => (image ? shareImage(image) : Share.share({ message: post.text }))}
-      >
-        <Text className="text-xs text-accent">{t('sandbox.share')}</Text>
-      </Pressable>
+      </View>
     </View>
   )
 }
 
 export function SandboxChat() {
+  const router = useRouter()
+  const insets = useSafeAreaInsets()
   return (
-    <ShellUiPage contentClassName="gap-3 pt-4">
-      <Text className="text-center text-xs text-muted">{t('screen.sandbox.desc')}</Text>
-      {sandboxPosts.map((p) => (
-        <Post key={p.id} post={p} />
-      ))}
-    </ShellUiPage>
+    <View style={{ backgroundColor: color.bg000, flex: 1, paddingTop: insets.top }}>
+      <Stack.Screen options={{ headerShown: false }} />
+      <View style={{ alignItems: 'center', borderBottomColor: color.line, borderBottomWidth: 1, flexDirection: 'row', gap: space[1], height: 48, paddingLeft: space[1], paddingRight: space[4] }}>
+        <Pressable accessibilityLabel={t('ui.back')} accessibilityRole="button" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} style={{ alignItems: 'center', height: 44, justifyContent: 'center', width: 44 }}>
+          <Icon name="back" />
+        </Pressable>
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ backgroundColor: color.bg200, borderRadius: 16, height: 32, width: 32 }} />
+        <Text accessibilityRole="header" style={{ fontFamily: font.semibold, marginLeft: space[2] }}>{t('sandbox.title')}</Text>
+      </View>
+      <ScrollView contentContainerStyle={{ alignItems: 'flex-start', gap: space[3], padding: space[4] }} style={{ flex: 1 }}>
+        {sandboxPosts.map((p) => (
+          <Post key={p.id} post={p} />
+        ))}
+      </ScrollView>
+      <View style={{ backgroundColor: color.bg100, borderTopColor: color.line, borderTopWidth: 1, paddingBottom: insets.bottom + space[4], paddingHorizontal: space[6], paddingTop: space[4] }}>
+        <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
+          <Text variant="label">{t('sandbox.badge')}</Text>
+          <DevnetBadge />
+        </View>
+        <Text style={{ marginTop: space[2] }} tone="inkMuted" variant="bodySm">{t('screen.sandbox.desc')}</Text>
+      </View>
+    </View>
   )
 }

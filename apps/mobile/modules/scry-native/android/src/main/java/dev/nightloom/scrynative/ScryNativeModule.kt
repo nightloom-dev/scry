@@ -38,8 +38,13 @@ class ScryNativeModule : Module() {
       ShareImage.share(appContext.reactContext ?: error("no context"), appContext.currentActivity, fileUri, opts?.get("title") as? String, opts?.get("text") as? String)
     }
     AsyncFunction("permissionsStatus") { Permissions.statusAll(appContext.reactContext ?: error("no context")) }
-    AsyncFunction("permissionsRequest") { kind: String ->
-      Permissions.request(appContext.currentActivity ?: throw IllegalStateException("no activity"), kind)
+    // tile: промис резолвится из колбэка requestAddTileService (после записи флага), иначе JS перечитает статус раньше.
+    AsyncFunction("permissionsRequest") { kind: String, promise: Promise ->
+      val a = appContext.currentActivity ?: throw IllegalStateException("no activity")
+      if (kind == "tile") Permissions.requestTile(a) { promise.resolve(null) } else {
+        Permissions.request(a, kind)
+        promise.resolve(null)
+      }
     }
     // Пузырь (§4.3.4). show без права overlay отклоняет промис; update на скрытом пузыре молчит.
     AsyncFunction("bubbleShow") { pins: List<Map<String, Any?>> ->

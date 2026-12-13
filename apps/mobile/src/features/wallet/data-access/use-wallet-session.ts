@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useWallet } from '@/features/wallet/data-access/use-wallet'
-import { useToast } from 'heroui-native/toast'
 import { useCallback } from 'react'
+import { Alert } from 'react-native'
 
 import { SGT_QUERY_KEY } from '@/features/wallet/data-access/sgt-query'
 import { useNet } from '@/features/cluster/data-access/use-net'
@@ -17,7 +17,6 @@ import { t } from '@/lib/i18n'
 /** Connect = MWA authorize с sign_in (SIWS) → siwsVerify → JWT в SecureStore. Отмена выбора кошелька — молча; отмена и отказ в подписи — ещё и `declined` (экран онбординга). */
 export function useWalletSession() {
   const { account, disconnect, path, signIn } = useWallet()
-  const { toast } = useToast()
   const busy = useWalletBusy()
   const net = useNet()
   const qc = useQueryClient()
@@ -45,11 +44,11 @@ export function useWalletSession() {
           await leave()
           const kind = classifyWalletError(e, path)
           if (kind === 'cancelled' || kind === 'declined') setDeclined(true)
-          if (kind !== 'cancelled') toast.show({ label: t('wallet.connect_failed'), description: formatError(e), variant: 'danger' })
+          if (kind !== 'cancelled') Alert.alert(t('wallet.connect_failed'), formatError(e))
         }
       })
     },
-    [net, path, signIn, leave, toast, qc],
+    [net, path, signIn, leave, qc],
   )
 
   return { account, busy, connect, declined, disconnect: leave, path }

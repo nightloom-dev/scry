@@ -76,22 +76,30 @@ object Permissions {
       "batteryOptimization" -> Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg)
       // Роль ASSISTANT не requestable через RoleManager — выбор ассистента только в системных настройках.
       "assistant" -> Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)
-      // API 33+: системный диалог «добавить плитку»; ниже — только вручную из шторки быстрых настроек.
       "tile" -> {
-        if (Build.VERSION.SDK_INT >= 33) {
-          a.getSystemService(StatusBarManager::class.java).requestAddTileService(
-            ComponentName(a, ScryTileService::class.java),
-            a.getString(R.string.scry_tile_label),
-            Icon.createWithResource(a, R.drawable.scry_ic_notification),
-            a.mainExecutor,
-          ) { r ->
-            if (r == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED || r == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED) setTileAdded(a, true)
-          }
-        }
+        requestTile(a) {}
         return
       }
       else -> return
     }
     a.startActivity(i)
+  }
+
+  /** Ответ requestAddTileService → плитка в панели (добавлена сейчас или уже была). Чистая функция для JUnit. */
+  fun tileAdded(result: Int): Boolean =
+    result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED || result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED
+
+  /** API 33+: системный диалог «добавить плитку»; `done` — после записи флага (из колбэка). Ниже — сразу, плитка только вручную. */
+  fun requestTile(a: Activity, done: () -> Unit) {
+    if (Build.VERSION.SDK_INT < 33) return done()
+    a.getSystemService(StatusBarManager::class.java).requestAddTileService(
+      ComponentName(a, ScryTileService::class.java),
+      a.getString(R.string.scry_tile_label),
+      Icon.createWithResource(a, R.drawable.scry_ic_notification),
+      a.mainExecutor,
+    ) { r ->
+      if (tileAdded(r)) setTileAdded(a, true)
+      done()
+    }
   }
 }

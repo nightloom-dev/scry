@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import ticker from '@scry/shared/fixtures/xrayTicker.json';
 import danger from '@scry/shared/fixtures/xrayToken.danger.json';
-import { ageOf, originalFor, originalOf, premiumWarn, sortClones, sortRwaTokens } from './xray-views';
+import { ageOf, candidatesOf, originalFor, originalOf, premiumWarn, sortClones, sortRwaTokens } from './xray-views';
 
 const c = (reserveUsd: number | null) => ({ reserveUsd }) as Parameters<typeof sortClones>[0][number];
 
@@ -10,6 +10,11 @@ describe('xray-views', () => {
     const src = [c(null), c(10), c(500)];
     expect(sortClones(src).map((x) => x.reserveUsd)).toEqual([500, 10, null]);
     expect(src[0]!.reserveUsd).toBeNull();
+  });
+  it('кандидаты: канонический первым, затем клоны по ликвидности', () => {
+    const canonical = { address: 'A', reserveUsd: 1 } as Parameters<typeof candidatesOf>[0]['canonical'];
+    expect(candidatesOf({ canonical, clones: [c(10), c(500)] as never }).map((x) => x.reserveUsd)).toEqual([1, 500, 10]);
+    expect(candidatesOf({ canonical: null, clones: [c(3)] as never })).toHaveLength(1);
   });
   it('оригинал: канонический, при неоднозначности или без него — null', () => {
     const canonical = { address: 'A' } as Parameters<typeof originalOf>[0]['canonical'];

@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react'
 
 import { useNet } from '@/features/cluster/data-access/use-net'
 import { api } from '@/lib/api/secure-store'
-import { DEFAULT_ARM } from '../util/trade'
+import { getSensitivity } from '@/lib/sensitivity'
+import { armDefaults } from '../util/trade'
 
 type Amount = { value: number; unit: 'USD' | 'SOL' }
 
@@ -20,7 +21,7 @@ export function useTradeQuote(mint: string, amount: Amount | null, arm: boolean)
   const quote = useQuery({
     enabled: !!wallet && !!debounced,
     queryKey: ['trade-quote', mint, wallet, net, debounced?.value, debounced?.unit, arm],
-    queryFn: () => api('tradeQuote', { body: { mint, cluster: net, wallet: wallet!, amount: debounced!, arm: arm ? DEFAULT_ARM : null } }),
+    queryFn: () => api('tradeQuote', { body: { mint, cluster: net, wallet: wallet!, amount: debounced!, arm: arm ? armDefaults(getSensitivity()) : null } }),
     retry: false,
     // Перезапрос к моменту протухания котировки (§4.8: цена в подписи = цена проверки).
     refetchInterval: (query) => (query.state.data ? Math.max(5000, Date.parse(query.state.data.expiresAt) - Date.now()) : false),

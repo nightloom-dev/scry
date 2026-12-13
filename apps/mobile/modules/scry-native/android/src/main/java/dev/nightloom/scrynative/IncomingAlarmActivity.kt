@@ -46,6 +46,10 @@ class IncomingAlarmActivity : Activity() {
   private var animate = true
   private var fg = Color.WHITE
   private var bg = Color.BLACK
+  private var red = false
+  private var accent = Color.WHITE
+  private var answeredOnce = false
+  private val updateCb: (AlarmPayload) -> Unit = { onUpdate(it) }
 
   private fun <T : View> v(id: Int): T = findViewById(id)
   private fun dp(x: Float) = x * resources.displayMetrics.density
@@ -59,6 +63,7 @@ class IncomingAlarmActivity : Activity() {
     setContentView(R.layout.scry_red_phone)
     bindView()
     handler.postDelayed({ AlarmController.miss(this, p); finish() }, AlarmController.TIMEOUT_MS)
+    AlarmController.attach(p.incidentId, updateCb)
     if (intent.getBooleanExtra(AlarmController.EXTRA_ANSWER, false)) answer()
   }
 
@@ -69,22 +74,45 @@ class IncomingAlarmActivity : Activity() {
     if (stroke != null) setStroke(dp(1f).toInt().coerceAtLeast(1), stroke)
   }
 
-  private fun style(id: Int, face: Typeface, color: Int, tabular: Boolean = false) = v<TextView>(id).apply {
-    typeface = face; setTextColor(color); if (tabular) fontFeatureSettings = "tnum"
+  private fun style(id: Int, face: Typeface, tabular: Boolean = false) = v<TextView>(id).apply {
+    typeface = face; if (tabular) fontFeatureSettings = "tnum"
+  }
+
+  /** Заливка кнопок: (id, filled). */
+  private val buttons = listOf(R.id.rp_decline to false, R.id.rp_answer to true, R.id.rp_exit100 to true, R.id.rp_exit50 to false)
+
+  /** Тон экрана (RED при level 3, иначе DARK) из текущего [p]: все цвета; вызывается при каждом bindStatus (рост level 2→3). */
+  private fun applyTone() {
+    red = redPhoneTone(p) == RedPhoneTone.RED
+    bg = color(if (red) R.color.scry_danger else R.color.scry_bg_000)
+    fg = color(if (red) R.color.scry_ink_inverse else R.color.scry_ink)
+    accent = if (red) fg else color(R.color.scry_danger) // метка, счётчик, мигающий квадрат, линия
+    window.statusBarColor = bg
+    window.navigationBarColor = bg
+    v<View>(R.id.rp_root).setBackgroundColor(bg)
+    for (id in listOf(R.id.rp_label, R.id.rp_timer, R.id.rp_headline)) v<TextView>(id).setTextColor(accent)
+    for (id in listOf(R.id.rp_avatar_letter, R.id.rp_ticker, R.id.rp_mint, R.id.rp_status_label, R.id.rp_status_title,
+      R.id.rp_status_sub, R.id.rp_says, R.id.rp_tts, R.id.rp_powered, R.id.rp_computed, R.id.rp_dismiss)) v<TextView>(id).setTextColor(fg)
+    v<View>(R.id.rp_powered).background = box(Color.TRANSPARENT, fg, 4f)
+    v<View>(R.id.rp_dismiss).background = RippleDrawable(ColorStateList.valueOf((fg and 0x00FFFFFF) or 0x33000000), null, box(Color.WHITE, radius = 8f))
+    v<View>(R.id.rp_card).background = box(Color.TRANSPARENT, fg, 8f)
+    v<View>(R.id.rp_blink).setBackgroundColor(accent)
+    v<View>(R.id.rp_ring).setBackgroundColor(accent)
+    v<View>(R.id.rp_avatar).background = box(Color.TRANSPARENT, fg, oval = true)
+    for ((id, filled) in buttons) v<TextView>(id).apply {
+      val ripple = if (filled) bg else fg
+      setTextColor(ripple)
+      background = RippleDrawable(ColorStateList.valueOf((ripple and 0x00FFFFFF) or 0x33000000), box(if (filled) fg else Color.TRANSPARENT, fg, 8f), box(Color.WHITE, radius = 8f))
+    }
+    val bars = v<LinearLayout>(R.id.rp_voice)
+    for (i in 0 until bars.childCount) bars.getChildAt(i).setBackgroundColor(fg)
   }
 
   private fun bindView() {
-    val red = redPhoneTone(p) == RedPhoneTone.RED
-    bg = color(if (red) R.color.scry_danger else R.color.scry_bg_000)
-    fg = color(if (red) R.color.scry_ink_inverse else R.color.scry_ink)
-    val accent = if (red) fg else color(R.color.scry_danger) // метка, счётчик, мигающий квадрат, линия
     val semi = ScryUi.semi(this)
     val mono = ScryUi.mono(this)
 
-    window.statusBarColor = bg
-    window.navigationBarColor = bg
     val root = v<View>(R.id.rp_root)
-    root.setBackgroundColor(bg)
     val content = v<View>(R.id.rp_content)
     val pad = content.paddingTop
     root.setOnApplyWindowInsetsListener { _, ins ->
@@ -94,36 +122,23 @@ class IncomingAlarmActivity : Activity() {
       ins
     }
 
-    style(R.id.rp_label, mono, accent).text = getString(R.string.scry_rp_incoming)
-    style(R.id.rp_timer, mono, accent, tabular = true)
-    style(R.id.rp_avatar_letter, mono, fg).text = avatarLetter(p.symbol)
-    style(R.id.rp_ticker, semi, fg).text = tickerLabel(p.symbol)
-    style(R.id.rp_mint, mono, fg, tabular = true).text = shortMint(p.mint)
-    style(R.id.rp_headline, semi, accent).text = p.reason
-    style(R.id.rp_status_label, mono, fg)
-    val (title, sub) = splitStatus(p.statusText)
-    style(R.id.rp_status_title, semi, fg).text = title
-    style(R.id.rp_status_sub, mono, fg, tabular = true).apply { text = sub ?: ""; visibility = if (sub == null) View.GONE else View.VISIBLE }
-    style(R.id.rp_says, mono, fg)
-    style(R.id.rp_tts, semi, fg)
-    style(R.id.rp_powered, mono, fg).background = box(Color.TRANSPARENT, fg, 4f)
-    style(R.id.rp_computed, mono, fg)
-    style(R.id.rp_dismiss, mono, fg).apply {
-      background = RippleDrawable(ColorStateList.valueOf((fg and 0x00FFFFFF) or 0x33000000), null, box(Color.WHITE, radius = 8f))
-      setOnClickListener { dismiss() }
-    }
-
-    v<View>(R.id.rp_card).background = box(Color.TRANSPARENT, fg, 8f)
-    val diamond = statusGlyph(p) == StatusGlyph.DIAMOND
-    v<ImageView>(R.id.rp_glyph).apply {
-      setImageResource(if (diamond) R.drawable.scry_rp_glyph_diamond else R.drawable.scry_rp_glyph_triangle)
-      setColorFilter(if (!red && diamond) color(R.color.scry_info) else accent)
-    }
-    v<View>(R.id.rp_blink).setBackgroundColor(accent)
-    v<View>(R.id.rp_ring).apply { setBackgroundColor(accent); alpha = 0.5f }
+    style(R.id.rp_label, mono).text = getString(R.string.scry_rp_incoming)
+    style(R.id.rp_timer, mono, tabular = true)
+    style(R.id.rp_avatar_letter, mono).text = avatarLetter(p.symbol)
+    style(R.id.rp_ticker, semi).text = tickerLabel(p.symbol)
+    style(R.id.rp_mint, mono, tabular = true).text = shortMint(p.mint)
+    style(R.id.rp_headline, semi)
+    style(R.id.rp_status_label, mono)
+    style(R.id.rp_status_title, semi)
+    style(R.id.rp_status_sub, mono, tabular = true)
+    style(R.id.rp_says, mono)
+    style(R.id.rp_tts, semi)
+    style(R.id.rp_powered, mono)
+    style(R.id.rp_computed, mono)
+    style(R.id.rp_dismiss, mono).setOnClickListener { dismiss() }
+    v<View>(R.id.rp_ring).alpha = 0.5f
 
     val avatar = v<View>(R.id.rp_avatar)
-    avatar.background = box(Color.TRANSPARENT, fg, oval = true)
     avatar.outlineProvider = ViewOutlineProvider.BACKGROUND
     avatar.clipToOutline = true
     val logo = v<ImageView>(R.id.rp_logo)
@@ -132,21 +147,42 @@ class IncomingAlarmActivity : Activity() {
       if (!isDestroyed) ref.get()?.let { it.setImageBitmap(bmp); it.visibility = View.VISIBLE }
     }
 
-    fun button(id: Int, label: String?, filled: Boolean, onClick: () -> Unit) {
-      style(id, semi, if (filled) bg else fg).apply {
-        val ripple = if (filled) bg else fg
-        background = RippleDrawable(ColorStateList.valueOf((ripple and 0x00FFFFFF) or 0x33000000), box(if (filled) fg else Color.TRANSPARENT, fg, 8f), box(Color.WHITE, radius = 8f))
+    fun button(id: Int, label: String?, onClick: () -> Unit) {
+      style(id, semi).apply {
         if (label != null) text = label
         setOnClickListener { onClick() }
       }
     }
-    button(R.id.rp_decline, null, false) { decline() }
-    button(R.id.rp_answer, null, true) { answer() }
-    button(R.id.rp_exit100, getString(R.string.scry_exit_pct, 100), true) { exit(100) }
-    button(R.id.rp_exit50, getString(R.string.scry_exit_pct, 50), false) { exit(50) }
+    button(R.id.rp_decline, null) { decline() }
+    button(R.id.rp_answer, null) { answer() }
+    button(R.id.rp_exit100, getString(R.string.scry_exit_pct, 100)) { exit(100) }
+    button(R.id.rp_exit50, getString(R.string.scry_exit_pct, 50)) { exit(50) }
 
+    bindStatus()
     startChrome()
     startTimer(call = false)
+  }
+
+  /** Тон, причина, статус и значок — из текущего [p]; вызывается и при повторном alarm по тому же инциденту (на месте). */
+  private fun bindStatus() {
+    applyTone()
+    v<TextView>(R.id.rp_headline).text = p.reason
+    val (title, sub) = splitStatus(p.statusText)
+    v<TextView>(R.id.rp_status_title).text = title
+    v<TextView>(R.id.rp_status_sub).apply { text = sub ?: ""; visibility = if (sub == null) View.GONE else View.VISIBLE }
+    val diamond = statusGlyph(p) == StatusGlyph.DIAMOND
+    v<ImageView>(R.id.rp_glyph).apply {
+      setImageResource(if (diamond) R.drawable.scry_rp_glyph_diamond else R.drawable.scry_rp_glyph_triangle)
+      setColorFilter(if (!red && diamond) color(R.color.scry_info) else accent)
+    }
+  }
+
+  /** Повторный alarm по тому же incidentId (ADR-0022): без recreate, TTS и таймеры не трогаем; после ответа новый tts не читается. */
+  private fun onUpdate(np: AlarmPayload) {
+    if (isDestroyed || np.incidentId != p.incidentId) return
+    p = np
+    bindStatus()
+    if (!answeredOnce) v<TextView>(R.id.rp_tts).text = p.tts
   }
 
   /** k-blink (1 s, ступенька) и r-ring (линия сверху вниз, 1.6 s linear, бесконечно). Без анимаций — квадрат и линия на месте. */
@@ -238,10 +274,14 @@ class IncomingAlarmActivity : Activity() {
   private fun ack(action: String) = IncidentAck.postAsync(this, p.incidentId, action)
 
   private fun answer() {
+    if (answeredOnce) return
+    answeredOnce = true
     ack("answer")
-    done()
+    handler.removeCallbacksAndMessages(null)
+    AlarmController.answered(this, p)
     showAnswered()
     if (tts != null) return
+    val text = p.tts
     tts = TextToSpeech(this) { status ->
       val t = tts ?: return@TextToSpeech
       if (status != TextToSpeech.SUCCESS) return@TextToSpeech
@@ -253,7 +293,7 @@ class IncomingAlarmActivity : Activity() {
         override fun onDone(id: String?) { releaseAudioRoute(); runOnUiThread { setVoice(false) } }
         @Deprecated("Deprecated in Java") override fun onError(id: String?) { releaseAudioRoute(); runOnUiThread { setVoice(false) } }
       })
-      t.speak(p.tts, TextToSpeech.QUEUE_FLUSH, null, p.incidentId)
+      t.speak(text, TextToSpeech.QUEUE_FLUSH, null, p.incidentId)
     }
   }
 
@@ -304,11 +344,18 @@ class IncomingAlarmActivity : Activity() {
     })
   }
 
-  /** Новая тревога при открытом экране: singleTask доставляет её сюда, показываем свежую. */
+  /** Новая тревога при открытом экране (singleTask): тот же инцидент — обновляем на месте, другой — показываем свежую. */
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
-    recreate()
+    val ex = intent.extras
+    val np = AlarmPayload.fromMap(ex?.keySet()?.associateWith { ex.get(it) })
+    if (np.incidentId != p.incidentId) {
+      AlarmController.forgetAnswered(p.incidentId)
+      return recreate()
+    }
+    onUpdate(np)
+    if (intent.getBooleanExtra(AlarmController.EXTRA_ANSWER, false)) answer()
   }
 
   /** «Назад» = Dismiss: звонок снят, рингтон остановлен. */
@@ -327,6 +374,8 @@ class IncomingAlarmActivity : Activity() {
   }
 
   override fun onDestroy() {
+    AlarmController.detach(p.incidentId, updateCb)
+    if (isFinishing) AlarmController.forgetAnswered(p.incidentId)
     releaseAudioRoute()
     timerAnim?.cancel()
     animators.forEach { it.cancel() }
