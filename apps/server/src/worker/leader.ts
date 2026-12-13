@@ -32,7 +32,8 @@ export function leaderLock(redis: Pick<Redis, 'set' | 'eval'>, o: LeaderOpts) {
     isLeader: () => leading,
     async stop() {
       stopped = true; clearTimeout(timer);
-      if (leading) { await redis.eval(RELEASE, 1, key, id).catch(() => {}); await lose(); }
+      // onLose first, release after: a successor must not start its jobs while ours are still stopping (if onLose outlives the TTL the key just expires)
+      if (leading) { try { await lose(); } finally { await redis.eval(RELEASE, 1, key, id).catch(() => {}); } }
     },
   };
 }

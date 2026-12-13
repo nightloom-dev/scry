@@ -189,7 +189,7 @@ describe.skipIf(!DB)('keeper autoExit (Postgres, fake RPC)', () => {
   });
   const cgAt = (price: { v: string }) => {
     const fetch: CgFetch = async () => ({ status: 200, headers: { get: () => null }, json: async () => ({ data: { attributes: { token_prices: { [WSOL]: price.v } } } }) });
-    return new CgClient({ apiKey: 'k', cache: { get: async () => null, set: async () => {} }, governor: new CreditGovernor(1000), fetch, sleep: async () => {} });
+    return new CgClient({ apiKey: 'k', cache: { get: async () => null, set: async () => {} }, governor: new CreditGovernor(1_000_000, () => Date.UTC(2026, 0, 1, 12)) /* fixed midday: P3 pacing must not depend on the time of day or on how many executions the shared database holds */, fetch, sleep: async () => {} });
   };
   const watchStatus = async (id: string) => (await db.select().from(watches).where(sql`id = ${id}`))[0]!.status;
   const rowsOf = async (watchId: string) => db.select().from(executions).where(sql`watch_id = ${watchId}`);
