@@ -55,7 +55,7 @@ const liquidityPulled = (r0: number | null, p0: number | null, r1: number | null
 /**
  * One pass. Open flag = real-SGT danger vote, not confirmed, cast less than CONFIRM_WINDOW_MS ago.
  * Looks at the distinct tokens of open flags, newest flag first, at most CONFIRM_MAX_MINTS; every open flag of a fetched token is evaluated.
- * CoinGecko cost: ceil(tokens / MULTI_BATCH) `tokens/multi` calls, at most 4: 1 flag -> 1, 10 flags -> 1, 100 flags -> 4 (fewer when flags share a token).
+ * CoinGecko cost: ceil(tokens / MULTI_BATCH) `tokens/multi` calls, at most 3: 1 flag -> 1, 10 flags -> 1, 100 flags -> 2 (fewer when flags share a token).
  * A vote without a stored baseline gets the first reading as its baseline and is not confirmed on that pass.
  */
 export async function confirmFlags(d: { db: PostgresJsDatabase; cg: CgClient; now?: () => Date; log?: { warn(o: object, msg: string): void } }): Promise<{ open: number; confirmed: number }> {

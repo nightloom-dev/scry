@@ -160,15 +160,15 @@ describe.skipIf(!DB)('confirmation pass cost (CoinGecko calls)', () => {
   const add = (n: number) => db.insert(votes).values(Array.from({ length: n }, () => ({ sgtMint: rnd(), mint: rnd(), label: 'danger', wallet: rnd(), priceAtVote: '1', liquidityAtVote: 1 })));
   const pass = async () => { calls = 0; await confirmFlags({ db, cg }); return calls; };
 
-  it('costs 1, 1 and 4 calls for 1, 10 and 100 open flags, and never more than 4 for any number', async () => {
+  it('costs 1, 1 and 2 calls for 1, 10 and 100 open flags, and never more than 3 for any number', async () => {
     await add(1);
     expect(await pass()).toBe(1);
     await add(9);
     expect(await pass()).toBe(1);
     await add(90);
-    expect(await pass()).toBe(4);
+    expect(await pass()).toBe(2);
     await add(100);
-    expect(await pass()).toBe(4); // 200 tokens: capped at CONFIRM_MAX_MINTS = 120 = 4 calls
+    expect(await pass()).toBe(3); // 200 tokens: capped at CONFIRM_MAX_MINTS = 120 = 3 calls of 50
   });
 });
 

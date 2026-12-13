@@ -14,7 +14,7 @@ const schema = z.object({
   SOLANA_RPC_URL: z.string().optional(), // explicit override for the SGT lookup; else Helius if keyed, else the public endpoint
   TRUST_PROXY: z.string().optional(), // Fastify trustProxy: comma-separated IPs, CIDRs or loopback/linklocal/uniquelocal; unset = never trust forwarded headers
   COINGECKO_API_KEY: z.string().optional(),
-  CG_DAILY_CREDIT_BUDGET: z.coerce.number().int().positive().default(15000),
+  CG_DAILY_CREDIT_BUDGET: z.coerce.number().int().positive().default(16000),
   FCM_SERVICE_ACCOUNT: z.string().optional(), // Firebase service-account JSON as a string; unset = pushes are skipped
   // JSON object {"pumpswap":"<id>","damm_v2":"<id>"} overriding the default CoinGecko DEX ids (SPEC 5.3)
   CG_DEX_IDS: z.string().transform((v, ctx) => {
