@@ -4,7 +4,7 @@
 // we never call /execute, the app signs and broadcasts itself. /build is the documented "self-managed" path (Metis router only).
 import { AccountRole, address, getBase58Decoder, getBase64EncodedWireTransaction, getBase64Encoder, getCompiledTransactionMessageDecoder, getCompiledTransactionMessageEncoder, getTransactionDecoder, isTransactionWithinSizeLimit, type Address, type Instruction } from '@solana/kit';
 import { z } from 'zod';
-import { compileV0, type Blockhash } from './tx.js';
+import { compileV0, readUintLE, SYSTEM_PROGRAM, type Blockhash } from './tx.js';
 
 export const JUPITER_BASE = 'https://api.jup.ag/swap/v2';
 export const JUPITER_TIMEOUT_MS = 4_000;
@@ -50,13 +50,16 @@ export type JupiterSwap = { inputMint: string; outputMint: string; inAmount: str
   /** per lookup table of `transaction`: every index it loads and the address the answer claims there */ lookups: Lookup[];
   /** the wallet (fee payer) and every writable account of `transaction`, static keys and lookup-table addresses, no duplicates */ writable: string[];
   /** unsigned v0 transaction, base64, fee payer = taker: this is the one to simulate */ transaction: string;
+  /** lamports of the answer's tip instruction when it is a plain System transfer (tag 2, u64 amount); 0 when there is none or it cannot be read */ tipLamports: bigint;
   /** priority fee of `transaction`, lamports (worst case, see priorityFeeLamports) */ priorityFee: bigint;
   /**
    * The transaction to hand over, given the compute units its simulation consumed: `transaction` plus one SetComputeUnitLimit
    * (consumed x CU_MARGIN, at most 1 400 000); unchanged if the answer set a limit itself. The limit does not change what the swap does.
    * Throws when the priority fee at the real limit is over the cap or the result is over the size limit.
    */
-  finalize(consumed: bigint): string };
+  finalize(consumed: bigint): string;
+  /** priority fee, lamports, of the transaction `finalize(consumed)` hands over (worst case, as `priorityFee`) */
+  finalPriorityFee(consumed: bigint): bigint };
 export type JupiterFetch = (url: string, init: { headers: Record<string, string>; signal: AbortSignal }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 export type JupiterClient = { build(p: { inputMint: string; outputMint: string; amount: bigint; taker: string; slippageBps: number }): Promise<JupiterSwap> };
 
@@ -72,6 +75,13 @@ const toIx = (i: z.infer<typeof Ix>): Instruction => ({
  * Worst-case priority fee in lamports from the ComputeBudget instructions of the answer (layouts: 1 RequestHeapFrame u32, 2 SetComputeUnitLimit u32,
  * 3 SetComputeUnitPrice u64 micro-lamports per unit, 4 SetLoadedAccountsDataSizeLimit u32; little-endian after a one-byte tag). Throws on a malformed one.
  */
+/** A tip that is a System transfer (instruction 2, u32 tag then u64 lamports, 12 bytes, two accounts) is read; anything else is 0 (left out of the fee, never guessed). */
+export function tipOf(i: z.infer<typeof Ix> | null | undefined): bigint {
+  if (!i || i.programId !== SYSTEM_PROGRAM || i.accounts.length !== 2) return 0n;
+  const d = new Uint8Array(getBase64Encoder().encode(i.data));
+  return d.length === 12 && readUintLE(d, 0, 4) === 2n ? readUintLE(d, 4, 8) : 0n;
+}
+
 export function priorityFeeLamports(ixs: Instruction[]): bigint {
   const seen = new Set<number>();
   let price = 0n, limit: bigint | null = null;
@@ -88,7 +98,7 @@ export function priorityFeeLamports(ixs: Instruction[]): bigint {
   }
   const others = BigInt(ixs.filter((i) => i.programAddress !== COMPUTE_BUDGET).length);
   const cu = limit ?? (others * CU_PER_INSTRUCTION > CU_MAX ? CU_MAX : others * CU_PER_INSTRUCTION);
-  return (price * cu + 999_999n) / 1_000_000n;
+  return (price * (cu > CU_MAX ? CU_MAX : cu) + 999_999n) / 1_000_000n; // the network caps the limit at 1 400 000
 }
 
 /**
@@ -144,24 +154,30 @@ export function createJupiter(o: { apiKey: string; fetch?: JupiterFetch; timeout
         const compiled = assemble(ixs);
         if (!isTransactionWithinSizeLimit(compiled)) throw new Error('transaction over the size limit'); // 1232 bytes, signatures included
         const transaction = getBase64EncodedWireTransaction(compiled);
-        const finalize = (consumed: bigint) => {
-          if (ixs.some(isLimit)) return transaction;
+        /** The instruction list handed over: the answer's own, or with the SetComputeUnitLimit of the simulated usage in front. */
+        const finalIxs = (consumed: bigint): Instruction[] => {
+          if (ixs.some(isLimit)) return ixs;
           let units = (consumed * CU_MARGIN.num + CU_MARGIN.den - 1n) / CU_MARGIN.den;
           if (units > CU_MAX) units = CU_MAX;
           if (units < 1n) throw new Error('no compute units consumed');
           const data = new Uint8Array(5);
           data[0] = 2;
           new DataView(data.buffer).setUint32(1, Number(units), true);
-          const limitIx: Instruction = { programAddress: COMPUTE_BUDGET, data };
-          const all = [limitIx, ...ixs];
+          const all: Instruction[] = [{ programAddress: COMPUTE_BUDGET, data }, ...ixs];
           if (priorityFeeLamports(all) > MAX_PRIORITY_FEE_LAMPORTS) throw new Error('priority fee over the cap at the real limit');
+          return all;
+        };
+        const finalize = (consumed: bigint) => {
+          const all = finalIxs(consumed);
+          if (all === ixs) return transaction;
           const t = assemble(all);
           if (!isTransactionWithinSizeLimit(t)) throw new Error('transaction over the size limit');
           return getBase64EncodedWireTransaction(t);
         };
+        const finalPriorityFee = (consumed: bigint) => priorityFeeLamports(finalIxs(consumed));
         return {
           inputMint: r.inputMint, outputMint: r.outputMint, inAmount: r.inAmount, outAmount: r.outAmount, minOut: r.otherAmountThreshold,
-          priceImpactPct: Math.abs(Number(r.priceImpactPct)) * 100, transaction, priorityFee: priorityFeeLamports(ixs), ...claimsOf(compiled, tables), finalize,
+          priceImpactPct: Math.abs(Number(r.priceImpactPct)) * 100, transaction, priorityFee: priorityFeeLamports(ixs), tipLamports: tipOf(r.tipInstruction), ...claimsOf(compiled, tables), finalize, finalPriorityFee,
         };
       } catch (e) {
         throw new JupiterError('upstream', `unusable answer: ${(e as Error).name}`);

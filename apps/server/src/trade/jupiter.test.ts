@@ -10,7 +10,7 @@ import { loadIdl } from '../guard/ix.js';
 import { hasMainnetRpc, type Rpc } from '../rpc/client.js';
 import { createTestDb } from '../testdb.js';
 import { ADDRESS_LOOKUP_TABLE_PROGRAM, NETWORK_FEE_LAMPORTS, MAX_WRITABLE } from './swapsim.js';
-import { createJupiter, JupiterError, swapTxProblem, type JupiterFetch } from './jupiter.js';
+import { createJupiter, JupiterError, priorityFeeLamports, swapTxProblem, type JupiterFetch } from './jupiter.js';
 import { acc, authDeps, BLOCKHASH, cgWith, decode, jwtFor, mintAcc, rnd } from './testkit.js';
 import { ata, compileV0, SYSTEM_PROGRAM, TOKEN_2022_PROGRAM, TOKEN_PROGRAM, transferSol } from './tx.js';
 
@@ -285,6 +285,27 @@ describe.skipIf(!DB)('mainnet quote (Postgres)', () => {
     expect(fs.ixs).toHaveLength(ss.ixs.length + 1);
   });
 
+  it('feeUsd on mainnet: network fee + priority fee at the simulated limit, in USD at the SOL price; null without a price', async () => {
+    const cg = cgWith({ [WSOL]: '100', [MINT]: String((0.1 * 100) / 1.52) });
+    // limit = 150000 x 1.2 = 180000 units at 1000 micro-lamports = 180 lamports; + 5000 network = 5180 lamports (no route fee: /build states none)
+    const q = routes.tradeQuote.response.parse((await quote(mk({ cg, rpc: mintRpc(undefined, { units: 150_000n }) }), body())).json());
+    expect(q.feeUsd).toBeCloseTo((5180 / 1e9) * 100, 12);
+    const noPrice = routes.tradeQuote.response.parse((await quote(mk(), body())).json());
+    expect(noPrice.bundle).not.toBeNull();
+    expect(noPrice.feeUsd).toBeNull();
+    // an answer with its own limit: the priority fee uses it, not the simulation
+    const own = build({ computeBudgetInstructions: [price(1000n), limit(100_000n)] });
+    const q2 = routes.tradeQuote.response.parse((await quote(mk({ cg, fetch: okFetch(own), rpc: mintRpc(undefined, { units: 150_000n }) }), body())).json());
+    expect(q2.feeUsd).toBeCloseTo((5100 / 1e9) * 100, 12);
+    // a tip that is a plain System transfer is added (here 7000 lamports); one that cannot be read is left out
+    const tipIx = (data: Uint8Array) => ({ programId: SYSTEM_PROGRAM as string, accounts: [payer(), dest()], data: b64(data) });
+    const transfer = new Uint8Array(12); transfer[0] = 2; new DataView(transfer.buffer).setBigUint64(4, 7000n, true);
+    const q3 = routes.tradeQuote.response.parse((await quote(mk({ cg, fetch: okFetch(build({ tipInstruction: tipIx(transfer) })), rpc: mintRpc(undefined, { units: 150_000n }) }), body())).json());
+    expect(q3.feeUsd).toBeCloseTo((12_180 / 1e9) * 100, 12);
+    const q4 = routes.tradeQuote.response.parse((await quote(mk({ cg, fetch: okFetch(build({ tipInstruction: tipIx(new Uint8Array([9, 9])) })), rpc: mintRpc(undefined, { units: 150_000n }) }), body())).json());
+    expect(q4.feeUsd).toBeCloseTo((5180 / 1e9) * 100, 12);
+  });
+
   it('refuses a simulation error, with no bundle and nothing of the upstream in the answer or the log', async () => {
     const logs: string[] = [];
     const rpcUrlish = 'https://mainnet.helius-rpc.com/?api-key=SECRET-RPC-KEY';
@@ -456,6 +477,15 @@ describe.skipIf(!DB)('mainnet quote (Postgres)', () => {
     expect((await quote(mk({ rpc: run(10n) }), body())).statusCode).toBe(200);
     expect((await quote(mk({ rpc: run(9n) }), body())).statusCode).toBe(200);
     expect(await err(mk({ rpc: run(11n) }), body())).toEqual([502, 'swap_unavailable']);
+  });
+});
+
+describe('priorityFeeLamports limit cap', () => {
+  it('a limit above 1 400 000 is priced as 1 400 000, as the network caps it', () => {
+    const ix = (data: number[]) => ({ programAddress: address(CB), data: Uint8Array.from(data) });
+    const lim = new DataView(new ArrayBuffer(4)); lim.setUint32(0, 5_000_000, true);
+    const pr = new DataView(new ArrayBuffer(8)); pr.setBigUint64(0, 1_000_000n, true);
+    expect(priorityFeeLamports([ix([2, ...new Uint8Array(lim.buffer)]), ix([3, ...new Uint8Array(pr.buffer)])])).toBe(1_400_000n);
   });
 });
 
