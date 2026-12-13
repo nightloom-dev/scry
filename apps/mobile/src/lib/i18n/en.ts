@@ -622,6 +622,7 @@ export const en = {
   'xray.action.pin': 'Pin',
   'xray.action.unpin': 'Unpin',
   'xray.facts.title': 'Who is on the other side',
+  'xray.price1h': 'Price · 1h',
   'xray.live.buying_pct': '{pct}% buying',
   'xray.live.flow': 'Live flow',
   'xray.live.live': 'Live',

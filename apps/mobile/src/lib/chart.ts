@@ -18,3 +18,6 @@ export function chartView(chart: [number, number][]) {
 export function chartLine(points: { x: number; y: number }[], w: number, h: number, pad = 6): string {
   return points.map((p) => `${+(p.x * w).toFixed(1)},${+(pad + p.y * (h - 2 * pad)).toFixed(1)}`).join(' ');
 }
+
+/** Ряд «Price · 1h»: нужны хотя бы две точки, иначе графика нет. */
+export const price1hOf = (p: [number, number][] | undefined): [number, number][] | null => (p && p.length >= 2 ? p : null);
