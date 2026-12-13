@@ -12,7 +12,7 @@ CLI `drill-capture find | capture | replay`: поиск и запись реал
 
 ## Публичный API
 
-`pnpm --filter @scry/drill-capture <find|capture|replay>`; `drill-packs/<id>/manifest.json` (sha256 файлов).
+`pnpm --filter @scry/drill-capture exec tsx src/cli.ts <find|capture|replay> ...` (README пакета); `drill-packs/<id>/manifest.json` (sha256 файлов).
 
 ## Зависит от
 
@@ -30,3 +30,14 @@ CoinGecko Pro; детектор `apps/server` (replay — тот же код, ч
 - `tokens/info` содержит `name` и `symbol`, `pools` — `data.relationships.dex.data.id`;
 - для суммы «saved per $100» нужны свечи `ohlcv/second` вокруг главного снятия (минимум за 5 минут после него); без них сумма `null`.
 Название (`<name> $<symbol> LP drain`), `sourceSymbol`, `dex` и `incidentDate` (время главного снятия) берутся только из этих файлов, руками ничего не пишется.
+
+## tools/drill-capture (scry-0ow.68)
+
+- Код: `src/cli.ts` (parseArgs, коды выхода), `api.ts` (обёртка над `CgClient` сервера: без кэша, пауза 300 мс между вызовами, таймаут 20 с), `find.ts`, `capture.ts`, `replay.ts`. Парсеры, `loadPack`, `SignalEngine`, `loadDrillPacks` — импортом из `apps/server/src`, копий нет.
+- Сырое тело: `CgGetOptions.raw` в `cg/client.ts` — клиент отдаёт `Buffer` из `arrayBuffer()` (байты без декодирования, BOM и невалидный UTF-8 сохраняются; sha256 по этим байтам), мимо кэша и мимо кэша при отказе governor; повторы, счёт кредитов и таймаут те же. Ключ — `COINGECKO_API_KEY`; без него `find` и `capture` выходят с кодом 2. Базовый URL — константа клиента (своей переменной в конфиге сервера нет).
+- `capture`: пул, затем `ohlcv/second` (агрегат 1, лимит 1000, `before_timestamp` назад до начала окна, `token=<mint>`), `trades/range` (курсор до конца окна), `liquidity_events` (все виды, 50 на страницу, назад до начала окна), `info`, `top_holders` (20), `top_traders` (50). Страниц не больше `--max-pages` (30) на эндпоинт; если лимит достигнут, а окно не покрыто (остался курсор / самое старое ещё внутри окна), `capture` падает: код 1, сообщение с эндпоинтом и самым старым достигнутым временем, папка пакета не создаётся. Файл на страницу: `<endpoint>_<n>.json`; `loadPack` склеивает страницы. Минт берётся из `relationships` пула (не wSOL/USDC), иначе `--mint`.
+- 10-минутное окно: минимум 7 вызовов (пул, свечи, сделки, события, info, holders, traders), обычно 8–12 (страницы сделок).
+- Защита: `--pool` и `--mint` проверяются как base58-адреса (32–44 знака), иначе код 2; `--out` обязателен; внутри git-репозитория отказ без `--allow-repo`; непустой `<out>/<slug>` не перезаписывается.
+- `find`: 2 списка megafilter (трендовые, `pool_created_hour_max=24`; `sort=h1_trending`) + 2 вызова на пул (`liquidity_events kind=remove`, `ohlcv/second` агрегат 30, лимит 1000, около 8 ч). По умолчанию до 30 пулов: до 62 вызовов. Серия = выводы с интервалом до 5 мин; доля = вывод серии / (резерв сейчас + все выводы с начала серии) (добавления не читаются). Падение цены — по закрытиям свечей за 10 мин. Пул, на котором вызов упал (400 для DEX без событий), пропускается и считается.
+- `replay`: `loadPack` + `SignalEngine` + `replayPack`; тревога = уровень 3, код выхода 0 только при ней. Расписание Rug Drill берёт `readOne` из `packs.ts` для этой папки (синтетика разрешена; соседние пакеты не читаются): сейчас оно одно, вывод `min(доля, 80%)` на 12-й секунде; записанные выводы пакета печатаются отдельно (смещение от первого и доля). Причина отказа пакета — строка warn из `packs.ts`.
+- Не проверено на живых ответах: порядок `liquidity_events` (новые первыми — по S4 для сделок и свечей, для событий предполагается), `meta.next_cursor` у `liquidity_events` и `trades/range` есть в образцах S4; `top_holders`/`top_traders` — обёртки `holders`/`traders` остаются допущением `cgshapes.ts`.
