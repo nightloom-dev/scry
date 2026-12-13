@@ -4,6 +4,7 @@ import type { SolanaSignInInput, SolanaSignInOutput } from '@solana/wallet-stand
 import { verifySignIn } from '@solana/wallet-standard-util';
 import { and, eq, gt, inArray, sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
+import type { IncomingHttpHeaders } from 'node:http';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Redis } from 'ioredis';
 import { jwtVerify, SignJWT } from 'jose';
@@ -50,11 +51,14 @@ export function createAuth(d: AuthDeps) {
   const installExists = d.installExists ??
     (async (t: string) => (await d.db.select({ t: installs.installToken }).from(installs).where(eq(installs.installToken, t)).limit(1)).length > 0);
 
+  /** The install token of a request's headers when it is a known install, else null (also used by the WebSocket upgrade). */
+  const installOf = async (headers: IncomingHttpHeaders): Promise<string | null> => {
+    const t = headers[INSTALL_HEADER];
+    return typeof t === 'string' && t.length > 0 && (await installExists(t)) ? t : null;
+  };
   /** preHandler for `install` auth: header `x-install-token` must be a known install. */
   const installAuth = async (req: FastifyRequest, reply: FastifyReply) => {
-    const t = req.headers[INSTALL_HEADER];
-    const ok = typeof t === 'string' && t.length > 0 && (await installExists(t));
-    if (!ok) return fail(reply, 401, 'unauthorized', 'invalid install token');
+    if (!(await installOf(req.headers))) return fail(reply, 401, 'unauthorized', 'invalid install token');
   };
 
   /**
@@ -73,19 +77,25 @@ export function createAuth(d: AuthDeps) {
     }
   }
 
-  const jwtGuard = (afterDelete: boolean) => async (req: FastifyRequest, reply: FastifyReply) => {
-    const h = req.headers[AUTH_HEADER];
+  /** Wallet and `iat` of a valid bearer JWT in `headers`, else null (also used by the WebSocket upgrade). */
+  const jwtOf = async (headers: IncomingHttpHeaders, log: FastifyRequest['log'], afterDelete = false): Promise<{ wallet: string; iat: number } | null> => {
+    const h = headers[AUTH_HEADER];
     const m = typeof h === 'string' ? /^Bearer (\S+)$/.exec(h) : null;
     try {
       if (!m) throw new Error('no bearer');
       const { payload } = await jwtVerify(m[1]!, pub, { algorithms: ['EdDSA'], currentDate: now(), requiredClaims: ['exp', 'sub'] });
       if (!payload.sub) throw new Error('no sub');
-      if (!afterDelete && await deletedAt(payload.sub, req.log) >= (payload.iat ?? 0)) throw new Error('wallet deleted');
-      req.iat = payload.iat ?? 0;
-      req.wallet = payload.sub;
+      if (!afterDelete && await deletedAt(payload.sub, log) >= (payload.iat ?? 0)) throw new Error('wallet deleted');
+      return { wallet: payload.sub, iat: payload.iat ?? 0 };
     } catch {
-      return fail(reply, 401, 'unauthorized', 'invalid or expired token');
+      return null;
     }
+  };
+  const jwtGuard = (afterDelete: boolean) => async (req: FastifyRequest, reply: FastifyReply) => {
+    const j = await jwtOf(req.headers, req.log, afterDelete);
+    if (!j) return fail(reply, 401, 'unauthorized', 'invalid or expired token');
+    req.iat = j.iat;
+    req.wallet = j.wallet;
   };
   const jwtAuth = jwtGuard(false);
 
@@ -269,6 +279,6 @@ export function createAuth(d: AuthDeps) {
     });
   };
 
-  return { installAuth, jwtAuth, guard, plugin, resolveSgt };
+  return { installAuth, jwtAuth, guard, plugin, resolveSgt, installOf, jwtOf };
 }
 export type Auth = ReturnType<typeof createAuth>;
