@@ -23,7 +23,7 @@ type Log = { warn(o: object, msg: string): void };
 const attrs = (doc: unknown): Record<string, unknown> => ((doc as { data?: { attributes?: Record<string, unknown> } })?.data?.attributes ?? {});
 const text = (v: unknown) => (typeof v === 'string' && v !== '' ? v : undefined);
 
-function readOne(dir: string, allowSynthetic: boolean): DrillPack {
+export function readOne(dir: string, allowSynthetic: boolean): DrillPack {
   const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as { synthetic?: boolean; files: { endpoint: string; file: string }[] };
   if (manifest.synthetic === true && !allowSynthetic) throw new Error('synthetic pack refused');
   const pack = loadPack(dir); // verifies sha256 of every file

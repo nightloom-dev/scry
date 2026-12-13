@@ -22,6 +22,8 @@ export type CgFetch = (url: string, init: { headers: Record<string, string>; sig
   headers: { get(name: string): string | null };
   body?: { cancel(): Promise<unknown> } | null;
   json(): Promise<unknown>;
+  /** Only needed for `raw` gets (real fetch responses have it). */
+  arrayBuffer?(): Promise<ArrayBuffer>;
 }>;
 
 /** The slice of ioredis we use; a Redis instance satisfies it. */
@@ -249,6 +251,8 @@ export interface CgGetOptions {
   priority: Priority;
   /** Per-attempt timeout for this call only (default: the client's). */
   timeoutMs?: number;
+  /** Resolve the body bytes exactly as received (a Buffer: no decoding, parsing or re-serialising); never cached. For recording tools. */
+  raw?: boolean;
 }
 
 const realFetch: CgFetch = (url, init) => fetch(url, init);
@@ -306,16 +310,17 @@ export class CgClient {
       return Promise.reject(new CgError('config', 'COINGECKO_API_KEY is not set'));
     }
     if (!this.o.governor.allows(opts.priority)) return this.denied<T>(key, opts);
-    const running = this.inflight.get(key);
+    const fkey = opts.raw ? `${key}#raw` : key;
+    const running = this.inflight.get(fkey);
     if (running) return running as Promise<CgResult<T>>;
-    const p = this.load<T>(key, rel, opts).finally(() => this.inflight.delete(key));
-    this.inflight.set(key, p);
+    const p = this.load<T>(key, rel, opts).finally(() => this.inflight.delete(fkey));
+    this.inflight.set(fkey, p);
     return p;
   }
 
   /** Governor refused: no flight slot is created; a cached answer is still free, otherwise `budget` error. */
   private async denied<T>(key: string, opts: CgGetOptions): Promise<CgResult<T>> {
-    const hit = opts.ttlSec > 0 ? await this.cacheGet<T>(key, opts.ttlSec) : undefined;
+    const hit = opts.ttlSec > 0 && !opts.raw ? await this.cacheGet<T>(key, opts.ttlSec) : undefined;
     if (hit !== undefined) return hit;
     throw new CgError('budget', `credit budget: P${opts.priority} call denied (${this.o.governor.level()})`);
   }
@@ -334,15 +339,16 @@ export class CgClient {
   }
 
   private async load<T>(key: string, rel: string, opts: CgGetOptions): Promise<CgResult<T>> {
-    if (opts.ttlSec > 0) {
+    const cached = opts.ttlSec > 0 && !opts.raw;
+    if (cached) {
       const hit = await this.cacheGet<T>(key, opts.ttlSec);
       if (hit !== undefined) return hit;
     }
     this.active++;
     let body: unknown;
-    try { body = await this.fetchWithRetry(rel, opts.priority, opts.timeoutMs ?? this.timeoutMs); } finally { this.active--; }
+    try { body = await this.fetchWithRetry(rel, opts.priority, opts.timeoutMs ?? this.timeoutMs, opts.raw); } finally { this.active--; }
     const fetchedAt = new Date(this.now()).toISOString();
-    if (opts.ttlSec > 0) {
+    if (cached) {
       // Not awaited: a slow or dead Redis must not delay an answer we already paid for.
       void Promise.resolve()
         .then(() => this.o.cache.set(key, JSON.stringify({ d: body, t: fetchedAt }), 'PX', Math.max(opts.ttlSec, CG_CACHE_KEEP_SEC) * 1000))
@@ -351,7 +357,7 @@ export class CgClient {
     return { data: body as T, fetchedAt };
   }
 
-  private async fetchWithRetry(rel: string, priority: Priority, timeoutMs: number): Promise<unknown> {
+  private async fetchWithRetry(rel: string, priority: Priority, timeoutMs: number, raw = false): Promise<unknown> {
     let last: CgError | undefined;
     for (let attempt = 1; attempt <= CG_MAX_RETRIES + 1; attempt++) {
       if (attempt > 1) await this.sleep(this.backoff(attempt, last));
@@ -364,7 +370,11 @@ export class CgClient {
           headers: { 'x-cg-pro-api-key': this.o.apiKey!, accept: 'application/json' }, // key guarded in get()
           signal: ctl.signal,
         });
-        if (res.status >= 200 && res.status < 300) return await res.json();
+        if (res.status >= 200 && res.status < 300) {
+          if (!raw) return await res.json();
+          if (!res.arrayBuffer) throw new CgError('network', 'fetch response has no arrayBuffer()');
+          return Buffer.from(await res.arrayBuffer());
+        }
         void res.body?.cancel().catch(() => {}); // release the socket before retrying
         const ra = Number(res.headers.get('retry-after'));
         failure = new CgError('http', `coingecko ${res.status} for ${rel.split('?')[0]}`, res.status);
