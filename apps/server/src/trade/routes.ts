@@ -3,6 +3,7 @@ import { Address as AddressSchema, routes, type Cluster, type Guard, type TxBund
 import { address, isSolanaError, type Address, type Signature } from '@solana/kit';
 import { and, desc, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
+import type { z } from 'zod';
 import type { FastifyInstance, FastifyReply, FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
 import { fail } from '../api/errors.js';
 import type { CgClient } from '../cg/client.js';
@@ -16,8 +17,11 @@ import { confirmTip, type SkrConfig } from '../skr/skr.js';
 import { exitRoutes, settleExit } from './exit.js';
 import { cancelIfClosed, FINISHED, rowOf as findRow } from './watches.js';
 import { buyInstructions, bytesOf, floorQ64, loadMarket, quoteBuy, type Market, type PoolLookup } from './market.js';
+import { JupiterError, swapTxProblem, type JupiterClient } from './jupiter.js';
 import { FLOOR_PCT_NO_CANDLES, priceCheck } from './pricecheck.js';
-import { ata, createAtaIdempotent, unsignedV0 } from './tx.js';
+import { buildXray, fetchFastSources, sane } from '../xray/token.js';
+import { FAST_PATH_BUDGET_MS } from '../xray/rules.config.js';
+import { ata, createAtaIdempotent, TOKEN_2022_PROGRAM, TOKEN_PROGRAM, unsignedV0 } from './tx.js';
 
 export const QUOTE_TTL_MS = 60_000;
 export const DEFAULT_SLIPPAGE_BPS = 100;
@@ -35,6 +39,8 @@ export type TradeDeps = {
   /** SCRY_GUARD_PROGRAM_ID; default is the address in the IDL. */
   programId?: string;
   findPool: PoolLookup;
+  /** Jupiter Swap API client (needs JUPITER_API_KEY); absent = mainnet quotes answer 501. */
+  jupiter?: JupiterClient;
   now?: () => Date;
   confirmWaitMs?: number;
   /** Test override of CONFIRM_GRACE_MS. */
@@ -115,10 +121,20 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
     } catch { return { sol: null, token: null }; }
   };
 
-  const prepareCommon = (reply: FastifyReply, wallet: string | undefined, bodyWallet: string | undefined, cluster: Cluster) => {
+  /** Fast X-Ray verdict level of a mint, null when it cannot be had inside the fast-path budget. Same CoinGecko cache keys as GET /v1/xray/token. */
+  const verdictOf = async (mint: string): Promise<'CLEAN' | 'CAUTION' | 'DANGER' | null> => {
+    if (!d.cg) return null;
+    try {
+      const [i0, m0] = await fetchFastSources(d.cg, mint, FAST_PATH_BUDGET_MS);
+      const [info, market] = [sane(i0), sane(m0)];
+      return info.status === 'fulfilled' ? buildXray(mint, info.value, market.status === 'fulfilled' ? market.value : undefined).verdict.level : null;
+    } catch { return null; }
+  };
+
+  const prepareCommon = (reply: FastifyReply, wallet: string | undefined, bodyWallet: string | undefined, cluster: Cluster, mainnetOk = false) => {
     if (bodyWallet !== undefined && bodyWallet !== wallet) return fail(reply, 403, 'wallet_mismatch', 'wallet does not match the token');
     // ponytail: mainnet buys go through Jupiter (scry-9t0.6); only the devnet DAMM v2 pool is served here
-    if (cluster === 'mainnet') return fail(reply, 501, 'mainnet_unsupported', 'mainnet trading is not available yet');
+    if (cluster === 'mainnet' && !mainnetOk) return fail(reply, 501, 'mainnet_unsupported', 'mainnet trading is not available yet');
     return null;
   };
   const armAudit = (guardId: string, mint: string, cluster: string, pool: string, floorPct: number, sensitivity: string) =>
@@ -126,12 +142,72 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
 
   // ---- POST /v1/trade/quote
   const rq = routes.tradeQuote;
+  /** Mainnet buy through Jupiter (SPEC 4.8, 5.7): SOL in, the token out, from the user's wallet. */
+  const mainnetQuote = async (req: FastifyRequest, reply: FastifyReply, b: z.infer<typeof rq.body>) => {
+    // the guard program lives on devnet only (lead's decision: the code guard and exit routes already return on mainnet)
+    if (b.arm) return fail(reply, 501, 'mainnet_unsupported', 'the guard is not available on mainnet: send arm null');
+    const prices = await refPrices(b.mint);
+    if (b.amount.unit === 'USD' && prices.sol === null) return fail(reply, 503, 'price_unavailable', 'SOL price unavailable for a USD amount');
+    const lamports = BigInt(Math.round(b.amount.unit === 'SOL' ? b.amount.value * 1e9 : (b.amount.value / prices.sol!) * 1e9));
+    if (lamports <= 0n || lamports > MAX_AMOUNT) return fail(reply, 400, 'bad_request', 'amount out of range');
+    try {
+      const rpc = d.rpc('mainnet');
+      const [order, mintAccount, verdictLevel] = await Promise.all([
+        d.jupiter!.build({ inputMint: WSOL, outputMint: b.mint, amount: lamports, taker: b.wallet, slippageBps: b.slippageBps ?? DEFAULT_SLIPPAGE_BPS }),
+        timedRpc(rpc.getAccountInfo(address(b.mint), { encoding: 'base64' }), d.rpcBudgetMs ?? RPC_BUDGET_MS),
+        verdictOf(b.mint),
+      ]);
+      const mint = mintAccount.value;
+      const mintData = mint ? bytesOf(mint.data as unknown as [string, string]) : null;
+      // same answer as the devnet path gives for a mint it cannot use (PoolError -> 409 pool_unsupported)
+      if (!mint || !mintData || (mint.owner !== TOKEN_PROGRAM && mint.owner !== TOKEN_2022_PROGRAM) || mintData.length < 82) return fail(reply, 409, 'pool_unsupported', 'not a token mint');
+      const decimals = mintData[44]!;
+      if (order.inputMint !== WSOL || order.outputMint !== b.mint || order.inAmount !== lamports.toString()) {
+        req.log.warn('jupiter order does not match the request');
+        return fail(reply, 502, 'swap_unavailable', 'swap route unavailable');
+      }
+      const out = BigInt(order.outAmount);
+      const quotedOutUi = Number(out) / 10 ** decimals;
+      const impactPct = order.priceImpactPct;
+      const expectedOutUi = prices.sol && prices.token ? (Number(lamports) / 1e9 * prices.sol) / prices.token : null;
+      const deviationBps = expectedOutUi ? ((expectedOutUi - quotedOutUi) / expectedOutUi) * 10_000 : null;
+      // no pool to measure against: Jupiter's price impact stands in for the pool-share limit
+      const { check, reasons } = priceCheck({ deviationBps, impactPct, poolSharePct: 0, verdictLevel });
+      const quoteId = `q_${randomUUID()}`;
+      let txs: UnsignedTx[] | null = null;
+      if (check !== 'BLOCK') {
+        const problem = swapTxProblem(order.transaction, b.wallet);
+        if (problem) {
+          req.log.warn({ problem }, 'jupiter transaction refused');
+          return fail(reply, 502, 'swap_unavailable', 'swap transaction failed the safety check');
+        }
+        txs = [tx('buy', order.transaction, quoteId)];
+      }
+      return reply.send(rq.response.parse({
+        quoteId, mint: b.mint, inLamports: lamports.toString(), outAmount: out.toString(), outDecimals: decimals,
+        expectedOutUi, quotedOutUi, deviationBps: deviationBps === null ? null : Math.round(deviationBps), priceImpactPct: impactPct,
+        refPriceUsd: prices.token, check, checkReasons: reasons,
+        lossUsd: expectedOutUi && prices.token ? Math.max(0, expectedOutUi - quotedOutUi) * prices.token : null,
+        verdictLevel, guardSupported: false, floorPct: null, bundle: txs && bundle('mainnet', txs),
+        expiresAt: new Date(now().getTime() + QUOTE_TTL_MS).toISOString(),
+      }));
+    } catch (e) {
+      if (e instanceof JupiterError) {
+        req.log.warn({ kind: e.kind }, 'trade quote: jupiter failed'); // kind only: never the key or the request
+        if (e.kind === 'no_route') return fail(reply, 404, 'pool_not_found', 'no swap route for this token');
+        return fail(reply, 502, 'swap_unavailable', 'swap route unavailable');
+      }
+      return upstreamError(req, reply, e, 'trade quote');
+    }
+  };
   app.post(rq.path, { preHandler: d.auth }, async (req, reply) => {
     const body = rq.body.safeParse(req.body);
     if (!body.success) return fail(reply, 400, 'bad_request', 'invalid body');
     const b = body.data;
-    const bad = prepareCommon(reply, req.wallet, b.wallet, b.cluster);
+    const mainnet = b.cluster === 'mainnet' && !!d.jupiter;
+    const bad = prepareCommon(reply, req.wallet, b.wallet, b.cluster, mainnet);
     if (bad) return bad;
+    if (mainnet) return mainnetQuote(req, reply, b);
     const poolAddr = await d.findPool(b.cluster, b.mint);
     if (!poolAddr) return fail(reply, 404, 'pool_not_found', 'no pool for this token');
     // an arm transaction would fail on chain after the buy went through
