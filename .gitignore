@@ -32,6 +32,7 @@ google-services.json
 # Anchor
 programs/**/.anchor/
 programs/**/test-ledger/
+infra/landing/img/
 
 # key files for the keeper and drill authority (mounted into the worker only)
 infra/secrets/
