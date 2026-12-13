@@ -1,5 +1,5 @@
 import { COINGECKO_ATTRIBUTION_URL } from '@scry/shared';
-import { Linking, Pressable, View } from 'react-native';
+import { Image, Linking, Pressable, View } from 'react-native';
 
 import { t } from '../i18n';
 import { OutlineBadge } from '../ui/badge';
@@ -9,13 +9,29 @@ import { color, radius, space } from '../ui/tokens';
 const open = () => void Linking.openURL(COINGECKO_ATTRIBUTION_URL);
 
 // §4.13: обязателен на каждой поверхности с рыночными данными. Вид — Components.dc.html.
-// Логотип Brand Kit пока текстом (scry-2zy).
+// Логотип — CG-Lockup из Brand Kit (белая надпись, приложение только тёмное), ассет не менять.
+const LOGO_ASPECT = 2000 / 438;
+function Logo() {
+  return (
+    <Image
+      accessibilityLabel="CoinGecko"
+      resizeMode="contain"
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      source={require('@/assets/coingecko/CG-Lockup.png') as number}
+      style={{ height: space[4], aspectRatio: LOGO_ASPECT }}
+    />
+  );
+}
+const row = { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: space[2] } as const;
 export function CoinGeckoAttribution({ variant = 'inline' }: { variant?: 'inline' | 'badge' | 'footer' }) {
   if (variant === 'badge') {
     return (
       <Pressable accessibilityRole="link" onPress={open} style={{ alignSelf: 'flex-start' }}>
         <OutlineBadge>
-          <Text tone="inkMuted" variant="label">{t('attribution.coingecko')}</Text>
+          <View style={row}>
+            <Logo />
+            <Text tone="inkMuted" variant="label">{t('attribution.coingecko')}</Text>
+          </View>
         </OutlineBadge>
       </Pressable>
     );
@@ -24,12 +40,16 @@ export function CoinGeckoAttribution({ variant = 'inline' }: { variant?: 'inline
   return (
     <Pressable accessibilityRole="link" hitSlop={space[3]} onPress={open}>
       {variant === 'footer' ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space[1] }}>
+        <View style={row}>
+          <Logo />
           <Text tone="inkFaint" variant="label">{t('attribution.inline')}</Text>
           <Text tone="inkFaint" variant="label">{t('attribution.footer')}</Text>
         </View>
       ) : (
-        <Text tone="inkFaint" variant="label">{t('attribution.inline')}</Text>
+        <View style={row}>
+          <Logo />
+          <Text tone="inkFaint" variant="label">{t('attribution.inline')}</Text>
+        </View>
       )}
     </Pressable>
   );

@@ -2,15 +2,18 @@ import { COINGECKO_ATTRIBUTION_URL } from '@scry/shared';
 import { describe, expect, it, vi } from 'vitest';
 
 // Мокается платформа (react-native, react-native-svg), не проверяемое поведение.
-vi.mock('react-native', () => ({ Linking: { openURL: vi.fn() }, Pressable: 'Pressable', Text: 'Text', View: 'View' }));
+vi.mock('react-native', () => ({ Image: 'Image', Linking: { openURL: vi.fn() }, Pressable: 'Pressable', Text: 'Text', View: 'View' }));
 vi.mock('react-native-svg', () => ({ default: 'Svg', Circle: 'Circle', Path: 'Path', Rect: 'Rect' }));
 
 type El = { props: { onPress?: () => void; children?: unknown } };
-/** Строка из первого вложенного текстового элемента (Pressable > [OutlineBadge >] Text > строка). */
-const text = (el: unknown): unknown => {
-  const c = (el as El).props.children;
-  return typeof c === 'string' ? c : text(c);
+/** Все строки-узлы поддерева по порядку (логотип — не строка, в список не попадает). */
+const texts = (el: unknown): string[] => {
+  if (typeof el === 'string') return [el];
+  if (Array.isArray(el)) return el.flatMap(texts);
+  const c = (el as El | null)?.props?.children;
+  return c === undefined ? [] : texts(c);
 };
+const text = (el: unknown) => texts(el).join('|');
 
 describe('attribution', () => {
   it('CoinGecko badge: «Powered by CoinGecko API», нажатие открывает COINGECKO_ATTRIBUTION_URL', async () => {
@@ -25,8 +28,7 @@ describe('attribution', () => {
   it('CoinGecko inline и footer: тексты макета', async () => {
     const { CoinGeckoAttribution } = await import('./index');
     expect(text(CoinGeckoAttribution({}))).toBe('Powered by CoinGecko API');
-    const footer = CoinGeckoAttribution({ variant: 'footer' }) as unknown as { props: { children: { props: { children: { props: { children: string } }[] } } } };
-    expect(footer.props.children.props.children.map((n) => n.props.children)).toEqual(['Powered by CoinGecko API', '· Computed by SCRY']);
+    expect(texts(CoinGeckoAttribution({ variant: 'footer' }))).toEqual(['Powered by CoinGecko API', '· Computed by SCRY']);
   });
 
   it('ComputedBySCRY: текст пометки', async () => {
