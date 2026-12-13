@@ -9,6 +9,8 @@ import { WSOL } from '../dex/damm-v2.js';
 import { loadIdl } from '../guard/ix.js';
 import { hasMainnetRpc, type Rpc } from '../rpc/client.js';
 import { createTestDb } from '../testdb.js';
+import { Redis } from 'ioredis';
+import { QUOTES_PER_HOUR } from './routes.js';
 import { ADDRESS_LOOKUP_TABLE_PROGRAM, FEE_SLACK_LAMPORTS, NETWORK_FEE_LAMPORTS, MAX_WRITABLE, simulateSwap } from './swapsim.js';
 import { MAX_PRIORITY_FEE_LAMPORTS } from './jupiter.js';
 import { createJupiter, JupiterError, priorityFeeLamports, swapTxProblem, type JupiterFetch } from './jupiter.js';
@@ -594,5 +596,54 @@ describe('hasMainnetRpc', () => {
     expect(hasMainnetRpc({})).toBe(false);
     expect(hasMainnetRpc({ HELIUS_API_KEY: 'k' })).toBe(true);
     expect(hasMainnetRpc({ SOLANA_RPC_URL: 'https://rpc.example' })).toBe(true);
+  });
+});
+
+const REDIS = process.env.SCRY_TEST_REDIS_URL;
+describe.skipIf(!DB || !REDIS)('quote limit per wallet (Postgres + Redis)', () => {
+  let tdb: Awaited<ReturnType<typeof createTestDb>>;
+  let redis: Redis, app: FastifyInstance, calls: Call[];
+  const prefix = `t-${rnd().slice(0, 8)}:`;
+  const B = (o: Record<string, unknown> = {}) => ({ mint: MINT, cluster: 'mainnet', wallet: WALLET, amount: { value: 0.1, unit: 'SOL' }, arm: null, ...o });
+  const q = async (payload: unknown, w = WALLET) => app.inject({ method: 'POST', url: routes.tradeQuote.path, payload: payload as never, headers: { authorization: `Bearer ${await jwtFor(w)}` } });
+  const key = (cluster: string, w = WALLET) => `${prefix}rl:quote:${cluster}:${w}`;
+  beforeAll(async () => {
+    tdb = await createTestDb(DB!); redis = new Redis(REDIS!); calls = [];
+    app = buildApp({
+      pingDb: async () => 1, pingRedis: async () => 1, auth: authDeps,
+      trade: { db: drizzle(tdb.pg), redis, keyPrefix: prefix, rpc: () => mintRpc(), idl: loadIdl(), findPool: async () => null, jupiter: createJupiter({ apiKey: KEY, fetch: okFetch(build(), calls) }), mainnetRpc: true, rpcBudgetMs: 50 },
+    });
+  });
+  afterAll(async () => {
+    const keys = await redis.keys(`${prefix}*`);
+    if (keys.length) await redis.del(...keys);
+    await app.close(); redis.disconnect(); await tdb.drop();
+  });
+
+  it('passes up to the limit, then answers 429 with Retry-After and no upstream call; other wallet and cluster are unaffected; the window resets', async () => {
+    await redis.set(key('mainnet'), String(QUOTES_PER_HOUR - 1), 'EX', 3600);
+    expect((await q(B())).statusCode).toBe(200); // the last allowed one
+    const before = calls.length;
+    const r = await q(B());
+    expect(r.statusCode).toBe(429);
+    expect(ApiError.parse(r.json()).error.code).toBe('rate_limited');
+    const wait = Number(r.headers['retry-after']);
+    expect(Number.isInteger(wait) && wait >= 1 && wait <= 3600).toBe(true);
+    expect(calls.length).toBe(before); // a refused request costs nothing upstream
+    expect((await q(B({ wallet: OTHER }), OTHER)).statusCode).not.toBe(429); // another wallet (502: the stand-in Jupiter transaction is for WALLET)
+    expect((await q(B({ cluster: 'devnet' }))).statusCode).toBe(404); // the devnet counter is separate: it passed the limit (no pool)
+    expect(await redis.get(key('devnet'))).toBe('1');
+    // the identity is the session's, not the body's: a body wallet of another user is refused before counting
+    expect((await q(B({ wallet: OTHER }))).statusCode).toBe(403);
+    expect(await redis.get(key('mainnet', OTHER))).toBe('1'); // counted once (the 403 was not)
+    // window end: the key expires, the wallet is served again
+    await redis.pexpire(key('mainnet'), 1);
+    for (let i = 0; i < 50 && await redis.exists(key('mainnet')); i++) await new Promise((res) => setTimeout(res, 5));
+    expect((await q(B())).statusCode).toBe(200);
+  });
+  it('an invalid body is not counted', async () => {
+    await redis.del(key('mainnet', STRANGER));
+    expect((await q({ nope: 1 }, STRANGER)).statusCode).toBe(400);
+    expect(await redis.exists(key('mainnet', STRANGER))).toBe(0);
   });
 });
