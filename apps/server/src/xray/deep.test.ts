@@ -7,6 +7,9 @@ import { DEV, MINT, NOW, OTHER, TOKEN, addr, ago, appWith, chartDoc, getJson, ho
 import type { RwaStore } from './rwa.store.js';
 import { authMint, token22 } from './token2022.fixture.js';
 
+// ADR-0024: fields the server fills before the shared fixture has them. The list shrinks to nothing when the fixture gets the fields; any other extra key still fails.
+const ADR_0024_KEYS = ['liveFlow'];
+const ADR_0024_TOKEN = ['price1h'];
 const url = `/v1/xray/token/${MINT}/deep`;
 const SPL = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
 const run = async (over: Table = [], x: Parameters<typeof appWith>[1] = {}) => {
@@ -33,7 +36,8 @@ describe('GET /v1/xray/token/:mint/deep: baseline and contract', () => {
     const fx = JSON.parse(readFileSync(new URL('../../../../packages/shared/fixtures/xrayTokenDeep.danger.json', import.meta.url), 'utf8')) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
     const r = await run([[re('liquidity_events'), liqDoc([{ kind: 'remove', usd: 100_000, secAgo: 240 }])], [re('top_traders'), tradersDoc([[100, 90], [100, 90], [100, 90], [100, 10], [100, 10]])],
       [re('search/pools'), searchDoc([{ a: MINT }, { a: OTHER, coin: 'giga', reserve: 2_500_000, ageSec: 86_400 * 80 }])], [re('/pools/[^/?]+\\?'), poolDoc({ pool_created_at: ago(10_800) })]]);
-    expect(Object.keys(r.body.token).sort()).toEqual(Object.keys(fx.token).sort());
+    expect(Object.keys(r.body.token).filter((k) => !ADR_0024_TOKEN.includes(k)).sort()).toEqual(Object.keys(fx.token).sort());
+    expect(Object.keys(r.body).filter((k) => !ADR_0024_KEYS.includes(k)).sort()).toEqual(Object.keys(fx).sort());
     expect(Object.keys(r.body.verdict).sort()).toEqual(Object.keys(fx.verdict).sort());
     for (const rule of ['R07', 'R09', 'R11', 'R12']) {
       const mine = fact(r, rule)!;

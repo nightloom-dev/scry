@@ -1,5 +1,5 @@
 // GET /v1/xray/ticker/:symbol (SPEC 5.4.2): the canonical token of a symbol and its clones.
-import { routes, type XrayTickerResponse } from '@scry/shared';
+import { routes, type I18n, type XrayTickerResponse } from '@scry/shared';
 import type { FastifyInstance, preHandlerAsyncHookHandler } from 'fastify';
 import { fail, within } from '../api/errors.js';
 import { CgError, type CgClient } from '../cg/client.js';
@@ -7,7 +7,9 @@ import { CG_TTL } from '../cg/ttl.js';
 import { loadCandidates, rank, type Cand } from './clones.js';
 import { extractEntities } from '@scry/shared';
 import { iso, r1, rowsAt, str } from './parse.js';
-import { CLONE_SCORE, TICKER_BUDGET_MS } from './rules.config.js';
+import { CLONE_SCORE, TICKER_BUDGET_MS, TICKER_NOTE } from './rules.config.js';
+import { recentLevels } from './store.js';
+import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 
 /** `$NVDA` or `nvda`: a ticker by the shared grammar (letter first, 2-15 letters or digits), without the dollar sign; null otherwise. */
 export const cleanSymbol = (raw: string): string | null => {
@@ -29,7 +31,11 @@ const view = (x: { c: Cand; score: number }, now: number, status: 'ORIGINAL' | '
   coingeckoCoinId: x.c.coinId, score: Math.round(x.score), status,
 });
 
-export async function xrayTickerRoutes(app: FastifyInstance, opts: { cg?: CgClient; auth: preHandlerAsyncHookHandler; budgetMs?: number; now?: () => number }) {
+/** One line per candidate from its own data; none when the ranking is ambiguous (the status itself is then in doubt). */
+const noteOf = (c: ReturnType<typeof view>): I18n => c.status === 'ORIGINAL' ? { key: c.coingeckoCoinId ? 'note.ticker_listed' : 'note.ticker_original', params: {} }
+  : c.ageHours !== null && c.ageHours < TICKER_NOTE.newCloneHours ? { key: 'note.ticker_clone_new', params: { hours: Math.round(c.ageHours) } } : { key: 'note.ticker_clone', params: {} };
+
+export async function xrayTickerRoutes(app: FastifyInstance, opts: { cg?: CgClient; auth: preHandlerAsyncHookHandler; budgetMs?: number; now?: () => number; db?: PostgresJsDatabase }) {
   const r = routes.xrayTicker;
   app.get<{ Params: { symbol: string } }>(r.path, { preHandler: opts.auth }, async (req, reply) => {
     const symbol = cleanSymbol(req.params.symbol);
@@ -53,9 +59,14 @@ export async function xrayTickerRoutes(app: FastifyInstance, opts: { cg?: CgClie
     const [first, ...rest] = ranked;
     const times = [...set.value.sources.map((s) => s.fetchedAt), ...(list.status === 'fulfilled' ? [list.value.fetchedAt] : [])].sort();
     const note = ambiguous ? 'clones.ambiguous' : !set.value.complete || rwaId === undefined ? 'clones.incomplete' : !first ? 'clones.none' : 'clones.note';
+    const clones = rest.sort((a, b) => (b.c.reserveUsd ?? 0) - (a.c.reserveUsd ?? 0)).slice(0, CLONE_SCORE.clonesMax).map((x) => view(x, now, 'CLONE'));
+    const canonical = first ? view(first, now, 'ORIGINAL') : null;
+    // ADR-0024: level from the newest stored verdict of the last hour (no CoinGecko call), note from data the candidate already has
+    const levels = opts.db ? await recentLevels(opts.db, [...(canonical ? [canonical.address] : []), ...clones.map((c) => c.address)], now, TICKER_NOTE.levelMaxAgeMs) : null;
+    const extra = (c: ReturnType<typeof view>) => ({ ...(levels ? { level: levels.get(c.address) ?? null } : {}), ...(ambiguous ? {} : { note: noteOf(c) }) });
     const body: XrayTickerResponse = {
-      symbol, count: ranked.length, canonical: first ? view(first, now, 'ORIGINAL') : null,
-      clones: rest.sort((a, b) => (b.c.reserveUsd ?? 0) - (a.c.reserveUsd ?? 0)).slice(0, CLONE_SCORE.clonesMax).map((x) => view(x, now, 'CLONE')),
+      symbol, count: ranked.length, canonical: canonical ? { ...canonical, ...extra(canonical) } : null,
+      clones: clones.map((c) => ({ ...c, ...extra(c) })),
       ambiguous, rwaId: rwaId ?? null, note: { key: note, params: {} }, dataAsOf: times[0] ?? iso(now),
     };
     return reply.send(r.response.parse(body));

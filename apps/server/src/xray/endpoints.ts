@@ -22,6 +22,8 @@ export const EP = {
   rwaList: 'rwas/list',
   rwa: 'rwas/{id}',
   rwaChart: 'rwas/{id}/market_chart',
+  ohlcvMinute: 'onchain/networks/solana/pools/{pool}/ohlcv/minute',
+  poolTrades: 'onchain/networks/solana/pools/{pool}/trades',
   rpcMint: 'rpc:getAccountInfo',
 } as const;
 export const NET = '/onchain/networks/solana';
