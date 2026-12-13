@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ApiClientError, retryAfterSec } from './api/client';
+import { ApiClientError } from './api/client';
 import { t } from './i18n';
 import { ellipsify, formatError, formatHm, formatNum, formatPct, formatPrice, formatShortDate, formatUtcClock, formatUtcDate, formatUsd } from './format';
 
@@ -23,12 +23,14 @@ describe('formatError: drill и rate limit', () => {
     expect(formatError(new ApiClientError('rate_limited', 'x', 429, 61))).toBe(t('error.rate_limited_in', { min: '2' }));
     expect(formatError(new ApiClientError('rate_limited', 'x', 429))).toBe(t('error.rate_limited'));
   });
+  it('Retry-After больше часа — часы вверх', () => {
+    expect(formatError(new ApiClientError('rate_limited', 'x', 429, 3600))).toBe(t('error.rate_limited_in', { min: '60' }));
+    expect(formatError(new ApiClientError('rate_limited', 'x', 429, 3601))).toBe(t('error.rate_limited_in_h', { h: '2' }));
+    expect(formatError(new ApiClientError('rate_limited', 'x', 429, 82800))).toBe(t('error.rate_limited_in_h', { h: '23' }));
+  });
   it('drill_unavailable и drill_not_armed — свои тексты', () => {
     expect(formatError(new ApiClientError('drill_unavailable', 'x', 503))).toBe(t('error.drill_unavailable'));
     expect(formatError(new ApiClientError('drill_not_armed', 'x', 409))).toBe(t('error.drill_not_armed'));
-  });
-  it('retryAfterSec: только целые секунды', () => {
-    expect([retryAfterSec('600'), retryAfterSec('abc'), retryAfterSec(null)]).toEqual([600, undefined, undefined]);
   });
 });
 

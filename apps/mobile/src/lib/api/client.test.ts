@@ -4,7 +4,7 @@ import { INSTALL_HEADER, routes, type RouteName } from '@scry/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { en } from '../i18n/en';
 import { t } from '../i18n';
-import { ApiClientError, INSTALL_TOKEN_KEY, createApi } from './client';
+import { ApiClientError, INSTALL_TOKEN_KEY, createApi, retryAfterSec } from './client';
 import { fixtures } from './fixtures';
 import { memoryStore } from './storage';
 
@@ -70,6 +70,16 @@ describe('сетевой клиент', () => {
     const err = await api('discover', { query: {} as never }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiClientError);
     expect(err).toMatchObject({ code: 'rate_limited', status: 429, message: 'slow down' });
+  });
+
+  it('429 с Retry-After → retryAfterSec из заголовка', async () => {
+    const res = () => new Response(JSON.stringify({ error: { code: 'rate_limited', message: 'slow' } }), { status: 429, headers: { 'retry-after': '600' } });
+    const api = createApi({ baseUrl: 'http://x', store: memoryStore(), fetch: (async () => res()) as typeof fetch });
+    await expect(api('discover', { query: {} as never })).rejects.toMatchObject({ code: 'rate_limited', retryAfterSec: 600 });
+  });
+
+  it('retryAfterSec: только целые секунды', () => {
+    expect([retryAfterSec('600'), retryAfterSec('abc'), retryAfterSec(null)]).toEqual([600, undefined, undefined]);
   });
 
   it('не-JSON ошибка → http_error', async () => {

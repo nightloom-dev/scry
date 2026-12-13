@@ -50,21 +50,29 @@ export function openLive(connect: () => () => void, idleMs = LIVE_IDLE_MS, send?
   const disconnect = connect()
   let sentAt = Date.now() // соединение только открыто: серверный таймер идёт с этого момента
   let timer: ReturnType<typeof setTimeout>
+  let pending: ReturnType<typeof setTimeout> | undefined
   let done = false
   const close = () => {
     if (done) return
     done = true
     clearTimeout(timer)
+    clearTimeout(pending)
     disconnect()
   }
   const touch = () => {
     if (done) return
     clearTimeout(timer)
     timer = setTimeout(close, idleMs)
-    if (send && Date.now() - sentAt >= LIVE_KEEPALIVE_MS) {
+    if (!send || pending) return
+    const wait = sentAt + LIVE_KEEPALIVE_MS - Date.now()
+    const fire = () => {
+      pending = undefined
       sentAt = Date.now()
       send()
     }
+    // последнее касание внутри минуты после кадра: кадр уходит в sentAt+минуту, а не теряется
+    if (wait <= 0) fire()
+    else pending = setTimeout(fire, wait)
   }
   touch()
   return { touch, close }
