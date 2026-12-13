@@ -1,5 +1,5 @@
 import { ApiError, routes } from '@scry/shared';
-import { address, getAddressEncoder, getBase64EncodedWireTransaction, getBase64Encoder, getBase64Decoder, type Address } from '@solana/kit';
+import { address, getAddressEncoder, getCompiledTransactionMessageDecoder, getTransactionDecoder, getBase64EncodedWireTransaction, getBase64Encoder, getBase64Decoder, type Address } from '@solana/kit';
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -7,13 +7,15 @@ import { buildApp } from '../api/app.js';
 import type { CgClient } from '../cg/client.js';
 import { WSOL } from '../dex/damm-v2.js';
 import { loadIdl } from '../guard/ix.js';
-import type { Rpc } from '../rpc/client.js';
+import { hasMainnetRpc, type Rpc } from '../rpc/client.js';
 import { createTestDb } from '../testdb.js';
+import { ADDRESS_LOOKUP_TABLE_PROGRAM, NETWORK_FEE_LAMPORTS, MAX_WRITABLE } from './swapsim.js';
 import { createJupiter, JupiterError, swapTxProblem, type JupiterFetch } from './jupiter.js';
 import { acc, authDeps, BLOCKHASH, cgWith, decode, jwtFor, mintAcc, rnd } from './testkit.js';
-import { compileV0, SYSTEM_PROGRAM, TOKEN_PROGRAM, transferSol } from './tx.js';
+import { ata, compileV0, SYSTEM_PROGRAM, TOKEN_2022_PROGRAM, TOKEN_PROGRAM, transferSol } from './tx.js';
 
-const WALLET = rnd(), OTHER = rnd(), MINT = rnd();
+const WALLET = rnd(), OTHER = rnd(), MINT = rnd(), OTHER_TOK = rnd(), WSOL_ACC = rnd(), NEW_TOK = rnd(), STRANGER = rnd();
+const ATA1 = await ata(address(WALLET), address(MINT), TOKEN_PROGRAM), ATA22 = await ata(address(WALLET), address(MINT), TOKEN_2022_PROGRAM);
 const LIFETIME = { blockhash: BLOCKHASH as never, lastValidBlockHeight: 1n };
 const KEY = 'test-jupiter-key-not-real';
 const b64 = (u: Uint8Array) => getBase64Decoder().decode(u);
@@ -29,8 +31,8 @@ const cb = (tag: number, v: bigint, bytes: number) => { const d = new Uint8Array
 const price = (v: bigint) => cb(3, v, 8), limit = (v: bigint) => cb(2, v, 4);
 const dest = (): A => ({ pubkey: rnd(), isSigner: false, isWritable: true });
 const build = (o: Record<string, unknown> = {}) => ({
-  inputMint: WSOL, outputMint: MINT, inAmount: '100000000', outAmount: '1520000000', priceImpactPct: '0.005', routePlan: [],
-  computeBudgetInstructions: [price(1000n)], setupInstructions: [], swapInstruction: jix([payer(), dest()]),
+  inputMint: WSOL, outputMint: MINT, inAmount: '100000000', outAmount: '1520000000', otherAmountThreshold: '1504800000', slippageBps: 100, priceImpactPct: '0.005', routePlan: [],
+  computeBudgetInstructions: [price(1000n)], setupInstructions: [], swapInstruction: jix([payer(), ...[ATA1, ATA22, OTHER_TOK, WSOL_ACC, NEW_TOK].map((pubkey) => ({ pubkey, isSigner: false, isWritable: true }))]),
   cleanupInstruction: null, otherInstructions: [], tipInstruction: null, addressesByLookupTableAddress: null, transactionVersion: 0,
   blockhashWithMetadata: { blockhash: [...getAddressEncoder().encode(BLOCKHASH)], lastValidBlockHeight: 100 }, ...o,
 });
@@ -39,7 +41,45 @@ const okFetch = (body: unknown, calls: Call[] = []): JupiterFetch => async (url,
   calls.push({ url, headers: init.headers });
   return { ok: true, status: 200, json: async () => body };
 };
-const mintRpc = (v: unknown = acc(mintAcc(), TOKEN_PROGRAM)) => ({ getAccountInfo: () => ({ send: async () => ({ value: v }) }) }) as unknown as Rpc;
+const sent = <T>(v: T) => ({ send: async () => v });
+const IN = 100_000_000n, MIN_OUT = 1_504_800_000n, PRIO = 1000n * 200_000n / 1_000_000n; // the fixture: 1 swap instruction x 200000 units at 1000 micro-lamports
+const W0 = 10_000_000_000n, RENT = 2_039_280n;
+const ALLOWED = IN + NETWORK_FEE_LAMPORTS + PRIO; // most SOL the wallet and its token accounts may lose together
+const rawAcc = (lamports: bigint, owner: string, data = new Uint8Array(0)) => ({ ...acc(data, owner as Address), lamports });
+/** A token account by the SPL layout: mint 0, owner 32, amount 64, delegate option 72, state 108, close authority option 129. */
+const tokAcc = (t: { mint: string; owner?: string; amount: bigint; delegate?: string; delegated?: bigint; close?: string }, lamports = RENT, program: string = TOKEN_PROGRAM) => {
+  const d = new Uint8Array(165), put = (at: number, a: string) => d.set(getAddressEncoder().encode(address(a)), at);
+  put(0, t.mint); put(32, t.owner ?? WALLET); new DataView(d.buffer).setBigUint64(64, t.amount, true);
+  if (t.delegate) { d[72] = 1; put(76, t.delegate); new DataView(d.buffer).setBigUint64(121, t.delegated ?? 0n, true); }
+  d[108] = 1;
+  if (t.close) { d[129] = 1; put(133, t.close); }
+  return rawAcc(lamports, program, d);
+};
+type World = { pre: Map<string, unknown>; post: Map<string, unknown> };
+type Sim = { err?: unknown; units?: bigint | null; spent?: bigint; got?: bigint | null; program?: Address; walletPost?: null; malformed?: boolean; mut?: (w: World) => void };
+/**
+ * A fake mainnet RPC: the mint account, getMultipleAccounts (state before) and simulateTransaction (state after) answer from a world of
+ * accounts by address, so a hostile case is a post-state; `calls` records what was asked. Default: the wallet spends `spent` (all of it into
+ * the swap) and pays the rent of its new output token account, which then holds `got` tokens.
+ */
+const mintRpc = (v: unknown = acc(mintAcc(), TOKEN_PROGRAM), o: Sim & { pre?: bigint | null; hang?: boolean; calls?: { m: string; args: unknown[] }[] } = {}) => {
+  const program = o.program ?? TOKEN_PROGRAM, outAta = program === TOKEN_2022_PROGRAM ? ATA22 : ATA1;
+  const w: World = { pre: new Map(), post: new Map() };
+  w.pre.set(WALLET, rawAcc(W0, SYSTEM_PROGRAM));
+  if (o.pre != null) w.pre.set(outAta, tokAcc({ mint: MINT, amount: o.pre }, RENT, program));
+  w.post.set(WALLET, o.walletPost === null ? null : rawAcc(W0 - (o.spent ?? IN) - (o.pre == null ? RENT : 0n), SYSTEM_PROGRAM));
+  if (o.got !== null) w.post.set(outAta, tokAcc({ mint: MINT, amount: o.got ?? MIN_OUT }, RENT, program));
+  o.mut?.(w);
+  const rec = (m: string, ...args: unknown[]) => o.calls?.push({ m, args });
+  const read = (m: Map<string, unknown>, addrs: string[]) => addrs.map((a) => m.get(a) ?? null);
+  return {
+    getAccountInfo: () => ({ send: async () => ({ value: v }) }),
+    getMultipleAccounts: (addrs: string[], ...a: unknown[]) => (rec('getMultipleAccounts', addrs, ...a), o.hang ? { send: () => new Promise(() => {}) } : sent({ value: read(w.pre, addrs) })),
+    simulateTransaction: (tx: string, cfg: { accounts: { addresses: string[] } }) => (rec('simulateTransaction', tx, cfg), sent({ value: o.malformed ? null : {
+      err: o.err ?? null, unitsConsumed: o.units === undefined ? 150_000n : o.units, accounts: read(w.post, cfg.accounts.addresses),
+    } })),
+  } as unknown as Rpc;
+};
 
 describe('swapTxProblem (no services)', () => {
   it('accepts a v0 transaction paid and signed for by the wallet only; refuses the rest', () => {
@@ -133,11 +173,11 @@ describe.skipIf(!DB)('mainnet quote (Postgres)', () => {
   beforeAll(async () => { tdb = await createTestDb(DB!); db = drizzle(tdb.pg); });
   afterAll(async () => { await Promise.all(apps.map((a) => a.close())); await tdb.drop(); });
 
-  const mk = (o: { fetch?: JupiterFetch; key?: boolean; cg?: CgClient; rpc?: Rpc } = {}) => {
+  const mk = (o: { fetch?: JupiterFetch; key?: boolean; cg?: CgClient; rpc?: Rpc; noRpc?: boolean; logs?: string[] } = {}) => {
     const app = buildApp({
       pingDb: async () => 1, pingRedis: async () => 1, auth: authDeps,
-      trade: { db, rpc: () => o.rpc ?? mintRpc(), cg: o.cg, idl: loadIdl(), findPool: async () => null, jupiter: o.key === false ? undefined : createJupiter({ apiKey: KEY, fetch: o.fetch ?? okFetch(build()) }), rpcBudgetMs: 50, now: () => new Date('2026-12-13T10:00:00.000Z') },
-    });
+      trade: { db, rpc: () => o.rpc ?? mintRpc(), cg: o.cg, idl: loadIdl(), findPool: async () => null, jupiter: o.key === false ? undefined : createJupiter({ apiKey: KEY, fetch: o.fetch ?? okFetch(build()) }), mainnetRpc: !o.noRpc, rpcBudgetMs: 50, now: () => new Date('2026-12-13T10:00:00.000Z') },
+    }, o.logs ? { logger: { level: 'trace', stream: { write: (m: string) => { o.logs!.push(m); } } } } : {});
     apps.push(app);
     return app;
   };
@@ -203,5 +243,226 @@ describe.skipIf(!DB)('mainnet quote (Postgres)', () => {
     expect(await err(mk({ rpc: mintRpc(acc(mintAcc(), SYSTEM_PROGRAM)) }), body())).toEqual([409, 'pool_unsupported']);
     expect(await err(mk({ rpc: mintRpc(acc(new Uint8Array(10), TOKEN_PROGRAM)) }), body())).toEqual([409, 'pool_unsupported']);
     expect(await err(mk({ rpc: mintRpc(null) }), body())).toEqual([409, 'pool_unsupported']);
+  });
+
+  // ---- simulation of the transaction before it is handed over (scry-9t0.72)
+  const shape = (b64tx: string) => {
+    const tx = getTransactionDecoder().decode(new Uint8Array(getBase64Encoder().encode(b64tx)));
+    const m = getCompiledTransactionMessageDecoder().decode(tx.messageBytes) as { header: { numSignerAccounts: number; numReadonlySignerAccounts: number; numReadonlyNonSignerAccounts: number }; staticAccounts: string[]; lifetimeToken: string; addressTableLookups?: unknown; instructions: { programAddressIndex: number; accountIndices?: number[]; data?: Uint8Array }[] };
+    const { numSignerAccounts: sg, numReadonlySignerAccounts: rs, numReadonlyNonSignerAccounts: rn } = m.header, n = m.staticAccounts.length;
+    const role = (i: number) => (i >= n ? `table:${i}` : `${i < sg ? 'signer' : 'plain'}-${i < sg ? i < sg - rs : i < n - rn ? 'w' : 'r'}-${m.staticAccounts[i]}`);
+    return {
+      rest: { header: m.header, staticAccounts: m.staticAccounts, lifetimeToken: m.lifetimeToken, lookups: m.addressTableLookups ?? [], signatures: Object.values(tx.signatures) },
+      ixs: m.instructions.map((i) => ({ program: m.staticAccounts[i.programAddressIndex]!, accounts: (i.accountIndices ?? []).map(role), data: i.data ?? new Uint8Array() })),
+    };
+  };
+  const limitOf = (b64tx: string) => decode(b64tx).ixs.filter((i) => i.program === CB).map((i) => i.data).filter((d) => d[0] === 2).map((d) => new DataView(d.buffer, d.byteOffset).getUint32(1, true));
+  const bought = async (app: FastifyInstance, payload: unknown = body()) => { const r = await quote(app, payload); expect(r.statusCode).toBe(200); return routes.tradeQuote.response.parse(r.json()).bundle!.transactions[0]!.tx; };
+
+  it('a clean swap passes; the bundle holds the simulated transaction plus one limit instruction of consumed x 1.2, and two RPC calls were made', async () => {
+    const calls: { m: string; args: unknown[] }[] = [];
+    const t = await bought(mk({ rpc: mintRpc(undefined, { calls, units: 150_000n }) }));
+    expect(limitOf(t)).toEqual([180_000]);
+    const ixs = decode(t).ixs;
+    expect(ixs).toHaveLength(3); // limit, price, swap
+    expect(ixs.map((i) => i.program)).toEqual([CB, CB, SYSTEM_PROGRAM]);
+    expect(calls.map((c) => c.m).sort()).toEqual(['getMultipleAccounts', 'simulateTransaction']);
+    const sim = calls.find((c) => c.m === 'simulateTransaction')!.args;
+    expect(sim[1]).toMatchObject({ sigVerify: false, replaceRecentBlockhash: true });
+    const addrs = (sim[1] as { accounts: { addresses: string[] } }).accounts.addresses; // the wallet first, then every writable account of the message
+    expect(addrs[0]).toBe(WALLET);
+    expect([...addrs].sort()).toEqual([WALLET, ATA1, ATA22, OTHER_TOK, WSOL_ACC, NEW_TOK].sort());
+    // the simulated transaction is the unmodified one (price, swap); the handed-over one is it plus the single limit instruction
+    const [simmed, final] = [decode(sim[0] as string), decode(t)];
+    expect(simmed.ixs.map((i) => i.program)).toEqual([CB, SYSTEM_PROGRAM]);
+    expect(final).toMatchObject({ version: simmed.version, payer: simmed.payer, signatures: simmed.signatures });
+    expect(final.ixs.filter((i) => !(i.program === CB && i.data[0] === 2))).toEqual(simmed.ixs);
+    expect(final.ixs.filter((i) => i.program === CB && i.data[0] === 2)).toHaveLength(1);
+    // everything but the limit instruction, with the blockhash, the header (account roles), the keys and the lookups
+    const [fs, ss] = [shape(t), shape(sim[0] as string)];
+    expect(fs.rest).toEqual(ss.rest);
+    expect(fs.ixs.filter((i) => !(i.program === CB && i.data[0] === 2))).toEqual(ss.ixs);
+    expect(fs.ixs).toHaveLength(ss.ixs.length + 1);
+  });
+
+  it('refuses a simulation error, with no bundle and nothing of the upstream in the answer or the log', async () => {
+    const logs: string[] = [];
+    const rpcUrlish = 'https://mainnet.helius-rpc.com/?api-key=SECRET-RPC-KEY';
+    const rpc = mintRpc(undefined, { err: { InstructionError: [1, { Custom: 6001 }], note: rpcUrlish } });
+    expect(await err(mk({ rpc, logs }), body())).toEqual([502, 'swap_unavailable']);
+    const down = { ...rpc, simulateTransaction: () => ({ send: async () => { throw Object.assign(new Error(`fetch ${rpcUrlish} failed`), { name: 'SolanaError' }); } }) } as unknown as Rpc;
+    expect(await err(mk({ rpc: down, logs }), body())).toEqual([502, 'swap_unavailable']);
+    expect(await err(mk({ rpc: mintRpc(undefined, { units: null }), logs }), body())).toEqual([502, 'swap_unavailable']);
+    const all = logs.join('');
+    expect(all).toContain('jupiter transaction refused');
+    for (const secret of [KEY, 'SECRET-RPC-KEY', 'helius', 'api-key', '6001']) expect(all).not.toContain(secret);
+  });
+
+  it('SOL spent: one lamport over the allowance is refused, exactly the allowance passes', async () => {
+    expect(await err(mk({ rpc: mintRpc(undefined, { spent: ALLOWED + 1n }) }), body())).toEqual([502, 'swap_unavailable']);
+    expect((await quote(mk({ rpc: mintRpc(undefined, { spent: ALLOWED }) }), body())).statusCode).toBe(200);
+    expect(await err(mk({ rpc: mintRpc(undefined, { walletPost: null }) }), body())).toEqual([502, 'swap_unavailable']);
+  });
+
+  it('tokens received: one atom under the minimum is refused, exactly the minimum passes; the balance before counts', async () => {
+    expect(await err(mk({ rpc: mintRpc(undefined, { got: MIN_OUT - 1n }) }), body())).toEqual([502, 'swap_unavailable']);
+    expect((await quote(mk({ rpc: mintRpc(undefined, { got: MIN_OUT }) }), body())).statusCode).toBe(200);
+    expect(await err(mk({ rpc: mintRpc(undefined, { pre: 500n, got: 500n + MIN_OUT - 1n }) }), body())).toEqual([502, 'swap_unavailable']);
+    expect((await quote(mk({ rpc: mintRpc(undefined, { pre: 500n, got: 500n + MIN_OUT }) }), body())).statusCode).toBe(200);
+    expect(await err(mk({ rpc: mintRpc(undefined, { got: null }) }), body())).toEqual([502, 'swap_unavailable']);
+  });
+
+  it('a Token-2022 mint reads the Token-2022 associated account', async () => {
+    const calls: { m: string; args: unknown[] }[] = [];
+    const rpc = mintRpc(acc(mintAcc(), TOKEN_2022_PROGRAM), { calls, program: TOKEN_2022_PROGRAM });
+    await bought(mk({ rpc }));
+    const want = await ata(address(WALLET), address(MINT), TOKEN_2022_PROGRAM);
+    expect(want).not.toBe(await ata(address(WALLET), address(MINT), TOKEN_PROGRAM));
+    expect(calls.find((c) => c.m === 'getMultipleAccounts')!.args[0]).toContain(want);
+    expect((calls.find((c) => c.m === 'simulateTransaction')!.args[1] as { accounts: { addresses: string[] } }).accounts.addresses).toContain(want);
+    // an output account owned by the wrong token program is refused
+    expect(await err(mk({ rpc: mintRpc(acc(mintAcc(), TOKEN_2022_PROGRAM), { program: TOKEN_PROGRAM }) }), body())).toEqual([502, 'swap_unavailable']);
+  });
+
+  it('an answer with its own limit instruction keeps it and gets no second one', async () => {
+    const own = build({ computeBudgetInstructions: [limit(300_000n), price(1000n)] });
+    const t = await bought(mk({ fetch: okFetch(own), rpc: mintRpc(undefined, { units: 150_000n }) }));
+    expect(limitOf(t)).toEqual([300_000]);
+    expect(decode(t).ixs).toHaveLength(3);
+  });
+
+  it('the priority fee cap uses the real limit: passes at the default limit, refused when consumed x 1.2 raises it', async () => {
+    const fetch = okFetch(build({ computeBudgetInstructions: [price(25_000_000n)] })); // 5_000_000 lamports at the default 200000 units: exactly the cap
+    expect(limitOf(await bought(mk({ fetch, rpc: mintRpc(undefined, { units: 166_666n }) })))).toEqual([200_000]);
+    expect(await err(mk({ fetch, rpc: mintRpc(undefined, { units: 166_667n }) }), body())).toEqual([502, 'swap_unavailable']); // 200_001 units = 5_000_025 lamports
+  });
+
+  it('the limit is never above 1 400 000', async () => {
+    const t = await bought(mk({ rpc: mintRpc(undefined, { units: 1_390_000n }) }));
+    expect(limitOf(t)).toEqual([1_400_000]);
+  });
+
+  it('an RPC that times out or answers with nonsense gives 502, not a transaction; no RPC configured gives 501', async () => {
+    expect(await err(mk({ rpc: mintRpc(undefined, { hang: true }) }), body())).toEqual([502, 'swap_unavailable']);
+    expect(await err(mk({ rpc: mintRpc(undefined, { malformed: true }) }), body())).toEqual([502, 'swap_unavailable']);
+    expect(await err(mk({ noRpc: true }), body())).toEqual([501, 'mainnet_unsupported']);
+  });
+
+  it('the minimum out must be the requested slippage under outAmount: 0, one under the floor, above outAmount and another slippage are refused', async () => {
+    const run = (o: Record<string, unknown>) => err(mk({ fetch: okFetch(build(o)) }), body());
+    expect(await run({ otherAmountThreshold: '0' })).toEqual([502, 'swap_unavailable']);
+    expect(await run({ otherAmountThreshold: '1504799999' })).toEqual([502, 'swap_unavailable']); // floor = 1520000000 x 9900 / 10000 = 1504800000
+    expect(await run({ otherAmountThreshold: '1520000001' })).toEqual([502, 'swap_unavailable']);
+    expect(await run({ slippageBps: 50, otherAmountThreshold: '1512400000' })).toEqual([502, 'swap_unavailable']);
+    expect((await quote(mk({ fetch: okFetch(build({ otherAmountThreshold: '1504800000' })) }), body())).statusCode).toBe(200);
+    expect((await quote(mk({ fetch: okFetch(build({ otherAmountThreshold: '1520000000' })), rpc: mintRpc(undefined, { got: 1_520_000_000n }) }), body())).statusCode).toBe(200); // the floor is the answer's, the simulation must meet it
+  });
+
+  it('refuses the output account re-owned, a delegate or a close authority set on it, and the wallet assigned to another program', async () => {
+    const bad = (mut: (w: World) => void) => err(mk({ rpc: mintRpc(undefined, { mut }) }), body());
+    expect(await bad((w) => w.post.set(ATA1, tokAcc({ mint: MINT, amount: MIN_OUT, owner: STRANGER })))).toEqual([502, 'swap_unavailable']);
+    expect(await bad((w) => w.post.set(ATA1, tokAcc({ mint: MINT, amount: MIN_OUT, delegate: STRANGER })))).toEqual([502, 'swap_unavailable']);
+    expect(await bad((w) => w.post.set(ATA1, tokAcc({ mint: MINT, amount: MIN_OUT, close: STRANGER })))).toEqual([502, 'swap_unavailable']);
+    expect(await bad((w) => w.post.set(WALLET, rawAcc(W0 - IN - RENT, STRANGER)))).toEqual([502, 'swap_unavailable']);
+    expect(await bad((w) => w.post.set(WALLET, rawAcc(W0 - IN - RENT, SYSTEM_PROGRAM, new Uint8Array(1))))).toEqual([502, 'swap_unavailable']);
+    expect(await bad((w) => w.post.set(ATA1, tokAcc({ mint: rnd(), amount: MIN_OUT })))).toEqual([502, 'swap_unavailable']); // not the output mint
+  });
+
+  it('refuses another token account of the wallet losing tokens, a delegate on it or a wSOL account taken over; a delegate that was there before is fine', async () => {
+    const X = rnd();
+    const tok = (amount: bigint, extra: { delegate?: string; owner?: string } = {}) => tokAcc({ mint: X, amount, ...extra });
+    const withPre = (post: unknown, pre: unknown = tok(1000n)) => err(mk({ rpc: mintRpc(undefined, { mut: (w) => { w.pre.set(OTHER_TOK, pre); w.post.set(OTHER_TOK, post); } }) }), body());
+    expect(await withPre(tok(999n))).toEqual([502, 'swap_unavailable']);
+    expect(await withPre(null)).toEqual([502, 'swap_unavailable']); // closed with tokens in it
+    expect(await withPre(tok(1000n, { delegate: STRANGER }))).toEqual([502, 'swap_unavailable']);
+    expect(await withPre(tok(1000n, { owner: STRANGER }))).toEqual([502, 'swap_unavailable']);
+    const wsol = (owner?: string) => tokAcc({ mint: WSOL, amount: 5_000_000n, owner }, 7_000_000n);
+    const w2 = (post: unknown) => err(mk({ rpc: mintRpc(undefined, { mut: (w) => { w.pre.set(WSOL_ACC, wsol()); w.post.set(WSOL_ACC, post); } }) }), body());
+    expect(await w2(wsol(STRANGER))).toEqual([502, 'swap_unavailable']); // its lamports are lost to the wallet and it is re-owned
+    expect((await quote(mk({ rpc: mintRpc(undefined, { mut: (w) => { w.pre.set(OTHER_TOK, tok(1000n, { delegate: STRANGER })); w.post.set(OTHER_TOK, tok(1000n, { delegate: STRANGER })); } }) }), body())).statusCode).toBe(200);
+    expect((await quote(mk({ rpc: mintRpc(undefined, { mut: (w) => { w.pre.set(OTHER_TOK, tok(1000n)); w.post.set(OTHER_TOK, tok(2000n)); } }) }), body())).statusCode).toBe(200);
+  });
+
+  it('a wrapped SOL account of the wallet that is closed by the swap, its lamports back to the wallet, passes; lamports kept by nobody do not', async () => {
+    const mut = (back: bigint) => (w: World) => { w.pre.set(WSOL_ACC, tokAcc({ mint: WSOL, amount: 2_960_720n }, 3_000_000n)); w.post.set(WSOL_ACC, null); w.post.set(WALLET, rawAcc(W0 - IN - RENT + back, SYSTEM_PROGRAM)); };
+    expect((await quote(mk({ rpc: mintRpc(undefined, { mut: mut(3_000_000n) }) }), body())).statusCode).toBe(200);
+    expect(await err(mk({ rpc: mintRpc(undefined, { mut: mut(0n) }) }), body())).toEqual([502, 'swap_unavailable']);
+  });
+
+  it('refuses a writable list over 100 accounts (lookup-table entries count)', async () => {
+    const table = rnd(), many = Array.from({ length: MAX_WRITABLE + 1 }, () => rnd());
+    const big = build({ swapInstruction: jix([payer(), ...many.map((pubkey) => ({ pubkey, isSigner: false, isWritable: true }))]), addressesByLookupTableAddress: { [table]: many } });
+    expect(await err(mk({ fetch: okFetch(big) }), body())).toEqual([502, 'swap_unavailable']);
+  });
+
+  // ---- lookup tables are read from the chain; lamports parked in token accounts are the wallet's only up to what the rule allows
+  const tableAcc = (addrs: string[], owner: string = ADDRESS_LOOKUP_TABLE_PROGRAM) => {
+    const d = new Uint8Array(56 + 32 * addrs.length);
+    addrs.forEach((a, i) => d.set(getAddressEncoder().encode(address(a)), 56 + 32 * i));
+    return rawAcc(1n, owner, d);
+  };
+  /** An answer whose swap writes X and reads Y through the lookup table T (the answer's claim: [X, Y]). */
+  const viaTable = (T: string, X: string, Y: string) => build({
+    swapInstruction: jix([payer(), ...[ATA1, ATA22].map((pubkey) => ({ pubkey, isSigner: false, isWritable: true })), { pubkey: X, isSigner: false, isWritable: true }, { pubkey: Y, isSigner: false, isWritable: false }]),
+    addressesByLookupTableAddress: { [T]: [X, Y] },
+  });
+  const withTable = (T: string, chain: unknown, mut: (w: World) => void = () => {}) => mintRpc(undefined, { mut: (w) => { w.pre.set(T, chain); mut(w); } });
+
+  it('lookup tables are checked against the chain: an honest table passes; a table that holds another address at a used index is refused', async () => {
+    const [T, X, Y] = [rnd(), rnd(), rnd()];
+    const calls: { m: string; args: unknown[] }[] = [];
+    const rpc = mintRpc(undefined, { calls, mut: (w) => w.pre.set(T, tableAcc([X, Y])) });
+    expect((await quote(mk({ fetch: okFetch(viaTable(T, X, Y)), rpc }), body())).statusCode).toBe(200);
+    expect((calls.find((c) => c.m === 'getMultipleAccounts')!.args[0] as string[]).at(-1)).toBe(T); // the table is read in the same call as the state before
+    expect(calls.filter((c) => c.m !== 'getAccountInfo')).toHaveLength(2);
+    // the chain holds the wallet's other token account V where the answer claims X: the server would check X while the chain moves V
+    const V = OTHER_TOK, lie = (chain: string[]) => err(mk({ fetch: okFetch(viaTable(T, X, Y)), rpc: withTable(T, tableAcc(chain)) }), body());
+    expect(await lie([V, Y])).toEqual([502, 'swap_unavailable']);
+    expect(await lie([X, V])).toEqual([502, 'swap_unavailable']); // a read-only entry counts too
+  });
+
+  it('a lookup table that is missing, owned by another program, malformed, or too short for a used index is refused', async () => {
+    const [T, X, Y] = [rnd(), rnd(), rnd()];
+    const run = (chain: unknown) => err(mk({ fetch: okFetch(viaTable(T, X, Y)), rpc: withTable(T, chain) }), body());
+    expect(await run(null)).toEqual([502, 'swap_unavailable']);
+    expect(await run(tableAcc([X, Y], SYSTEM_PROGRAM))).toEqual([502, 'swap_unavailable']);
+    expect(await run(tableAcc([X]))).toEqual([502, 'swap_unavailable']); // index 1 is past the end
+    expect(await run({ ...tableAcc([X, Y]), data: [b64(new Uint8Array(60)), 'base64'] })).toEqual([502, 'swap_unavailable']);
+  });
+
+  it('lamports moved into a new token account of a stranger mint are lost (refused); a new output account with exactly its rent passes, one lamport over the allowance does not', async () => {
+    const lost = (extra: bigint) => (w: World) => { w.post.set(NEW_TOK, tokAcc({ mint: STRANGER, amount: 1n }, extra)); w.post.set(WALLET, rawAcc(W0 - IN - RENT - extra, SYSTEM_PROGRAM)); };
+    expect(await err(mk({ rpc: mintRpc(undefined, { mut: lost(2_000_000_000n) }) }), body())).toEqual([502, 'swap_unavailable']);
+    const fees = NETWORK_FEE_LAMPORTS + PRIO;
+    const intoOut = (extra: bigint) => (w: World) => { w.post.set(ATA1, tokAcc({ mint: MINT, amount: MIN_OUT }, RENT + extra)); w.post.set(WALLET, rawAcc(W0 - IN - RENT - extra, SYSTEM_PROGRAM)); };
+    expect((await quote(mk({ rpc: mintRpc(undefined, {}) }), body())).statusCode).toBe(200); // exactly the rent
+    expect((await quote(mk({ rpc: mintRpc(undefined, { mut: intoOut(fees) }) }), body())).statusCode).toBe(200); // the surplus is lost, but within the fees' allowance
+    expect(await err(mk({ rpc: mintRpc(undefined, { mut: intoOut(fees + 1n) }) }), body())).toEqual([502, 'swap_unavailable']);
+  });
+
+  it('an existing token account that gains lamports does not raise the wallet-side sum', async () => {
+    const fees = NETWORK_FEE_LAMPORTS + PRIO;
+    const run = (gain: bigint, paid: bigint) => mintRpc(undefined, { mut: (w) => {
+      w.pre.set(OTHER_TOK, tokAcc({ mint: STRANGER, amount: 5n })); w.post.set(OTHER_TOK, tokAcc({ mint: STRANGER, amount: 5n }, RENT + gain));
+      w.post.set(WALLET, rawAcc(W0 - IN - RENT - paid, SYSTEM_PROGRAM));
+    } });
+    expect((await quote(mk({ rpc: run(0n, fees) }), body())).statusCode).toBe(200);
+    expect(await err(mk({ rpc: run(fees + 1n, fees + 1n) }), body())).toEqual([502, 'swap_unavailable']); // the gain is not counted, the loss is
+  });
+
+  it('an Approve to the same delegate with a larger amount is refused; the same amount passes', async () => {
+    const tok = (delegated: bigint) => tokAcc({ mint: STRANGER, amount: 5n, delegate: OTHER, delegated });
+    const run = (after: bigint) => mintRpc(undefined, { mut: (w) => { w.pre.set(OTHER_TOK, tok(10n)); w.post.set(OTHER_TOK, tok(after)); } });
+    expect((await quote(mk({ rpc: run(10n) }), body())).statusCode).toBe(200);
+    expect((await quote(mk({ rpc: run(9n) }), body())).statusCode).toBe(200);
+    expect(await err(mk({ rpc: run(11n) }), body())).toEqual([502, 'swap_unavailable']);
+  });
+});
+
+describe('hasMainnetRpc', () => {
+  it('needs a Helius key or an explicit URL', () => {
+    expect(hasMainnetRpc({})).toBe(false);
+    expect(hasMainnetRpc({ HELIUS_API_KEY: 'k' })).toBe(true);
+    expect(hasMainnetRpc({ SOLANA_RPC_URL: 'https://rpc.example' })).toBe(true);
   });
 });

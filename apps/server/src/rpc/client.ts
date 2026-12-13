@@ -13,8 +13,10 @@ const PUBLIC_URL: Record<Cluster, string> = {
 
 type UrlCfg = Pick<Config, 'SOLANA_RPC_URL' | 'HELIUS_API_KEY' | 'HELIUS_MAINNET_URL' | 'HELIUS_DEVNET_URL'>;
 
-/** HTTP URL of the server-side RPC of a cluster: Helius when keyed, the public endpoint otherwise (carries the key: never log it). */
+/** HTTP URL of the server-side RPC of a cluster (`SOLANA_RPC_URL` is the mainnet endpoint for the SGT lookup and the swap simulation: it must be a mainnet URL): Helius when keyed, the public endpoint otherwise (carries the key: never log it). */
 export const clusterUrl = (cfg: UrlCfg, cluster: Cluster): string => (cluster === 'mainnet' ? cfg.SOLANA_RPC_URL : undefined) ?? heliusUrl(cfg, cluster) ?? PUBLIC_URL[cluster];
+/** A server-side mainnet RPC is configured (Helius key or SOLANA_RPC_URL), not just the rate-limited public endpoint; empty env values are already unset. */
+export const hasMainnetRpc = (cfg: Pick<Config, 'SOLANA_RPC_URL' | 'HELIUS_API_KEY'>): boolean => !!(cfg.SOLANA_RPC_URL || cfg.HELIUS_API_KEY);
 /** WebSocket URL of the same endpoint (Solana serves pubsub on the same host and path). */
 export const clusterWsUrl = (cfg: UrlCfg, cluster: Cluster): string => clusterUrl(cfg, cluster).replace(/^http/, 'ws');
 

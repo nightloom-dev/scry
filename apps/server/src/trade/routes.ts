@@ -18,6 +18,7 @@ import { exitRoutes, settleExit } from './exit.js';
 import { cancelIfClosed, FINISHED, rowOf as findRow } from './watches.js';
 import { buyInstructions, bytesOf, floorQ64, loadMarket, quoteBuy, type Market, type PoolLookup } from './market.js';
 import { JupiterError, swapTxProblem, type JupiterClient } from './jupiter.js';
+import { simulateSwap } from './swapsim.js';
 import { FLOOR_PCT_NO_CANDLES, priceCheck } from './pricecheck.js';
 import { buildXray, fetchFastSources, sane } from '../xray/token.js';
 import { FAST_PATH_BUDGET_MS } from '../xray/rules.config.js';
@@ -41,6 +42,8 @@ export type TradeDeps = {
   findPool: PoolLookup;
   /** Jupiter Swap API client (needs JUPITER_API_KEY); absent = mainnet quotes answer 501. */
   jupiter?: JupiterClient;
+  /** A real mainnet RPC is configured (hasMainnetRpc): mainnet buys are simulated on it; without it they answer 501, never an unsimulated transaction. */
+  mainnetRpc?: boolean;
   now?: () => Date;
   confirmWaitMs?: number;
   /** Test override of CONFIRM_GRACE_MS. */
@@ -176,12 +179,23 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
       const quoteId = `q_${randomUUID()}`;
       let txs: UnsignedTx[] | null = null;
       if (check !== 'BLOCK') {
-        const problem = swapTxProblem(order.transaction, b.wallet);
-        if (problem) {
-          req.log.warn({ problem }, 'jupiter transaction refused');
+        const refuse = (problem: string) => {
+          req.log.warn({ problem }, 'jupiter transaction refused'); // fixed words only: never an RPC or Jupiter body, URL or key
           return fail(reply, 502, 'swap_unavailable', 'swap transaction failed the safety check');
-        }
-        txs = [tx('buy', order.transaction, quoteId)];
+        };
+        const problem = swapTxProblem(order.transaction, b.wallet);
+        if (problem) return refuse(problem);
+        // one simulation per quote; the transaction handed over differs from the simulated one by the compute unit limit only
+        const sim = await simulateSwap(rpc, {
+          tx: order.transaction, wallet: b.wallet, mint: b.mint, tokenProgram: mint.owner, inLamports: lamports, minOut: BigInt(order.minOut),
+          priorityFee: order.priorityFee, writable: order.writable, lookups: order.lookups, budgetMs: d.rpcBudgetMs ?? RPC_BUDGET_MS,
+        });
+        if (!sim.ok) return refuse(sim.problem);
+        let final: string;
+        try { final = order.finalize(sim.consumed); } catch (e) { return refuse((e as Error).message); }
+        const again = swapTxProblem(final, b.wallet);
+        if (again) return refuse(again);
+        txs = [tx('buy', final, quoteId)];
       }
       return reply.send(rq.response.parse({
         quoteId, mint: b.mint, inLamports: lamports.toString(), outAmount: out.toString(), outDecimals: decimals,
@@ -204,7 +218,7 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
     const body = rq.body.safeParse(req.body);
     if (!body.success) return fail(reply, 400, 'bad_request', 'invalid body');
     const b = body.data;
-    const mainnet = b.cluster === 'mainnet' && !!d.jupiter;
+    const mainnet = b.cluster === 'mainnet' && !!d.jupiter && !!d.mainnetRpc;
     const bad = prepareCommon(reply, req.wallet, b.wallet, b.cluster, mainnet);
     if (bad) return bad;
     if (mainnet) return mainnetQuote(req, reply, b);

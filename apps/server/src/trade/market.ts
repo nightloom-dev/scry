@@ -1,7 +1,7 @@
 import type { Cluster } from '@scry/shared';
 import { address, getBase64Encoder, type Address, type Instruction } from '@solana/kit';
 import { estimateOut, parsePool, PoolError, priceAInBQ64, swapIx, WSOL, type PoolState } from '../dex/damm-v2.js';
-import type { Rpc } from '../rpc/client.js';
+import { timedRpc, type Rpc } from '../rpc/client.js';
 import { ata, closeAccount, createAtaIdempotent, syncNative, transferSol, TOKEN_PROGRAM, unsignedV0, type Blockhash } from './tx.js';
 
 export type PoolLookup = (cluster: Cluster, mint: string) => Promise<string | null>;
@@ -75,6 +75,14 @@ export async function sellInstructions(m: Market, wallet: string, amountIn: bigi
   ];
 }
 
+/** Simulates an unsigned transaction (base64) with signature verification off and the blockhash replaced; returns the result and the post-state of `addrs`. */
+export const simulateAccounts = async (rpc: Rpc, tx: string, addrs: Address[], budgetMs?: number) => {
+  const call = rpc.simulateTransaction(tx as never, {
+    encoding: 'base64', sigVerify: false, replaceRecentBlockhash: true, commitment: 'confirmed', accounts: { encoding: 'base64', addresses: addrs },
+  });
+  return (await (budgetMs === undefined ? call.send() : timedRpc(call, budgetMs))).value;
+};
+
 export type QuoteOut = { out: bigint; impactPct: number; simulated: boolean };
 
 /**
@@ -89,10 +97,7 @@ export async function quoteBuy(rpc: Rpc, m: Market, wallet: string, lamportsIn: 
   try {
     const tx = unsignedV0(address(wallet), blockhash, await buyInstructions(m, wallet, lamportsIn, 1n));
     const tokenAta = await ata(address(wallet), m.mint, m.tokenProgram);
-    const sim = (await rpc.simulateTransaction(tx as never, {
-      encoding: 'base64', sigVerify: false, replaceRecentBlockhash: true, commitment: 'confirmed',
-      accounts: { encoding: 'base64', addresses: [tokenAta] },
-    }).send()).value;
+    const sim = await simulateAccounts(rpc, tx, [tokenAta]);
     const data = sim.accounts?.[0]?.data;
     if (sim.err || !data) throw new Error('simulation failed');
     const out = amountAt64(bytesOf(data as unknown as [string, string])) - m.userBalance;
