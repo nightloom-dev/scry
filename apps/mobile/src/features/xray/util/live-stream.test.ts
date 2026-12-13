@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { liveMockMessages } from '../../../lib/api/fixtures'
-import { LIVE_IDLE_MS, LIVE_MAX_TRADES, LIVE_EMPTY, buyerShare, isInsiderSelling, openLive, parseLive, sharePct, tradeAgeSec, reduceLive, type LiveTrade } from './live-stream'
+import { LIVE_IDLE_MS, LIVE_MAX_TRADES, LIVE_EMPTY, buyerShare, isInsiderSelling, openLive, parseLive, sharePct, pctOf, flowView, flowTradeOf, walletTradeOf, tradeAgeSec, reduceLive, type LiveTrade } from './live-stream'
 
 const W = '11111111111111111111111111111111'
 const trade = (o: Partial<LiveTrade> = {}): LiveTrade => ({ type: 'trade', at: '2026-12-12T00:00:00Z', side: 'buy', usd: 10, wallet: W, insider: false, tx: 'sig', ...o })
@@ -85,5 +85,33 @@ describe('вид ленты', () => {
     expect(tradeAgeSec('2026-12-12T10:00:05Z', now)).toBe(5)
     expect(tradeAgeSec('2026-12-12T10:00:20Z', now)).toBe(0)
     expect(tradeAgeSec('нет', now)).toBe(0)
+  })
+})
+
+describe('Live flow из контракта', () => {
+  const row = { side: 'sell' as const, mint: W, symbol: 'X', amountSol: 1, valueUsd: null, trader: W, txHash: 'h1', at: '2026-12-12T00:00:00Z' }
+  const flow = { buyShare: 0.41, trades: [row] }
+  it('pctOf: доля 0..1 -> целые проценты, в сумме 100, вне диапазона зажимается', () => {
+    expect(pctOf(0.41)).toEqual({ buy: 41, sell: 59 })
+    expect(pctOf(2)).toEqual({ buy: 100, sell: 0 })
+    expect(pctOf(-1)).toEqual({ buy: 0, sell: 100 })
+  })
+  it('flowTradeOf: поля контрактного TradeRow', () => {
+    expect(flowTradeOf(row)).toEqual({ key: 'h1', side: 'sell', usd: null, sol: 1, wallet: W, at: row.at })
+  })
+  it('walletTradeOf: подпись — токен сделки ($символ или сокращённый mint)', () => {
+    expect(walletTradeOf(row).label).toBe('$X')
+    expect(walletTradeOf({ ...row, symbol: null }).label).toBe('1111...1111')
+  })
+  it('flowView: нет ни потока, ни liveFlow -> null; только liveFlow -> статичный блок', () => {
+    expect(flowView(LIVE_EMPTY, null)).toBeNull()
+    expect(flowView(null, undefined)).toBeNull()
+    expect(flowView(LIVE_EMPTY, flow)).toMatchObject({ pct: { buy: 41, sell: 59 }, live: false, trades: [{ key: 'h1' }] })
+  })
+  it('flowView: живой поток с данными важнее liveFlow, закрытый без данных уступает ему', () => {
+    const live = reduceLive(LIVE_EMPTY, stats(3, 1))
+    expect(flowView(live, flow)).toMatchObject({ pct: { buy: 75, sell: 25 }, live: true })
+    expect(flowView(reduceLive(LIVE_EMPTY, trade()), null)).toMatchObject({ live: true, pct: null })
+    expect(flowView({ ...LIVE_EMPTY, closed: true }, flow)).toMatchObject({ live: false, pct: { buy: 41, sell: 59 } })
   })
 })

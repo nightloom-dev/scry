@@ -270,3 +270,30 @@ describe('retryAndNotify / watchSession', () => {
     expect(onExpired).not.toHaveBeenCalled();
   });
 });
+
+describe('fill из txConfirm (ADR-0024)', () => {
+  const fill = { outUi: 98, priceUsd: 0.26 };
+  it('settleSign берёт fill подтверждённой покупки; без fill — undefined', async () => {
+    const withFill = async (p: { purpose: string }) => ({ status: 'confirmed' as const, fill: p.purpose === 'buy' ? fill : null });
+    expect((await settleSign('mwa', b, ['s1', 's2'], undefined, withFill as never)).fill).toEqual(fill);
+    expect((await settleSign('mwa', b, ['s1'], undefined, (async () => ({ status: 'confirmed' as const })) as never)).fill).toBeUndefined();
+  });
+  it('fill на любую цель: покупка pending, взвод confirmed с fill — fill не берём', async () => {
+    const c = async (p: { purpose: string }) => ({ status: p.purpose === 'buy' ? ('pending' as const) : ('confirmed' as const), fill });
+    expect((await settleSign('mwa', b, ['s1', 's2'], undefined, c as never)).fill).toBeUndefined();
+  });
+  it('retryConfirm: покупка подтвердилась при повторе — fill из ответа', async () => {
+    const prev: Parameters<typeof retryConfirm>[1] = { signatures: ['s1', 's2'], confirms: ['unknown', 'confirmed'], unknown: false, partial: false };
+    expect((await retryConfirm(b, prev, (async () => ({ status: 'confirmed' as const, fill })) as never)).fill).toEqual(fill);
+  });
+  it('retryConfirm: покупка уже confirmed — повтор только arm, прежний fill остаётся', async () => {
+    const seen: string[] = [];
+    const prev: Parameters<typeof retryConfirm>[1] = { signatures: ['s1', 's2'], confirms: ['confirmed', 'unknown'], unknown: false, partial: false, fill };
+    const r = await retryConfirm(b, prev, (async (p: { purpose: string }) => (seen.push(p.purpose), { status: 'confirmed' as const, fill: { outUi: 1, priceUsd: null } })) as never);
+    expect(seen).toEqual(['arm']);
+    expect(r.fill).toEqual(fill);
+  });
+  it('fill не берём у непринятой покупки', async () => {
+    expect((await settleSign('mwa', b, ['s1'], undefined, (async () => ({ status: 'failed' as const, fill })) as never)).fill).toBeUndefined();
+  });
+});

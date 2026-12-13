@@ -41,6 +41,8 @@ export const TradeQuoteResponse = z.object({
   floorPct: FloorPct.nullable(), // итоговый порог взвода (ADR-0008); null — без взвода
   bundle: TxBundle.nullable(), // null при BLOCK
   expiresAt: IsoTime,
+  /** «Fee ≈»: сеть + приоритет + комиссия маршрута, USD (ADR-0024). */
+  feeUsd: z.number().nullable().optional(),
 });
 
 export const ExitTarget = z.discriminatedUnion('kind', [
@@ -75,7 +77,12 @@ export const GuardUpdateRequest = z.object({ params: ArmRequest, amount: Atoms.o
 export const GuardPrepareResponse = z.object({ bundle: TxBundle, floorPct: FloorPct.optional() });
 
 export const TxConfirmRequest = z.object({ signature: Signature, purpose: TxPurpose, refId: z.string().optional(), cluster: Cluster });
-export const TxConfirmResponse = z.object({ status: z.enum(['confirmed', 'failed', 'pending']), refId: z.string().nullable() });
+export const TxConfirmResponse = z.object({
+  status: z.enum(['confirmed', 'failed', 'pending']),
+  refId: z.string().nullable(),
+  /** Исполнение покупки (purpose buy, status confirmed): фактически получено и цена исполнения. ADR-0024. */
+  fill: z.object({ outUi: z.number(), priceUsd: z.number().nullable() }).nullable().optional(),
+});
 
 export type ArmParams = z.infer<typeof ArmParams>;
 export type ArmRequest = z.infer<typeof ArmRequest>;

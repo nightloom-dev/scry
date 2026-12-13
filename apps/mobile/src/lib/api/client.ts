@@ -8,7 +8,7 @@ import type { TokenStore } from './storage';
 export const INSTALL_TOKEN_KEY = 'installToken';
 export const ACCESS_TOKEN_KEY = 'accessToken';
 export const REFRESH_TOKEN_KEY = 'refreshToken';
-/** Минты SGT из Session.user (JSON-массив): по ним клиент решает, показывать ли голосование Crowd Radar (§9.2). */
+/** Минты SGT из Session.user (JSON-массив): только плашка SGT в профиле и подсказка Radar; голосу SGT не нужен (ADR-0019). */
 export const SGT_MINTS_KEY = 'sgtMints';
 
 /** Ошибка API: `{error:{code,message}}` от сервера; не-JSON тело — code `http_error`; ответ не по схеме — `invalid_response`, нет фикстуры — `mock_missing` (оба status 0); сессия сброшена — `session_expired` (401). */
@@ -94,8 +94,8 @@ export function createApi({ baseUrl, store, mock = false, fetch: f = fetch }: Ap
     try {
       return await request(name, opts);
     } catch (e) {
-      const auth = routes[name].auth;
-      if (mock || !(e instanceof ApiClientError) || e.status !== 401 || (auth !== 'jwt' && auth !== 'jwt_sgt')) throw e;
+      const jwtAuth: readonly RouteDef['auth'][] = ['jwt', 'jwt_sgt'];
+      if (mock || !(e instanceof ApiClientError) || e.status !== 401 || !jwtAuth.includes(routes[name].auth)) throw e;
       try {
         await refresh();
       } catch (re) {

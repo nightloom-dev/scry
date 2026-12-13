@@ -1,5 +1,6 @@
 // Чистая логика Guarded Trade §4.8: вердикт цены -> кнопка, батчи подписи, разбор bundle.
 import type { ArmRequest, TradeQuoteResponse } from '@scry/shared';
+import type { Fill } from '../../wallet/util/sign-bundle';
 import { formatPct, formatUsd } from '../../../lib/format';
 
 type Check = TradeQuoteResponse['check'];
@@ -42,6 +43,14 @@ export function priceNote(q: Pick<TradeQuoteResponse, 'check' | 'deviationBps' |
 
 /** Цена за токен по сумме в USD и полученному количеству; в SOL курса нет — null. */
 export const paidPriceUsd = (unit: 'USD' | 'SOL', value: number, out: number) => (unit === 'USD' && out > 0 ? value / out : null);
+
+/**
+ * Итог покупки (BuyDone): при `fill` из txConfirm (ADR-0024) — фактически получено и цена исполнения;
+ * иначе (нет поля или цены) — как раньше, из котировки.
+ */
+export function doneView(quotedOut: number, quotePrice: number | null, fill?: Fill | null) {
+  return { out: fill ? fill.outUi : quotedOut, price: fill?.priceUsd ?? quotePrice, executed: fill?.priceUsd != null };
+}
 
 /** `1,000`: тысячи или дробь — не гадаем, просим ввести точкой. */
 export const isAmbiguousAmount = (s: string) => /^[1-9]\d{0,2},\d{3}$/.test(s);

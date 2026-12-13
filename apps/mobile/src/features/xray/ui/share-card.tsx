@@ -5,13 +5,14 @@ import Svg, { Line } from 'react-native-svg'
 import { captureRef } from 'react-native-view-shot'
 
 import { ScryNative } from '../../../../modules/scry-native'
+import { CoinGeckoLogo } from '@/lib/attribution'
 import { ellipsify } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { ActionTile } from '@/lib/ui/action-tile'
 import { Glyph } from '@/lib/ui/badge'
 import { tokenBadge, verdictBadge } from '@/lib/ui/badge-view'
 import { Text, type TextProps } from '@/lib/ui/text'
-import { color, font, radius } from '@/lib/ui/tokens'
+import { color, font, radius, space } from '@/lib/ui/tokens'
 import { topFacts } from '../util/xray-card'
 import { factTone, formatCheckedAt, receiptPath } from '../util/share-card'
 
@@ -34,7 +35,7 @@ function Outline({ border, children, tone }: { border: keyof typeof color; child
   )
 }
 
-/** Тёмная карточка по макету; атрибуция — тексты (§4.13), логотип CoinGecko ждёт scry-2zy. */
+/** Тёмная карточка по макету; атрибуция — логотип и тексты (§4.13). */
 function Card({ receiptUrl, ref, symbol, verdict }: { receiptUrl?: string; ref: Ref<ComponentRef<typeof View>>; symbol: string; verdict: Verdict }) {
   const vb = verdictBadge(verdict.level)
   const token = tokenBadge(verdict.status)
@@ -94,7 +95,10 @@ function Card({ receiptUrl, ref, symbol, verdict }: { receiptUrl?: string; ref: 
           </View>
         ) : <View />}
         <View style={{ alignItems: 'flex-end', gap: 12 }}>
-          <Outline border="line" tone="inkMuted">{t('attribution.coingecko')}</Outline>
+          <View style={{ alignItems: 'center', flexDirection: 'row', gap: space[3] }}>
+            <CoinGeckoLogo height={32} />
+            <Outline border="line" tone="inkMuted">{t('attribution.coingecko')}</Outline>
+          </View>
           <T style={LABEL} tone="inkFaint" variant="label">{t('xray.share.computed_by')}</T>
         </View>
       </View>

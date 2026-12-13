@@ -33,3 +33,21 @@ export const originalFor = (ticker: Pick<XrayTickerResponse, 'canonical' | 'ambi
   const o = originalOf(ticker);
   return o && o !== mint ? o : null;
 };
+
+type RwaExtra = Pick<XrayRwaResponse, 'verdict' | 'change24hPct' | 'backing' | 'redeemable' | 'personal' | 'tokens'>;
+
+/** Блоки RWA по ADR-0024 только из пришедших полей: вердикт, 24h, Backing/Redeemable, «You» (по токенам актива), цель Pin/Buy (токен с лучшей ликвидностью). */
+export function rwaView(r: RwaExtra) {
+  const top = sortRwaTokens(r.tokens)[0];
+  const symbolOf = (mint: string) => r.tokens.find((x) => x.mint === mint)?.symbol ?? null;
+  return {
+    verdict: r.verdict ?? null,
+    change24h: r.change24hPct ?? null,
+    facts: [
+      ...(r.backing ? [{ key: 'backing', label: 'rwa.backing', value: r.backing }] : []),
+      ...(r.redeemable ? [{ key: 'redeemable', label: 'rwa.redeemable', value: r.redeemable }] : []),
+    ],
+    holdings: r.personal ? r.personal.holdings.map((h) => ({ ...h, symbol: symbolOf(h.mint) })) : null,
+    target: top ? { mint: top.mint, symbol: top.symbol } : null,
+  };
+}
