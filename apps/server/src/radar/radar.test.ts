@@ -4,14 +4,14 @@ import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { Redis } from 'ioredis';
 import { SignJWT } from 'jose';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../api/app.js';
 import { installErrorHandlers } from '../api/errors.js';
 import { createAuth } from '../auth/index.js';
 import { createTestDb } from '../testdb.js';
 import { installs, sgtClaims, votes, xrayViews } from '../db/schema.js';
 import fixture from '@scry/shared/fixtures/radarToken.json';
-import { UNWEIGHTED_PREFIX } from './config.js';
+import { UNWEIGHTED_PREFIX, VOTES_PER_SGT_HOUR } from './config.js';
 import { radarRoutes, radarSummary } from './radar.js';
 import { confirmFlags } from './confirm.js';
 import { CgClient, CreditGovernor, type CgFetch } from '../cg/client.js';
@@ -251,7 +251,10 @@ describe.skipIf(!DB || !REDIS)('Crowd Radar vote baseline (fake CoinGecko)', () 
   let tdb: Awaited<ReturnType<typeof createTestDb>>, redis: Redis, db: PostgresJsDatabase, app: FastifyInstance;
   const quote = { price: 100, reserve: 1000 };
   const cache = new Map<string, string>();
-  const fetch: CgFetch = async () => ({ status: 200, headers: { get: () => null }, json: async () => ({ data: [{ attributes: { address: mint, price_usd: String(quote.price), total_reserve_in_usd: String(quote.reserve) } }] }) });
+  let info: 'hang' | { developer_address?: string } = {}; // the token info answer (the creator of the token)
+  const fetch: CgFetch = async (url) => url.includes('/info')
+    ? info === 'hang' ? new Promise<never>(() => {}) : { status: 200, headers: { get: () => null }, json: async () => ({ data: { attributes: info } }) }
+    : ({ status: 200, headers: { get: () => null }, json: async () => ({ data: [{ attributes: { address: mint, price_usd: String(quote.price), total_reserve_in_usd: String(quote.reserve) } }] }) });
   const cg = new CgClient({ apiKey: 'k', cache: { get: async (k) => cache.get(k) ?? null, set: async (k, v) => { cache.set(k, v); } }, governor: new CreditGovernor(100_000), fetch, sleep: async () => {} });
   const vote = async (label = 'danger') => {
     const t = await new SignJWT({}).setProtectedHeader({ alg: 'EdDSA' }).setSubject(W_A).setExpirationTime('5m').sign(jwt);
@@ -294,5 +297,61 @@ describe.skipIf(!DB || !REDIS)('Crowd Radar vote baseline (fake CoinGecko)', () 
     cache.clear();
     await confirmFlags({ db, cg });
     expect((await row()).confirmed_at).toBeNull();
+  });
+
+  describe('SPEC 9.2: the creator of the token votes as an unweighted wallet (decided at vote time)', () => {
+    const keys = async () => (await tdb.pg`select sgt_mint from votes where mint = ${mint}`).map((r) => r.sgt_mint as string);
+    beforeEach(async () => { await tdb.pg`delete from votes where mint = ${mint}`; cache.clear(); const rl = await redis.keys(`${prefix}rl:*`); if (rl.length) await redis.del(...rl); });
+
+    it('the creator\'s danger vote answers weighted:false, is stored under the unweighted key with no baseline, is never counted or confirmed', async () => {
+      info = { developer_address: W_A };
+      const r = await vote();
+      expect([r.statusCode, r.json()]).toEqual([200, { weighted: false }]);
+      expect(await keys()).toEqual([`unweighted:${W_A}`]);
+      expect(await row()).toMatchObject({ price_at_vote: null, liquidity_at_vote: null });
+      await tdb.pg`update votes set updated_at = now() - interval '1 hour' where mint = ${mint}`;
+      quote.price = 1; quote.reserve = 1; // a crash that would confirm a real flag
+      await confirmFlags({ db, cg });
+      expect((await row()).confirmed_at).toBeNull();
+      expect((await radarSummary(db, mint)).votes).toEqual({ danger: 0, clone: 0, safe: 0 });
+    });
+
+    it('an old weighted vote of the creator is removed when the creator votes again', async () => {
+      info = { developer_address: 'someone-else' };
+      await vote();
+      expect(await keys()).toEqual([SGT_A]);
+      cache.clear();
+      info = { developer_address: W_A };
+      await vote('safe');
+      expect(await keys()).toEqual([`unweighted:${W_A}`]);
+      expect((await radarSummary(db, mint)).votes).toEqual({ danger: 0, clone: 0, safe: 0 });
+    });
+
+    it('votes refused with 429 make no token info call', async () => {
+      let infoCalls = 0;
+      const was = cg.get.bind(cg);
+      cg.get = ((p: string, ...r: never[]) => { if (p.includes('/info')) infoCalls++; return (was as (...a: unknown[]) => unknown)(p, ...r); }) as typeof cg.get;
+      try {
+        info = { developer_address: 'someone-else' };
+        const codes: number[] = [];
+        for (let i = 0; i < VOTES_PER_SGT_HOUR + 5; i++) { cache.clear(); codes.push((await vote()).statusCode); }
+        const refused = codes.filter((c) => c === 429).length;
+        expect(refused).toBe(5);
+        expect(infoCalls).toBe(VOTES_PER_SGT_HOUR); // one per accepted vote, none for the 5 refused
+      } finally { cg.get = was; }
+    });
+
+    it('another voter on the same token is weighted as usual', async () => {
+      info = { developer_address: 'someone-else' };
+      expect((await vote()).json()).toEqual({ weighted: true });
+      expect(await keys()).toEqual([SGT_A]);
+    });
+
+    it('token info that cannot be read within the budget: the vote is accepted as usual (documented limit)', async () => {
+      info = 'hang';
+      const r = await vote();
+      expect([r.statusCode, r.json()]).toEqual([200, { weighted: true }]);
+      info = {};
+    });
   });
 });

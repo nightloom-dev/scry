@@ -1,7 +1,7 @@
 // Crowd Radar: POST /v1/radar/votes, GET /v1/radar/token/:mint (SPEC 9.2, AC-24).
 import { Address, routes } from '@scry/shared';
 import type { z } from 'zod';
-import { and, count, desc, eq, gte, isNotNull, notLike, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gte, isNotNull, notInArray, notLike, sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { FastifyInstance, FastifyReply, FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
 import type { Redis } from 'ioredis';
@@ -10,29 +10,34 @@ import type { CgClient } from '../cg/client.js';
 import { hourlyHit } from '../api/rate-limit.js';
 import { votes, xrayViews } from '../db/schema.js';
 import { voteBaseline } from './confirm.js';
+import { excludedVoters, isCreator } from './exclude.js';
 import { CHECKS_LONG_MS, SYNTHETIC_SGT_KEY_LIKE, UNWEIGHTED_PREFIX, VOTES_PER_SGT_HOUR } from './config.js';
 
-const publicVotes = (mint: string) => and(eq(votes.mint, mint), notLike(votes.sgtMint, SYNTHETIC_SGT_KEY_LIKE));
+const publicVotes = (mint: string, excluded: string[] = []) =>
+  and(eq(votes.mint, mint), notLike(votes.sgtMint, SYNTHETIC_SGT_KEY_LIKE), excluded.length ? notInArray(votes.wallet, excluded) : undefined);
 
 /**
  * Public summary of a token: only real SGTs count. Every key containing ':' is excluded: unweighted
- * votes (UNWEIGHTED_PREFIX) and the old development rows `dev:<wallet>`, which need no migration
- * (development data only).
+ * votes (UNWEIGHTED_PREFIX) and the old development rows (`DEV_KEY_PREFIX`), which need no migration
+ * (development data only). Votes of the token's insider set and creator (`insider_sets`, database only) are
+ * left out (SPEC 9.2 anti-abuse); with no insider set nothing is excluded.
  */
 export async function radarSummary(db: PostgresJsDatabase, mint: string): Promise<z.infer<typeof routes.radarToken.response>> {
+  const excluded = await excludedVoters(db, mint);
+  const pv = publicVotes(mint, excluded);
   const since = (ms: number) => new Date(Date.now() - ms);
   // hour buckets are truncated: "1h" = the current and the previous bucket (a window of one to two hours),
   // so the counter does not fall to zero at the start of every hour
   const prevBucket = sql`date_trunc('hour', now() - interval '1 hour')`;
   const views = and(eq(xrayViews.mint, mint), notLike(xrayViews.sgtMint, SYNTHETIC_SGT_KEY_LIKE));
   const [byLabel, [saving], [h1], [h24], flags] = await Promise.all([
-    db.select({ label: votes.label, n: count() }).from(votes).where(publicVotes(mint)).groupBy(votes.label),
-    db.select({ n: count() }).from(votes).where(and(publicVotes(mint), eq(votes.label, 'danger'), isNotNull(votes.confirmedAt))),
+    db.select({ label: votes.label, n: count() }).from(votes).where(pv).groupBy(votes.label),
+    db.select({ n: count() }).from(votes).where(and(pv, eq(votes.label, 'danger'), isNotNull(votes.confirmedAt))),
     db.select({ n: count() }).from(xrayViews).where(and(views, gte(xrayViews.hourBucket, prevBucket))),
     db.select({ n: sql<number>`count(distinct ${xrayViews.sgtMint})`.mapWith(Number), rows: count() }).from(xrayViews).where(and(views, gte(xrayViews.hourBucket, since(CHECKS_LONG_MS)))),
     // ADR-0011: the latest confirmed flags, for tips; the author stays hidden
     db.select({ id: votes.id, confirmedAt: votes.confirmedAt }).from(votes)
-      .where(and(publicVotes(mint), eq(votes.label, 'danger'), isNotNull(votes.confirmedAt))).orderBy(desc(votes.confirmedAt)).limit(5),
+      .where(and(pv, eq(votes.label, 'danger'), isNotNull(votes.confirmedAt))).orderBy(desc(votes.confirmedAt)).limit(5),
   ]);
   const n = (label: string) => byLabel.find((r) => r.label === label)?.n ?? 0;
   return routes.radarToken.response.parse({
@@ -78,10 +83,17 @@ export async function radarRoutes(app: FastifyInstance, opts: RadarOpts) {
         if (!r.ok) return fail(reply, 503, 'rpc_unavailable', 'could not read SGT mints');
         sgtMint = r.mint;
       }
+      const k = `${deps.prefix ?? 'scry:'}rl:vote:${sgtMint ?? `${UNWEIGHTED_PREFIX}${wallet}`}`;
+      if (await hourlyHit(deps.redis, k) > VOTES_PER_SGT_HOUR) return fail(reply, 429, 'rate_limited', 'too many votes');
+      // SPEC 9.2: the token's creator votes as an unweighted wallet (never counted, confirmed or tipped); an unreadable info = accepted as usual.
+      // Asked after the rate limit, so a refused vote costs no token info call. An older weighted vote of the creator is removed.
+      const heldSgt = sgtMint;
+      if (heldSgt && await isCreator(opts.cg, body.data.mint, wallet)) {
+        sgtMint = null;
+        await deps.db.delete(votes).where(and(eq(votes.sgtMint, heldSgt), eq(votes.mint, body.data.mint), eq(votes.wallet, wallet)));
+      }
       const weighted = sgtMint !== null;
       const key = sgtMint ?? `${UNWEIGHTED_PREFIX}${wallet}`;
-      const k = `${deps.prefix ?? 'scry:'}rl:vote:${key}`;
-      if (await hourlyHit(deps.redis, k) > VOTES_PER_SGT_HOUR) return fail(reply, 429, 'rate_limited', 'too many votes');
       // the baseline of flag confirmation; unknown (null) is filled by the job's first reading
       const base = body.data.label === 'danger' && weighted ? await voteBaseline(opts.cg, body.data.mint) : { price: null, liquidity: null };
       // one row per (sgt_mint, mint): the primary key plus an upsert, so parallel repeats cannot add rows

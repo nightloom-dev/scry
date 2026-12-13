@@ -6,6 +6,8 @@ import { fail, within } from '../api/errors.js';
 import { CgError, type CgClient } from '../cg/client.js';
 import { CG_TTL } from '../cg/ttl.js';
 import { loadCandidates } from './clones.js';
+import { parseHeadline, personalOf, type Headline } from './extras.js';
+import { parseBalances, parsePnl } from './wallet.parse.js';
 import { parseChart, parseDevPnl, parseHolders, parseLiq, parsePool, parsePrice, parseTrades, parseTraders } from './deep.parse.js';
 import { NET } from './endpoints.js';
 import { addrOf, attrsOf, iso, ms, poolOf, str } from './parse.js';
@@ -13,19 +15,20 @@ import { CLONE_SCORE, DEEP_PATH_BUDGET_MS, RULE, type DexIds } from './rules.con
 import type { RwaState } from './rules.core.js';
 import type { RwaStore } from './rwa.store.js';
 import type { Slot } from './sink.js';
-import { dexOf, buildXray, fastRequests, type Src } from './token.js';
+import { dexOf, buildXray, fastRequests, type CrowdOpts, type Src } from './token.js';
 import { dangerousExtensions, mintAuthorities } from './token2022.js';
 import type { Deep, Ext22 } from './types.js';
 
 export type MintAccount = (mint: string) => Promise<{ owner: string; dataB64: string } | null>;
-export type DeepOpts = { cg?: CgClient; auth: preHandlerAsyncHookHandler; dexIds?: DexIds; deepBudgetMs?: number; rwa?: RwaStore; mintAccount?: MintAccount; now?: () => number };
+export type DeepOpts = CrowdOpts & { cg?: CgClient; auth: preHandlerAsyncHookHandler; dexIds?: DexIds; deepBudgetMs?: number; rwa?: RwaStore; mintAccount?: MintAccount; now?: () => number };
 
 export async function xrayDeepRoutes(app: FastifyInstance, opts: DeepOpts) {
   const r = routes.xrayTokenDeep;
   app.get<{ Params: { mint: string } }>(r.path, { preHandler: opts.auth }, async (req, reply) => {
     const mint = Address.safeParse(req.params.mint);
     if (!mint.success) return fail(reply, 400, 'invalid_mint', 'mint is not a valid address');
-    if (!r.query.safeParse(req.query).success) return fail(reply, 400, 'invalid_query', 'invalid query');
+    const query = r.query.safeParse(req.query);
+    if (!query.success) return fail(reply, 400, 'invalid_query', 'invalid query');
     const cg = opts.cg;
     if (!cg) return fail(reply, 503, 'upstream_not_configured', 'market data source not configured');
     const budget = opts.deepBudgetMs ?? DEEP_PATH_BUDGET_MS;
@@ -62,6 +65,21 @@ export async function xrayDeepRoutes(app: FastifyInstance, opts: DeepOpts) {
         return flags && authorities ? { program: 'spl-token', flags, authorities } : null;
       }),
     ]);
+    // the personal context of `?wallet=`: two wallet documents, both cached; a failure leaves `personal` null
+    // SPEC 4.6 p.3: only the connected wallet's own context: a valid session JWT whose wallet equals `?wallet=`; otherwise no call at all
+    const wallet = query.data.wallet && query.data.wallet === (await opts.wallet?.(req)) ? query.data.wallet : undefined;
+    const personalP = wallet ? Promise.all([
+      slot(() => get(`/onchain/wallets/${wallet}/balances`, { networks: 'solana' }, CG_TTL.wallet), parseBalances),
+      slot(() => get(`/onchain/wallets/${wallet}/pnl`, { networks: 'solana' }, CG_TTL.wallet), parsePnl),
+    ]) : Promise.resolve(undefined);
+    // news and insights of a listed coin (needs `coingecko_coin_id` from the token info); optional, never marks the verdict partial
+    const headline = (path: string, coin: string, ttl: number) => slot<Headline>(() => get(path, { coin_id: coin }, ttl), parseHeadline);
+    const extrasP = infoP.then((i) => {
+      const coin = str(attrsOf(i.data)?.coingecko_coin_id);
+      return coin ? Promise.all([headline('/news', coin, CG_TTL.news), headline('/insights', coin, CG_TTL.insights)]) : undefined;
+    }, () => undefined);
+    // the radar is a database read started at once, so a slow CoinGecko call cannot eat its time
+    const radarP = opts.radar?.(a, left(), now());
     // sources that need the token documents: the top pool, the creator, the symbol
     const dependent = Promise.all([infoP.catch(() => null), marketP.catch(() => null)]).then(async ([info, market]) => {
       const ia = attrsOf(info?.data) ?? {};
@@ -85,7 +103,7 @@ export async function xrayDeepRoutes(app: FastifyInstance, opts: DeepOpts) {
       ]);
       return { pool: pl, liq, trades, devPnl, range, clones };
     });
-    const [info, market, rwaR, ind, dep] = await Promise.all([infoP.then((v) => ({ v }), (e: unknown) => ({ e })), marketP.then((v) => ({ v }), (e: unknown) => ({ e })), rwaP.then((v) => ({ v }), () => ({ e: 1 })), independent, dependent]);
+    const [info, market, rwaR, ind, dep, pers, extras, radar] = await Promise.all([infoP.then((v) => ({ v }), (e: unknown) => ({ e })), marketP.then((v) => ({ v }), (e: unknown) => ({ e })), rwaP.then((v) => ({ v }), () => ({ e: 1 })), independent, dependent, personalP, extrasP, radarP]);
     if ('e' in info) {
       const e = info.e;
       const code = e instanceof CgError ? e.code : 'unknown';
@@ -99,7 +117,12 @@ export async function xrayDeepRoutes(app: FastifyInstance, opts: DeepOpts) {
     const [price, holders, traders, chart, mint22] = ind;
     const deepData: Deep = { nowMs: now(), price, holders, traders, chart, mint22, ...dep };
     // a source asked for but missing the mint account callback counts as failed, so the verdict says partial
-    const body = buildXray(a, info.v, 'e' in market ? undefined : market.v, opts.dexIds, { rwa, deep: deepData });
-    return reply.send(r.response.parse(body));
+    const got = <T>(s: Slot<T> | undefined) => (s && s !== 'failed' ? s.v : null);
+    const personal = pers ? personalOf(a, got(pers[0]), got(pers[1])) : null;
+    const [news, insight] = extras ?? [];
+    const body = buildXray(a, info.v, 'e' in market ? undefined : market.v, opts.dexIds, { rwa, deep: deepData, radar, personal, news: news && news !== 'failed' ? news : undefined, insight: insight && insight !== 'failed' ? insight : undefined });
+    await reply.send(r.response.parse(body));
+    opts.views?.record(req, a);
+    return reply;
   });
 }

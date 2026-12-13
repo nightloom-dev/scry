@@ -11,6 +11,7 @@ import { fail } from '../api/errors.js';
 import { hourlyHit } from '../api/rate-limit.js';
 import { tips, votes } from '../db/schema.js';
 import { SYNTHETIC_SGT_KEY_LIKE } from '../radar/config.js';
+import { excludedVoters } from '../radar/exclude.js';
 import { RPC_BUDGET_MS, timedRpc, type Rpc } from '../rpc/client.js';
 import { amountAt64, bytesOf } from '../trade/market.js';
 import { ata, createAtaIdempotent, u64le, unsignedV0 } from '../trade/tx.js';
@@ -43,8 +44,10 @@ async function mintInfo(rpc: Rpc, mint: string, timed: Timed) {
 
 /** The flag (vote) of a real SGT holder. Confirmed means `confirmedAt` set, which a changed label clears, so a confirmed flag is a danger flag. "Real": SYNTHETIC_SGT_KEY_LIKE. */
 async function flagOf(db: PostgresJsDatabase, flagId: string) {
-  return (await db.select({ author: votes.wallet, confirmedAt: votes.confirmedAt }).from(votes)
+  const f = (await db.select({ author: votes.wallet, confirmedAt: votes.confirmedAt, mint: votes.mint }).from(votes)
     .where(and(eq(votes.id, flagId), notLike(votes.sgtMint, SYNTHETIC_SGT_KEY_LIKE))).limit(1))[0];
+  // SPEC 9.2: the flag of the token's creator or of an insider does not count: it is not a flag (same answer as an unknown id)
+  return f && (await excludedVoters(db, f.mint)).includes(f.author) ? undefined : f;
 }
 
 type Refusal = { status: number; code: string; message: string };
