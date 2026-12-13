@@ -2,10 +2,12 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { Redis } from 'ioredis';
 import { pino } from 'pino';
 import postgres from 'postgres';
+import { WebSocket as CgSocket } from 'ws';
 import { CG_TIMEOUT_MS, CgClient, CreditGovernor } from '../cg/client.js';
 import { loadConfig, REDIS_OPTIONS } from '../config.js';
 import { INSIDER_SET_MS, POLL_MS, WATCH_REREAD_MS } from '../detector/detector.config.js';
 import { SWEEP_INTERVAL_MS, fcmTransport, sweepMissed, sweepRepeats } from '../incidents/notifier.js';
+import { StatsStream } from '../live/stats-stream.js';
 import { loadIdl } from '../guard/ix.js';
 import { devnetDrillChain } from '../drill/chain-devnet.js';
 import { loadDrillPacks, packsDir } from '../drill/packs.js';
@@ -54,6 +56,8 @@ const feed = new PoolFeed({ detector, hub, rpc, solUsd: () => solUsd, attribute:
 
 // Everything below runs only on the leader (detector, stream hub, jobs and the existing call sweeps).
 let timers: NodeJS.Timeout[] = [];
+// One CoinGecko connection for the open cards' pool stats; exists only while this process leads.
+let stats: StatsStream | undefined;
 const guarded = makeGuarded(log);
 
 async function reread(): Promise<void> {
@@ -83,6 +87,8 @@ async function lead(): Promise<void> {
     setInterval(guarded('call sweep', async () => { const now = new Date(); await sweepMissed(db, now); await sweepRepeats({ db, send, log }, now); }), SWEEP_INTERVAL_MS),
   ];
   startJobs();
+  stats = new StatsStream({ redis, governor, apiKey: cfg.COINGECKO_API_KEY, log, factory: (url, headers) => new CgSocket(url, { headers }) as unknown as WsLike });
+  stats.start();
   guarded('insider set', insiders)();
   guarded('price poll', poll)();
 }
@@ -91,6 +97,8 @@ function lose(): void {
   for (const t of timers) clearInterval(t);
   timers = [];
   stopJobs();
+  stats?.stop();
+  stats = undefined;
   feed.stop();
   hub.stop();
 }

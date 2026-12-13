@@ -93,10 +93,10 @@ Mainnet keys never go into the repository or an image: they live only in `infra/
 
 ## How CoinGecko API is used
 
-CoinGecko Pro is the core data source. All calls go through one server-side wrapper (Redis cache,
-single-flight, retries with backoff on 429/5xx, 4 s timeout, credit governor); the key never reaches the
-APK. Base URL `https://pro-api.coingecko.com/api/v3`, REST only: live trades are read by REST polling and
-the server pushes them to the app over its own WebSocket. Rows follow what `apps/server/src` calls.
+CoinGecko Pro is the core data source. All REST calls go through one server-side wrapper (Redis cache,
+single-flight, retries with backoff on 429/5xx, 4 s timeout, credit governor); the one stream is the
+exception, charged to the same governor; the key never reaches the APK. Base URL `https://pro-api.coingecko.com/api/v3`, REST, plus one `OnchainPoolStats` WebSocket connection in the worker, open while a card is open and closed about a minute after the last card closes;
+trades and prices are still read by REST polling and pushed to the app over the server's own WebSocket. Rows follow what `apps/server/src` calls.
 
 | CoinGecko endpoint | Used for in SCRY |
 | --- | --- |
