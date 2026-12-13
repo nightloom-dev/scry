@@ -1,6 +1,7 @@
 // GET /v1/xray/token/:mint (SPEC 5.5.1) and the one verdict builder shared with the deep path (deep.ts).
 // Fast path: two CoinGecko calls in parallel, rules R01-R03, R20, R21. The deep path adds R04-R18 through the same builder.
 import { Address, routes, type TokenStatus, type XrayTokenResponse } from '@scry/shared';
+import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { FastifyInstance, FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
 import { fail, within } from '../api/errors.js';
 import { CgError, type CgClient, type CgResult, type Priority } from '../cg/client.js';
@@ -12,6 +13,7 @@ import type { Headline, Personal } from './extras.js';
 import { addrOf, attrsOf, isObj, isoOrNull, logoOf, ms, num, poolOf, str, supplyOf } from './parse.js';
 import { chainRules, coreRules, type RwaState } from './rules.core.js';
 import { DEFAULT_DEX_IDS, FAST_PATH_BUDGET_MS, RULES_VERSION, RULES_VERSION_DEEP, type DexIds } from './rules.config.js';
+import { storeVerdict } from './store.js';
 import { poolRules } from './rules.pool.js';
 import { smartRules } from './rules.smart.js';
 import type { RwaStore } from './rwa.store.js';
@@ -147,6 +149,8 @@ export const sane = (r: PromiseSettledResult<Src>): PromiseSettledResult<Src> =>
 
 /** Database-backed parts of an X-Ray answer: the Crowd Radar and view recording. Absent = not asked for. */
 export type CrowdOpts = {
+  /** Where verdicts are stored (verdict.id = row id); absent = the old-style id. */
+  db?: PostgresJsDatabase;
   radar?: RadarReader; views?: ViewRecorder;
   /** The wallet of a valid session JWT on the request, else null (the X-Ray routes themselves need only an install token). */
   wallet?: (req: FastifyRequest) => Promise<string | null>;
@@ -183,7 +187,7 @@ export async function xrayRoutes(app: FastifyInstance, opts: CrowdOpts & { cg?: 
     const state: RwaState = rwa.status === 'fulfilled' ? (rwa.value ? { rwaId: rwa.value.rwaId, issuerId: rwa.value.issuerId, updatedAt: rwa.value.updatedAt } : null) : 'unknown';
     const radar = await radarP; // database only: the fast path gets no new CoinGecko call
     const body = buildXray(mint.data, info.value, market.status === 'fulfilled' ? market.value : undefined, opts.dexIds, { rwa: state, radar });
-    await reply.send(r.response.parse(body));
+    await reply.send(r.response.parse(await storeVerdict(opts.db, body, req.log)));
     opts.views?.record(req, mint.data);
     return reply;
   });

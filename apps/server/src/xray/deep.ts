@@ -15,6 +15,7 @@ import { CLONE_SCORE, DEEP_PATH_BUDGET_MS, RANGE_FROM_SLACK_SEC, RANGE_LAG_MARGI
 import type { RwaState } from './rules.core.js';
 import type { RwaStore } from './rwa.store.js';
 import type { Slot } from './sink.js';
+import { storeVerdict } from './store.js';
 import { dexOf, buildXray, fastRequests, type CrowdOpts, type Src } from './token.js';
 import { dangerousExtensions, mintAuthorities } from './token2022.js';
 import type { Deep, Ext22 } from './types.js';
@@ -139,7 +140,7 @@ export async function xrayDeepRoutes(app: FastifyInstance, opts: DeepOpts) {
     const personal = pers ? personalOf(a, got(pers[0]), got(pers[1])) : null;
     const [news, insight] = extras ?? [];
     const body = buildXray(a, info.v, 'e' in market ? undefined : market.v, opts.dexIds, { rwa, deep: deepData, radar, personal, news: news && news !== 'failed' ? news : undefined, insight: insight && insight !== 'failed' ? insight : undefined });
-    await reply.send(r.response.parse(body));
+    await reply.send(r.response.parse(await storeVerdict(opts.db, body, req.log)));
     opts.views?.record(req, a);
     return reply;
   });

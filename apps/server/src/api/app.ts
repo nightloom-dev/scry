@@ -57,6 +57,7 @@ export function buildApp(deps: Deps, opts: { logger?: boolean | { level: string;
   });
   // Crowd Radar and view recording need the database: without auth deps the X-Ray answers carry `radar: null` and record nothing
   const crowd = auth && deps.auth?.db ? {
+    db: deps.auth.db,
     radar: deps.xray?.radar ?? radarFromDb(deps.auth.db),
     views: createViewRecorder({ db: deps.auth.db, wallet: sessionWallet! }),
     wallet: sessionWallet,
