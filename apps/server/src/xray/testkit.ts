@@ -1,7 +1,9 @@
 // Test helpers and hand-written CoinGecko documents for the X-Ray routes.
 // Documents below follow the SPEC; the ones the S4 spike checked (info is_honeypot, pool volumes, trades/range paging, top_traders balance) have the live shape.
 import { generateKeyPairSync } from 'node:crypto';
+import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { FastifyInstance } from 'fastify';
+import { SignJWT } from 'jose';
 import { buildInsiderSet } from '../detector/cgshapes.js';
 import { iso } from './parse.js';
 import { buildApp } from '../api/app.js';
@@ -43,15 +45,18 @@ export function fake(table: Table) {
   return { fetch, urls };
 }
 
-const auth = { installExists: async (t: string) => t === TOKEN, jwtKey: generateKeyPairSync('ed25519').privateKey } as unknown as AuthDeps;
-export function appWith(table: Table, xray: { rwa?: RwaStore; mintAccount?: MintAccount; budgetMs?: number; deepBudgetMs?: number } = {}, withKey = true, cache: CgCache = nocache, clock: () => number = () => NOW) {
+const jwtKey = generateKeyPairSync('ed25519').privateKey;
+const auth = { installExists: async (t: string) => t === TOKEN, jwtKey, redis: {}, prefix: 't:' } as unknown as AuthDeps;
+/** `Authorization` header of a session JWT for `wallet` (accepted by the apps of `appWith`). */
+export const bearer = async (wallet: string) => `Bearer ${await new SignJWT({}).setProtectedHeader({ alg: 'EdDSA' }).setSubject(wallet).setExpirationTime('5m').sign(jwtKey)}`;
+export function appWith(table: Table, xray: { db?: PostgresJsDatabase; rwa?: RwaStore; mintAccount?: MintAccount; budgetMs?: number; deepBudgetMs?: number } = {}, withKey = true, cache: CgCache = nocache, clock: () => number = () => NOW) {
   const f = fake(table);
   const cg = new CgClient({ apiKey: withKey ? 'k' : undefined, cache, governor: new CreditGovernor(100_000), fetch: f.fetch, sleep: async () => {}, now: clock });
   const app: FastifyInstance = buildApp({ pingDb: async () => 1, pingRedis: async () => 1, auth, cg, xray: { now: clock, ...xray } });
   return { app, urls: f.urls };
 }
-export const getJson = async (app: FastifyInstance, url: string, token: string | null = TOKEN) => {
-  const r = await app.inject({ method: 'GET', url, headers: token ? { 'x-install-token': token } : {} });
+export const getJson = async (app: FastifyInstance, url: string, token: string | null = TOKEN, headers: Record<string, string> = {}) => {
+  const r = await app.inject({ method: 'GET', url, headers: { ...(token ? { 'x-install-token': token } : {}), ...headers } });
   return { status: r.statusCode, body: r.json() as Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
 };
 
@@ -80,6 +85,8 @@ export const chartDoc = (pairs: Array<[number, number]>) => ({ data: { attribute
 export const liqDoc = (rows: Array<{ kind: string; usd: number; secAgo: number; from?: string }>) => ({ data: rows.map((r) => ({ attributes: { kind: r.kind, volume_in_usd: String(r.usd), block_timestamp: ago(r.secAgo), tx_from_address: r.from ?? DEV, tx_hash: TX } })) });
 export const tradesDoc = (rows: Array<{ kind: string; usd?: number; secAgo: number; from?: string; out?: number; slot?: number }>) => ({ data: rows.map((r) => ({ attributes: {
   kind: r.kind, volume_in_usd: String(r.usd ?? 0), block_timestamp: ago(r.secAgo), tx_from_address: r.from ?? DEV, to_token_amount: String(r.out ?? 0), block_number: r.slot ?? 1, tx_hash: TX } })) });
+/** Minute candles, newest first as CoinGecko sends them: `[minutes ago, close]`. */
+export const ohlcvDoc = (rows: Array<[number, number]>) => ({ data: { attributes: { ohlcv_list: rows.map(([min, c]) => [Math.floor(NOW / 1000) - min * 60, c, c, c, c, 1]) } } });
 export const pnlDoc = (stats: Array<{ buys: number; sells: number }>) => ({ data: { attributes: { token_stats: stats.map((s, i) => ({ token_address: addr(i), total_buy_count: s.buys, total_sell_count: s.sells })) } } });
 export const searchDoc = (rows: Array<{ a: string; symbol?: string; reserve?: number; ageSec?: number; coin?: string | null }>) => ({
   data: rows.map((r) => ({ attributes: { address: `pool-${r.a}`, reserve_in_usd: String(r.reserve ?? 1000), pool_created_at: ago(r.ageSec ?? 3600) }, relationships: { base_token: { data: { id: `solana_${r.a}` } } } })),
@@ -100,6 +107,7 @@ export const healthy = (): Table => [
   [/\/trades\/range/, tradesDoc([])],
   [new RegExp(`/tokens/${MINT}/trades`), tradesDoc([])],
   [/\/pools\/[^/?]+\?/, poolDoc()],
+  [/ohlcv\/minute/, ohlcvDoc([[1, 0.51], [2, 0.5]])],
   [/\/wallets\/.+\/pnl/, pnlDoc([])],
   [/search\/pools/, searchDoc([{ a: MINT }])],
 ];

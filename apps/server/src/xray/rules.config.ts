@@ -80,3 +80,18 @@ export const NYSE = {
 } as const;
 export const MULTI_BATCH = MULTI_MAX_ADDRESSES; // tokens/multi takes up to 50 addresses (spike S4)
 export const WALLET_FREE_TRANSFERS_MAX = 10; // assumed: size cap of the free-transfers list in the response
+
+/** ADR-0024 fields of the deep token answer (flow.ts). */
+export const FLOW = { price1hMax: 60, priceWindowMs: 3_600_000, tradesMax: 20 } as const;
+
+/** Ticker candidate notes (SPEC 5.4.2 list rows): a clone younger than this is "new"; a stored verdict counts as the candidate's level this long. */
+export const TICKER_NOTE = { newCloneHours: 72, levelMaxAgeMs: 3_600_000 } as const;
+
+/** RWA X-Ray verdict (rwa.verdict.ts): 100 minus these, for the asset's most liquid Solana token. Level bounds are LEVEL_DANGER_BELOW / LEVEL_CAUTION_BELOW. */
+export const RWA_VERDICT = {
+  premium: [{ atPct: 15, pts: 65 }, { atPct: 5, pts: 25 }], // |premium or discount to the aggregated price|, largest first
+  noPoolPts: 40,
+  reserve: [{ belowUsd: 5000, pts: 40 }, { belowUsd: 50_000, pts: 25 }], // top pool reserve, smallest first
+  /** The 24 h change from the chart: the base point must be this old (ms), and not older than the max, else null. */
+  change24h: { minAgeMs: 23 * 3_600_000, maxAgeMs: 25 * 3_600_000, targetMs: 24 * 3_600_000 },
+} as const;
