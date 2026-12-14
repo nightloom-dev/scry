@@ -2,6 +2,8 @@ import type { ArmRequest } from '@scry/shared'
 import { useState } from 'react'
 import { View } from 'react-native'
 
+import { useRedPhoneGate } from '@/features/onboarding/data-access/use-red-phone-gate'
+import { RedPhoneSheet } from '@/features/onboarding/ui/red-phone-sheet'
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
 import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
 import { ellipsify } from '@/lib/format'
@@ -49,9 +51,10 @@ export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => vo
   const { account, busy: connecting, connect } = useWalletSession()
   const [params, setParams] = useState<ArmRequest>(() => armDefaults(getSensitivity()))
   const { sign, prep, prepared, arm, confirm, dismiss } = useGuardActions()
+  const rp = useRedPhoneGate()
   const { lock, begin } = useSignLock(mint, sign) // после «закрыть → открыть» итога нет, а подпись прошлого Arm ещё может пройти (A-60)
   const off = prep.isPending || !!sign.data || !!lock
-  const frozen = prep.isPending || sign.isPending // параметры не меняем, пока prepare/подпись в пути: подписывается ровно то, что на экране
+  const frozen = prep.isPending || sign.isPending || rp.open // параметры не меняем, пока prepare/подпись в пути: подписывается ровно то, что на экране
   const shown = floorView(params.floorPct, prepared?.floorPct)
   const set = (p: Partial<ArmRequest>) => {
     if (frozen) return
@@ -89,8 +92,10 @@ export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => vo
         <WalletConnectButton button={<Button disabled={connecting} label={t('wallet.connect')} onPress={() => void connect()} />} />
       ) : prepared ? (
         <BundlePreview armParams={params} busy={sign.isPending} onBack={dismiss} onConfirm={() => { if (!lock) { begin(); confirm() } }} p={prepared} />
+      ) : rp.open ? (
+        <RedPhoneSheet onClose={rp.close} onProceed={rp.proceed} request={rp.request} status={rp.status} />
       ) : (
-        <Button disabled={off} label={prep.isPending ? t('guard.preparing') : t('guard.sign_delegate')} onPress={() => arm(mint, params)} />
+        <Button disabled={off} label={prep.isPending ? t('guard.preparing') : t('guard.sign_delegate')} onPress={() => rp.gate(() => arm(mint, params), true)} />
       )}
       {lock && !sign.isPending && !sign.data ? (
         <SignStatus body={t('sign.sent_body')} kind="sent" title={t('sign.sent_title')}>

@@ -16,7 +16,7 @@ function useFocused() {
 }
 
 /** Бесконечный проход 0 -> 1 заданной длительности; стоит на 0 при reduced motion и пока экран вне фокуса. */
-function useLoop(durationMs: number, reduced: boolean) {
+export function useLoop(durationMs: number, reduced: boolean) {
   const p = useSharedValue(0);
   const run = loopRuns(reduced, useFocused());
   useEffect(() => {

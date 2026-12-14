@@ -19,8 +19,20 @@ name: AC-19 judge mode drill (mock)
     text: "(?i)sign in"
 - tapOn:
     id: "drill-setup"
-- assertVisible:
-    id: "drill-banner"
+# A-100: без прав Red Phone перед настройкой открывается лист (на эмуляторе прав нет) — идём дальше без них.
+# Лист в теле экрана, на 320×640 «Continue» ниже края — сначала прокрутка.
+- scrollUntilVisible:
+    element:
+      id: "red-phone-sheet-continue"
+    direction: DOWN
+    optional: true
+- tapOn:
+    id: "red-phone-sheet-continue"
+    optional: true
+- scrollUntilVisible:
+    element:
+      id: "drill-banner"
+    direction: UP
 - tapOn:
     id: "drill-start"
 - extendedWaitUntil:

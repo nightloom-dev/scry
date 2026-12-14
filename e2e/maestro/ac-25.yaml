@@ -7,9 +7,9 @@ name: AC-25 voicemail (mock)
 ---
 - launchApp:
     clearState: true
-# «Skip» в онбординге — переход к следующему шагу (шаги 1 и 2), на шаге 3 — «Done».
+# Онбординг: шаг 1 — «Continue», шаг 2 — «Skip for now», шаг 3 — «Done».
 - tapOn:
-    id: "onboarding-skip"
+    id: "onboarding-next"
 - tapOn:
     id: "onboarding-skip"
 - scrollUntilVisible:
