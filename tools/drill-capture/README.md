@@ -32,8 +32,10 @@ capture --pool <address> --from 2026-12-05T05:09:00Z --to 2026-12-05T05:40:00Z -
 **Honesty rule:** every body is stored byte for byte as received (no parsing, re-serialising or editing); the manifest records the
 request parameters and a sha256 per file, never the key or a header. A pack with edited data is not a pack.
 
-**Real packs stay outside the repository** until the secret scanner allowlist for `drill-packs/` lands: `--out` is required and the
-command refuses a directory inside a git work tree (`--allow-repo` overrides it; do not commit real packs).
+**Capture outside the repository, then copy:** `--out` is required and the command refuses a directory inside a git work tree
+(`--allow-repo` overrides it). A pack that replays to a level-3 alarm is copied as a whole directory into `drill-packs/<slug>/` and
+committed; the secret scanner allows `drill-packs/**/*.json` (public token and wallet addresses in raw CoinGecko bodies). The server
+test `packs.test.ts` loads every committed pack the way production does (sha256 of every file, no synthetic packs).
 
 ## replay
 

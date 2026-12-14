@@ -1,0 +1,139 @@
+{
+ "slug": "ice-20261205",
+ "mint": "Fktdf3tGLDdbPms4NYUq2mqB4vmXGfvcDwsAXdBrV5NT",
+ "pool": "6iwASn6DquKxr56xG8iawJBKfJstcvnJ6hQtcmNE8PT1",
+ "captured_at": "2026-12-13T18:24:37.195Z",
+ "files": [
+  {
+   "endpoint": "pools",
+   "params": {
+    "include": "base_token,quote_token,dex"
+   },
+   "file": "pool.json",
+   "sha256": "3d668e889dd717f47348bf5c295dd0da333e81782541f1d544cad5bc4a29424f"
+  },
+  {
+   "endpoint": "ohlcv/second",
+   "params": {
+    "aggregate": 1,
+    "limit": 1000,
+    "before_timestamp": 1796449200,
+    "currency": "usd",
+    "token": "Fktdf3tGLDdbPms4NYUq2mqB4vmXGfvcDwsAXdBrV5NT"
+   },
+   "file": "ohlcv_second_1.json",
+   "sha256": "c601393ccbf790241572f3edaa3a52e04e140353f216804a9f1b6b00f76822f1"
+  },
+  {
+   "endpoint": "trades/range",
+   "params": {
+    "from": 1796447340,
+    "to": 1796449200
+   },
+   "file": "trades_range_1.json",
+   "sha256": "88400c3e79225ca43b4953903f57d1edb4de06c09e6914b6d95badaf3cd7da4f"
+  },
+  {
+   "endpoint": "trades/range",
+   "params": {
+    "from": 1796447340,
+    "to": 1796449200,
+    "cursor": "eyJidCI6IjIwMjYtMTItMDVUMDU6MjY6MzkuMDAwMDAwMDAwWiIsImJuIjo0Nzc2NTg3MjIsInR4IjoiM2YyaGdNYXM3RllmUHpKWTlWOUVuYUJtRkJaekY2M1k3V3FoYWhObTlmUENESlFNV3dWWFI0bWZFUnVMV1E3VDFOenFWc0h2TWFLWUZlUDhDMm9LR05QUiIsImxpIjo0MCwid2YiOjE3OTY0NDczNDAsImZwIjoiN2ViOGQ4MGY4M2ZiNDQ5MDExZDQ5NTZkMTRmY2NjZWFmNzc0ZmMwZDdkZTZkMWY1NDA5NTZkZjc2ZTAzZmI1YyIsImlhdCI6MTc5NzE4NjI2OX0"
+   },
+   "file": "trades_range_2.json",
+   "sha256": "9a9e884ad3eb094f8eeda93773d59aa95d5f579d478a5cec8115b78effb4256c"
+  },
+  {
+   "endpoint": "trades/range",
+   "params": {
+    "from": 1796447340,
+    "to": 1796449200,
+    "cursor": "eyJidCI6IjIwMjYtMTItMDVUMDU6MjM6NDQuMDAwMDAwMDAwWiIsImJuIjo0Nzc2NTc5MDYsInR4IjoiNXQ2WTdUY3VDZURzV2ZQeDJBQlhCcFVhSmFaeEs3d3RxZ2hzb0FYTGdIS3RoUlI1TmJOY01YQ0d0YTd6Tk5hekZISkhvbXB2c2plYXNaV3NDU1plNWppYyIsImxpIjo0MCwid2YiOjE3OTY1Nzk2MDksImZwIjoiN2ViOGQ4MGY4M2ZiNDQ5MDExZDQ5NTZkMTRmY2NjZWFmNzc0ZmMwZDdkZTZkMWY1NDA5NTZkZjc2ZTAzZmI1YyIsImlhdCI6MTc5NzE4NjI2OX0"
+   },
+   "file": "trades_range_3.json",
+   "sha256": "dfa35b1f0fd0da58c3c6daff5607b33ca9908a0e781b8b36259782593338b32c"
+  },
+  {
+   "endpoint": "trades/range",
+   "params": {
+    "from": 1796447340,
+    "to": 1796449200,
+    "cursor": "eyJidCI6IjIwMjYtMTItMDVUMDU6MjA6NDkuMDAwMDAwMDAwWiIsImJuIjo0Nzc2NTcwODYsInR4IjoiMkVIN1VDaWFVQmN1N3BTYzhFRmNpd2FqUW9QOWk5UzFLMUQ3ZllxNWtvVzREVGRKM0NheWZkRDIzOXhmWlJUbmNqM3NhWUpIYWNQR3NmQ0hmcllXdUxrRSIsImxpIjoyMCwid2YiOjE3OTY1Nzk2MTAsImZwIjoiN2ViOGQ4MGY4M2ZiNDQ5MDExZDQ5NTZkMTRmY2NjZWFmNzc0ZmMwZDdkZTZkMWY1NDA5NTZkZjc2ZTAzZmI1YyIsImlhdCI6MTc5NzE4NjI3MH0"
+   },
+   "file": "trades_range_4.json",
+   "sha256": "b18255cef835d507c642b758dd7d1b30ca2ebc4ab5479058d5ef0684b5eecff7"
+  },
+  {
+   "endpoint": "trades/range",
+   "params": {
+    "from": 1796447340,
+    "to": 1796449200,
+    "cursor": "eyJidCI6IjIwMjYtMTItMDVUMDU6MTg6MDMuMDAwMDAwMDAwWiIsImJuIjo0Nzc2NTYzMDgsInR4IjoiNXNoYzZqd1lZa3BVMjl5NFRBeXV1NVBxRGhDclMxR0pvVXNMNkV3Y1R5Y2RmcWQ0cndWcEJmWENCSnlwWENQRk00VUt6dXhMYXVRdVFwb2t2dzRLRk40eCIsImxpIjoyMCwid2YiOjE3OTY1Nzk2MTEsImZwIjoiN2ViOGQ4MGY4M2ZiNDQ5MDExZDQ5NTZkMTRmY2NjZWFmNzc0ZmMwZDdkZTZkMWY1NDA5NTZkZjc2ZTAzZmI1YyIsImlhdCI6MTc5NzE4NjI3MX0"
+   },
+   "file": "trades_range_5.json",
+   "sha256": "6669dbdd9dfc8e034644c59e6982c460c35fce9c84fe7f0fc82bc93bcda25e1a"
+  },
+  {
+   "endpoint": "trades/range",
+   "params": {
+    "from": 1796447340,
+    "to": 1796449200,
+    "cursor": "eyJidCI6IjIwMjYtMTItMDVUMDU6MTQ6NTUuMDAwMDAwMDAwWiIsImJuIjo0Nzc2NTU0MjYsInR4IjoiNXZ4ZXpqa0xBbnpVTHd1aFVndVY3UWJXV3p5eUg0WVk3Y3ZxZ3AxZjlyOHl3RWlzbmJYd2ptN3ozajlDcXdjWm1ocWp5dmdtR1htam9IdEFXczNnUzkyVCIsImxpIjoyMCwid2YiOjE3OTY1Nzk2MTIsImZwIjoiN2ViOGQ4MGY4M2ZiNDQ5MDExZDQ5NTZkMTRmY2NjZWFmNzc0ZmMwZDdkZTZkMWY1NDA5NTZkZjc2ZTAzZmI1YyIsImlhdCI6MTc5NzE4NjI3Mn0"
+   },
+   "file": "trades_range_6.json",
+   "sha256": "5f77406b574ac7260667dc0ea4cec4efd11b273964c7d5b43bd686ace099131f"
+  },
+  {
+   "endpoint": "trades/range",
+   "params": {
+    "from": 1796447340,
+    "to": 1796449200,
+    "cursor": "eyJidCI6IjIwMjYtMTItMDVUMDU6MTI6MDEuMDAwMDAwMDAwWiIsImJuIjo0Nzc2NTQ2MTIsInR4IjoiMmdtVVR1ekE3enFHbnoyaG5qNHRqVXZxdG1janhkQXdYaXhBMlVnamlYdEdBSHVCWHdiSE5uRFhhVkpnRExoaGlDdmUyeWFXSGJQVm9MY29xd2ExSkVudCIsImxpIjo0MCwid2YiOjE3OTY1Nzk2MTIsImZwIjoiN2ViOGQ4MGY4M2ZiNDQ5MDExZDQ5NTZkMTRmY2NjZWFmNzc0ZmMwZDdkZTZkMWY1NDA5NTZkZjc2ZTAzZmI1YyIsImlhdCI6MTc5NzE4NjI3Mn0"
+   },
+   "file": "trades_range_7.json",
+   "sha256": "655a60aa0bc37c1bae463ee697fdca36359bf5438ebf205e297b25df40be8605"
+  },
+  {
+   "endpoint": "trades/range",
+   "params": {
+    "from": 1796447340,
+    "to": 1796449200,
+    "cursor": "eyJidCI6IjIwMjYtMTItMDVUMDU6MDk6MTIuMDAwMDAwMDAwWiIsImJuIjo0Nzc2NTM4MzUsInR4IjoiNTFlaTM5Tnd3RjZIVGJkY3BXZ01ud21QTnJxbTZLcXlDaFpGWnVzWmNBdXZhblo0MXFGbmRFempHMzNKVmNNVUtvVER0UjMyUnBNQkd4TEJlU2sxalg4RSIsImxpIjo0MCwid2YiOjE3OTY1Nzk2MTMsImZwIjoiN2ViOGQ4MGY4M2ZiNDQ5MDExZDQ5NTZkMTRmY2NjZWFmNzc0ZmMwZDdkZTZkMWY1NDA5NTZkZjc2ZTAzZmI1YyIsImlhdCI6MTc5NzE4NjI3M30"
+   },
+   "file": "trades_range_8.json",
+   "sha256": "c63ff70867a471066199d2d5d25ed96069c58fb21b7f5a3bd28ecb9d13acc6fd"
+  },
+  {
+   "endpoint": "liquidity_events",
+   "params": {
+    "per_page": 50
+   },
+   "file": "liquidity_events_1.json",
+   "sha256": "401b118337d841662763892fc71b5d57315aba983ed55b58c692f9e578fd2b39"
+  },
+  {
+   "endpoint": "tokens/info",
+   "params": {},
+   "file": "token_info.json",
+   "sha256": "0316fd8f09456369067500febf61608fadf09287a59d0723768fd13be909d0a6"
+  },
+  {
+   "endpoint": "top_holders",
+   "params": {
+    "holders": 20
+   },
+   "file": "top_holders.json",
+   "sha256": "db085888c18c4617094d17f991dc04d7d9c654f6cb4e55f3ca105ac34a8b8ef7"
+  },
+  {
+   "endpoint": "top_traders",
+   "params": {
+    "traders": 50,
+    "sort": "realized_pnl_usd_desc",
+    "include_address_label": true
+   },
+   "file": "top_traders.json",
+   "sha256": "229505d44bdb888885aaef4b5d34d7677c22cc36d91129de5bf60378ec22d812"
+  }
+ ]
+}
