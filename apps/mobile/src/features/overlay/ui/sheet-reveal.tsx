@@ -36,7 +36,7 @@ function FactSkeleton({ label, w }: { label: string; w: number }) {
 function SkeletonBody() {
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={{ minHeight: BODY_H, paddingBottom: space[6], paddingHorizontal: space[6], paddingTop: 20 }}>
-      <View style={{ alignItems: 'center', flexDirection: 'row', height: 24, justifyContent: 'space-between' }}>
+      <View style={{ alignItems: 'center', flexDirection: 'row', height: 32, justifyContent: 'space-between' }}>
         <Bar h={24} w={88} />
         <Bar w={104} />
       </View>

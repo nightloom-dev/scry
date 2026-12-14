@@ -67,21 +67,26 @@ describe('topFacts', () => {
 describe('scoreNote', () => {
   const asOf = '2026-12-14T10:00:00Z';
   it('provisional (no deep yet, deep loading): short refining note even for a fast partial:false CLEAN, no age', () => {
-    expect(isProvisional(false, true)).toBe(true);
-    expect(scoreNote({ partial: false, dataAsOf: asOf }, false, true)).toBe('xray.refining');
+    expect(isProvisional({ refined: false, refining: true })).toBe(true);
+    expect(scoreNote({ partial: false, dataAsOf: asOf }, { refined: false, refining: true })).toBe('xray.refining');
   });
   it('a real deep verdict is never provisional while it is re-polled or refetched', () => {
-    expect(isProvisional(true, true)).toBe(false);
-    expect(scoreNote({ partial: false, dataAsOf: asOf }, true, true)).toBe('updated');
-    expect(scoreNote({ partial: true }, true, true)).toBe('xray.partial');
+    expect(isProvisional({ refined: true, refining: true })).toBe(false);
+    expect(scoreNote({ partial: false, dataAsOf: asOf }, { refined: true, refining: true })).toBe('updated');
+    expect(scoreNote({ partial: true }, { refined: true, refining: true })).toBe('xray.partial');
   });
   it('deep verdict, polling over: missing data or age', () => {
-    expect(scoreNote({ partial: true }, true, false)).toBe('xray.partial_done');
-    expect(scoreNote({ partial: false, dataAsOf: asOf }, true, false)).toBe('updated');
-    expect(scoreNote({ partial: false }, true, false)).toBeNull();
+    expect(scoreNote({ partial: true }, { refined: true, refining: false })).toBe('xray.partial_done');
+    expect(scoreNote({ partial: false, dataAsOf: asOf }, { refined: true, refining: false })).toBe('updated');
+    expect(scoreNote({ partial: false }, { refined: true, refining: false })).toBeNull();
+  });
+  it('single-verdict cards (wallet, RWA) pass no phase: never provisional, a note only when partial, no age', () => {
+    expect(isProvisional()).toBe(false);
+    expect(scoreNote({ partial: false, dataAsOf: asOf })).toBeNull();
+    expect(scoreNote({ partial: true, dataAsOf: asOf })).toBe('xray.partial_done');
   });
   it('deep failed: the fast verdict is never final, even as partial:false', () => {
-    expect(isProvisional(false, false)).toBe(false);
-    expect(scoreNote({ partial: false, dataAsOf: asOf }, false, false)).toBe('xray.partial_done');
+    expect(isProvisional({ refined: false, refining: false })).toBe(false);
+    expect(scoreNote({ partial: false, dataAsOf: asOf }, { refined: false, refining: false })).toBe('xray.partial_done');
   });
 });

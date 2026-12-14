@@ -45,16 +45,20 @@ export function deepRefining(r: { isPending: boolean; isFetching: boolean }, s: 
 
 export type ScoreNote = 'xray.refining' | 'xray.partial' | 'xray.partial_done' | 'updated' | null;
 
+/** Token X-Ray loads a fast verdict, then a deep one. Wallet and RWA cards have a single verdict and pass no phase. */
+export type XrayPhase = { refined: boolean; refining: boolean };
+
 /** No deep verdict yet and one is on its way: the fast verdict is provisional whatever its `partial` says. */
-export const isProvisional = (refined: boolean, refining: boolean) => refining && !refined;
+export const isProvisional = (phase?: XrayPhase) => !!phase && phase.refining && !phase.refined;
 
 /**
  * Note next to the verdict badge. The server may send a fast CLEAN 100 as partial:false, so a fast verdict
  * (provisional, or deep failed) is never shown without a note; a real deep verdict keeps its own state.
  */
-export function scoreNote(v: { partial?: boolean; dataAsOf?: string }, refined: boolean, refining: boolean): ScoreNote {
-  if (!refined) return refining ? 'xray.refining' : 'xray.partial_done';
-  if (v.partial) return refining ? 'xray.partial' : 'xray.partial_done';
+export function scoreNote(v: { partial?: boolean; dataAsOf?: string }, phase?: XrayPhase): ScoreNote {
+  if (!phase) return v.partial ? 'xray.partial_done' : null;
+  if (!phase.refined) return phase.refining ? 'xray.refining' : 'xray.partial_done';
+  if (v.partial) return phase.refining ? 'xray.partial' : 'xray.partial_done';
   return v.dataAsOf ? 'updated' : null;
 }
 

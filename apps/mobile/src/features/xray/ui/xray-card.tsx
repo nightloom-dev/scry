@@ -57,7 +57,7 @@ export function XrayTokenCard({ mint, armed = false, compact = false, onFull, on
       <View style={{ gap: space[4] }}>
         <TokenHeader status={verdict.status} token={token} />
         <View style={{ backgroundColor: color.line, height: 1, marginHorizontal: -space[6] }} />
-        <ScoreBlock refined={refined} refining={refining} verdict={verdict} />
+        <ScoreBlock phase={{ refined, refining }} verdict={verdict} />
         <Text variant="heading">{t(verdict.headline)}</Text>
         {chart}
         {rows.length || hold ? (
@@ -75,7 +75,7 @@ export function XrayTokenCard({ mint, armed = false, compact = false, onFull, on
     <View onTouchStart={live.touch} style={{ gap: space[6] }}>
       <TokenHeader status={verdict.status} token={token} />
       <View style={{ gap: space[4] }}>
-        <ScoreBlock refined={refined} refining={refining} verdict={verdict} />
+        <ScoreBlock phase={{ refined, refining }} verdict={verdict} />
         <Text variant="heading">{t(verdict.headline)}</Text>
       </View>
       {chart}

@@ -8,7 +8,7 @@ import { verdictBadge } from '@/lib/ui/badge-view'
 import { Text } from '@/lib/ui/text'
 import { color, space } from '@/lib/ui/tokens'
 import { ageSec, tickMs } from '../util/updated-note'
-import { isProvisional, scoreNote } from '../util/xray-card'
+import { isProvisional, scoreNote, type XrayPhase } from '../util/xray-card'
 import { MARKER_W, markerLeft, tickCount } from '../util/score-strip'
 
 /** Полоса засечек 8 px снизу, маркер 2 px на score% (цвет — по уровню). Чисто декоративна (счёт уже озвучен). */
@@ -38,13 +38,13 @@ function UpdatedNote({ asOf }: { asOf: string }) {
   return <Text style={{ flexShrink: 1, textAlign: 'right' }} tone="inkMuted" variant="label">{t('xray.refined', { ago: age })}</Text>
 }
 
-/** Verdict badge + note («Updated N s ago» / «Quick check · refining…»), score 56 mono, «Safety / 100», the «Computed by SCRY» plate and a tick strip. While `refining` the verdict is provisional: neutral «Checking» badge, muted score and marker, no age. */
-export function ScoreBlock({ verdict, refined = false, refining = false }: { verdict: Pick<Verdict, 'level' | 'score'> & { partial?: boolean; dataAsOf?: string }; refined?: boolean; refining?: boolean }) {
-  const provisional = isProvisional(refined, refining)
-  const note = scoreNote(verdict, refined, refining)
+/** Verdict badge + note («Updated N s ago» / «Quick check · refining…»), score 56 mono, «Safety / 100», the «Computed by SCRY» plate and a tick strip. With a `phase` and no deep verdict yet the verdict is provisional: neutral «Checking» badge, muted score and marker, no age. */
+export function ScoreBlock({ verdict, phase }: { verdict: Pick<Verdict, 'level' | 'score'> & { partial?: boolean; dataAsOf?: string }; phase?: XrayPhase }) {
+  const provisional = isProvisional(phase)
+  const note = scoreNote(verdict, phase)
   const scoreLabel = provisional
     ? t('xray.score_provisional', { score: verdict.score })
-    : t('badge.score_label', { level: t(verdictBadge(verdict.level).labelKey), score: verdict.score })
+    : t('badge.score_label', { level: t(verdictBadge(verdict.level).labelKey), score: verdict.score }) + (note === 'xray.partial_done' ? `. ${t('xray.partial_done')}` : '')
   return (
     <View style={{ gap: space[3] }}>
       <View style={{ alignItems: 'center', columnGap: space[3], flexDirection: 'row', justifyContent: 'space-between', minHeight: 32 }}>
