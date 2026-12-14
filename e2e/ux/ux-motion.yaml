@@ -1,0 +1,166 @@
+# UX-ревью (scry-9t0.108): видео анимаций (startRecording; mp4 в каталоге вывода). Анимации эмулятора включены.
+# Запись = отдельная пара start/stop; паузы — waitForAnimationToEnd/extendedWaitUntil.
+appId: dev.nightloom.scry
+name: UX motion (mock)
+---
+- startRecording: onboarding-wordmark
+- launchApp:
+    clearState: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-next"
+    timeout: 8000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- stopRecording
+- launchApp:
+    clearState: true
+- startRecording: button-press
+- tapOn:
+    id: "onboarding-skip"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    id: "onboarding-skip"
+- waitForAnimationToEnd:
+    timeout: 3000
+- stopRecording
+# Red Phone: тестовый звонок на шаге 3
+- scrollUntilVisible:
+    element:
+      id: "onboarding-test-call"
+    direction: DOWN
+    optional: true
+- startRecording: red-phone
+- tapOn:
+    id: "onboarding-test-call"
+    optional: true
+- extendedWaitUntil:
+    visible: "Answer"
+    timeout: 15000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    text: "Answer"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    text: "Decline"
+    optional: true
+- stopRecording
+- scrollUntilVisible:
+    element:
+      id: "onboarding-next"
+    direction: DOWN
+    optional: true
+- tapOn:
+    id: "onboarding-next"
+- waitForAnimationToEnd:
+    timeout: 3000
+- startRecording: tab-switch
+- tapOn:
+    text: "(?i)discover"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "discover-item"
+    timeout: 15000
+    optional: true
+- tapOn:
+    text: "(?i)history"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    text: "(?i)settings"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    text: "(?i)shields"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- stopRecording
+# Точка Live на карточке токена: ~3 с без действий
+- launchApp:
+    stopApp: true
+- openLink:
+    link: "scry://xray/token/BPSNNGDxoCyzDn29YgroS3MV4dqku18a2gAkKciiWyNL"
+    optional: true
+- extendedWaitUntil:
+    visible: "Computed by SCRY.*"
+    timeout: 20000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- startRecording: live-dot
+- extendedWaitUntil:
+    visible: "THIS-TEXT-NEVER-APPEARS"
+    timeout: 3000
+    optional: true
+- stopRecording
+# Шторка: вход и проявление результата (скелет -> вердикт)
+- launchApp:
+    stopApp: true
+- openLink:
+    link: "scry://sandbox"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- startRecording: sheet-reveal
+- longPressOn:
+    text: "Screenshot post, long-press to share"
+    optional: true
+- scrollUntilVisible:
+    element:
+      text: "(?i)(scan with scry|scry)"
+    direction: DOWN
+    optional: true
+- tapOn:
+    text: "(?i)(scan with scry|scry)"
+    optional: true
+- extendedWaitUntil:
+    visible: "Computed by SCRY.*"
+    timeout: 20000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- stopRecording
+# Drill: setup -> buy -> start
+- launchApp:
+    stopApp: true
+- openLink:
+    link: "scry://drill"
+    optional: true
+- startRecording: drill
+- tapOn:
+    text: "(?i)connect.*"
+    optional: true
+- tapOn:
+    text: "(?i)sign in"
+    optional: true
+- tapOn:
+    id: "drill-setup"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "drill-banner"
+    timeout: 15000
+    optional: true
+- tapOn:
+    id: "drill-start"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "drill-explorer"
+    timeout: 30000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- stopRecording

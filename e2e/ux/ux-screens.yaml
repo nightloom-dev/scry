@@ -1,0 +1,608 @@
+# UX-ревью (scry-9t0.108): экраны и состояния мок-сборки, снимки <Макет>-<n> (n=1 верх, дальше прокрутка вниз).
+# Запускать из каталога вывода: takeScreenshot пишет в cwd. Всё после запуска optional: недостижимое не валит сценарий.
+# Между группами launchApp (stopApp) закрывает шторку и оверлеи; хранилище цело, онбординг остаётся пройденным.
+appId: dev.nightloom.scry
+name: UX screens (mock)
+---
+# Онбординг 1-3 + кошелёк (Fake Wallet) + Red Phone
+- launchApp:
+    clearState: true
+- takeScreenshot: Wordmark-1
+- scroll
+- takeScreenshot: Wordmark-2
+- scroll
+- takeScreenshot: Wordmark-3
+- scroll
+- takeScreenshot: Wordmark-4
+- tapOn:
+    id: "onboarding-skip"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: Onboard2-1
+- scroll
+- takeScreenshot: Onboard2-2
+- scroll
+- takeScreenshot: Onboard2-3
+- scroll
+- takeScreenshot: Onboard2-4
+- scrollUntilVisible:
+    element:
+      id: "wallet-connect"
+    direction: UP
+    optional: true
+- tapOn:
+    id: "wallet-connect"
+    optional: true
+- extendedWaitUntil:
+    visible: "(?i).*(sign in|authorize).*"
+    timeout: 15000
+    optional: true
+- takeScreenshot: ConnectSigning-1
+- scroll
+- takeScreenshot: ConnectSigning-2
+- tapOn:
+    text: "(?i)(authorize|sign in)"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "wallet-account"
+    timeout: 15000
+    optional: true
+- takeScreenshot: Onboard2-connected-1
+- tapOn:
+    id: "onboarding-skip"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: Permissions-1
+- scroll
+- takeScreenshot: Permissions-2
+- scroll
+- takeScreenshot: Permissions-3
+- scroll
+- takeScreenshot: Permissions-4
+- scroll
+- takeScreenshot: Permissions-5
+- scrollUntilVisible:
+    element:
+      id: "onboarding-test-call"
+    direction: DOWN
+    optional: true
+- tapOn:
+    id: "onboarding-test-call"
+    optional: true
+- extendedWaitUntil:
+    visible: "Answer"
+    timeout: 15000
+    optional: true
+- takeScreenshot: RedPhoneFull-1
+- scroll
+- takeScreenshot: RedPhoneFull-2
+- tapOn:
+    text: "Answer"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: RedPhoneAnswered-1
+- scroll
+- takeScreenshot: RedPhoneAnswered-2
+- scroll
+- takeScreenshot: RedPhoneAnswered-3
+- tapOn:
+    text: "Decline"
+    optional: true
+- scrollUntilVisible:
+    element:
+      id: "onboarding-next"
+    direction: DOWN
+    optional: true
+- tapOn:
+    id: "onboarding-next"
+# Вкладки
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: Shields-1
+- scroll
+- takeScreenshot: Shields-2
+- scroll
+- takeScreenshot: Shields-3
+- scroll
+- takeScreenshot: Shields-4
+- scroll
+- takeScreenshot: Shields-5
+- tapOn:
+    text: "(?i)discover"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "discover-item"
+    timeout: 15000
+    optional: true
+- takeScreenshot: Discover-1
+- scroll
+- takeScreenshot: Discover-2
+- scroll
+- takeScreenshot: Discover-3
+- scroll
+- takeScreenshot: Discover-4
+- scroll
+- takeScreenshot: Discover-5
+- swipe:
+    from:
+      id: "discover-filter"
+    direction: LEFT
+    optional: true
+- tapOn:
+    id: "discover-filter-stocks"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: DiscoverStocks-1
+- scroll
+- takeScreenshot: DiscoverStocks-2
+- scroll
+- takeScreenshot: DiscoverStocks-3
+- tapOn:
+    text: "(?i)history"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: History-1
+- scroll
+- takeScreenshot: History-2
+- scroll
+- takeScreenshot: History-3
+- scroll
+- takeScreenshot: History-4
+- scroll
+- takeScreenshot: History-5
+- tapOn:
+    id: "history-voicemail-item"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: Incident-voicemail-1
+- scroll
+- takeScreenshot: Incident-voicemail-2
+- scroll
+- takeScreenshot: Incident-voicemail-3
+- scroll
+- takeScreenshot: Incident-voicemail-4
+- launchApp:
+    stopApp: true
+- tapOn:
+    text: "(?i)settings"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: Settings-1
+- scroll
+- takeScreenshot: Settings-2
+- scroll
+- takeScreenshot: Settings-3
+- scroll
+- takeScreenshot: Settings-4
+- scroll
+- takeScreenshot: Settings-5
+- scroll
+- takeScreenshot: Settings-6
+# Judge и витрина компонентов
+- launchApp:
+    stopApp: true
+- openLink:
+    link: "scry://judge"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: Judge-1
+- scroll
+- takeScreenshot: Judge-2
+- scroll
+- takeScreenshot: Judge-3
+- scroll
+- takeScreenshot: Judge-4
+- launchApp:
+    stopApp: true
+- openLink:
+    link: "scry://design"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: Components-1
+- scroll
+- takeScreenshot: Components-2
+- scroll
+- takeScreenshot: Components-3
+- scroll
+- takeScreenshot: Components-4
+- scroll
+- takeScreenshot: Components-5
+- scroll
+- takeScreenshot: Components-6
+- scroll
+- takeScreenshot: Components-7
+# Песочница и шторка X-Ray (цель в моке: GIGA, DANGER)
+- launchApp:
+    stopApp: true
+- openLink:
+    link: "scry://sandbox"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: SandboxChat-1
+- scroll
+- takeScreenshot: SandboxChat-2
+- scroll
+- takeScreenshot: SandboxChat-3
+- longPressOn:
+    text: "Screenshot post, long-press to share"
+    optional: true
+- scrollUntilVisible:
+    element:
+      text: "(?i)(scan with scry|scry)"
+    direction: DOWN
+    optional: true
+- tapOn:
+    text: "(?i)(scan with scry|scry)"
+    optional: true
+- takeScreenshot: SheetLoading-1
+- extendedWaitUntil:
+    visible: "Computed by SCRY.*"
+    timeout: 20000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: SheetFound-1
+- scroll
+- takeScreenshot: SheetFound-2
+- scroll
+- takeScreenshot: SheetFound-3
+- scroll
+- takeScreenshot: SheetFound-4
+- scroll
+- takeScreenshot: SheetFound-5
+- scroll
+- takeScreenshot: SheetFound-6
+# Покупка из шторки: подключение (если сессия не сохранилась) -> BuyReview/BuyWarn
+- scrollUntilVisible:
+    element:
+      id: "xray-buy"
+    direction: DOWN
+    optional: true
+- tapOn:
+    id: "xray-buy"
+    optional: true
+- tapOn:
+    text: "(?i)connect.*"
+    optional: true
+- tapOn:
+    text: "(?i)(authorize|sign in)"
+    optional: true
+- extendedWaitUntil:
+    visible: "(?i).*you receive.*"
+    timeout: 20000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: BuyReview-1
+- scroll
+- takeScreenshot: BuyReview-2
+- scroll
+- takeScreenshot: BuyReview-3
+- scroll
+- takeScreenshot: BuyReview-4
+- scroll
+- takeScreenshot: BuyReview-5
+- scrollUntilVisible:
+    element:
+      text: "(?i)(buy .*sign.*|hold to buy.*|buy blocked)"
+    direction: DOWN
+    optional: true
+- takeScreenshot: BuyWarn-1
+- scroll
+- takeScreenshot: BuyWarn-2
+- tapOn:
+    text: "(?i)buy .*sign.*"
+    optional: true
+- tapOn:
+    text: "(?i)(approve|authorize|sign)"
+    optional: true
+- extendedWaitUntil:
+    visible: "(?i).*(sent|confirmed).*"
+    timeout: 30000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: BuyDone-1
+- scroll
+- takeScreenshot: BuyDone-2
+- scroll
+- takeScreenshot: BuyDone-3
+- scroll
+- takeScreenshot: BuyDone-4
+# Взвод защиты (ArmGuard) из шторки
+- launchApp:
+    stopApp: true
+- openLink:
+    link: "scry://sandbox"
+    optional: true
+- longPressOn:
+    text: "Screenshot post, long-press to share"
+    optional: true
+- scrollUntilVisible:
+    element:
+      text: "(?i)(scan with scry|scry)"
+    direction: DOWN
+    optional: true
+- tapOn:
+    text: "(?i)(scan with scry|scry)"
+    optional: true
+- extendedWaitUntil:
+    visible: "Computed by SCRY.*"
+    timeout: 20000
+    optional: true
+- scrollUntilVisible:
+    element:
+      text: "(?i)(arm escape hatch|buy \\+ arm.*)"
+    direction: DOWN
+    optional: true
+- tapOn:
+    text: "(?i)(arm escape hatch|buy .{1,3} arm.*)"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: ArmGuard-1
+- scroll
+- takeScreenshot: ArmGuard-2
+- scroll
+- takeScreenshot: ArmGuard-3
+- scroll
+- takeScreenshot: ArmGuard-4
+- scroll
+- takeScreenshot: ArmGuard-5
+# Полные X-Ray по deep link: токен clean/danger, RWA, тикер, кошелёк
+- launchApp:
+    stopApp: true
+- openLink:
+    link: "scry://xray/token/BPSNNGDxoCyzDn29YgroS3MV4dqku18a2gAkKciiWyNL"
+    optional: true
+- extendedWaitUntil:
+    visible: "Computed by SCRY.*"
+    timeout: 20000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: TokenCard-clean-1
+- scroll
+- takeScreenshot: TokenCard-clean-2
+- scroll
+- takeScreenshot: TokenCard-clean-3
+- scroll
+- takeScreenshot: TokenCard-clean-4
+- scroll
+- takeScreenshot: TokenCard-clean-5
+- scroll
+- takeScreenshot: TokenCard-clean-6
+- launchApp:
+    stopApp: true
+- openLink:
+    link: "scry://xray/token/3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F"
+    optional: true
+- extendedWaitUntil:
+    visible: "Computed by SCRY.*"
+    timeout: 20000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: TokenCard-danger-1
+- scroll
+- takeScreenshot: TokenCard-danger-2
+- scroll
+- takeScreenshot: TokenCard-danger-3
+- scroll
+- takeScreenshot: TokenCard-danger-4
+- scroll
+- takeScreenshot: TokenCard-danger-5
+- scroll
+- takeScreenshot: TokenCard-danger-6
+- launchApp:
+    stopApp: true
+- openLink:
+    link: "scry://xray/rwa/4GEXWVv8JaqAAb63nNpXpLhVAbBp4bqCRhps7SE8Dw6w"
+    optional: true
+- extendedWaitUntil:
+    visible: "Computed by SCRY.*"
+    timeout: 20000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: XRayRwa-1
+- scroll
+- takeScreenshot: XRayRwa-2
+- scroll
+- takeScreenshot: XRayRwa-3
+- scroll
+- takeScreenshot: XRayRwa-4
+- scroll
+- takeScreenshot: XRayRwa-5
+- scroll
+- takeScreenshot: XRayRwa-6
+- launchApp:
+    stopApp: true
+- openLink:
+    link: "scry://xray/ticker/GIGA"
+    optional: true
+- extendedWaitUntil:
+    visible: "(?i).*coingecko.*"
+    timeout: 20000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: XRayTicker-1
+- scroll
+- takeScreenshot: XRayTicker-2
+- scroll
+- takeScreenshot: XRayTicker-3
+- scroll
+- takeScreenshot: XRayTicker-4
+- scroll
+- takeScreenshot: XRayTicker-5
+- scroll
+- takeScreenshot: XRayTicker-6
+- launchApp:
+    stopApp: true
+- openLink:
+    link: "scry://xray/wallet/GV5TqxnZEY6L73DbejRPf8ZcGBq4rEEoh2Vqa9fqbmCc"
+    optional: true
+- extendedWaitUntil:
+    visible: "(?i).*coingecko.*"
+    timeout: 20000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: XRayWallet-1
+- scroll
+- takeScreenshot: XRayWallet-2
+- scroll
+- takeScreenshot: XRayWallet-3
+- scroll
+- takeScreenshot: XRayWallet-4
+- scroll
+- takeScreenshot: XRayWallet-5
+- scroll
+- takeScreenshot: XRayWallet-6
+# Тикер: переход в RWA и в токен-клон
+- launchApp:
+    stopApp: true
+- openLink:
+    link: "scry://xray/ticker/GIGA"
+    optional: true
+- extendedWaitUntil:
+    visible: "(?i).*coingecko.*"
+    timeout: 20000
+    optional: true
+- tapOn:
+    text: "(?i).*(switch|original|open).*"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: XRayTicker-open-1
+- scroll
+- takeScreenshot: XRayTicker-open-2
+- scroll
+- takeScreenshot: XRayTicker-open-3
+# Инцидент, выход, квитанция, учебная тревога
+- launchApp:
+    stopApp: true
+- openLink:
+    link: "scry://incident/inc_1"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: Incident-1
+- scroll
+- takeScreenshot: Incident-2
+- scroll
+- takeScreenshot: Incident-3
+- scroll
+- takeScreenshot: Incident-4
+- scroll
+- takeScreenshot: Incident-5
+- launchApp:
+    stopApp: true
+- openLink:
+    link: "scry://incident/inc_2"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: Incident-missed-1
+- scroll
+- takeScreenshot: Incident-missed-2
+- scroll
+- takeScreenshot: Incident-missed-3
+- scroll
+- takeScreenshot: Incident-missed-4
+- launchApp:
+    stopApp: true
+- openLink:
+    link: "scry://exit?incident=inc_1&pct=100"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: Exit-1
+- scroll
+- takeScreenshot: Exit-2
+- scroll
+- takeScreenshot: Exit-3
+- scroll
+- takeScreenshot: Exit-4
+- launchApp:
+    stopApp: true
+- openLink:
+    link: "scry://receipt/rc_BPSNNGDx92"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: Receipt-1
+- scroll
+- takeScreenshot: Receipt-2
+- scroll
+- takeScreenshot: Receipt-3
+- scroll
+- takeScreenshot: Receipt-4
+- scroll
+- takeScreenshot: Receipt-5
+- launchApp:
+    stopApp: true
+- openLink:
+    link: "scry://drill"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: DrillSetup-1
+- scroll
+- takeScreenshot: DrillSetup-2
+- scroll
+- takeScreenshot: DrillSetup-3
+- scroll
+- takeScreenshot: DrillSetup-4
+- tapOn:
+    text: "(?i)connect.*"
+    optional: true
+- tapOn:
+    text: "(?i)sign in"
+    optional: true
+- tapOn:
+    id: "drill-setup"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "drill-banner"
+    timeout: 15000
+    optional: true
+- takeScreenshot: RugDrill-1
+- scroll
+- takeScreenshot: RugDrill-2
+- scroll
+- takeScreenshot: RugDrill-3
+- scroll
+- takeScreenshot: RugDrill-4
+- tapOn:
+    id: "drill-start"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "drill-explorer"
+    timeout: 30000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: DrillResult-1
+- scroll
+- takeScreenshot: DrillResult-2
+- scroll
+- takeScreenshot: DrillResult-3
+- scroll
+- takeScreenshot: DrillResult-4
+- scroll
+- takeScreenshot: DrillResult-5

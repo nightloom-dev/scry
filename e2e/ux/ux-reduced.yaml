@@ -1,0 +1,109 @@
+# UX-ревью (scry-9t0.108): те же моменты при выключенных анимациях Android; снимки с суффиксом -reduced.
+# Всё должно сразу быть в конечном виде (Wordmark, шторка, звонок, drill).
+appId: dev.nightloom.scry
+name: UX reduced motion (mock)
+---
+- launchApp:
+    clearState: true
+- takeScreenshot: Wordmark-reduced
+- tapOn:
+    id: "onboarding-skip"
+- takeScreenshot: Onboard2-reduced
+- tapOn:
+    id: "onboarding-skip"
+- scrollUntilVisible:
+    element:
+      id: "onboarding-test-call"
+    direction: DOWN
+    optional: true
+- tapOn:
+    id: "onboarding-test-call"
+    optional: true
+- extendedWaitUntil:
+    visible: "Answer"
+    timeout: 15000
+    optional: true
+- takeScreenshot: RedPhoneFull-reduced
+- tapOn:
+    text: "Answer"
+    optional: true
+- takeScreenshot: RedPhoneAnswered-reduced
+- tapOn:
+    text: "Decline"
+    optional: true
+- scrollUntilVisible:
+    element:
+      id: "onboarding-next"
+    direction: DOWN
+    optional: true
+- tapOn:
+    id: "onboarding-next"
+- launchApp:
+    stopApp: true
+- openLink:
+    link: "scry://xray/token/BPSNNGDxoCyzDn29YgroS3MV4dqku18a2gAkKciiWyNL"
+    optional: true
+- takeScreenshot: TokenCard-immediate-reduced
+- extendedWaitUntil:
+    visible: "Computed by SCRY.*"
+    timeout: 20000
+    optional: true
+- takeScreenshot: TokenCard-reduced
+- launchApp:
+    stopApp: true
+- openLink:
+    link: "scry://sandbox"
+    optional: true
+- longPressOn:
+    text: "Screenshot post, long-press to share"
+    optional: true
+- scrollUntilVisible:
+    element:
+      text: "(?i)(scan with scry|scry)"
+    direction: DOWN
+    optional: true
+- tapOn:
+    text: "(?i)(scan with scry|scry)"
+    optional: true
+- takeScreenshot: SheetLoading-reduced
+- extendedWaitUntil:
+    visible: "Computed by SCRY.*"
+    timeout: 20000
+    optional: true
+- takeScreenshot: SheetFound-reduced
+- launchApp:
+    stopApp: true
+- openLink:
+    link: "scry://drill"
+    optional: true
+- takeScreenshot: DrillSetup-reduced
+- tapOn:
+    text: "(?i)connect.*"
+    optional: true
+- tapOn:
+    text: "(?i)sign in"
+    optional: true
+- tapOn:
+    id: "drill-setup"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "drill-banner"
+    timeout: 15000
+    optional: true
+- takeScreenshot: RugDrill-reduced
+- tapOn:
+    id: "drill-start"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: "drill-explorer"
+    timeout: 30000
+    optional: true
+- takeScreenshot: DrillResult-reduced
+- launchApp:
+    stopApp: true
+- tapOn:
+    text: "(?i)discover"
+    optional: true
+- takeScreenshot: Discover-reduced
