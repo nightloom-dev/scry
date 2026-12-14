@@ -5,7 +5,7 @@ import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb } from '../testdb.js';
 import { xrayVerdicts } from '../db/schema.js';
-import { DEV, MINT, TOKEN, bearer, NOW, OTHER, RWA_MINT, TX, WALLET, addr, ago, appWith, getJson, infoDoc, memRwa, multiDoc, ohlcvDoc, searchDoc, withOver, type Table } from './testkit.js';
+import { notPrefetch, DEV, MINT, TOKEN, bearer, NOW, OTHER, RWA_MINT, TX, WALLET, addr, ago, appWith, getJson, infoDoc, memRwa, multiDoc, ohlcvDoc, searchDoc, withOver, type Table } from './testkit.js';
 import { change24hFromChart, rwaVerdict } from './rwa.verdict.js';
 import { liveFlowOf } from './flow.js';
 
@@ -112,7 +112,7 @@ describe('deep token: liveFlow', () => {
     const { app, urls } = appWith(withOver([]));
     const r = await getJson(app, `/v1/xray/token/${MINT}`);
     expect(r.status).toBe(200);
-    expect(urls).toHaveLength(2);
+    expect(urls.filter(notPrefetch)).toHaveLength(2);
     expect(urls.some((u) => /ohlcv|trades/.test(u))).toBe(false);
     expect(r.body).not.toHaveProperty('liveFlow');
     expect(r.body.token).not.toHaveProperty('price1h');
