@@ -36,6 +36,10 @@ export function formatError(error: unknown) {
   if (key) {
     return t(key)
   }
+  // Server text is for logs, not for people: unmapped codes get a generic line.
+  if (error instanceof ApiClientError) {
+    return t('error.server')
+  }
   if (error instanceof Error) {
     return error.message
   }
