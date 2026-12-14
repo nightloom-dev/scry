@@ -543,6 +543,8 @@ export const en = {
   'scan.placeholder': 'Address or $ticker',
   'scan.go': 'Scan',
   'scan.recent': 'Recent scans',
+  'scan.error': 'Could not scan this',
+  'settings.clear_scans': 'Clear recent scans',
   'scan.empty_title': 'No scans yet',
   'scan.empty_body': 'Paste an address or ticker above. In any app, select text, then choose Scan with SCRY.',
   'screen.discover.desc': 'Feed and Crowd Radar with filters.',

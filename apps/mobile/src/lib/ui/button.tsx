@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { t } from '../i18n';
@@ -21,6 +21,8 @@ type ButtonProps = {
   disabled?: boolean;
   /** Выбранное состояние для a11y (например, поданный голос). */
   selected?: boolean;
+  /** Идёт запрос: вместо подписи индикатор, кнопка неактивна (a11y busy). */
+  loading?: boolean;
   testID?: string;
 };
 
@@ -28,8 +30,9 @@ type ButtonProps = {
 const ripple = (c: string) => ({ color: `${c}33` });
 
 /** Кнопки макета: Primary (заливка ink), Secondary (рамка line-strong), Disabled, Small, Text button. */
-export function Button({ label, accessibilityLabel, onPress, variant = 'primary', danger = false, small = false, disabled = false, selected, testID }: ButtonProps) {
-  const a11y = { accessibilityLabel: accessibilityLabel ?? label, accessibilityRole: 'button' as const, accessibilityState: { disabled, selected }, disabled, onPress, testID };
+export function Button({ label, accessibilityLabel, onPress, variant = 'primary', danger = false, small = false, disabled = false, selected, loading = false, testID }: ButtonProps) {
+  const off = disabled || loading;
+  const a11y = { accessibilityLiveRegion: loading ? ('polite' as const) : ('none' as const), accessibilityLabel: accessibilityLabel ?? label, accessibilityRole: 'button' as const, accessibilityState: { disabled: off, selected, busy: loading }, disabled: off, onPress, testID };
   if (variant === 'text') {
     return (
       <Pressable {...a11y} android_ripple={ripple(color.ink)} style={{ alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', height: 48 }}>
@@ -57,9 +60,13 @@ export function Button({ label, accessibilityLabel, onPress, variant = 'primary'
         paddingVertical: space[1],
       }}
     >
-      <Text numberOfLines={2} style={{ fontFamily: font.semibold, textAlign: 'center' }} tone={disabled ? 'inkFaint' : red ? 'danger' : primary ? 'inkInverse' : 'ink'} variant={small ? 'bodySm' : 'body'}>
-        {label}
-      </Text>
+      {loading ? (
+        <ActivityIndicator color={primary ? color.inkInverse : color.ink} />
+      ) : (
+        <Text numberOfLines={2} style={{ fontFamily: font.semibold, textAlign: 'center' }} tone={disabled ? 'inkFaint' : red ? 'danger' : primary ? 'inkInverse' : 'ink'} variant={small ? 'bodySm' : 'body'}>
+          {label}
+        </Text>
+      )}
     </Pressable>
   );
 }

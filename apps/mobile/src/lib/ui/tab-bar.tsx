@@ -32,7 +32,7 @@ export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
             testID={`tab-${route.name}`}
           >
             <Icon name={ICON[route.name] ?? 'shields'} tone={tone} />
-            <Text tone={tone} variant="label">{t(`screen.${route.name}.title`)}</Text>
+            <Text adjustsFontSizeToFit minimumFontScale={0.8} numberOfLines={1} style={{ paddingHorizontal: 2 }} tone={tone} variant="label">{t(`screen.${route.name}.title`)}</Text>
           </Pressable>
         );
       })}
