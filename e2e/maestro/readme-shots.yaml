@@ -26,6 +26,11 @@ name: README screenshots (mock)
 - tapOn:
     id: "settings-test-call"
     optional: true
+- scrollUntilVisible:
+    element:
+      id: "red-phone-sheet-continue"
+    direction: DOWN
+    optional: true
 - tapOn:
     id: "red-phone-sheet-continue"
     optional: true
