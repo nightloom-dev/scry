@@ -25,10 +25,13 @@ export const DEEP_REFETCH_MS = 8000;
 /** Максимум перезапросов после первого ответа. */
 export const DEEP_REFETCH_MAX = 2;
 
-/** `refetchInterval` deep-запроса: partial → ещё раз через ~8 с, не больше 2 раз; полный ответ или ошибка — стоп. */
-export function deepRefetchInterval(q: { state: { data?: { verdict: { partial: boolean } }; dataUpdateCount: number } }): number | false {
-  return q.state.data?.verdict.partial && q.state.dataUpdateCount <= DEEP_REFETCH_MAX ? DEEP_REFETCH_MS : false;
-}
+type DeepState = { data?: { verdict: { partial: boolean } }; dataUpdateCount: number; errorUpdateCount: number };
+
+/** Опрос deep продолжается: ответ partial, а попыток (успешных и упавших) не больше 1 + 2. */
+export const deepPolling = (s: DeepState) => !!s.data?.verdict.partial && s.dataUpdateCount + s.errorUpdateCount <= DEEP_REFETCH_MAX;
+
+/** `refetchInterval` deep-запроса: partial → ещё раз через ~8 с, не больше 2 раз; полный ответ — стоп; сбои считаются. */
+export const deepRefetchInterval = (q: { state: DeepState }): number | false => (deepPolling(q.state) ? DEEP_REFETCH_MS : false);
 
 /**
  * «Главные» факты для share-карточки (§4.11): по серьёзности critical > warn > info > positive;

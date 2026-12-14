@@ -672,6 +672,7 @@ export const en = {
   'xray.level.DANGER': 'Danger',
   'xray.live.insider_selling': 'Insider selling now',
   'xray.partial': 'Quick check, refining...',
+  'xray.partial_done': 'Some data is missing',
   'xray.personal.avg_entry': 'Average entry: {usd}',
   'xray.personal.holding': 'Holding: {amount}',
   'xray.personal.pnl': 'Result: {usd}',

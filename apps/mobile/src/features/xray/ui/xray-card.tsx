@@ -31,7 +31,7 @@ import { TokenHeader } from './token-header'
 /** Карточка X-Ray токена §4.6: общая для маршрута xray/token/[mint] и шторки overlay. `compact` — вид шторки (SheetClean/Caution): шапка, вердикт, две строки фактов, «У тебя», действия. */
 export function XrayTokenCard({ mint, armed = false, compact = false, onFull, onArm, onOpenToken, onTrade, onReady }: { mint: string; armed?: boolean; compact?: boolean; onFull?: () => void; onReady?: () => void; onArm?: () => void; onOpenToken?: (mint: string) => void; onTrade?: (arm: boolean) => void }) {
   const wallet = useWallet().account?.address
-  const { data, verdict, refined, isLoading } = useXrayToken(mint, wallet)
+  const { data, verdict, refined, refining, isLoading } = useXrayToken(mint, wallet)
   // §4.6 п.4: у клона ищем оригинал по тикеру; для остальных запрос не уходит.
   const isClone = verdict?.status === 'CLONE'
   const ticker = useXrayTicker(data?.token.symbol ?? '', isClone && !!data)
@@ -53,7 +53,7 @@ export function XrayTokenCard({ mint, armed = false, compact = false, onFull, on
       <View style={{ gap: space[4] }}>
         <TokenHeader status={verdict.status} token={token} />
         <View style={{ backgroundColor: color.line, height: 1, marginHorizontal: -space[6] }} />
-        <ScoreBlock refined={refined} verdict={verdict} />
+        <ScoreBlock refined={refined} refining={refining} verdict={verdict} />
         <Text variant="heading">{t(verdict.headline)}</Text>
         {chart}
         <FactList>
@@ -75,7 +75,7 @@ export function XrayTokenCard({ mint, armed = false, compact = false, onFull, on
     <View onTouchStart={live.touch} style={{ gap: space[6] }}>
       <TokenHeader status={verdict.status} token={token} />
       <View style={{ gap: space[4] }}>
-        <ScoreBlock refined={refined} verdict={verdict} />
+        <ScoreBlock refined={refined} refining={refining} verdict={verdict} />
         <Text variant="heading">{t(verdict.headline)}</Text>
       </View>
       {chart}

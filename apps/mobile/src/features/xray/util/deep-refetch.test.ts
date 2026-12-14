@@ -6,16 +6,17 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { deepRefetchInterval } from './xray-card';
 
-// query-core в node считает себя сервером (isServer) и не ставит таймеры; в RN window есть.
-
-
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 /** Реальный QueryObserver с тем же refetchInterval, что у deep-запроса; ответы по очереди. */
-function run(partials: boolean[]) {
-  const qc = new QueryClient();
-  const queryFn = vi.fn(async () => ({ verdict: { partial: partials[Math.min(queryFn.mock.calls.length - 1, partials.length - 1)] } }));
+function run(partials: (boolean | 'throw')[]) {
+  const qc = new QueryClient(); // как в app-providers: retry по умолчанию
+  const queryFn = vi.fn(async () => {
+    const p = partials[Math.min(queryFn.mock.calls.length - 1, partials.length - 1)];
+    if (p === 'throw') throw new Error('502');
+    return { verdict: { partial: p } };
+  });
   const obs = new QueryObserver(qc, { queryKey: ['deep'], queryFn, refetchInterval: deepRefetchInterval });
   const off = obs.subscribe(() => {});
   return { queryFn, off };
@@ -53,7 +54,20 @@ describe('deep refetch при partial', () => {
     off();
   });
 
-  it('нет данных (ошибка) — интервал выключен', () => {
-    expect(deepRefetchInterval({ state: { dataUpdateCount: 0 } })).toBe(false);
+  it('deep упал (502) после partial: число запросов ограничено, а не бесконечно', async () => {
+    const { queryFn, off } = run([true, 'throw']);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    const n = queryFn.mock.calls.length;
+    expect(n).toBe(1 + 4 * 2);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(queryFn).toHaveBeenCalledTimes(n);
+    off();
+  });
+
+  it('deep сразу упал, данных нет — опроса нет сверх retry', async () => {
+    const { queryFn, off } = run(['throw']);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(queryFn).toHaveBeenCalledTimes(4);
+    off();
   });
 });
