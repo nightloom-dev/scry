@@ -1,19 +1,19 @@
-# server: бюджет кредитов на маршруте котировок
+# server: credit budget on the quote route
 
-`POST /v1/trade/quote` (scry-9t0.95). Свежий mint стоит около 3 кредитов CoinGecko; лимиты запросов сами не мешали одному адресу выбрать суточный бюджет (16 000) за несколько часов. Жёсткого стопа в губернаторе для P0-P2 нет (решение лида, губернатор не менялся); ограничения стоят на самом маршруте. Счётчик различных mint был сделан и снят: он не ограничивает кредиты (mint бесплатен лишь пока живёт кэш, 10-300 с, а окно счётчика час).
+`POST /v1/trade/quote` (scry-9t0.95). A fresh mint costs about 3 CoinGecko credits; request limits alone did not stop one address from using up the daily budget (16,000) in a few hours. The governor has no hard stop for P0-P2 (by design); the restrictions sit on the route itself. A counter of distinct mints was built and removed: it does not bound credits (a mint is free only while the cache lives, 10-300 s, while the counter window is an hour).
 
-## Кэш
-Справочная цена уже кэшируется клиентом CoinGecko (`CG_TTL.tokenPrice` = 10 с, общий кэш Redis, single-flight): повтор того же mint в окне кредитов не тратит. Второго кэша нет.
+## Cache
+The reference price is already cached by the CoinGecko client (`CG_TTL.tokenPrice` = 10 s, a shared Redis cache, single-flight): repeating the same mint within the window spends no credits. There is no second cache.
 
-## Режим «только кэш» и счётчик кредитов
-Все обращения маршрута к CoinGecko (справочная цена, быстрый вердикт на mainnet) идут через `meteredCg` (`trade/routes.ts`), который подставлен вместо клиента; прочие маршруты не затронуты. Порядок на каждый поиск:
-1. `CgClient.peek` (тот же ключ и TTL, без сети и кредитов). Попадание возвращается всегда, при `exhausted` и сверх лимита тоже, поэтому ответ с тёплым кэшем равен прежнему (например DANGER/BLOCK без транзакции).
-2. Промах при уровне губернатора `exhausted`: поиска нет, значение `null` (в контракте `refPriceUsd`, `verdictLevel` и др. допускают null); сумма в USD без цены SOL: 503 `price_unavailable`.
-3. Промах: 1 кредит в счётчики `rl:quote-cg:<cluster>:<wallet>` 600, `rl:quote-cg-install:<sha256[:32]>` 600 (без заголовка `x-install-token` ключ не трогается), `rl:quote-cg-ip:<req.ip>` 2400 за окно 86 400 с (`windowHit`, `QUOTE_CG_PER_*_DAY`), до вызова CoinGecko; первый счётчик сверх лимита останавливает проверку. Сверх лимита поиска нет, маршрут продолжает в режиме «только кэш» (не 429). Кредит списывается и когда single-flight потом объединит вызов (консервативно).
-4. Redis упал на шаге списания: этот поиск не делается, ошибка запоминается, маршрут отвечает 500 (fail closed). Порядок не менялся: списание цены идёт до Jupiter (на mainnet и devnet), а списания вердикта идут рядом с вызовом Jupiter `/build` (одним `Promise.all`), поэтому при сбое на них `/build` и поиск цены уже выполнены, а соседний поиск вердикта мог уйти (тест это закрепляет: Jupiter вызван, в CoinGecko ушёл один поиск цены).
-5. Вердикт не получен на mainnet (отказ по лимиту или `exhausted`, ошибка CoinGecko, нет клиента): проверка не ниже WARN с причиной `check.no_verdict` (scry-9t0.122; `check.no_reference` остаётся только за отсутствием справочной цены, обе причины могут идти вместе). BLOCK остаётся BLOCK. Devnet вердикта не имеет по замыслу, не меняется.
+## "Cache only" mode and the credit counter
+All of the route's CoinGecko accesses (the reference price, the fast verdict on mainnet) go through `meteredCg` (`trade/routes.ts`), which is substituted for the client; other routes are unaffected. The order for every lookup:
+1. `CgClient.peek` (the same key and TTL, no network and no credits). A hit is always returned, also when `exhausted` and over the limit, so with a warm cache the response is the same as without the budget (for example DANGER/BLOCK without a transaction).
+2. A miss at governor level `exhausted`: no lookup, the value is `null` (in the contract `refPriceUsd`, `verdictLevel` and others allow null); an amount in USD without the SOL price gives 503 `price_unavailable`.
+3. A miss: 1 credit into the counters `rl:quote-cg:<cluster>:<wallet>` 600, `rl:quote-cg-install:<sha256[:32]>` 600 (without the `x-install-token` header the key is not touched), `rl:quote-cg-ip:<req.ip>` 2400, per window of 86,400 s (`windowHit`, `QUOTE_CG_PER_*_DAY`), before the CoinGecko call; the first counter over its limit stops the check. Over the limit there is no lookup, and the route continues in "cache only" mode (not 429). The credit is charged even when single-flight later merges the call (conservative).
+4. Redis down at the charging step: this lookup is not made, the error is remembered, and the route answers 500 (fail closed). Order of charges: the price charge goes before Jupiter (on mainnet and devnet), while the verdict charges go next to the Jupiter `/build` call (in one `Promise.all`), so when they fail, `/build` and the price lookup have already been done, and the neighbouring verdict lookup may have gone out (a test pins this: Jupiter was called, one price lookup went to CoinGecko).
+5. No verdict obtained on mainnet (refusal by the limit or `exhausted`, a CoinGecko error, no client): the check is no lower than WARN with the reason `check.no_verdict` (scry-9t0.122; `check.no_reference` remains only for a missing reference price, and both reasons may appear together). BLOCK stays BLOCK. Devnet has no verdict by design, and this rule does not apply to it.
 
-## Что ограничено, что нет
-- Ограничено: кредиты в сутки на область. Худший случай одного адреса 2400 кредитов в сутки, 15% бюджета 16 000.
-- Не ограничено: несколько адресов; `exit/prepare` и `tx/confirm` по-прежнему ходят в CoinGecko при `exhausted`; кредиты списываются до проверки mint (неверный mint тоже стоит кредит). Окно фиксированное (граница даёт до двух окон подряд).
-- `DELETE /v1/me` чистит `rl:quote-cg:*` кошелька (`quoteLimitKeys`).
+## What is bounded and what is not
+- Bounded: credits per day per scope. The worst case for one address is 2400 credits per day, 15% of the 16,000 budget.
+- Not bounded: several addresses; `exit/prepare` and `tx/confirm` still go to CoinGecko when `exhausted`; credits are charged before the mint is validated (an invalid mint also costs a credit). The window is fixed (around a window boundary a client can spend two windows' worth back to back).
+- `DELETE /v1/me` clears the wallet's `rl:quote-cg:*` (`quoteLimitKeys`).
