@@ -20,6 +20,12 @@ import { createRwaJob } from './rwa-job.js';
 export const SAVED_INTERVAL_MS = 60_000;
 
 /** A periodic job that never throws out of its timer: a failure is a log line with the error name only. */
+/** Adapter for the RWA job's logger: methods are called on `log` (a pino logger loses `this` when a method is detached), `info` falls back to `warn`. */
+export const rwaLog = (log: { warn(o: object, m: string): void; info?(o: object, m: string): void }) => ({
+  info: (o: object, m: string) => (log.info ? log.info(o, m) : log.warn(o, m)),
+  warn: (o: object, m: string) => log.warn(o, m),
+});
+
 export const makeGuarded = (log: { warn(o: object, msg: string): void }) => (name: string, fn: () => Promise<unknown>) => () => void fn().catch((e: Error | null) => log.warn({ errName: e?.name }, `${name} failed`));
 
 export type WorkerDeps = {
@@ -51,7 +57,7 @@ export function composeWorker(d: WorkerDeps) {
     setInsider: (o, m) => detector.setInsiderData(o, m), tracked: (o) => detector.objects().includes(o) && (d.drill!.feedHolds?.(o) ?? true),
     log: d.drill.log ?? { warn: (o, m) => d.log.warn(o, m), error: (o, m) => d.log.warn(o, m) }, now: d.now ? () => new Date(d.now!()) : undefined,
   });
-  const rwaJob = d.rwa && createRwaJob({ db: d.db, redis: d.rwa.redis, ...(d.rwa.timer ? { timer: d.rwa.timer } : {}), cg: d.cg, log: { info: (o, m) => (d.log.info ?? d.log.warn)(o, m), warn: (o, m) => d.log.warn(o, m) } });
+  const rwaJob = d.rwa && createRwaJob({ db: d.db, redis: d.rwa.redis, ...(d.rwa.timer ? { timer: d.rwa.timer } : {}), cg: d.cg, log: rwaLog(d.log) });
   const jobs = {
     rwaBegin: rwaJob && guarded('rwa allow-list', rwaJob.begin),
     heartbeat: guarded('heartbeat', () => writeHeartbeat(d.redis)),
