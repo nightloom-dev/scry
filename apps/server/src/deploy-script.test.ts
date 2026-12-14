@@ -36,6 +36,7 @@ echo "docker$fs $1" >> "$ST/calls"
 if [ -f "$ST/HEAD" ]; then h=$(cat "$ST/HEAD"); else h=$(git -C "$ST/../checkout" rev-parse HEAD); fi
 case "$1" in
   up) echo "up@$h $*" >> "$ST/calls"
+      cat "$ST/../checkout/.git/scry-deploy-trying" >> "$ST/trying_seen" 2>/dev/null
       [ -f "$ST/config_fail" ] && exit 1
       if grep -qx "$h" "$ST/build_fail" 2>/dev/null; then [ -f "$ST/on_build_fail" ] && bash "$ST/on_build_fail"; exit 1; fi
       if grep -qx "$h" "$ST/health_fail" 2>/dev/null; then printf 'healthy\\nunhealthy\\n' > "$ST/health"; else printf 'healthy\\nhealthy\\n' > "$ST/health"; fi ;;
@@ -102,11 +103,55 @@ const setup = (envText: string | null = ENV_OK) => {
   const run = (...args: string[]) => {
     const r = spawnSync('/bin/bash', [join(root, 'infra/deploy.sh'), ...args], {
       encoding: 'utf8',
+      timeout: 25_000, // a hung bash fails its test instead of hanging the run
+      killSignal: 'SIGKILL',
       env: { PATH: bin, SCRY_UNIT_DIR: join(base, 'units'), DEPLOY_HEALTH_TRIES: '3', HOME: base, ...env },
     });
     return { code: r.status, out: r.stdout, err: r.stderr, all: r.stdout + r.stderr };
   };
   return { env, base, bin, root, st, units: join(base, 'units'), w, calls, run, head: () => readFileSync(join(st, 'HEAD'), 'utf8').trim(), envFile: join(root, 'infra/.env') };
+};
+
+// Replaces the stand-in git of a setup() with the real one and a real origin (bare repo) holding commit A; the server checkout becomes a clone.
+const realGit = (t: ReturnType<typeof setup>) => {
+  const git = which('git');
+  rmSync(join(t.bin, 'git'));
+  symlinkSync(git, join(t.bin, 'git'));
+  rmSync(join(t.st, 'HEAD'));
+  rmSync(join(t.st, 'ORIGIN'));
+  const g = (cwd: string, ...a: string[]) => {
+    const r = spawnSync(git, ['-c', 'user.name=t', '-c', 'user.email=t@example.test', ...a], { cwd, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: t.base, GIT_CONFIG_NOSYSTEM: '1' } });
+    if (r.status !== 0) throw new Error(a.join(' ') + ': ' + r.stderr);
+    return r.stdout.trim();
+  };
+  const origin = join(t.base, 'origin.git');
+  const work = join(t.base, 'work');
+  mkdirSync(origin);
+  g(origin, 'init', '-q', '--bare', '-b', 'main');
+  mkdirSync(join(work, 'infra'), { recursive: true });
+  g(work, 'init', '-q', '-b', 'main');
+  copyFileSync(join(t.root, 'infra/deploy.sh'), join(work, 'infra/deploy.sh'));
+  copyFileSync(join(t.root, 'infra/docker-compose.yml'), join(work, 'infra/docker-compose.yml'));
+  writeFileSync(join(work, '.gitignore'), 'infra/.env\ninfra/docker-compose.override.yml\n');
+  writeFileSync(join(work, 'f'), 'tracked in A\n');
+  g(work, 'add', '-A');
+  g(work, 'commit', '-qm', 'A');
+  g(work, 'remote', 'add', 'origin', origin);
+  g(work, 'push', '-q', 'origin', 'main');
+  const shaA = g(work, 'rev-parse', 'HEAD');
+  // the server checkout: a clone of origin (it carries the same deploy.sh) with the test's .env
+  rmSync(join(t.root, '.git'), { recursive: true });
+  rmSync(t.root, { recursive: true });
+  g(t.base, 'clone', '-q', origin, t.root);
+  writeFileSync(join(t.root, 'infra/.env'), ENV_OK);
+  const next = (name: string, change: () => void) => {
+    change();
+    g(work, 'add', '-A');
+    g(work, 'commit', '-qm', name);
+    g(work, 'push', '-q', 'origin', 'main');
+    return g(work, 'rev-parse', 'HEAD');
+  };
+  return { g, work, origin, next, shaA };
 };
 
 const ups = (calls: string) => calls.split('\n').filter((l) => l.startsWith('up@'));
@@ -161,6 +206,109 @@ describe('infra/deploy.sh', { timeout: 30_000 }, () => { // spawns bash and real
     expect(t.run().code).not.toBe(0);
     expect(t.calls()).toContain(`git reset --keep ${A}`);
     expect(t.head()).toBe(A);
+  });
+
+  it('marks the commit it is bringing up while `up` runs, and clears the mark on success and on failure', () => {
+    const t = setup();
+    t.w('health', 'healthy\nhealthy\n');
+    t.w('ORIGIN', B + '\n');
+    expect(t.run().code).toBe(0);
+    expect(readFileSync(join(t.st, 'trying_seen'), 'utf8').trim()).toBe(B);
+    expect(existsSync(join(t.root, '.git/scry-deploy-trying'))).toBe(false);
+    t.w('ORIGIN', C + '\n');
+    t.w('build_fail', C + '\n');
+    expect(t.run().code).not.toBe(0);
+    expect(readFileSync(join(t.st, 'trying_seen'), 'utf8')).toContain(C);
+    expect(existsSync(join(t.root, '.git/scry-deploy-trying'))).toBe(false);
+  });
+
+  it('an unverified HEAD with the stack down: built, checked, rejected on failure, the good commit comes back', () => {
+    const t = setup();
+    t.w('HEAD', C + '\n');
+    t.w('ORIGIN', C + '\n');
+    t.w('health_fail', C + '\n');
+    writeFileSync(join(t.root, '.git/scry-deploy-good'), A + '\n');
+    expect(t.run().code).not.toBe(0);
+    expect(t.head()).toBe(A);
+    expect(readFileSync(join(t.root, '.git/scry-deploy-rejected'), 'utf8').trim()).toBe(C);
+    expect(ups(t.calls()).map((l) => l.split(' ')[0])).toEqual([`up@${C}`, `up@${A}`]);
+    expect(readFileSync(join(t.st, 'health'), 'utf8')).toBe('healthy\nhealthy\n');
+  });
+
+  it('an unverified HEAD is skipped when a newer commit is on origin: the newer one is deployed from the good sha', () => {
+    const t = setup();
+    const D = 'd'.repeat(40);
+    t.w('HEAD', C + '\n');
+    t.w('ORIGIN', D + '\n');
+    t.w('health', 'healthy\nhealthy\n');
+    writeFileSync(join(t.root, '.git/scry-deploy-good'), A + '\n');
+    expect(t.run().out).toBe('scry up on ddddddd\n');
+    expect(ups(t.calls()).map((l) => l.split(' ')[0])).toEqual([`up@${D}`]);
+    expect(readFileSync(join(t.root, '.git/scry-deploy-good'), 'utf8').trim()).toBe(D);
+  });
+
+  it('a commit made by hand and ahead of origin is left alone while the stack is up', () => {
+    const t = setup();
+    const L = 'e'.repeat(40);
+    t.w('HEAD', L + '\n');
+    t.w('ORIGIN', B + '\n');
+    t.w('diverged', '');
+    t.w('health', 'healthy\nhealthy\n');
+    writeFileSync(join(t.root, '.git/scry-deploy-good'), A + '\n');
+    const r = t.run();
+    expect(r.code).toBe(0);
+    expect(r.err).toContain('not a fast-forward');
+    expect(ups(t.calls())).toEqual([]);
+    expect(t.calls()).not.toMatch(/git merge --ff-only|git reset/);
+    expect(readFileSync(join(t.root, '.git/scry-deploy-good'), 'utf8').trim()).toBe(A);
+  });
+
+  it('a commit made by hand and ahead of origin is started as it is when the stack is down, with no rollback', () => {
+    const t = setup();
+    const L = 'e'.repeat(40);
+    t.w('HEAD', L + '\n');
+    t.w('ORIGIN', B + '\n');
+    t.w('diverged', '');
+    writeFileSync(join(t.root, '.git/scry-deploy-good'), A + '\n');
+    const r = t.run();
+    expect(r.code).toBe(0);
+    expect(r.err).toContain('starting the current commit');
+    expect(ups(t.calls()).map((l) => l.split(' ')[0])).toEqual([`up@${L}`]);
+    expect(t.calls()).not.toMatch(/git merge --ff-only|git reset/);
+  });
+
+  it('a HEAD that an interrupted run was bringing up is verified even when origin was force-pushed past it', () => {
+    const t = setup();
+    const D = 'd'.repeat(40);
+    t.w('HEAD', C + '\n');
+    t.w('ORIGIN', D + '\n');
+    t.w('diverged', '');
+    t.w('health', 'healthy\nhealthy\n');
+    writeFileSync(join(t.root, '.git/scry-deploy-good'), A + '\n');
+    writeFileSync(join(t.root, '.git/scry-deploy-trying'), C + '\n');
+    t.run();
+    expect(ups(t.calls())[0]).toContain(`up@${C}`);
+  });
+
+  it('with a real git repository: an interrupted bad commit is rejected after a force-push, then the new origin commit is deployed', () => {
+    const t = setup();
+    const { g, work, next, shaA } = realGit(t);
+    t.w('health', 'healthy\nhealthy\n');
+    expect(t.run().code).toBe(0);
+    const shaC = next('C', () => writeFileSync(join(work, 'c'), 'bad\n'));
+    g(t.root, 'pull', '-q', '--ff-only'); // a run that was killed while bringing C up leaves HEAD on C and the marker
+    writeFileSync(join(t.root, '.git/scry-deploy-trying'), shaC + '\n');
+    g(work, 'reset', '-q', '--hard', shaA);
+    writeFileSync(join(work, 'd'), 'good\n');
+    g(work, 'add', '-A');
+    g(work, 'commit', '-qm', "D'");
+    g(work, 'push', '-q', '-f', 'origin', 'main');
+    const shaD = g(work, 'rev-parse', 'HEAD');
+    t.w('health_fail', shaC + '\n');
+    expect(t.run().code).not.toBe(0);
+    expect(readFileSync(join(t.root, '.git/scry-deploy-rejected'), 'utf8').trim()).toBe(shaC);
+    expect(g(t.root, 'rev-parse', 'HEAD')).toBe(shaA);
+    expect(t.run().out).toContain('scry up on ' + shaD.slice(0, 7));
   });
 
   it('brings the stack up when HEAD equals origin/main but nothing runs', () => {
@@ -387,7 +535,7 @@ describe('infra/deploy.sh', { timeout: 30_000 }, () => { // spawns bash and real
     expect(t.run().err).toContain('not a fast-forward');
   });
 
-  it('the stuck state is reminded now and then, exits 0, and loses its marker once HEAD has left the rejected commit', () => {
+  it('the stuck state is reminded now and then, exits 1 while the stack is down, and loses its marker once HEAD has left the rejected commit', () => {
     const t = setup();
     t.w('health', 'healthy\nhealthy\n');
     t.w('ORIGIN', B + '\n');
@@ -489,43 +637,7 @@ describe('infra/deploy.sh', { timeout: 30_000 }, () => { // spawns bash and real
 
   it('with a real git repository: an obstruction that blocks the rollback keeps newer commits from replacing the stack', () => {
     const t = setup();
-    const git = which('git');
-    rmSync(join(t.bin, 'git'));
-    symlinkSync(git, join(t.bin, 'git'));
-    rmSync(join(t.st, 'HEAD'));
-    rmSync(join(t.st, 'ORIGIN'));
-    const g = (cwd: string, ...a: string[]) => {
-      const r = spawnSync(git, ['-c', 'user.name=t', '-c', 'user.email=t@example.test', ...a], { cwd, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: t.base, GIT_CONFIG_NOSYSTEM: '1' } });
-      if (r.status !== 0) throw new Error(a.join(' ') + ': ' + r.stderr);
-      return r.stdout.trim();
-    };
-    const origin = join(t.base, 'origin.git');
-    const work = join(t.base, 'work');
-    mkdirSync(origin);
-    g(origin, 'init', '-q', '--bare', '-b', 'main');
-    mkdirSync(join(work, 'infra'), { recursive: true });
-    g(work, 'init', '-q', '-b', 'main');
-    copyFileSync(join(t.root, 'infra/deploy.sh'), join(work, 'infra/deploy.sh'));
-    copyFileSync(join(t.root, 'infra/docker-compose.yml'), join(work, 'infra/docker-compose.yml'));
-    writeFileSync(join(work, '.gitignore'), 'infra/.env\ninfra/docker-compose.override.yml\n');
-    writeFileSync(join(work, 'f'), 'tracked in A\n');
-    g(work, 'add', '-A');
-    g(work, 'commit', '-qm', 'A');
-    g(work, 'remote', 'add', 'origin', origin);
-    g(work, 'push', '-q', 'origin', 'main');
-    const shaA = g(work, 'rev-parse', 'HEAD');
-    // the server checkout: a clone of origin (it carries the same deploy.sh) with the test's .env
-    rmSync(join(t.root, '.git'), { recursive: true });
-    rmSync(t.root, { recursive: true });
-    g(t.base, 'clone', '-q', origin, t.root);
-    writeFileSync(join(t.root, 'infra/.env'), ENV_OK);
-    const next = (name: string, change: () => void) => {
-      change();
-      g(work, 'add', '-A');
-      g(work, 'commit', '-qm', name);
-      g(work, 'push', '-q', 'origin', 'main');
-      return g(work, 'rev-parse', 'HEAD');
-    };
+    const { g, work, next, shaA } = realGit(t);
     t.w('health', 'healthy\nhealthy\n');
     expect(t.run().code).toBe(0); // A is healthy and recorded as good
     expect(readFileSync(join(t.root, '.git/scry-deploy-good'), 'utf8').trim()).toBe(shaA);

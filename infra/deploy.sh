@@ -9,6 +9,7 @@ COMPOSE="$ROOT/infra/docker-compose.yml"
 ENVF="$ROOT/infra/.env"
 LOCK="$ROOT/.git/scry-deploy.lock"
 REJECTED="$ROOT/.git/scry-deploy-rejected"
+TRYING="$ROOT/.git/scry-deploy-trying" # the commit a run is bringing up; left behind when that run is killed
 GOOD="$ROOT/.git/scry-deploy-good" # last commit that passed the health check: the rollback target
 # a local, untracked file (git-ignored) with site-specific compose settings, e.g. an external network for an outer reverse proxy
 OVERRIDE="$ROOT/infra/docker-compose.override.yml"
@@ -114,6 +115,7 @@ wait_healthy() {
 
 # the stack is up and healthy on HEAD: remember it as the rollback target
 up_ok() {
+  rm -f "$TRYING"
   git rev-parse HEAD >"$GOOD"
   echo "scry up on $(git rev-parse --short HEAD)"
 }
@@ -229,17 +231,20 @@ if [ "$remote" = "$rejected" ] || [ "$ff" = 0 ]; then target=$head; fi
 
 merge=1
 if [ "$head" = "$target" ]; then
-  if api_healthy; then
-    [ "$head" != "$rejected" ] || stuck
-    [ -n "$good" ] || { git rev-parse HEAD >"$GOOD"; good=$head; } # first run with the old script: trust the healthy stack once
-    if [ "$head" = "$good" ]; then
-      [ "$ff" = 1 ] || remind diverged "origin/main is not a fast-forward of this checkout: deploys are paused until it is"
-      exit 0
-    fi
-    # HEAD was never verified (a run was killed in the middle of `up`): deploy it like a new commit
+  [ "$head" != "$rejected" ] || stuck
+  healthy=0
+  ! api_healthy || healthy=1
+  [ "$healthy" = 0 ] || [ -n "$good" ] || { git rev-parse HEAD >"$GOOD"; good=$head; } # first run with the old script: trust the healthy stack once
+  trying=
+  { read -r trying <"$TRYING"; } 2>/dev/null || true
+  if [ -n "$good" ] && [ "$head" != "$good" ] && { [ "$ff" = 1 ] || [ "$head" = "$trying" ]; }; then
+    # HEAD was never verified: a run was killed while bringing it up (the marker), or it is on origin's history. Deploy it like a new
+    # commit, whatever state the stack is in. A commit made by hand and ahead of origin has neither and is left alone.
     remote=$head merge=0
+  elif [ "$healthy" = 1 ]; then
+    [ "$ff" = 1 ] || remind diverged "origin/main is not a fast-forward of this checkout: deploys are paused until it is"
+    exit 0
   else
-    [ "$head" != "$rejected" ] || stuck
     [ "$remote" = "$head" ] || echo "origin/main is not a fast-forward of this checkout (or was rejected): starting the current commit" >&2
     check_env
     bring_up || { echo "stack on $(git rev-parse --short HEAD) is not healthy" >&2; exit 1; }
@@ -263,10 +268,12 @@ if docker compose -f "$COMPOSE" config -q >/dev/null 2>&1 && ! dc config -q >/de
   exit 0
 fi
 rm -f "$LOCK.compose"
+git rev-parse HEAD >"$TRYING"
 if bring_up; then
   up_ok
   exit 0
 fi
+rm -f "$TRYING"
 echo "$remote" >"$REJECTED"
 echo "deploy of $(git rev-parse --short "$remote") failed: rolling back to $(git rev-parse --short "$prev")" >&2
 rollback "$prev" "$remote"
