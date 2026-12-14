@@ -13,8 +13,8 @@ object ClipboardLogic {
   }
 
   /**
-      * [clip] is the clipboard text (null/empty: nothing to check), [fallbackMint] is the tapped bubble's token.
-      * Entity found: sheet with the text; otherwise the bubble token if there is one; otherwise a message.
+   * [clip] is the clipboard text (null/empty: nothing to check), [fallbackMint] is the tapped bubble's token.
+   * Entity found: sheet with the text; otherwise the bubble token if there is one; otherwise a message.
    */
   fun decide(clip: String?, fallbackMint: String?): Action {
     val text = clip?.takeIf { it.isNotBlank() }?.take(MAX_TEXT)

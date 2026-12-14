@@ -9,7 +9,7 @@ import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 
-/** Verdict tone for native surfaces (bubble, chips): colour from `@color/scry_*` plus an icon shape, not colour alone. */
+/** Verdict tone for native surfaces (bubble, chips): color from `@color/scry_*` plus an icon shape, not color alone. */
 enum class LevelTone { CLEAN, CAUTION, DANGER, NONE }
 
 fun levelTone(level: String?): LevelTone = when (level) {
@@ -48,7 +48,7 @@ object ScryUi {
   }
 
   fun font(c: Context, file: String, fallback: Typeface): Typeface =
-    try { Typeface.createFromAsset(c.assets, "fonts/$file") } catch (e: Exception) { fallback } // no fonts: system one
+    try { Typeface.createFromAsset(c.assets, "fonts/$file") } catch (e: Exception) { fallback } // no fonts: fall back to the system font
 
   fun semi(c: Context) = font(c, "Geist-SemiBold.ttf", Typeface.create(Typeface.DEFAULT, Typeface.BOLD))
   fun regular(c: Context) = font(c, "Geist-Regular.ttf", Typeface.DEFAULT)

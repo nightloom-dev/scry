@@ -24,7 +24,7 @@ const must = (src: string, re: RegExp) => {
   return m[1]!;
 };
 const strings = (s: string) => [...s.matchAll(/"([^"]*)"/g)].map((m) => m[1]);
-/** String literals inside `<decl> ... (...)` or `= ...` up to the end of the first parenthesised group. */
+/** String literals inside `<decl> ... (...)` or `= ...` up to the end of the first parenthesized group. */
 const listOf = (src: string, decl: RegExp) => {
   const m = decl.exec(src);
   if (!m) throw new Error(`Kotlin: declaration not found: ${decl}`);

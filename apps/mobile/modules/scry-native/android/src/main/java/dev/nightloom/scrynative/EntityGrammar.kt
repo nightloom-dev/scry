@@ -4,9 +4,9 @@ import java.util.regex.Matcher
 import java.util.regex.Pattern
 
 /**
-  * Kotlin copy of the entity grammar for the native assistant session without JS.
-  * Reference: packages/shared/src/entities.ts; parity via the shared vectors test-vectors/entities.json
-  * (EntityGrammarTest). Change one side, change the other. Pure Kotlin, no Android API.
+ * Kotlin copy of the entity grammar for the native assistant session without JS.
+ * Reference: packages/shared/src/entities.ts; parity via the shared vectors test-vectors/entities.json
+ * (EntityGrammarTest). Change one side, change the other. Pure Kotlin, no Android API.
  */
 sealed class ExtractedEntity {
   abstract val start: Int
@@ -28,7 +28,7 @@ object EntityGrammar {
   private const val NO_ALNUM_AFTER = "(?![A-Za-z0-9])"
 
   // Android: java.util.regex is ICU, \w\d\s are Unicode there, so use explicit ASCII classes only.
-  // CASE_INSENSITIVE on ICU folds ſ->s and K (U+212A)->k (homoglyphs, the server would see another host);
+  // Limitation: CASE_INSENSITIVE on ICU folds ſ->s and K (U+212A)->k (homoglyphs, the server would see another host);
   // the full fix is LINK_RE without the flag, run over an ASCII-lowercased copy of the same length.
   private const val WS = " \\t\\n\\u000b\\f\\r\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff"
   private const val NOT_WS = "[^$WS]"

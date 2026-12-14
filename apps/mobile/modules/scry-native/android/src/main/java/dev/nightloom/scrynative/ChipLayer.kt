@@ -12,9 +12,9 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 
 /**
-  * Assistant chip layer: bottom card "SCRY assistant · N on this screen" and a row of entity chips.
-  * The first chip is filled, the rest are outlined; verdict badge (shape + colour): a "no verdict" ring at first, it changes when the resolve/quick answer arrives.
-  * A tap on empty space calls [onDismiss].
+ * Assistant chip layer: bottom card "SCRY assistant · N on this screen" and a row of entity chips.
+ * The first chip is filled, the rest are outlined; verdict badge (shape + color): a "no verdict" ring at first, it changes when the resolve/quick answer arrives.
+ * A tap on empty space calls [onDismiss].
  */
 class ChipLayer(ctx: Context, onDismiss: () -> Unit) : FrameLayout(ctx) {
   private val dp = ctx.resources.displayMetrics.density

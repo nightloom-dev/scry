@@ -57,8 +57,8 @@ object WidgetLogic {
   }
 
   /**
-      * ARMED sum over clusters. Heartbeat is the oldest among clusters with ARMED > 0 (a live one must not mask a dead one;
-      * null on such a cluster means null); if there are no shields anywhere, the freshest of all.
+   * ARMED sum over clusters. Heartbeat is the oldest among clusters with ARMED > 0 (a live one must not mask a dead one;
+   * null on such a cluster means null); if there are no shields anywhere, the freshest of all.
    */
   fun combine(parts: List<Snapshot>, nowMs: Long): WidgetData? {
     if (parts.isEmpty()) return null
@@ -91,7 +91,7 @@ object WidgetLogic {
 
   private val ISO = Regex("""^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d+))?(Z|[+-]\d\d:\d\d)$""")
 
-  /** ISO-8601 with a zone; the fraction is normalised to milliseconds (.12 -> .120, .123456 -> .123). */
+  /** ISO-8601 with a zone; the fraction is normalized to milliseconds (.12 -> .120, .123456 -> .123). */
   fun parseIso(s: String?): Long? {
     val m = ISO.matchEntire(s ?: return null) ?: return null
     val frac = m.groupValues[2].padEnd(3, '0').take(3)

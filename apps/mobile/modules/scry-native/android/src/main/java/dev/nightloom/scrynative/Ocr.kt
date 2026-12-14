@@ -37,8 +37,8 @@ object Ocr {
     f.name.startsWith("scry-share-") && f.canonicalFile.parentFile == cacheDir.canonicalFile
 
   /**
-      * OCR of a ready Bitmap (assistant screenshot, no file on disk). [w]x[h] is the original size for bounds,
-      * used when [src] was already decoded with inSampleSize. [src] is not recycled: the caller owns it. Blocks: background thread only.
+   * OCR of a ready Bitmap (assistant screenshot, no file on disk). [w]x[h] is the original size for bounds,
+   * used when [src] was already decoded with inSampleSize. [src] is not recycled: the caller owns it. Blocks: background thread only.
    */
   fun recognizeBitmap(src: Bitmap, w: Int = src.width, h: Int = src.height): List<Map<String, Any?>> {
     val (tw, th) = targetSize(w, h)

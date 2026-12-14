@@ -51,7 +51,7 @@
   <style name="Theme.Scry.Probe" parent="@android:style/Theme.Translucent.NoTitleBar">
     <item name="android:windowAnimationStyle">@null</item>
   </style>
-  <!-- Red Phone: the screen background right away, no grey frame or system slide after Answer. -->
+  <!-- Red Phone: the screen background right away, no gray frame or system slide after Answer. -->
   <style name="Theme.Scry.RedPhone" parent="@android:style/Theme.DeviceDefault.NoActionBar">
     <item name="android:windowBackground">@color/scry_bg_000</item>
     <item name="android:windowAnimationStyle">@null</item>

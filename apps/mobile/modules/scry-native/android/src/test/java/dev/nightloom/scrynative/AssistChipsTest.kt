@@ -71,7 +71,7 @@ class AssistChipsTest {
   }
 
   // Real HTTP: a minimal loopback server on ServerSocket (com.sun.net.httpserver is not in android.jar).
-  // Timeout/error/success behaviour is checked without mocks.
+  // Timeout/error/success behavior is checked without mocks.
   private fun readLine(i: InputStream): String? {
     val sb = StringBuilder()
     while (true) {

@@ -1,8 +1,8 @@
 package dev.nightloom.scrynative
 
 /**
-  * AssistStructure node without Android types (the pure traversal runs in JUnit). Coordinates match ViewNode:
-  * left/top are relative to the parent, the parent scroll is subtracted when descending to children.
+ * AssistStructure node without Android types (the pure traversal runs in JUnit). Coordinates match ViewNode:
+ * left/top are relative to the parent, the parent scroll is subtracted when descending to children.
  */
 data class AssistNode(
   val text: String? = null,
@@ -17,7 +17,7 @@ data class AssistNode(
   val children: List<AssistNode> = emptyList(),
 )
 
-// Screen tree to ScreenText to the assist source payload. Text of another app's screen is never logged or written to disk.
+// Screen tree → ScreenText → the assist source payload. Text of another app's screen is never logged or written to disk.
 object AssistScreen {
   private const val MAX_TEXT = 4000
   private const val MAX_TEXTS = 500

@@ -13,8 +13,8 @@ import java.net.URL
 import java.util.Date
 
 /**
-  * Shield widget (ADR-0023): RemoteViews without JS. Data: WidgetPush (ScryMessagingService) and
-  * GET /v1/guards on updatePeriodMillis / widget add (onUpdate). On an error or 401 the last data stays.
+ * Shield widget (ADR-0023): RemoteViews without JS. Data: WidgetPush (ScryMessagingService) and
+ * GET /v1/guards on updatePeriodMillis / widget add (onUpdate). On an error or 401 the last data stays.
  */
 class ScryWidgetProvider : AppWidgetProvider() {
   override fun onUpdate(c: Context, mgr: AppWidgetManager, ids: IntArray) {

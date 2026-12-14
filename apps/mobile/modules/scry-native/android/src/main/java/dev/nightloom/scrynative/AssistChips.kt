@@ -4,7 +4,7 @@ import android.content.Context
 import java.net.HttpURLConnection
 import java.net.URL
 
-// Assistant chips. The colour comes from POST /v1/resolve/quick (native HTTP, <= 1 s); no answer means grey.
+// Assistant chips. The color comes from POST /v1/resolve/quick (native HTTP, <= 1 s); no answer means gray.
 // Only entities (EntityInput) go to the server, never the screen text; nothing from the screen is logged.
 object AssistChips {
   const val MAX_ENTITIES = 20 // ResolveQuickRequest.entities.max (packages/shared/src/api/xray.ts)
@@ -50,8 +50,8 @@ object AssistChips {
   private val LEVEL = Regex("\"level\"\\s*:\\s*\"(${LEVELS.joinToString("|")})\"")
 
   /**
-    * Levels by request index from ResolveQuickResponse (`results[{index, mint, level}]`, all objects flat).
-    * Missing entry / null level / garbage gives null (grey chip). No org.json: the JVM has none (same as EntityGrammarTest).
+   * Levels by request index from ResolveQuickResponse (`results[{index, mint, level}]`, all objects flat).
+   * Missing entry / null level / garbage gives null (gray chip). No org.json: the JVM has none (same as EntityGrammarTest).
    */
   fun parseLevels(json: String, n: Int): List<String?> {
     val out = arrayOfNulls<String>(n)
@@ -62,13 +62,13 @@ object AssistChips {
     return out.toList()
   }
 
-  /** Context wrapper: session from SessionStore (no session means all grey). Background thread only. */
+  /** Context wrapper: session from SessionStore (no session means all gray). Background thread only. */
   fun fetchLevels(c: Context, refs: List<Map<String, Any?>>): List<String?> {
     val s = runCatching { SessionStore.load(c) }.getOrNull() ?: return List(refs.size) { null }
     return fetchLevels(s.apiBase, s.installToken, refs)
   }
 
-  /** Blocking call, background thread only. Any error, timeout or non-2xx gives all grey. */
+  /** Blocking call, background thread only. Any error, timeout or non-2xx gives all gray. */
   fun fetchLevels(apiBase: String, installToken: String, refs: List<Map<String, Any?>>): List<String?> {
     val sent = refs.take(MAX_ENTITIES)
     val none = List(refs.size) { null }
@@ -86,7 +86,7 @@ object AssistChips {
         conn.outputStream.use { it.write(requestBody(sent).toByteArray()) }
         if (conn.responseCode !in 200..299) return none
         val body = conn.inputStream.use { it.readBytes() }.toString(Charsets.UTF_8)
-        if ((System.nanoTime() - t0) / 1_000_000 > TIMEOUT_MS) return none // later than 1 s: already grey
+        if ((System.nanoTime() - t0) / 1_000_000 > TIMEOUT_MS) return none // later than 1 s: already gray
         parseLevels(body, sent.size) + List(refs.size - sent.size) { null }
       } finally {
         conn.disconnect()

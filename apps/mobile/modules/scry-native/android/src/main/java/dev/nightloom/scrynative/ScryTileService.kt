@@ -14,6 +14,7 @@ class ScryTileService : TileService() {
 
   override fun onStartListening() {
     val t = qsTile ?: return
+    t.state = Tile.STATE_ACTIVE
     t.label = getString(R.string.scry_tile_label)
     if (Build.VERSION.SDK_INT >= 29) t.subtitle = getString(R.string.scry_tile_subtitle)
     t.icon = Icon.createWithResource(this, R.drawable.scry_ic_notification)

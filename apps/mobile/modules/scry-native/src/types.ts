@@ -16,8 +16,8 @@ export type ScreenText = { text: string; bounds: [l: number, t: number, r: numbe
 
 /** Entity picked in the native assistant session (resolve input from @scry/shared). */
 export type EntityRef = EntityInput;
-/** Pinned bubble token: PinMessage fields without the discriminator + symbol? (label from the client cache, ADR-0013). */
 export type BubbleEvent = { type: 'unpin'; mint: string } | { type: 'hidden' };
+/** Pinned bubble token: PinMessage fields without the discriminator + symbol? (label from the client cache, ADR-0013). */
 export type Pin = { mint: string; level: Level | null; incidentLevel: number; symbol?: string };
 /** Onboarding test alarm: a subset of the FCM alarm payload. */
 export type AlarmPayload = Partial<Omit<AlarmPush, 'type'>>;
@@ -56,8 +56,8 @@ export interface ScryNativeApi {
   addOverlayBackListener(cb: () => void): Subscription;
   recognizeText(uri: string): Promise<{ text: string; bounds: number[] }[]>;
   /**
-      * System chooser for a PNG (ADR-0020), without waiting for a result. `title` is the chooser title, `text` is EXTRA_TEXT.
-      * Only file:// *.png inside the app cacheDir/externalCacheDir; anything else is rejected.
+   * System chooser for a PNG (ADR-0020), without waiting for a result. `title` is the chooser title, `text` is EXTRA_TEXT.
+   * Only file:// *.png inside the app cacheDir/externalCacheDir; anything else is rejected.
    */
   shareImage(fileUri: string, opts?: { title?: string; text?: string }): Promise<void>;
   permissions: {

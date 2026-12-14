@@ -13,8 +13,8 @@ class ScryShareFileProvider : FileProvider()
 // Share a PNG without waiting for a result: expo-sharing holds pendingPromise until its Activity's onActivityResult (ADR-0020).
 object ShareImage {
   /**
-      * file:// with no authority/query/fragment, .png extension, file inside one of [roots] (cacheDir, externalCacheDir)
-      * by canonicalFile with a separator in the prefix (no `..` or symlinks escaping). Any parse or canonicalisation error gives null.
+   * file:// with no authority/query/fragment, .png extension, file inside one of [roots] (cacheDir, externalCacheDir)
+   * by canonicalFile with a separator in the prefix (no `..` or symlinks escaping). Any parse or canonicalization error gives null.
    */
   fun resolve(roots: List<File?>, fileUri: String): File? = runCatching {
     val u = URI(fileUri)

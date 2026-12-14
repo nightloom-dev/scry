@@ -7,8 +7,8 @@ import android.content.Intent
 import android.widget.Toast
 
 /**
-  * Tile and bubble tap. Transparent; the clipboard is read only in onWindowFocusChanged(true) (Android 10+
-  * returns nothing otherwise), never stored or logged: no Log, no exceptions carrying text.
+ * Tile and bubble tap. Transparent; the clipboard is read only in onWindowFocusChanged(true) (Android 10+
+ * returns nothing otherwise), never stored or logged: no Log, no exceptions carrying text.
  */
 class ClipboardProbeActivity : Activity() {
   private var done = false
