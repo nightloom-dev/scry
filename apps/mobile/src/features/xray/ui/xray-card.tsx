@@ -29,7 +29,7 @@ import { TokenActions } from './token-actions'
 import { TokenHeader } from './token-header'
 
 /** Карточка X-Ray токена §4.6: общая для маршрута xray/token/[mint] и шторки overlay. `compact` — вид шторки (SheetClean/Caution): шапка, вердикт, две строки фактов, «У тебя», действия. */
-export function XrayTokenCard({ mint, armed = false, compact = false, onFull, onArm, onOpenToken, onTrade, onReady }: { mint: string; armed?: boolean; compact?: boolean; onFull?: () => void; onReady?: () => void; onArm?: () => void; onOpenToken?: (mint: string) => void; onTrade?: (arm: boolean) => void }) {
+export function XrayTokenCard({ mint, armed = false, compact = false, onFull, onClose, onArm, onOpenToken, onTrade, onReady }: { onClose?: () => void; mint: string; armed?: boolean; compact?: boolean; onFull?: () => void; onReady?: () => void; onArm?: () => void; onOpenToken?: (mint: string) => void; onTrade?: (arm: boolean) => void }) {
   const wallet = useWallet().account?.address
   const { data, verdict, refined, refining, isLoading } = useXrayToken(mint, wallet)
   // §4.6 п.4: у клона ищем оригинал по тикеру; для остальных запрос не уходит.
@@ -66,7 +66,7 @@ export function XrayTokenCard({ mint, armed = false, compact = false, onFull, on
             />
           ) : null}
         </FactList>
-        <TokenActions key={verdict.id} armed={armed} compact mint={mint} onArm={onArm} onFull={onFull} onOpenToken={onOpenToken} onTrade={onTrade} original={original} receiptUrl={receiptUrl} token={token} verdict={verdict} />
+        <TokenActions key={verdict.id} armed={armed} compact mint={mint} onArm={onArm} onClose={onClose} onFull={onFull} onOpenToken={onOpenToken} onTrade={onTrade} original={original} receiptUrl={receiptUrl} token={token} verdict={verdict} />
         <CoinGeckoAttribution variant="footer" />
       </View>
     )

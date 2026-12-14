@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { en } from '../i18n/en';
 import { ru } from '../i18n/ru';
-import { CALL_BADGE, CHECK_BADGE, GUARD_BADGE, INCIDENT_BADGE, TOKEN_BADGE, tokenBadge, UNRATED_BADGE, VERDICT_BADGE, verdictBadge } from './badge-view';
+import { CALL_BADGE, CHECK_BADGE, GUARD_BADGE, INCIDENT_BADGE, TOKEN_BADGE, toneShape, tokenBadge, UNRATED_BADGE, VERDICT_BADGE, verdictBadge } from './badge-view';
 import { color, typography } from './tokens';
 
 const all = [...Object.values(VERDICT_BADGE), ...Object.values(GUARD_BADGE), ...Object.values(CHECK_BADGE), ...Object.values(CALL_BADGE), ...Object.values(INCIDENT_BADGE), UNRATED_BADGE];
@@ -52,5 +52,14 @@ describe('бейджи Components v2', () => {
     expect(typography.label).toMatchObject({ textTransform: 'uppercase', letterSpacing: 0.88 });
     expect(typography.data.fontVariant).toEqual(['tabular-nums']);
     expect(typography.score.fontVariant).toEqual(['tabular-nums']);
+  });
+});
+
+describe('toneShape', () => {
+  it('тяжесть факта формой, как в бейджах: danger ■, caution ▲, clean ●, остальное без глифа', () => {
+    expect(toneShape('danger')).toBe(VERDICT_BADGE.DANGER.shape);
+    expect(toneShape('caution')).toBe(VERDICT_BADGE.CAUTION.shape);
+    expect(toneShape('clean')).toBe(VERDICT_BADGE.CLEAN.shape);
+    expect(toneShape('ink')).toBeNull();
   });
 });

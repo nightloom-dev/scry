@@ -59,6 +59,9 @@ export const TOKEN_BADGE: Record<Exclude<TokenStatus, 'UNKNOWN'>, TokenBadgeView
   GRADUATED: { labelKey: 'badge.token.GRADUATED', fg: 'ink' },
 };
 
+/** Тяжесть факта не только цветом (§11.5): глиф как в бейджах вердикта — danger ■, caution ▲, clean ●; прочие тона без глифа. */
+export const toneShape = (tone: Tone): Shape | null => (tone === 'danger' ? 'square' : tone === 'caution' ? 'triangle' : tone === 'clean' ? 'circle' : null);
+
 /** Вид бейджа вердикта по уровню (null/undefined — «Unrated»). */
 export const verdictBadge = (level: Level | null | undefined): BadgeView => (level ? VERDICT_BADGE[level] : UNRATED_BADGE);
 export const tokenBadge = (s: TokenStatus | null | undefined): TokenBadgeView | null => (s && s !== 'UNKNOWN' ? TOKEN_BADGE[s] : null);

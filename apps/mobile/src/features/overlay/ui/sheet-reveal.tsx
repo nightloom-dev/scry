@@ -42,7 +42,7 @@ function SkeletonBody() {
       <View style={{ flexDirection: 'row', gap: space[4], height: 56, marginTop: space[3] }}>
         <Bar h={56} w={40} />
         <View style={{ flex: 1, justifyContent: 'space-between', minWidth: 0 }}>
-          <Text tone="inkFaint" variant="label">{`/ 100 · ${t('attribution.computed_by_scry')}`}</Text>
+          <Text tone="inkFaint" variant="label">{`${t('score.safety_scale')} ${t('attribution.computed_by_scry')}`}</Text>
           <View style={{ flexDirection: 'row', height: 8, overflow: 'hidden' }}>
             {Array.from({ length: 57 }, (_, i) => <View key={i} style={{ backgroundColor: color.line, marginRight: 5, width: 1 }} />)}
           </View>
