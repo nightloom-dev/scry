@@ -47,7 +47,7 @@ export const fixtures: Partial<Record<RouteName, unknown>> = {
   xrayRwa,
   xrayTicker,
   // Мок: к shared-фикстуре добавлен пропущенный звонок (голосовая почта History, AC-25).
-  incidents: { incidents: [...incidents.incidents, { ...incidents.incidents[0], id: 'inc_2', call: 'missed', createdAt: '2026-12-12T08:00:00.000Z' }] },
+  incidents: { incidents: [...incidents.incidents, { ...incidents.incidents[0], id: 'inc_2', call: 'missed', status: 'manual_needed', createdAt: '2026-12-12T08:00:00.000Z' }] },
   xrayToken: xrayTokenMock,
   xrayTokenDeep: xrayTokenDeepDanger,
   xrayWallet,
@@ -64,7 +64,21 @@ const variants: Partial<Record<RouteName, unknown[]>> = {
 const mintOf = (f: unknown) => (f as { token?: { mint?: string } }).token?.mint;
 
 // Деталь пропущенного звонка (inc_2 из списка incidents): как inc_1, но call=missed.
-const incidentMissed = { ...incident, id: 'inc_2', call: 'missed' };
+const ev = (at: string, kind: string, key: string, params = {}) => ({ at, kind, text: { key, params }, tx: null });
+const incidentMissed = {
+  ...incident,
+  id: 'inc_2',
+  call: 'missed',
+  status: 'manual_needed',
+  executionTx: null,
+  savedUsd: null,
+  createdAt: '2026-12-12T08:00:00.000Z',
+  events: [
+    ev('2026-12-12T08:00:00.000Z', 'signal', 'event.signal.S1', { pct: 42 }),
+    ev('2026-12-12T08:00:01.200Z', 'call', 'event.call.ring'),
+    ev('2026-12-12T08:00:46.200Z', 'call', 'event.call.missed'),
+  ],
+};
 
 // Мок опроса учебной тревоги (§8.2): running -> triggered -> executed (последовательность живёт только в моке).
 let drillPolls = 0;
