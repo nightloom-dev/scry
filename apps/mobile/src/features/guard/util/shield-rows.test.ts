@@ -40,7 +40,7 @@ describe('buildShields', () => {
 
 describe('monitoringOn', () => {
   const now = Date.parse('2026-12-12T10:00:00Z');
-  it('no heartbeat - we do not claim it', () => {
+  it('no heartbeat -> not shown as on', () => {
     expect(monitoringOn(null, now)).toBe(false);
     expect(monitoringOn('garbage', now)).toBe(false);
   });

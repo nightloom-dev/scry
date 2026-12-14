@@ -25,7 +25,7 @@ function Word({ filled }: { filled: boolean }) {
 
 /**
  * Step 1 logo: SCRY outline lineStrong + an ink fill revealed top to bottom (c-reveal),
- * and a 1 px scan line over it (c-scan). The cycle is 7 s; here one pass over 8%...36% of it, then the fill stays.
+ * and a 1 px scan line over it (c-scan). The design loops a 7 s cycle; the app plays one pass over 8%...36% of it, then the fill stays.
  * The pass starts after the splash hides. Reduced motion: fill at once, no line.
  */
 export function Wordmark({ compact = false, onSettled }: { compact?: boolean; onSettled?: () => void }) {

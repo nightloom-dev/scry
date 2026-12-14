@@ -12,7 +12,7 @@ const SHEET_H = 56
 
 /**
  * Step 1 loop: "text selection -> Scan with SCRY menu -> DANGER sheet", ~4 s, simple shapes, no video.
- * Reduced motion and an unfocused screen: the cycle stands still, reduced shows a static final frame.
+ * Reduced motion and an unfocused screen: the loop is paused, reduced shows a static final frame.
  */
 export function GestureLoop({ active = true }: { active?: boolean }) {
   const reduced = useReducedMotion()

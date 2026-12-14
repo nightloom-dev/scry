@@ -21,7 +21,7 @@ export type ShieldRow = {
 /** Without a heartbeat for over 60 s, monitoring counts as not working. */
 export const HEARTBEAT_MAX_AGE_MS = 60_000;
 
-/** "Monitoring on" only if the server sent a fresh heartbeat (null - we do not claim it). */
+/** "Monitoring on" only if the server sent a fresh heartbeat (null or bad -> not shown as on). */
 export const monitoringOn = (heartbeatAt: string | null | undefined, now: number) => {
   const at = heartbeatAt ? Date.parse(heartbeatAt) : NaN;
   return Number.isFinite(at) && now - at <= HEARTBEAT_MAX_AGE_MS;
@@ -97,7 +97,7 @@ export function buildShields({ guards, pending, rated, spam, tokens, loaded = fa
   return { rows: sortByRisk(rows), notRated, hidden };
 }
 
-/** Armed Guards (monitoring: "Monitoring on - N armed"). */
+/** Armed Guards (monitoring: "Monitoring on, N armed"). */
 export const armedCount = (guards: Pick<Guard, 'status'>[]) => guards.filter((g) => g.status === 'ARMED').length;
 
 /** "Saved" - the sum of known savedUsd. */

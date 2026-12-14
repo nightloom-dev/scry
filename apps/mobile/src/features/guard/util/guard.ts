@@ -25,7 +25,7 @@ export const armBody = (mint: string, cluster: Net, wallet: string, params: ArmR
 /** "Exit all protected" = exit/prepare kind=all, 100%. */
 export const exitAllBody = (cluster: Net, wallet: string) => ({ target: { kind: 'all' as const }, pct: 100, cluster, wallet });
 
-/** Id of the signing lock (wallet/util/sign-lock) for a Guard: a namespace next to the mint. */
+/** Id of the signing lock (wallet/util/sign-lock) for a Guard: the `guard:` prefix keeps Guard lock keys apart from mint keys. */
 export const guardLockId = (id: string) => `guard:${id}`;
 
 /** A Guard with a live lock whose list status is still the one it had at signing (the tag): actions stay blocked until the status changes or LOCK_TTL_MS. */

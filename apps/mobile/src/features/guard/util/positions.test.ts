@@ -8,7 +8,7 @@ const res = (...value: unknown[]) => ({ value });
 const v = (status: Verdict['status']) => ({ status, level: 'CLEAN' }) as Verdict;
 
 describe('parseTokenAccounts', () => {
-  it('merges SPL Token and Token-2022, drops zero and junk', () => {
+  it('merges SPL Token and Token-2022, drops zero balances and junk', () => {
     const out = parseTokenAccounts([res(acc('A', '1.5'), acc('Z', '0')), res(acc('B', '10'), {}, { account: {} })]);
     expect(out).toEqual([{ mint: 'B', amount: 10 }, { mint: 'A', amount: 1.5 }]);
   });

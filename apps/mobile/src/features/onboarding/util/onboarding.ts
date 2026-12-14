@@ -61,7 +61,7 @@ export const bannerKind = (st: Partial<Record<PermissionKind, PermissionStatus>>
 export const assistantLost = (wasAssigned: boolean, st: Partial<Record<PermissionKind, PermissionStatus>> | null): boolean =>
   wasAssigned && st?.assistant === 'denied';
 
-/** Animation cycle is 7 s; the reveal and the scan run over 8%...36% of it. In the app it plays once when step 1 opens. */
+/** The design loops a 7 s cycle with the reveal and the scan over 8%...36% of it; the app plays that pass once when step 1 opens. */
 const LOGO_CYCLE_MS = 7000;
 export const LOGO_ANIM = {
   delayMs: Math.round(LOGO_CYCLE_MS * 0.08),
@@ -75,7 +75,7 @@ export const RED_PHONE_KINDS = ['fullScreenIntent', 'dnd', 'batteryOptimization'
 export const redPhoneMissing = (st: Partial<Record<PermissionKind, PermissionStatus>> | null): PermissionKind[] =>
   (['notifications', ...RED_PHONE_KINDS] as const).filter((k) => st?.[k] === 'denied');
 
-/** Show the set sheet: something is ungranted and (for Arm, `once`) the sheet was not shown yet. */
+/** Show the Red Phone permissions sheet: something is not granted and (for Arm, `once`) the sheet was not shown yet. */
 export const needsRedPhoneSheet = (missing: readonly unknown[], once: boolean, seen: boolean): boolean => missing.length > 0 && !(once && seen);
 
 /** Gesture loop on step 1: 4 s. */

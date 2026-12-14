@@ -10,8 +10,8 @@ import { Text } from '@/lib/ui/text'
 import { color, radius, space } from '@/lib/ui/tokens'
 
 /**
- * Step 3: of the permissions, only notifications; the rest is requested when needed (Red Phone on the first Arm/Test call,
- * assistant and bubble in Settings). Finale is "Try it": select text -> Scan with SCRY.
+ * Step 3 asks only for notifications; the rest is requested when needed (Red Phone on the first Arm/Test call,
+ * assistant and bubble in Settings). Ends with "Try it": select text -> Scan with SCRY.
  */
 export function StepPermissions({ onFinish }: { onFinish: () => void }) {
   const { status, request } = usePermissions()

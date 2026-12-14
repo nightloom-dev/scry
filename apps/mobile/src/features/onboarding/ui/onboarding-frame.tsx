@@ -6,7 +6,7 @@ import { t } from '@/lib/i18n'
 import { Text } from '@/lib/ui/text'
 import { color, space } from '@/lib/ui/tokens'
 
-/** Onboarding screen frame: bg-000 background, 56/24/32 padding (under the status bar). Content scrolls, the footer is pinned to the bottom. */
+/** Onboarding screen frame: content scrolls, the footer is pinned to the bottom. */
 export function OnboardingFrame({ header, children, footer }: { header: ReactNode; children?: ReactNode; footer?: ReactNode }) {
   const insets = useSafeAreaInsets()
   return (
@@ -24,7 +24,7 @@ export function OnboardingFrame({ header, children, footer }: { header: ReactNod
   )
 }
 
-/** Steps top row: label on the left, "n / 3" on the right; on steps 2-3 three segments below it (current and passed are ink). */
+/** Step header with progress; steps 2-3 also show three progress segments. */
 export function StepHeader({ step, bar = true }: { step: 1 | 2 | 3; bar?: boolean }) {
   return (
     <>

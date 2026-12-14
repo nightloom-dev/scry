@@ -14,7 +14,7 @@ import { Icon } from '@/lib/ui/icons'
 import { Text } from '@/lib/ui/text'
 import { color, radius, space, typography } from '@/lib/ui/tokens'
 
-/** Step 1: value, the "address or ticker" field, Sandbox and Judge mode. No wallet and no permissions. */
+/** Step 1: pitch, the "address or ticker" field, Sandbox and Judge mode. No wallet and no permissions. */
 export function StepWelcome({ onNext }: { onNext: () => void }) {
   const router = useRouter()
   const [text, setText] = useState('')

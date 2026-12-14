@@ -48,7 +48,7 @@ describe('requests', () => {
 describe('lockedIds', () => {
   const at = 1000;
   const locks = { [guardLockId('a')]: { signatures: [], at, tag: 'ARMED' }, [guardLockId('b')]: { signatures: [], at, tag: 'ARMED' } };
-  it('Guard key is a separate namespace next to the mint', () => {
+  it('the guard: prefix keeps Guard lock keys apart from mint keys', () => {
     expect(guardLockId('a')).toBe('guard:a');
     expect(signLockKey('devnet', guardLockId('a'))).toEqual(['sign-lock', 'devnet', 'guard:a']);
   });
@@ -56,7 +56,7 @@ describe('lockedIds', () => {
     expect([...lockedIds(locks, [{ id: 'a', status: 'ARMED' }, { id: 'b', status: 'EXECUTED' }], at + 1)]).toEqual(['a']);
     expect(lockedIds(locks, [{ id: 'a', status: 'CANCELLED' }], at + 1).size).toBe(0);
   });
-  it('block lifts after the TTL; no lock and foreign Guards are free', () => {
+  it('block lifts after the TTL; a Guard without a lock is free', () => {
     expect(lockedIds(locks, [{ id: 'a', status: 'ARMED' }], at + LOCK_TTL_MS - 1).size).toBe(1);
     expect(lockedIds(locks, [{ id: 'a', status: 'ARMED' }], at + LOCK_TTL_MS).size).toBe(0);
     expect(lockedIds(locks, [{ id: 'z', status: 'ARMED' }], at + 1).size).toBe(0);

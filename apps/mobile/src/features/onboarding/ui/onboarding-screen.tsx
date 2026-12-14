@@ -6,7 +6,7 @@ import { StepWallet } from '@/features/onboarding/ui/step-wallet'
 import { StepWelcome } from '@/features/onboarding/ui/step-welcome'
 import { nextHref, type Step } from '@/features/onboarding/util/onboarding'
 
-/** Onboarding: step 1 - value, 2 - wallet, 3 - permissions. No system header: the steps draw the frame. */
+/** Onboarding: step 1 - pitch, 2 - wallet, 3 - permissions. No system header: the steps draw the frame. */
 export function OnboardingScreen({ step }: { step: Step }) {
   const router = useRouter()
   const next = () => {
