@@ -6,7 +6,7 @@ import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 
-/** §4.10: FCM без JS. data `type=alarm` → Red Phone, `notice` → уведомление без звонка (ADR-0022); логируется только класс исключения (§11.3). */
+/** FCM without JS. data `type=alarm` → Red Phone, `notice` → a notification without a call (ADR-0022); only the exception class is logged. */
 class ScryMessagingService : FirebaseMessagingService() {
   override fun onMessageReceived(message: RemoteMessage) {
     if (message.data["type"] == WidgetLogic.PUSH_TYPE) {
@@ -52,10 +52,10 @@ class ScryMessagingService : FirebaseMessagingService() {
   }
 
   companion object {
-    /** Выставляется модулем, пока жив JS; без него новый токен JS получит через getToken. */
+    /** Set by the module while JS is alive; otherwise JS gets the new token via getToken. */
     @Volatile var onToken: ((String) -> Unit)? = null
 
-    /** Без google-services.json FirebaseApp не поднят (A-18): понятная ошибка вместо падения. */
+    /** Without google-services.json FirebaseApp is not initialized: a clear error instead of a crash. */
     fun token(ctx: Context, ok: (String) -> Unit, fail: (Exception) -> Unit) {
       if (FirebaseApp.getApps(ctx).isEmpty()) {
         return fail(IllegalStateException("FCM disabled: google-services.json is missing (A-18)"))

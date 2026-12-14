@@ -11,12 +11,12 @@ import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.defaults.DefaultReactActivityDelegate
 
-// «Назад» шторки: событие в JS, пока есть подписчик, иначе finish() (ADR-0009).
+// Sheet "Back": an event to JS while there is a subscriber, otherwise finish() (ADR-0009).
 object OverlayBack {
   @Volatile var emit: (() -> Unit)? = null
 }
 
-// Въезд шторки из макета SheetLoading: s-sheet 360 мс, cubic-bezier(0.2, 0.8, 0.2, 1), снизу.
+// Sheet entry animation: s-sheet 360 ms, cubic-bezier(0.2, 0.8, 0.2, 1), from the bottom.
 object SheetMotion {
   const val DURATION_MS = 360L
   const val X1 = 0.2f
@@ -25,7 +25,7 @@ object SheetMotion {
   const val Y2 = 1f
 }
 
-// Второй вход в тот же ReactHost, что и MainActivity (§4.5). Компонент ScryOverlay регистрирует JS.
+// Second entry into the same ReactHost as MainActivity. JS registers the ScryOverlay component.
 class OverlayActivity : ReactActivity() {
   override fun getMainComponentName() = "ScryOverlay"
 
@@ -39,18 +39,18 @@ class OverlayActivity : ReactActivity() {
     onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
       override fun handleOnBackPressed() = back()
     })
-    setResult(RESULT_CANCELED) // текст в исходном поле не меняем (§4.3.2)
+    setResult(RESULT_CANCELED) // leave the text in the source field unchanged
   }
 
-  // singleTask: повторное выделение при живой шторке приходит сюда (JS получает onLaunch).
+  // singleTask: a repeated selection while the sheet is alive arrives here (JS gets onLaunch).
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
     LaunchStore.set(this, intent)
   }
 
-  // Нативный скелет поверх RN-корня: у translucent-Activity нет starting window, а первый кадр ждёт RN (S8).
-  // Снимаем, когда Fabric смонтировал первого ребёнка в корень RN (первый кадр RN), либо через 10 с.
+  // Native skeleton over the RN root: a translucent Activity has no starting window, and the first frame waits for RN.
+  // Removed once Fabric mounts the first child in the RN root (the first RN frame), or after 10 s.
   private fun showSkeleton() {
     val content = findViewById<ViewGroup>(android.R.id.content)
     val rn = content.getChildAt(0)
@@ -60,15 +60,15 @@ class OverlayActivity : ReactActivity() {
       override fun run() { sk.removeCallbacks(this); content.removeView(sk); rn?.alpha = 1f }
     }
     sk.postDelayed(drop, 10_000)
-    // Въезд шторки (макет SheetLoading, s-sheet) делает скелет: JS-лист стоит на месте с первого кадра (scry-edi.11).
-    // Reduced motion / анимации выключены → сразу конечное состояние. Скелет не снимаем, пока въезд не закончился.
+    // The skeleton does the sheet entry: the JS sheet stays put from the first frame.
+    // With reduced motion / animations off it goes straight to the final state. The skeleton stays until the entry finishes.
     var sliding = false
     var rnReady = false
     fun tryDrop() { if (rnReady && !sliding) sk.post(drop) }
     if (ScryUi.motionOk(this)) {
       val sheet = sk.findViewById<View>(R.id.scry_skeleton_sheet)
-      sheet.translationY = sheet.layoutParams.height.toFloat() // 100% листа (высота из scry_overlay_skeleton.xml)
-      rn?.alpha = 0f // тёплый старт: RN-кадр раньше конца въезда не показывает JS-лист под скелетом
+      sheet.translationY = sheet.layoutParams.height.toFloat() // 100% of the sheet (height from scry_overlay_skeleton.xml)
+      rn?.alpha = 0f // warm start: before the entry ends, the RN frame does not show the JS sheet under the skeleton
       sliding = true
       sheet.animate().translationY(0f)
         .setDuration(SheetMotion.DURATION_MS)
@@ -80,7 +80,7 @@ class OverlayActivity : ReactActivity() {
       override fun onPreDraw(): Boolean {
         if (rn is ViewGroup && rn.childCount > 0) {
           sk.viewTreeObserver.removeOnPreDrawListener(this)
-          rnReady = true // после отрисовки кадра RN: скелет уходит на следующем (и после въезда)
+          rnReady = true // after the RN frame is drawn the skeleton goes on the next one (and after the entry)
           tryDrop()
         }
         return true
@@ -88,11 +88,11 @@ class OverlayActivity : ReactActivity() {
     })
   }
 
-  // Payload живёт, пока жива шторка (общий процесс: следующий вход не должен увидеть старый текст).
-  // Гасим только свой: при быстром повторном Scan onDestroy старой шторки не трёт свежий payload.
+  // The payload lives as long as the sheet (shared process: the next entry must not see the old text).
+  // Only our own is cleared: on a quick repeated Scan, the old sheet's onDestroy does not wipe the fresh payload.
   private fun back() { OverlayBack.emit?.invoke() ?: finish() }
 
-  // Без predictive back клавиша идёт в onBackPressed, а ReactActivity шлёт её в общий JS-рантайм (стек MainActivity).
+  // Without predictive back the key goes to onBackPressed, and ReactActivity forwards it to the shared JS runtime (the MainActivity stack).
   @Deprecated("Deprecated in Java")
   override fun onBackPressed() = back()
 

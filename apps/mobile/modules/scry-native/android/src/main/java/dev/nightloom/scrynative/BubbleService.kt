@@ -30,21 +30,21 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import kotlin.math.abs
 
-// Состояние пузыря между модулем и сервисом (один процесс).
+// Bubble state shared between the module and the service (one process).
 object BubbleStore {
   @Volatile var pins: List<BubblePin> = emptyList()
-  @Volatile var onChange: (() -> Unit)? = null // выставляет живой сервис
-  @Volatile var emit: ((Map<String, Any?>) -> Unit)? = null // выставляет модуль: Expo-событие onBubble (ADR-0013)
+  @Volatile var onChange: (() -> Unit)? = null // set by the live service
+  @Volatile var emit: ((Map<String, Any?>) -> Unit)? = null // set by the module: Expo event onBubble (ADR-0013)
 }
 
-// §4.3.4: плавающий пузырь закреплённых токенов (TYPE_APPLICATION_OVERLAY), foreground specialUse.
-// ponytail: статусы только из bubble.update + FCM; WS /v1/live/pins при видимом пузыре — апгрейд.
+// Floating bubble of pinned tokens (TYPE_APPLICATION_OVERLAY), foreground specialUse.
+// Limitation: statuses come only from bubble.update + FCM; WS /v1/live/pins while the bubble is visible would be the upgrade.
 class BubbleService : Service() {
   private lateinit var wm: WindowManager
   private var root: LinearLayout? = null
   private var lp: WindowManager.LayoutParams? = null
   private var menuFor: String? = null
-  private var menuShift = 0 // на сколько окно сдвинуто влево ради меню
+  private var menuShift = 0 // how far the window is shifted left to make room for the menu
   private val pulses = mutableListOf<ValueAnimator>()
 
   override fun onBind(i: Intent?): IBinder? = null
@@ -57,7 +57,7 @@ class BubbleService : Service() {
     )
     val n: Notification = NotificationCompat.Builder(this, CHANNEL)
       .setSmallIcon(R.drawable.scry_ic_notification)
-      .setColor(color(R.color.scry_ink_muted)) // нейтральный: тревоги в служебном уведомлении нет
+      .setColor(color(R.color.scry_ink_muted)) // neutral: the service notification carries no alarm
       .setContentTitle(getString(R.string.scry_bubble_notification))
       .setOngoing(true)
       .build()
@@ -100,11 +100,11 @@ class BubbleService : Service() {
     if (pins.isEmpty()) { stopSelf(); return }
     val m = menuFor
     val at = pins.indexOfFirst { it.mint == m }
-    // Макет Bubble: кружки колонкой, меню сбоку от кружка своего токена (на его высоте): у правого края — слева, у левого — справа.
+    // Bubble layout: circles in a column, the menu beside its token's circle (at its height): on the right edge it opens left, on the left edge right.
     val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     pins.forEach { column.addView(circle(it, it.mint == m)) }
     val l = lp
-    val base = (l?.x ?: 0) + menuShift // позиция колонки кружков
+    val base = (l?.x ?: 0) + menuShift // position of the circle column
     var shift = 0
     if (at < 0) {
       menuFor = null
@@ -117,7 +117,7 @@ class BubbleService : Service() {
         mlp.marginEnd = dp(10)
         r.addView(menu, mlp)
         r.addView(column)
-        shift = minOf(dp(MENU_W + 10), base) // кружки остаются на месте: окно сдвигается влево на ширину меню
+        shift = minOf(dp(MENU_W + 10), base) // circles stay put: the window shifts left by the menu width
       } else {
         mlp.marginStart = dp(10)
         r.addView(column)
@@ -131,7 +131,7 @@ class BubbleService : Service() {
     }
   }
 
-  // Кружок 56dp (бордер 1dp: ink у токена с меню, иначе line_strong) + значок статуса 18dp в правом нижнем углу, выступ −2dp.
+  // 56 dp circle (1 dp border: ink for a token with the menu, otherwise line_strong) + 18 dp status badge at the bottom right, protruding 2 dp.
   private fun circle(p: BubblePin, open: Boolean): View {
     val frame = FrameLayout(this).apply {
       layoutParams = LinearLayout.LayoutParams(dp(CIRCLE + 4), dp(CIRCLE + 4)).apply { bottomMargin = dp(PITCH - CIRCLE - 4) }
@@ -167,7 +167,7 @@ class BubbleService : Service() {
       FrameLayout.LayoutParams(dp(10), dp(10), Gravity.CENTER),
     )
     frame.addView(badge, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.BOTTOM or Gravity.END))
-    // Инцидент: обводка caution/danger видна всегда (и при reduced motion); k-blink обводки — поверх, если анимации разрешены.
+    // Incident: the caution/danger outline is always visible (also with reduced motion); the outline k-blink goes on top if animations are allowed.
     BubbleLogic.incidentTone(p)?.let { tone ->
       val ring = View(this).apply {
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -176,7 +176,7 @@ class BubbleService : Service() {
           setStroke(dp(2), color(tone.colorRes()))
         }
       }
-      // Ореол 60dp: полоса 28–30dp от центра, снаружи бордера кружка (27–28dp); под значком статуса (индекс 1).
+      // 60 dp halo: a 28–30 dp band from the center, outside the circle border (27–28 dp); under the status badge (index 1).
       frame.addView(ring, 1, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
       if (ScryUi.motionOk(this)) {
         pulses += ObjectAnimator.ofFloat(ring, View.ALPHA, 1f, 0.25f).apply {
@@ -191,7 +191,7 @@ class BubbleService : Service() {
     return frame
   }
 
-  // Перетаскивание всего окна; тап — X-Ray (или закрыть меню); долгий тап — меню этого токена.
+  // Drag moves the whole window; tap opens X-Ray (or closes the menu); long press opens this token's menu.
   private fun touch(v: View, p: BubblePin) {
     val slop = ViewConfiguration.get(this).scaledTouchSlop
     var downX = 0f; var downY = 0f; var winX = 0; var winY = 0
@@ -232,8 +232,8 @@ class BubbleService : Service() {
     }
   }
 
-  // Меню по макету: карточка 232dp (bg_100, бордер line_strong, радиус 8), шапка 56dp с именем токена, пункты 48dp через line.
-  // Цена и 24ч-изменение из макета не выводим: в Pin их нет (контракт не менялся).
+  // Menu: 232 dp card (bg_100, line_strong border, radius 8), 56 dp header with the token name, 48 dp items separated by lines.
+  // Price and 24h change are not shown: Pin has no such fields (the contract is unchanged).
   private fun menu(p: BubblePin): View = LinearLayout(this).apply {
     val mint = p.mint
     orientation = LinearLayout.VERTICAL
@@ -244,7 +244,7 @@ class BubbleService : Service() {
       setStroke(dp(1).coerceAtLeast(1), stroke)
       cornerRadius = dp(8).toFloat()
     }
-    clipToOutline = true // скругление не режется о подсветку пунктов
+    clipToOutline = true // rounded corners are not clipped by item highlights
     val face = ScryUi.regular(context)
     addView(TextView(context).apply {
       text = BubbleLogic.tokenName(p)
@@ -281,7 +281,7 @@ class BubbleService : Service() {
 
   private fun openXray(mint: String) = startActivity(xrayIntent(this, mint))
 
-  // §4.3.4: тап → проверка буфера; пуст или без сущностей — X-Ray токена (решает ClipboardProbeActivity).
+  // Tap checks the clipboard; if it is empty or has no entities, open the token's X-Ray (ClipboardProbeActivity decides).
   private fun probeClipboard(mint: String) = startActivity(ClipboardProbeActivity.intent(this, "clipboard", mint))
 
   override fun onDestroy() {
@@ -300,8 +300,8 @@ class BubbleService : Service() {
 
     const val CHANNEL = "scry_bubble"
     const val NOTIF_ID = 4107
-    private const val CIRCLE = 56 // dp, макет Bubble
-    private const val PITCH = 68 // шаг колонки: 56 + 12
+    private const val CIRCLE = 56 // dp
+    private const val PITCH = 68 // column step: 56 + 12
     private const val MENU_W = 232
 
     fun show(c: Context) { c.startForegroundService(Intent(c, BubbleService::class.java)) }

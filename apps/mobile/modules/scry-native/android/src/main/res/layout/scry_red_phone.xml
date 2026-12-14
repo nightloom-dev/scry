@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Red Phone по дизайну v2 (RedPhoneFull/Manual/Answered/Dark): dp = px макета (ширина 390).
-     Цвета, шрифты и видимость блоков выставляет IncomingAlarmActivity. -->
+<!-- Red Phone, design v2 (RedPhoneFull/Manual/Answered/Dark): dp = mockup px (390 wide).
+     IncomingAlarmActivity sets colors, fonts and block visibility. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/rp_root"
     android:layout_width="match_parent"
@@ -133,7 +133,7 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-    <!-- До ответа: заголовок и карточка статуса. -->
+    <!-- Before the answer: title and status card. -->
     <LinearLayout
         android:id="@+id/rp_incoming_group"
         android:layout_width="match_parent"
@@ -200,7 +200,7 @@
       </LinearLayout>
     </LinearLayout>
 
-    <!-- После ответа: текст TTS и полосы голоса. -->
+    <!-- After the answer: TTS text and voice bars. -->
     <LinearLayout
         android:id="@+id/rp_answered_group"
         android:layout_width="match_parent"

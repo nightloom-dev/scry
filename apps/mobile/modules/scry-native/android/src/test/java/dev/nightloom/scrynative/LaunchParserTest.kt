@@ -12,7 +12,7 @@ class LaunchParserTest {
   }
 
   private val mint = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
-  private val noCopy: (String, String?) -> String? = { _, _ -> error("copy не должна вызываться") }
+  private val noCopy: (String, String?) -> String? = { _, _ -> error("copy must not be called") }
   private val cp: (String, String?) -> String? = { u, t -> if (u.endsWith("bad") || t?.startsWith("image/") != true) null else "file:///cache/${u.substringAfterLast('/')}.jpg" }
 
   @Test fun processText() {
