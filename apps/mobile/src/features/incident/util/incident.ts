@@ -11,3 +11,6 @@ export const sortEvents = (events: Event[]): Event[] => [...events].sort((a, b) 
 
 /** Смещение события от первого: `T+1.4 s` (макет Incident; не раньше нуля). */
 export const tPlus = (at: string, from: string) => `T+${(Math.max(0, Date.parse(at) - Date.parse(from)) / 1000).toFixed(1)} s`;
+
+/** Триггер хронологии: первое `signal`-событие, иначе первое событие (список уже отсортирован); T+ считается от него. */
+export const triggerAt = (events: Event[]): string | undefined => (events.find((e) => e.kind === 'signal') ?? events[0])?.at;

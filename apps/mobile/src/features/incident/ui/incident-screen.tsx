@@ -12,7 +12,7 @@ import { Screen } from '@/lib/ui/screen'
 import { Text } from '@/lib/ui/text'
 import { color, font, space } from '@/lib/ui/tokens'
 import { useIncident } from '../data-access/use-incident'
-import { sortEvents, tPlus } from '../util/incident'
+import { sortEvents, tPlus, triggerAt } from '../util/incident'
 
 const Label = ({ children }: { children: string }) => <Text tone="inkFaint" variant="label">{children}</Text>
 
@@ -23,6 +23,7 @@ export function IncidentScreen({ id }: { id: string }) {
   if (!data) return <Screen back={back} testID="incident-screen"><Text style={{ marginTop: space[6] }} tone="inkMuted" variant="bodySm">{t('incident.error')}</Text></Screen>
 
   const events = sortEvents(data.events)
+  const trigger = triggerAt(events)
   const open = (sig: string) => () => void Linking.openURL(explorerTxUrl(sig, data.cluster))
   const who = [data.symbol ? `$${data.symbol}` : null, ellipsify(data.mint, 4), data.drill ? t('incident.drill') : null].filter(Boolean).join(' · ')
   return (
@@ -40,6 +41,7 @@ export function IncidentScreen({ id }: { id: string }) {
       {data.savedUsd !== null ? (
         <View style={{ marginTop: space[6] }}>
           <Label>{t('incident.saved_label')}</Label>
+          <Text style={{ marginTop: space[1] }} tone="inkFaint" variant="bodySm">{t('incident.saved_vs')}</Text>
           <Text adjustsFontSizeToFit numberOfLines={1} style={{ marginTop: space[1] }} variant="score">{formatUsd(data.savedUsd)}</Text>
           <View style={{ marginTop: space[2] }}>
             <ComputedBySCRY />
@@ -69,7 +71,7 @@ export function IncidentScreen({ id }: { id: string }) {
               <Text style={{ fontFamily: font.semibold }} variant="bodySm">{t(e.text)}</Text>
               {e.tx ? <Text numberOfLines={1} style={{ fontFamily: font.monoRegular, fontSize: 12, lineHeight: space[4] }} tone="inkFaint">{`${t('incident.explorer')} · ${ellipsify(e.tx, 4)}`}</Text> : null}
             </View>
-            <Text tone="inkMuted" variant="label">{tPlus(e.at, events[0]!.at)}</Text>
+            <Text tone="inkMuted" variant="label">{trigger ? tPlus(e.at, trigger) : ''}</Text>
           </Pressable>
         ))}
       </View>
