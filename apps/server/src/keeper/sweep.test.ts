@@ -14,6 +14,7 @@ import { composeWorker } from '../worker/compose.js';
 import { createKeeper } from './keeper.js';
 import { withRetry } from './retry.js';
 import { KEEPER_SENT_SWEEP_AFTER_MS, KEEPER_SENT_SWEEP_BATCH, sweepSent } from './sweep.js';
+import { WSOL } from '../dex/damm-v2.js';
 import { fakeRpc, idl, MINT, OWNER, POOL, PROGRAM, type Fake } from './testkit.js';
 
 const DB = process.env.SCRY_TEST_DATABASE_URL;
@@ -129,7 +130,7 @@ describe.skipIf(!DB)('sent-execution sweep (Postgres, fake RPC)', () => {
     expect(await sweep(s)).toBe(1);
     expect(f.sends).toHaveLength(3); // a retryable reason (confirmation_timeout): the policy resends as before
     expect(pushes).toHaveLength(1);
-    expect(pushes[0]).toMatchObject({ status: 'manual_needed', statusText: 'Auto-exit did not run: confirmation_timeout. Exit manually' });
+    expect(pushes[0]).toMatchObject({ status: 'manual_needed', statusText: 'Auto-exit did not run: the sale was not confirmed in time. Exit manually' });
     await tdb.pg`update audit_log set ts = now() - interval '90 seconds' where action = 'keeper.send' and data->>'signature' = ${f.sends[2]!}`;
     return s;
   };
@@ -142,7 +143,7 @@ describe.skipIf(!DB)('sent-execution sweep (Postgres, fake RPC)', () => {
     pushes.length = 0;
     expect(await sweep(s)).toBe(1); // the pending row is settled (expired): a final reason, nothing sent
     expect(pushes).toHaveLength(0);
-    expect(await storedText(s.incidentId)).toBe('Auto-exit did not run: confirmation_timeout. Exit manually');
+    expect(await storedText(s.incidentId)).toBe('Auto-exit did not run: the sale was not confirmed in time. Exit manually');
     expect(f.sends).toHaveLength(3);
     expect((await s.rows()).map((r) => r.status).sort()).toEqual(['failed', 'failed', 'failed']);
     const calls = s.calls.length;
@@ -195,10 +196,12 @@ describe.skipIf(!DB)('sent-execution sweep (Postgres, fake RPC)', () => {
     const s = await stuck(f, 90, { ...AUTO_EXIT_IN_PROGRESS, tts: 'SYNTH: x. Auto exit is in progress.', exit: 'in_progress' });
     f.blockHeight = 101n;
     await db.update(watches).set({ mode: 'call_only' }).where(eq(watches.id, s.w.id));
-    expect(await sweep(s)).toBe(1);
+    const warns: unknown[] = [];
+    expect(await sweepSent({ db, autoExit: s.autoExit, reconcile: s.reconcile, send, log: { warn: (o, m) => { if (m === 'auto-exit did not run') warns.push(o); } } })).toBe(1);
+    expect(warns).toEqual([{ incidentId: s.incidentId, reason: 'watch_not_auto' }]); // the raw code stays in the log
     expect(await sweep(s)).toBe(0);
     expect(pushes).toHaveLength(1);
-    expect(pushes[0]).toMatchObject({ status: 'manual_needed', statusText: 'Auto-exit did not run: watch_not_auto. Exit manually' });
+    expect(pushes[0]).toMatchObject({ status: 'manual_needed', statusText: 'Auto-exit did not run: Auto-exit was not switched on for this token. Exit manually' });
     expect((await tdb.pg`select data->>'exit' as e from incident_events where incident_id = ${s.incidentId} and data ? 'push'`)[0]!.e).toBe('did_not_run');
   });
 
@@ -288,7 +291,7 @@ describe.skipIf(!DB)('sent-execution sweep (Postgres, fake RPC)', () => {
     expect((await s.rows()).map((r) => r.status)).toEqual(['failed']);
     expect(await status(s.w.id)).toBe('ARMED');
     expect(pushes).toHaveLength(1);
-    expect(pushes[0]).toMatchObject({ status: 'manual_needed', statusText: 'Auto-exit did not run: execution_not_landed. Exit manually' });
+    expect(pushes[0]).toMatchObject({ status: 'manual_needed', statusText: 'Auto-exit did not run: the sale did not go through. Exit manually' });
     expect(await sweep(s)).toBe(0);
     expect(pushes).toHaveLength(1);
     const g = fakeRpc();
@@ -306,7 +309,7 @@ describe.skipIf(!DB)('sent-execution sweep (Postgres, fake RPC)', () => {
     expect(await sweep(s)).toBe(1);
     expect(f.sends).toHaveLength(1);
     expect(pushes).toHaveLength(1);
-    expect(pushes[0]).toMatchObject({ status: 'manual_needed', statusText: 'Auto-exit did not run: watch_not_auto. Exit manually' });
+    expect(pushes[0]).toMatchObject({ status: 'manual_needed', statusText: 'Auto-exit did not run: Auto-exit was not switched on for this token. Exit manually' });
     expect(await sweep(s)).toBe(0); // a second pass: nothing left, nothing pushed
     expect(pushes).toHaveLength(1);
   });
@@ -354,7 +357,7 @@ describe.skipIf(!DB)('sent-execution sweep (Postgres, fake RPC)', () => {
     };
     expect(await sweepSent({ db, autoExit, reconcile: s.reconcile, send })).toBe(1);
     expect(pushes).toHaveLength(1);
-    expect(pushes[0]).toMatchObject({ status: 'manual_needed', statusText: 'Auto-exit did not run: confirmation_timeout. Exit manually' });
+    expect(pushes[0]).toMatchObject({ status: 'manual_needed', statusText: 'Auto-exit did not run: the sale was not confirmed in time. Exit manually' });
   });
 
   it('a reconciled row shows the seconds to the on-chain confirmation (blockTime), not to the reconcile pass; no blockTime = the old behaviour', async () => {
@@ -378,6 +381,24 @@ describe.skipIf(!DB)('sent-execution sweep (Postgres, fake RPC)', () => {
     h.confirmFrom = 0;
     expect(await sweep(u)).toBe(1);
     expect(pushes[0]!.statusText).toMatch(/^Auto-exit executed in (6[5-9]\d|[7-9]\d\d)\.\d s/);
+  });
+
+  it('the late auto_executed alarm carries the position numbers when the transaction tells the decimals and the quote is wSOL, else the plain text', async () => {
+    const f = fakeRpc();
+    f.balances = [{ mint: MINT, uiTokenAmount: { decimals: 6 } }, { mint: WSOL, uiTokenAmount: { decimals: 9 } }];
+    const s = await stuck(f, 90);
+    f.confirmFrom = 0;
+    expect(await sweep(s)).toBe(1);
+    expect(pushes[0]).toMatchObject({ status: 'auto_executed', statusText: expect.stringMatching(/^Sold 1,000 SYNTH → 0\.06 SOL in \d+\.\d s/) });
+    pushes.length = 0;
+    expect(await sweep(s)).toBe(0); // repeat suppression is untouched
+    expect(pushes).toHaveLength(0);
+    const g = fakeRpc();
+    g.balances = [{ mint: MINT, uiTokenAmount: { decimals: 6 } }, { mint: 'OtherQuote1111111111111111111111111111111111', uiTokenAmount: { decimals: 6 } }]; // quote is not wSOL
+    const t = await stuck(g, 90);
+    g.confirmFrom = 0;
+    expect(await sweep(t)).toBe(1);
+    expect(pushes[0]!.statusText).toMatch(/^Auto-exit executed in \d+\.\d s/);
   });
 
   it('25 pairs of the sweep and a live retried call finalizing together: exactly one tx event and one auto_executed push each', async () => {

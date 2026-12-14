@@ -53,7 +53,7 @@ export function fakeRpc(o: { stageB?: boolean; simA?: 'ok' | 'fail'; simB?: 'ok'
   // a signature is confirmed only if it was actually sent and its index in `sent` is >= confirmFrom
   const st = {
     sent: [] as { sig: string; stage: number }[], sims: [] as { stage: number; minOutB: bigint }[], confirmFrom: 0, blockHeight: o.blockHeight ?? 1n,
-    polls: 0, blockTime: undefined as bigint | undefined, stageB: o.stageB ?? false, noEvent: o.noEvent ?? false, get sends() { return st.sent.map((s) => s.sig); },
+    polls: 0, blockTime: undefined as bigint | undefined, balances: undefined as unknown, preBalances: undefined as unknown, stageB: o.stageB ?? false, noEvent: o.noEvent ?? false, get sends() { return st.sent.map((s) => s.sig); },
   };
   const wrap = <T,>(v: T) => ({ send: async () => v });
   const lookup = (a: string) => {
@@ -103,7 +103,7 @@ export function fakeRpc(o: { stageB?: boolean; simA?: 'ok' | 'fail'; simB?: 'ok'
       const failed = o.failOnchain && st.sent[i]!.stage === o.failOnchain.stage;
       return { value: [{ confirmationStatus: 'confirmed', err: failed ? o.failOnchain!.err : null, slot: 1n }] };
     } }),
-    getTransaction: (sig: string) => wrap({ blockTime: st.blockTime, meta: { logMessages: st.noEvent ? [] : ['Program data: ' + Buffer.from(eventBytes(st.sent.find((s) => s.sig === sig)?.stage ?? 0, AMOUNT, OUT)).toString('base64')] } }),
+    getTransaction: (sig: string) => wrap({ blockTime: st.blockTime, meta: { preTokenBalances: st.preBalances, postTokenBalances: st.balances, logMessages: st.noEvent ? [] : ['Program data: ' + Buffer.from(eventBytes(st.sent.find((s) => s.sig === sig)?.stage ?? 0, AMOUNT, OUT)).toString('base64')] } }),
   };
   return Object.assign(st, { rpc: rpc as unknown as Rpc });
 }

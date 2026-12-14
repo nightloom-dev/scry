@@ -17,7 +17,8 @@ import { noticeDetail, textsFor, type AlarmTexts } from './texts.js';
  * only writer of the executions row, incidents.execution_id, incidents.saved_usd_est, the watch status and the `event.auto_exit` event.
  */
 export type AutoExitResult =
-  | { status: 'executed'; stage: 'A' | 'B'; signature: string; executionId: string; amountOut: bigint | null; latencyMs: number; savedUsdEst: number | null }
+  | { status: 'executed'; stage: 'A' | 'B'; signature: string; executionId: string; amountOut: bigint | null; latencyMs: number; savedUsdEst: number | null;
+      amountIn?: bigint | null; tokenDecimals?: number | null; quoteIsWsol?: boolean } // the last three: alarm text only, see `autoExitStatusText`
   | { status: 'manual'; reason: string };
 export type AutoExit = (a: { incidentId: string; watchId: string }) => Promise<AutoExitResult>;
 /** Injectable timer (tests drive it by hand). */
@@ -44,9 +45,53 @@ const PUSH_ACTIONS: ReadonlySet<Action> = new Set<Action>(['call', 'call_autoexi
 /** The ring text while the keeper is still working; the sent-execution sweep tests store the same one. */
 export const AUTO_EXIT_IN_PROGRESS = { statusText: 'Auto-exit in progress. You can also exit manually', tts: 'Auto exit is in progress. You can also exit manually.' };
 
-/** The line under an `auto_executed` alarm; shared with the sent-execution sweep. */
-export const autoExitStatusText = (r: Extract<AutoExitResult, { status: 'executed' }>) =>
-  `Auto-exit executed in ${(r.latencyMs / 1000).toFixed(1)} s${r.savedUsdEst !== null && r.savedUsdEst > 0 ? ` · saved $${Math.round(r.savedUsdEst)}` : ''}`;
+/** Reason codes of a `manual` auto-exit result (keeper.ts `manual(...)`, detector.ts, retry.ts) as one short sentence for the user. The raw code is logged by the callers. */
+const REASON_TEXT: Record<string, string> = {
+  watch_not_armed: 'Escape Hatch was not armed for this token',
+  watch_not_auto: 'Auto-exit was not switched on for this token',
+  watch_not_found: 'the protection for this token was not found',
+  watch_has_no_guard: 'this token has no Escape Hatch set up',
+  guard_not_on_chain: 'the Escape Hatch for this token was not found on chain',
+  keeper_not_configured: 'auto-exit is not available right now',
+  'auto-exit is not wired': 'auto-exit is not available right now',
+  keeper_unfunded: 'auto-exit is not available right now',
+  config_unreadable: 'auto-exit is not available right now',
+  program_paused: 'auto-exit is paused',
+  unsupported_dex: 'this pool type is not supported for auto-exit',
+  pool_mismatch: 'the pool no longer matches the Escape Hatch',
+  pool_unsupported: 'this pool type is not supported for auto-exit',
+  no_estimate: 'the sale could not be priced safely',
+  confirmation_timeout: 'the sale was not confirmed in time',
+  execution_pending: 'the sale is still being confirmed',
+  execution_in_progress: 'another sale is already in progress',
+  execution_not_landed: 'the sale did not go through',
+  execution_removed: 'the sale record was removed',
+  rpc_timeout: 'the network was too slow to answer',
+  rpc_unavailable: 'the network was unavailable',
+  internal_error: 'an internal error stopped it',
+  simulation_failed: 'the sale was rejected by the network',
+};
+const REJECTED = /^(program_error_\d+|simulation_failed)(;(program_error_\d+|simulation_failed))*$/;
+/** The line under a `manual_needed` alarm after a failed auto-exit. The prefix `Auto-exit did not run` is what `updateAlarm` recognises in rows stored without the `exit` marker. Unknown code: neutral sentence, never the raw code. */
+export const didNotRunText = (reason: string) =>
+  `Auto-exit did not run: ${Object.hasOwn(REASON_TEXT, reason) ? REASON_TEXT[reason] : REJECTED.test(reason) ? REASON_TEXT.simulation_failed : 'it could not complete'}. Exit manually`;
+
+/**
+ * Amounts in the alarm text: 1000 and up without decimals (`1,234`), from 1 up at most 2 decimals (`3.82`), below 1 two significant digits
+ * (`0.11`, `0.0004`), so a small SOL amount never prints as `0.00`. en-US grouping.
+ */
+const amountText = (v: number) => v.toLocaleString('en-US', v >= 1000 ? { maximumFractionDigits: 0 } : v >= 1 ? { maximumFractionDigits: 2 } : { maximumSignificantDigits: 2 });
+
+/**
+ * The line under an `auto_executed` alarm; shared with the sent-execution sweep. With the symbol, both amounts, the token decimals and a wSOL quote
+ * known: `Sold 1,234 DRILL → 0.11 SOL in 1.4 s · saved $16`. Anything missing (or an amount of zero): the plain `Auto-exit executed in 1.4 s · saved $16`.
+ */
+export const autoExitStatusText = (r: Extract<AutoExitResult, { status: 'executed' }>, symbol?: string | null) => {
+  const tail = `${(r.latencyMs / 1000).toFixed(1)} s${r.savedUsdEst !== null && r.savedUsdEst > 0 ? ` · saved $${Math.round(r.savedUsdEst)}` : ''}`;
+  const sym = symbol?.trim(), dec = r.tokenDecimals;
+  if (!sym || !r.quoteIsWsol || !r.amountIn || !r.amountOut || r.amountIn <= 0n || r.amountOut <= 0n || dec == null || !Number.isInteger(dec) || dec < 0 || dec > 30) return `Auto-exit executed in ${tail}`;
+  return `Sold ${amountText(Number(r.amountIn) / 10 ** dec)} ${sym} → ${amountText(Number(r.amountOut) / 1e9)} SOL in ${tail}`;
+};
 
 export class Detector {
   readonly engine = new SignalEngine();
@@ -152,7 +197,7 @@ export class Detector {
     const manual = (statusText: string, tail: string, exit?: Alarm['exit']) => raiseAlarm(nd, st.id, { ...base, statusText, tts: `${sym}: ${st.top.tts}. ${tail}`, exit }, { claimed: true });
     const executed = (r: Extract<AutoExitResult, { status: 'executed' }>): Alarm => ({
       ...base, signature: r.signature, tts: `${sym}: ${st.top.tts}. Auto exit executed.`,
-      statusText: autoExitStatusText(r),
+      statusText: autoExitStatusText(r, w.symbol),
     });
     if (action === 'call') { await manual('Manual exit needed', 'Open SCRY to exit.'); return; }
 
@@ -174,6 +219,7 @@ export class Detector {
     }
     if (r.status === 'executed') { w.status = 'EXECUTED'; await raiseAlarm(nd, st.id, executed(r), { claimed: true }); return; } // the keeper already finished the watch: no live() check
     if (!(await this.live(w))) return;
-    await manual(`Auto-exit did not run: ${r.reason}. Exit manually`, 'Auto exit did not run. Exit manually.', 'did_not_run');
+    this.d.log?.warn({ incidentId: st.id, reason: r.reason }, 'auto-exit did not run');
+    await manual(didNotRunText(r.reason), 'Auto exit did not run. Exit manually.', 'did_not_run');
   }
 }

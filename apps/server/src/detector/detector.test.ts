@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { devices, incidentEvents, incidents, installs, watches } from '../db/schema.js';
 import { createTestDb } from '../testdb.js';
-import { Detector, objectKey, type AutoExit, type AutoExitResult, type WatchRow } from './detector.js';
+import { Detector, autoExitStatusText, didNotRunText, objectKey, type AutoExit, type AutoExitResult, type WatchRow } from './detector.js';
 import { Metrics } from './metrics.js';
 import { loadPack, replayPack } from './replay.js';
 import { MAX_REPEATS, MISSED_CALL_MS, REPEAT_AFTER_MS, sweepMissed, sweepRepeats } from '../incidents/notifier.js';
@@ -40,12 +40,12 @@ describe.skipIf(!DB)('detector (Postgres): replay, dedupe, ring budget, restart'
   };
   /** A detector with a clock that follows the events and a timer the test fires by hand. */
   const setup = (autoExit?: AutoExit) => {
-    let clock = 0; const metrics = new Metrics();
+    let clock = 0; const metrics = new Metrics(); const warns: unknown[] = [];
     const timers: { ms: number; fire: () => void; cancelled: boolean }[] = [];
     const timer = (ms: number) => { let fire!: () => void; const promise = new Promise<void>((r) => { fire = r; }); const t = { ms, fire, cancelled: false }; timers.push(t); return { promise, cancel: () => { t.cancelled = true; } }; };
-    const d = new Detector({ db, send, autoExit, metrics, timer, now: () => clock, log: { warn: (o) => { throw new Error(JSON.stringify(o)); } } });
+    const d = new Detector({ db, send, autoExit, metrics, timer, now: () => clock, log: { warn: (o, m) => { if (m === 'auto-exit did not run') warns.push(o); else throw new Error(JSON.stringify(o)); } } });
     const feed = (ev: Parameters<Detector['ingest']>[0]) => { clock = Math.max(clock, ev.at); return d.ingest(ev); };
-    return { d, metrics, feed, timers };
+    return { d, metrics, feed, timers, warns };
   };
   const removal = (object: string, at: number, slot: number, frac: number) => ({ type: 'reserve' as const, object, at, slot, base: 1000 * (1 - frac), quote: 1000 * (1 - frac) });
   const rows = (id: string) => db.select().from(incidents).where(eq(incidents.watchId, id));
@@ -100,18 +100,25 @@ describe.skipIf(!DB)('detector (Postgres): replay, dedupe, ring budget, restart'
       expect(sent.map((x) => AlarmPush.parse(x).status)).toEqual(['auto_executed']);
       expect(timers.every((t) => t.cancelled)).toBe(true);
     });
-    it('manual in time: manual_needed with the reason', async () => {
-      const { feed, o } = await run(async () => ({ status: 'manual', reason: 'below floor' }));
+    it('executed in time with the position numbers: the alarm says what was sold for what (the symbol of the watch is passed)', async () => {
+      const { feed, o } = await run(async () => ({ ...EXECUTED, amountIn: 1_234_000_000n, amountOut: 110_000_000n, tokenDecimals: 6, quoteIsWsol: true }));
       await crash(feed, o);
       expect(sent).toHaveLength(1);
+      expect(sent[0]!.statusText).toBe('Sold 1,234 SYNTH → 0.11 SOL in 1.4 s · saved $16');
+    });
+    it('manual in time: manual_needed with the reason', async () => {
+      const { feed, o, warns } = await run(async () => ({ status: 'manual', reason: 'below floor' }));
+      await crash(feed, o);
+      expect(warns).toEqual([expect.objectContaining({ reason: 'below floor' })]); // the raw code stays in the log
+      expect(sent).toHaveLength(1);
       expect(AlarmPush.parse(sent[0])).toMatchObject({ status: 'manual_needed' });
-      expect(sent[0]!.statusText).toContain('below floor');
+      expect(sent[0]!.statusText).toBe('Auto-exit did not run: it could not complete. Exit manually'); // unknown code: neutral text, never the raw reason
     });
     it('a rejecting hook is manual / internal_error', async () => {
       const { feed, o } = await run(async () => { throw new Error('boom'); });
       await crash(feed, o);
       expect(sent).toHaveLength(1);
-      expect(sent[0]!.statusText).toContain('internal_error');
+      expect(sent[0]!.statusText).toBe('Auto-exit did not run: an internal error stopped it. Exit manually');
     });
     it('no result in time: ring manual_needed ("in progress"), then one auto_executed follow-up; the stored alarm is updated', async () => {
       const late = deferred<AutoExitResult>();
@@ -354,5 +361,41 @@ describe.skipIf(!DB)('detector (Postgres): replay, dedupe, ring budget, restart'
       }
       expect(repeats).toEqual([1, 1, 0]);
     });
+  });
+});
+
+describe('autoExitStatusText', () => {
+  const full = { ...EXECUTED, amountIn: 1_234_000_000n, amountOut: 110_000_000n, tokenDecimals: 6, quoteIsWsol: true };
+  it('prints the position numbers when everything is known', () => {
+    expect(autoExitStatusText(full, 'DRILL')).toBe('Sold 1,234 DRILL → 0.11 SOL in 1.4 s · saved $16');
+    expect(autoExitStatusText({ ...full, amountIn: 1_500_000n, amountOut: 400_000n, savedUsdEst: null }, 'DRILL')).toBe('Sold 1.5 DRILL → 0.0004 SOL in 1.4 s');
+    expect(autoExitStatusText({ ...full, amountOut: 3_824_000_000n }, 'DRILL')).toBe('Sold 1,234 DRILL → 3.82 SOL in 1.4 s · saved $16');
+  });
+  it('falls back to the plain text when a number, the symbol, the decimals or the wSOL quote is unknown', () => {
+    const plain = 'Auto-exit executed in 1.4 s · saved $16';
+    expect(autoExitStatusText(full)).toBe(plain);
+    expect(autoExitStatusText(full, '  ')).toBe(plain);
+    expect(autoExitStatusText({ ...full, amountIn: null }, 'DRILL')).toBe(plain);
+    expect(autoExitStatusText({ ...full, amountOut: null }, 'DRILL')).toBe(plain);
+    expect(autoExitStatusText({ ...full, amountOut: 0n }, 'DRILL')).toBe(plain);
+    expect(autoExitStatusText({ ...full, tokenDecimals: null }, 'DRILL')).toBe(plain);
+    expect(autoExitStatusText({ ...full, quoteIsWsol: false }, 'DRILL')).toBe(plain);
+    expect(autoExitStatusText(EXECUTED, 'DRILL')).toBe(plain);
+  });
+});
+
+describe('didNotRunText', () => {
+  it('maps known codes to a sentence and keeps the prefix the notifier recognises', () => {
+    expect(didNotRunText('watch_not_armed')).toBe('Auto-exit did not run: Escape Hatch was not armed for this token. Exit manually');
+    expect(didNotRunText('confirmation_timeout')).toBe('Auto-exit did not run: the sale was not confirmed in time. Exit manually');
+    expect(didNotRunText('program_error_6002;program_error_6013')).toBe('Auto-exit did not run: the sale was rejected by the network. Exit manually');
+    expect(didNotRunText('simulation_failed;program_error_6013')).toBe('Auto-exit did not run: the sale was rejected by the network. Exit manually');
+    expect(didNotRunText('execution_not_landed')).toBe('Auto-exit did not run: the sale did not go through. Exit manually');
+  });
+  it('never shows an unknown raw code', () => {
+    const t = didNotRunText('weird_code_42');
+    expect(t).toBe('Auto-exit did not run: it could not complete. Exit manually');
+    expect(t).not.toContain('weird_code_42');
+    expect(didNotRunText('constructor')).toBe(t); // object members are not codes
   });
 });
