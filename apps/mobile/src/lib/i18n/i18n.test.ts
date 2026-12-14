@@ -50,6 +50,8 @@ describe('i18n', () => {
       'fact.sell_pressure': ['sellers', 'buyers'], 'fact.gt_score_low': ['score'], 'fact.serial_launcher': ['count'], 'fact.token_extension_risk': ['list'],
       'fact.bundled_launch': ['pct', 'wallets'], 'fact.rwa_issuer_rights': [], 'fact.data_incomplete': ['section'], 'fact.unpriced_assets': ['count'],
       'fact.sold_more_than_bought': [], 'fact.free_transfers': ['count', 'days'], 'fact.selling_now': [],
+      'headline.rwa_premium': ['pct'], 'headline.rwa_thin_liquidity': ['usd'], 'headline.rwa_no_pool': [], 'headline.rwa_clean': [],
+      'note.ticker_clone_new': ['hours'], 'note.ticker_listed': [], 'note.ticker_original': [], 'note.ticker_clone': [],
     };
     for (const [k, v] of Object.entries(spec)) expectText(k, p(...v));
   });
