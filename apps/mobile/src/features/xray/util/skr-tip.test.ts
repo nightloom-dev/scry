@@ -4,7 +4,8 @@ import { ACCESS_TOKEN_KEY, createApi } from '../../../lib/api/client';
 import { memoryStore } from '../../../lib/api/storage';
 import { outcomeKey, settleSign } from '../../wallet/util/sign-bundle';
 import { signErrorView } from '../../wallet/util/sign-error-view';
-import { TIP_AMOUNTS, flagAgeSec, prepareTip, savingFlags, showHeldLock, tipLockId } from './skr-tip';
+import { ageSec } from './updated-note';
+import { TIP_AMOUNTS, prepareTip, savingFlags, showHeldLock, tipLockId } from './skr-tip';
 
 describe('вид блока чаевых', () => {
   it('во время подписи и при итоге «отправлено» по замку не показывается', () => {
@@ -15,9 +16,9 @@ describe('вид блока чаевых', () => {
     expect(showHeldLock(lock, false, { isPending: true })).toBe(true); // замок другого флага
     expect(showHeldLock(undefined, true, { isPending: false })).toBe(false);
   });
-  it('возраст флага в секундах', () => {
-    expect(flagAgeSec('2026-12-11T18:30:00Z', Date.parse('2026-12-11T18:32:00Z'))).toBe(120);
-    expect(flagAgeSec('2026-12-11T18:30:00Z', 0)).toBe(0);
+  it('возраст флага в секундах — общий ageSec', () => {
+    expect(ageSec('2026-12-11T18:30:00Z', Date.parse('2026-12-11T18:32:00Z'))).toBe(120);
+    expect(ageSec('2026-12-11T18:30:00Z', 0)).toBe(0);
   });
 });
 

@@ -37,18 +37,16 @@ export function FactRow({ label, value, tone = 'ink', source, onPressValue, inde
           <>
             <Text accessibilityLabel={a11yLabel} style={{ flexShrink: 1, paddingVertical: padLabel }} tone="inkFaint" variant="label">{label}</Text>
             <View style={{ flex: 1 }} />
-            {/* Отступы — на обёртке: подчёркивание ссылки (borderBottom) должно лежать под текстом, а не под полем нажатия. */}
-            <View style={{ flexShrink: 1, paddingVertical: padBody }}>
-              <Text
-                accessibilityRole={onPressValue ? 'link' : undefined}
-                onPress={onPressValue}
-                style={[{ textAlign: 'right' }, onPressValue ? { borderBottomColor: color[tone], borderBottomWidth: 1 } : null]}
-                tone={tone}
-                variant="data"
-              >
-                {value}
-              </Text>
-            </View>
+            {/* Отступы — на обёртке: она и есть поле нажатия 48 dp, а подчёркивание ссылки (borderBottom) лежит под текстом. */}
+            {onPressValue ? (
+              <Pressable accessibilityRole="link" onPress={onPressValue} style={{ flexShrink: 1, paddingVertical: padBody }}>
+                <Text style={{ borderBottomColor: color[tone], borderBottomWidth: 1, textAlign: 'right' }} tone={tone} variant="data">{value}</Text>
+              </Pressable>
+            ) : (
+              <View style={{ flexShrink: 1, paddingVertical: padBody }}>
+                <Text style={{ textAlign: 'right' }} tone={tone} variant="data">{value}</Text>
+              </View>
+            )}
           </>
         ) : (
           <Text accessibilityLabel={a11yLabel} style={{ flex: 1, paddingVertical: padBody }} tone={tone} variant="bodySm">{label}</Text>

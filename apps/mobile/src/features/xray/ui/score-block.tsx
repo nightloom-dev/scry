@@ -27,11 +27,13 @@ function TickStrip({ score, level }: { score: number; level: Verdict['level'] })
 
 /** «Updated N s ago»: тикает только эта подпись (1 с до минуты, затем 30 с); таймер снимается при размонтировании. Текст не движение, reduced motion не мешает. */
 function UpdatedNote({ asOf }: { asOf: string }) {
-  const [age, setAge] = useState(() => ageSec(asOf, Date.now()))
+  // Часы, а не возраст, в state: при часах устройства позади сервера возраст держится на 0, а таймер всё равно перезаводится.
+  const [now, setNow] = useState(Date.now)
+  const age = ageSec(asOf, now)
   useEffect(() => {
-    const id = setTimeout(() => setAge(ageSec(asOf, Date.now())), tickMs(age))
+    const id = setTimeout(() => setNow(Date.now()), tickMs(age))
     return () => clearTimeout(id)
-  }, [asOf, age])
+  }, [now, age])
   return <Text style={{ flexShrink: 1, textAlign: 'right' }} tone="inkMuted" variant="label">{t('xray.refined', { ago: age })}</Text>
 }
 
