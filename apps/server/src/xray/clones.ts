@@ -127,9 +127,9 @@ export async function loadCandidates(cg: CgClient, symbol: string, now: number, 
 
 /** R11. Returns the token status this implies: CLONE, ORIGINAL (clones exist and this one is the canonical), or null. */
 export function cloneRule(s: Sink, slot: Slot<CloneSet>, self: Cand, now: number, extra: { top10?: number | null }): 'CLONE' | 'ORIGINAL' | null {
-  const g = s.take(slot);
+  const g = s.take(slot, 'R11');
   if (!g) return null;
-  if (!g.v.complete) s.skip('clones_incomplete');
+  if (!g.v.complete) s.skip('clones_incomplete', 'R11');
   const unknown = self.reserveUsd === null || self.createdAtMs === null || self.holders === null || self.gtVerified === null;
   const others = g.v.cands.filter((c) => c.address !== self.address);
   // unknown own figures score 0 in `scoreOf` (worst case); the best case puts each at its maximum. They must agree to decide.
@@ -142,7 +142,7 @@ export function cloneRule(s: Sink, slot: Slot<CloneSet>, self: Cand, now: number
     return { top: top.c.address === self.address, clone: top.c.address !== self.address && top.score - me.score >= RULE.R11.ambiguousGap };
   };
   const w = verdict(worst), b = verdict(best);
-  if (w.clone !== b.clone) { s.skip('clones_depend_on_missing_figures'); return null; } // the outcome depends on the missing figures
+  if (w.clone !== b.clone) { s.skip('clones_depend_on_missing_figures', 'R11'); return null; } // the outcome depends on the missing figures
   const params = { symbol: self.symbol, count: worst.ranked.length };
   const sources = g.v.sources.length ? g.v.sources : ref(EP.search, g.at);
   if (w.clone) {

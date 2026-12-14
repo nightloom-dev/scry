@@ -16,6 +16,8 @@ export class Sink {
   partial = false;
   /** An established token: facts of `ESTABLISHED.softRules` are recorded as info without penalty. Set once before any rule runs. */
   established = false;
+  /** Rules that cannot change the level of this token: skipping them is logged but does not make the verdict partial. Set once before any rule runs. */
+  readonly quiet = new Set<string>();
   /** Why each skip happened (rule or source codes), for the request log only. */
   readonly skips: string[] = [];
   private readonly meta = new Map<Fact, { pts: number; at: number }>(); // kept off the wire object
@@ -29,11 +31,14 @@ export class Sink {
   }
 
   /** A rule could not be evaluated because its source failed, was late or came in an unexpected shape. */
-  skip(why = 'rule'): void { this.partial = true; this.skips.push(why); }
+  skip(why = 'rule', rule?: string): void {
+    if (!rule || !this.quiet.has(rule)) this.partial = true;
+    this.skips.push(why);
+  }
 
-  /** The data of a slot, or null; a failed slot marks the verdict partial. A slot not asked for is null without a mark. */
-  take<T>(s: Slot<T>): Got<T> | null {
-    if (s === 'failed') this.skip('source_failed');
+  /** The data of a slot, or null; a failed slot marks the verdict partial unless the rule it serves is quiet. A slot not asked for is null without a mark. */
+  take<T>(s: Slot<T>, rule?: string): Got<T> | null {
+    if (s === 'failed') this.skip('source_failed', rule);
     return s === undefined || s === 'failed' ? null : s;
   }
 

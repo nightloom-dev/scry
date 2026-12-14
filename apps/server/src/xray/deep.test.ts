@@ -546,6 +546,49 @@ describe('established assets and thin samples', () => {
   });
 });
 
+describe('established assets: a rule that cannot change the level cannot make the verdict partial', () => {
+  const est = (over: Record<string, unknown> = {}, market: Record<string, unknown> = { market_cap_usd: '50000000' }): Table => [
+    [re('/info'), infoDoc({ coingecko_coin_id: 'giga', gt_verified: true, gt_score: 90, ...over })],
+    [new RegExp(`/tokens/${MINT}\\?`), marketDoc(market)],
+  ];
+  const noCreator = { developer_address: null, developer_holding_percentage: null };
+  // [name, table prepended to the token documents, what the verdict says for an established token]
+  const cases: Array<[string, Record<string, unknown>, Table, boolean]> = [
+    ['top_traders 404', {}, [[re('top_traders'), 404]], false],
+    ['top_traders 500', {}, [[re('top_traders'), 500]], false],
+    ['top_holders failed', {}, [[re('top_holders'), 500]], false],
+    ['creator PnL failed', {}, [[re('/pnl'), 500]], false],
+    ['no creator address and no creator share', noCreator, [], false],
+    ['creator with a null creator share', { developer_holding_percentage: null }, [], true],
+    ['creator trades failed', {}, [[re(`/tokens/${MINT}/trades`), 500]], true],
+    ['liquidity events failed', {}, [[re('liquidity_events'), 500]], true],
+    ['pool failed', {}, [[re('/pools/[^/?]+\\?'), 500]], true],
+    ['clones failed', {}, [[re('search/pools'), 500]], true],
+    ['price failed', {}, [[re('token_price'), 500]], true],
+  ];
+  const acct = { mintAccount: splMint };
+  it.each(cases)('established: %s', async (_n, info, over, partial) => {
+    expect((await run([...over, ...est(info)], acct)).v.partial).toBe(partial);
+  });
+  it.each(cases)('one dollar under the market cap threshold: %s is partial as before', async (_n, info, over) => {
+    expect((await run([...over, ...est(info, { market_cap_usd: '49999999' })], acct)).v.partial).toBe(true);
+  });
+  it('no market document is partial for an established token', async () => {
+    expect((await run([[new RegExp(`/tokens/${MINT}\\?`), 500], ...est()], acct)).v.partial).toBe(true);
+  });
+  it('a failed top_traders source stays in the request log and R12 gives no fact', async () => {
+    const logs: string[] = [];
+    const { app } = appWith(withOver([[re('top_traders'), 404], ...est()]), acct, true, undefined, undefined, 0, logs);
+    const r = await getJson(app, url);
+    expect(r.body.verdict.partial).toBe(false);
+    expect(r.body.verdict.facts.map((f: { rule: string }) => f.rule)).not.toContain('R12');
+    const line = logs.map((l) => JSON.parse(l) as Record<string, any>).find((l) => l.msg === 'xray sources')!; // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(line.partial).toBe(false);
+    expect(line.failed).toContainEqual({ source: 'top_traders', code: 'http' });
+    expect(line.skipped).toContain('source_failed');
+  });
+});
+
 describe('round 3: skip only when the outcome depends on the missing data', () => {
   const acct = (mint: boolean, freeze: boolean) => ({ mintAccount: async () => ({ owner: SPL, dataB64: authMint(mint, freeze) }) });
   it('R01/R02 on the deep path come from the mint account, whatever CoinGecko says', async () => {

@@ -16,7 +16,7 @@ export type RadarReader = (mint: string, budgetMs: number, now: number) => Promi
  * so unweighted votes never reach it. A radar that could not be read skips the rule and marks the verdict partial.
  */
 export function crowdRule(s: Sink, radar: Slot<CrowdVotes>): void {
-  const g: Got<CrowdVotes> | null = s.take(radar);
+  const g: Got<CrowdVotes> | null = s.take(radar, 'R19');
   if (!g) return;
   const { danger, clone, safe } = g.v.votes;
   const total = danger + clone + safe;

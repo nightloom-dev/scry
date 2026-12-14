@@ -40,15 +40,15 @@ export function coreRules(s: Sink, c: Core, deep: boolean): void {
       return v === 'no' || v === null ? { set: false, src: infoSrc } : null;
     };
     const m = present('mint');
-    if (!m) s.skip(); else if (m.set) s.add({ rule: 'R01', severity: 'warn', group: 'creator', key: 'fact.mint_authority_active', pts: PENALTY.R01, sources: m.src });
+    if (!m) s.skip('rule', 'R01'); else if (m.set) s.add({ rule: 'R01', severity: 'warn', group: 'creator', key: 'fact.mint_authority_active', pts: PENALTY.R01, sources: m.src });
     const f = present('freeze');
-    if (!f) s.skip(); else if (f.set) s.add({ rule: 'R02', severity: 'critical', group: 'creator', key: 'fact.freeze_authority_active', pts: PENALTY.critical, sources: f.src });
+    if (!f) s.skip('rule', 'R02'); else if (f.set) s.add({ rule: 'R02', severity: 'critical', group: 'creator', key: 'fact.freeze_authority_active', pts: PENALTY.critical, sources: f.src });
   }
   // Live CoinGecko sends a string ("unknown" on every token seen, spike S4); a boolean is accepted too. "unknown" is an answer
   // ("no data for this token"): R03 cannot fire, the verdict stays complete (else every deep verdict would be partial forever).
   // A missing, null or unrecognised value is a source defect: skip, partial.
   const honey = honeypotOf(ia.is_honeypot);
-  if (deep && honey === 'bad') s.skip();
+  if (deep && honey === 'bad') s.skip('rule', 'R03');
   if (honey === 'yes') s.add({ rule: 'R03', severity: 'critical', group: 'flow', key: 'fact.honeypot', pts: PENALTY.critical, sources: infoSrc });
   if (str(ia.coingecko_coin_id) && ia.gt_verified === true) s.add({ rule: 'R20', severity: 'positive', group: 'context', key: 'fact.listed_verified', sources: infoSrc });
   const lp = ia.launchpad_details ?? c.ma.launchpad_details;
@@ -58,7 +58,7 @@ export function coreRules(s: Sink, c: Core, deep: boolean): void {
   if (!deep) return;
   const dev = str(ia.developer_address);
   const hold = num(ia.developer_holding_percentage);
-  if (hold === null) s.skip(); // unknown creator share: not "safe"
+  if (hold === null) s.skip('rule', 'R05'); // unknown creator share: not "safe"
   if (hold !== null && hold > RULE.R05.midPct) {
     const high = hold > RULE.R05.highPct;
     s.add({
@@ -67,14 +67,14 @@ export function coreRules(s: Sink, c: Core, deep: boolean): void {
     });
   }
   const gt = num(ia.gt_score);
-  if (gt === null) s.skip(); // a token without a score is usually the newest one
+  if (gt === null) s.skip('rule', 'R15'); // a token without a score is usually the newest one
   if (gt !== null && gt < RULE.R15.gtBelow) s.add({ rule: 'R15', severity: 'warn', group: 'context', key: 'fact.gt_score_low', params: { score: Math.round(gt) }, pts: RULE.R15.pts, sources: infoSrc });
 }
 
 /** R17: Token-2022 extensions (from the mint account over RPC). Allow-listed RWA mints are exempt. */
 export function chainRules(s: Sink, rwa: RwaState, ext: Slot<Ext22>): void {
   if (rwa && rwa !== 'unknown') return;
-  const got = s.take(ext);
+  const got = s.take(ext, 'R17');
   if (got && got.v.flags.length) {
     s.add({ rule: 'R17', severity: 'critical', group: 'creator', key: 'fact.token_extension_risk', params: { list: got.v.flags.join(',') }, pts: PENALTY.critical, sources: ref(EP.rpcMint, got.at) });
   }
