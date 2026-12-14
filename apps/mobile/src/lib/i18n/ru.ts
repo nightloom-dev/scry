@@ -684,6 +684,7 @@ export const ru: Record<keyof typeof en, string> = {
   'xray.level.DANGER': 'Опасно',
   'xray.live.insider_selling': 'Инсайдеры продают сейчас',
   'xray.partial': 'Быстрая проверка, уточняем...',
+  'xray.partial_done': 'Часть данных недоступна',
   'xray.personal.avg_entry': 'Средняя цена входа: {usd}',
   'xray.personal.holding': 'В наличии: {amount}',
   'xray.personal.pnl': 'Результат: {usd}',

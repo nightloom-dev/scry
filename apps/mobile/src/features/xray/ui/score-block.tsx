@@ -26,7 +26,7 @@ function TickStrip({ score, level }: { score: number; level: Verdict['level'] })
 
 /** Бейдж вердикта + пометка «уточнено/быстрая проверка», счёт 56 mono, «/ 100 · Computed by SCRY…» и полоса засечек. */
 export function ScoreBlock({ verdict, refined = false, refining = false }: { verdict: Pick<Verdict, 'level' | 'score'> & { partial?: boolean }; refined?: boolean; refining?: boolean }) {
-  const note = refined ? t('xray.refined') : verdict.partial && refining ? t('xray.partial') : null
+  const note = verdict.partial ? t(refining ? 'xray.partial' : 'xray.partial_done') : refined ? t('xray.refined') : null
   return (
     <View style={{ gap: space[3] }}>
       <View style={{ alignItems: 'center', flexDirection: 'row', height: 24, justifyContent: 'space-between' }}>
