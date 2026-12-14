@@ -17,7 +17,7 @@ export interface ClusterStoreContext {
 
 const DEFAULT_CLUSTER_ID = 'solana:devnet' as SolanaClusterId
 
-// §3.4: только devnet и mainnet.
+// Only devnet and mainnet.
 export const DEFAULT_CLUSTERS: AppCluster[] = [
   { id: DEFAULT_CLUSTER_ID, label: 'Devnet', url: 'https://api.devnet.solana.com' },
   { id: 'solana:mainnet' as SolanaClusterId, label: 'Mainnet', url: MAINNET_RPC_URL },

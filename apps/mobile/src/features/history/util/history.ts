@@ -5,14 +5,14 @@ import type { StoredReceipt } from '../../receipt/util/receipts'
 export type HistoryFilter = 'all' | 'receipts' | 'incidents' | 'voicemail'
 export const HISTORY_FILTERS: HistoryFilter[] = ['all', 'receipts', 'incidents', 'voicemail']
 
-/** Строка ленты: инцидент, пропущенный звонок (голосовая почта) или локальная квитанция. */
+/** Feed row: an incident, a missed call (voicemail) or a local receipt. */
 export type HistoryEntry =
   | { kind: 'incident' | 'voicemail'; id: string; at: number; incident: Incident }
   | { kind: 'receipt'; id: string; at: number; receipt: StoredReceipt }
 
 const FILTER_KIND = { receipts: 'receipt', incidents: 'incident', voicemail: 'voicemail' } as const
 
-/** Лента по фильтру, новые сверху. Голосовая почта §4.10 п.6: пропущенный звонок (`call === 'missed'`) — `voicemail`, не `incident`. */
+/** Feed for a filter, newest first. Voicemail: a missed call (`call === 'missed'`) is `voicemail`, not `incident`. */
 export function buildEntries(incidents: Incident[], receipts: StoredReceipt[], filter: HistoryFilter): HistoryEntry[] {
   const out: HistoryEntry[] = [
     ...incidents.map((i): HistoryEntry => ({ kind: i.call === 'missed' ? 'voicemail' : 'incident', id: i.id, at: Date.parse(i.createdAt), incident: i })),
@@ -23,7 +23,7 @@ export function buildEntries(incidents: Incident[], receipts: StoredReceipt[], f
 
 const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
-/** Группы подряд по локальным суткам: `today`, `yesterday`, иначе локальная дата YYYY-MM-DD. */
+/** Consecutive groups by local day: `today`, `yesterday`, otherwise the local date YYYY-MM-DD. */
 export function groupByDay(entries: HistoryEntry[], now: Date): { day: string; entries: HistoryEntry[] }[] {
   const today = dayKey(now)
   const yesterday = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))

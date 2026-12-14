@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { XrayScreen } from '@/features/shell/ui/xray-screen'
 import { XrayTokenCard } from '@/features/xray/ui/xray-card'
 
-/** Полный X-Ray токена (TokenCard). */
+/** Full token X-Ray (TokenCard). */
 export default function Screen() {
   const { mint } = useLocalSearchParams<{ mint: string }>()
   const router = useRouter()

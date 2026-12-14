@@ -1,4 +1,4 @@
-// Deep link Red Phone `scry://exit?incident=<id>&pct=<50|100>` (§4.10 п.5): разбор параметров и тело exit/prepare.
+// Red Phone deep link `scry://exit?incident=<id>&pct=<50|100>`: parameter parsing and the exit/prepare body.
 import type { Cluster } from '@scry/shared';
 import { apiErrorKey } from '../../../lib/format';
 
@@ -8,7 +8,7 @@ type Param = string | string[] | undefined;
 const ID_RE = /^[\w-]{1,128}$/;
 const one = (p: Param) => (Array.isArray(p) ? p[0] : p);
 
-/** Допустимы только incident (непустой) и pct = 50 | 100; иное — null, запросов нет. */
+/** Only incident (non-empty) and pct = 50 | 100 are valid; anything else is null and sends no request. */
 export function parseExitParams(incident: Param, pct: Param): { incidentId: string; pct: ExitPct } | null {
   const id = one(incident);
   const p = one(pct)?.trim();
@@ -24,9 +24,9 @@ export const exitIncidentBody = (incidentId: string, pct: ExitPct, cluster: Clus
   wallet,
 });
 
-/** Ключ замка подписи Exit: сам выход по инциденту. */
-// ponytail: Exit и Щиты пока друг друга не блокируют — трактовку refId контракт не задаёт; связь (`guard:<refId>`) появится, когда сервер задаст refId (вопрос artem, scry-wisp-5pb).
+/** Signing lock key for Exit: the exit itself for an incident. */
+// Limitation: Exit and Shields do not block each other yet, since the contract does not define refId semantics; the link (`guard:<refId>`) comes once the server defines refId.
 export const exitLockIds = (incidentId: string) => [`exit:${incidentId}`];
 
-/** Ключ текста ошибки exit/prepare: `error.<код сервера>`, если он есть в словаре, иначе общий `exit.error`. */
+/** Error text key for exit/prepare: `error.<server code>` if it exists in the dictionary, otherwise the generic `exit.error`. */
 export const exitErrorKey = (e: unknown) => apiErrorKey(e) ?? 'exit.error';

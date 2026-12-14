@@ -26,7 +26,7 @@ import { color, font, radius, space } from '@/lib/ui/tokens'
 import { useIncident } from '../data-access/use-incident'
 import { type ExitPct, exitErrorKey, exitIncidentBody, exitLockIds, parseExitParams } from '../util/exit'
 
-/** Токен выхода (Exit.dc.html): круг с первой буквой, символ и сокращённый минт из инцидента. Нет данных — строки нет. */
+/** Exit token: a circle with the first letter, the symbol and the shortened mint from the incident. No data, no row. */
 function ExitToken({ incidentId, enabled }: { incidentId: string; enabled: boolean }) {
   const { data } = useIncident(incidentId, enabled)
   if (!data) return null
@@ -45,8 +45,8 @@ function ExitToken({ incidentId, enabled }: { incidentId: string; enabled: boole
 }
 
 /**
- * §4.10 п.5: exit/prepare -> превью (список транзакций, expectedOutUsd) -> подтверждение -> useSignBundle (подпись + txConfirm) -> incident/[id].
- * Подписи без нажатия нет; prepare не повторяется сам (retry: false), только кнопкой или сменой 100%/50%.
+ * exit/prepare -> preview (transaction list, expectedOutUsd) -> confirm -> useSignBundle (sign + txConfirm) -> incident/[id].
+ * Nothing is signed without a tap; prepare never retries on its own (retry: false), only via the button or a 100%/50% switch.
  */
 export function ExitScreen({ incident, pct }: { incident?: string | string[]; pct?: string | string[] }) {
   const parsed = parseExitParams(incident, pct)
@@ -68,7 +68,7 @@ export function ExitScreen({ incident, pct }: { incident?: string | string[]; pc
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   })
-  // Замок на выход: после неясного итога и ухода с экрана повтор запрещён до LOCK_TTL_MS (A-60).
+  // Exit lock: after an unclear outcome and leaving the screen, a retry is blocked until LOCK_TTL_MS.
   const lockIds = parsed ? exitLockIds(parsed.incidentId) : []
   const { locks, net: lockNet, begin } = useSignLocks(lockIds, sign)
   const lock = Object.values(locks).find(Boolean)

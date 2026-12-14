@@ -8,7 +8,7 @@ import { useNetReauth } from '@/features/wallet/data-access/use-net-reauth'
 import { useTheme } from '@/features/shell/data-access/use-theme'
 import { NetworkBadge } from '@/features/shell/ui/network-badge'
 
-// Сплэш держим до первого layout корня: иначе анимации онбординга стартуют под ним.
+// Hold the splash until the root's first layout; otherwise the onboarding animations start under it.
 void SplashScreen.preventAutoHideAsync()
 
 export default function Layout() {

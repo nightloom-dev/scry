@@ -14,7 +14,7 @@ const subscribe = (l: () => void) => {
   return () => void listeners.delete(l)
 }
 
-// Снимок кэшируем по сырой строке: useSyncExternalStore требует стабильной ссылки.
+// Cache the snapshot by raw string: useSyncExternalStore requires a stable reference.
 let cachedRaw: string | undefined
 let cachedPins: Pin[] = []
 export function getPins(): Pin[] {
@@ -49,13 +49,13 @@ export const usePins = () => useSyncExternalStore(subscribe, getPins)
 export const useBubbleEnabled = () => useSyncExternalStore(subscribe, isBubbleEnabled)
 
 let started = false
-/** Один раз на рантайм (MainActivity и OverlayActivity делят JS): список/переключатель → пузырь, события пузыря → хранилище. */
+/** Once per runtime (MainActivity and OverlayActivity share the JS): list/toggle -> bubble, bubble events -> store. */
 export function startBubbleSync() {
   if (started) return
   started = true
   const apply = () => {
     const pins = getPins()
-    // show идемпотентен; без права/сервиса промис отклоняется — повтор при возврате в приложение.
+    // show is idempotent; without the permission/service the promise rejects, so retry when the app returns to the foreground.
     const p = bubbleCommand(isBubbleEnabled(), pins) === 'show' ? ScryNative.bubble.show(pins) : ScryNative.bubble.hide()
     p.catch(() => {})
   }

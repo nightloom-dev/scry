@@ -3,7 +3,7 @@ import { ActionTile } from '@/lib/ui/action-tile'
 import { useSaveReceipt } from '../data-access/use-receipts'
 import { NEEDS_WALLET } from '../util/receipts'
 
-/** §4.6 п.4: «Save receipt» — POST /v1/receipts, хэш уходит в локальный список (History). Итог — текстом через onNotice. */
+/** "Save receipt": POST /v1/receipts, the hash goes to the local list (History). The outcome is reported as text via onNotice. */
 export function SaveReceiptButton({ verdictId, onNotice, compact }: { verdictId: string; onNotice?: (text: string, danger?: boolean) => void; compact?: boolean }) {
   const save = useSaveReceipt()
   const press = () =>

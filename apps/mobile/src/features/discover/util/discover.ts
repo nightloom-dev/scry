@@ -1,7 +1,7 @@
 import { ellipsify } from '../../../lib/format'
 import { DiscoverFilter, type DiscoverResponse, type Level } from '@scry/shared'
 
-/** Фильтры §5.10 в порядке показа; подпись — `discover.filter.<key>`. */
+/** Filters in display order; the label is `discover.filter.<key>`. */
 export const FILTERS = DiscoverFilter.options
 export type Filter = (typeof FILTERS)[number]
 export const DEFAULT_FILTER: Filter = 'fresh'
@@ -16,7 +16,7 @@ export type DiscoverRow = {
   note: DiscoverResponse['items'][number]['note']
 }
 
-/** Ответ API -> строки списка: пустой symbol заменяется именем, дубли mint схлопываются. */
+/** API response -> list rows: an empty symbol is replaced by the name, duplicate mints are collapsed. */
 export function toRows(res: DiscoverResponse | undefined): DiscoverRow[] {
   const seen = new Set<string>()
   const out: DiscoverRow[] = []

@@ -6,7 +6,7 @@ import { netOfClusterId } from '@/features/cluster/util/net-of'
 import { proxyTransport, rpcProxyUrl } from '@/lib/api/rpc'
 import { secureTokenStore } from '@/lib/api/secure-store'
 
-/** RPC через прокси сервера, если задан EXPO_PUBLIC_API_URL; иначе undefined (публичный URL кластера). */
+/** RPC through the server proxy when EXPO_PUBLIC_API_URL is set; otherwise undefined (the cluster's public URL). */
 export function createClusterRpc(cluster: Pick<SolanaCluster, 'id'>) {
   const proxy = rpcProxyUrl(netOfClusterId(cluster.id))
   return proxy ? createSolanaRpcFromTransport(proxyTransport(proxy, secureTokenStore) as RpcTransport) : undefined

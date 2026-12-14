@@ -7,7 +7,7 @@ import { Switch } from '@/lib/ui/controls'
 import { color, font, space } from '@/lib/ui/tokens'
 import { setBubbleEnabled, useBubbleEnabled } from '../data-access/bubble-store'
 
-/** Настройки §4.5: пузырь вкл/выкл. Без права overlay включение открывает системный экран; статус обновится при возврате. */
+/** Settings bubble on/off. Without the overlay permission, enabling opens the system screen; the status refreshes on return. */
 export function BubbleToggle() {
   const on = useBubbleEnabled()
   const { status, request } = usePermissions()

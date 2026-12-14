@@ -8,7 +8,7 @@ import { Screen } from '@/lib/ui/screen'
 import { space } from '@/lib/ui/tokens'
 import { NetworkBadge } from './network-badge'
 
-/** Страница полного X-Ray (токен, кошелёк, тикер, RWA): «назад · X-RAY» и плашка DEVNET справа; контент растягивается (кнопка внизу — `marginTop: 'auto'`). */
+/** Full X-Ray page (token, wallet, ticker, RWA): "back · X-RAY" and a DEVNET badge on the right; content stretches (the bottom button uses `marginTop: 'auto'`). */
 export function XrayScreen({ children, scan }: { children: ReactNode; scan: Omit<RecentScan, 'at'> }) {
   useRecordScan(scan)
   return (

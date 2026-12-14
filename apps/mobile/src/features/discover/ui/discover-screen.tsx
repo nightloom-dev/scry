@@ -50,7 +50,7 @@ function Row({ r, onPress }: { r: DiscoverRow; onPress: () => void }) {
   )
 }
 
-/** Скелетон строки: рамка и высота как у Row (2 + 32 + 40 + 12 + 24 = 110) — список не прыгает, когда приходят данные. */
+/** Row skeleton: border and height match Row (2 + 32 + 40 + 12 + 24 = 110) so the list does not jump when data arrives. */
 function SkeletonRow() {
   const bar = (w: number | `${number}%`, h = 12) => <View style={{ backgroundColor: color.bg200, borderRadius: radius.sm, height: h, width: w }} />
   return (
@@ -65,10 +65,10 @@ function SkeletonRow() {
   )
 }
 
-/** Пустой Stocks: вместо тупика — два тикера, что открываются в RWA X-Ray. */
+/** Empty Stocks: instead of a dead end, two tickers that open in RWA X-Ray. */
 const STOCK_EXAMPLES = ['NVDA', 'TSLA']
 
-/** Discover §5.10 по макету v2: чипы фильтров, карточки токенов с вердиктом (цвет + текст + иконка), тап -> X-Ray. */
+/** Discover: filter chips and token cards with a verdict (color + text + icon); tap -> X-Ray. */
 export function DiscoverScreen() {
   const router = useRouter()
   const [filter, setFilter] = useState<Filter>(DEFAULT_FILTER)

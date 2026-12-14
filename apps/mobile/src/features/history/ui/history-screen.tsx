@@ -26,7 +26,7 @@ function dayLabel(day: string) {
   return formatShortDate(new Date(y, m - 1, d))
 }
 
-/** Заголовок, подпись и иконка строки ленты — из данных контракта (инцидент, звонок, квитанция). */
+/** Title, caption and icon of a feed row, taken from the contract data (incident, call, receipt). */
 function view(e: HistoryEntry) {
   if (e.kind === 'receipt') {
     const { level, mint, score } = e.receipt.payload
@@ -60,7 +60,7 @@ function Row({ e, onPress }: { e: HistoryEntry; onPress: () => void }) {
   )
 }
 
-/** History §4.5 по макету v2: чипы фильтров и лента по дням — инциденты, голосовая почта, квитанции; квитанции не зависят от загрузки инцидентов. */
+/** History: filter chips and a feed grouped by day (incidents, voicemail, receipts); receipts do not wait for incidents to load. */
 export function HistoryScreen() {
   const router = useRouter()
   const [filter, setFilter] = useState<HistoryFilter>('all')
