@@ -32,6 +32,8 @@ ADR-0003 разрешил стек из ТЗ §3.3 заранее, до кода
 - **Локаль** — `Intl` вместо `expo-localization`: без пересборки натива (`apps/mobile/src/lib/i18n`).
 - **Шаринг** — `scry-native.shareImage` вместо `expo-sharing` (ADR-0020).
 - **e2e** — vitest-проекты и Maestro вместо Playwright (ADR-0002 в этой части заменён ADR-0003).
+- **Шаблон `expo-kit-wallet`** — неиспользуемые зависимости шаблона (`@expo/vector-icons`,
+  `@solana-mobile/skr-domain`, `@solana-program/memo`) удалены из манифеста.
 
 ## Последствия
 
