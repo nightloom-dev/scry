@@ -57,8 +57,8 @@
   явно бесконечных (`k-blink`, `k-scan`, `r-ring`, `r-v` пока идёт речь). Общие анимации — в `lib/ui`
   (`Blink`, `ScanLine`), без копий по экранам.
 - **Анимации Kotlin** — `ValueAnimator`/`ObjectAnimator` платформы, без библиотек.
-- **Reduced motion** — RN `useReducedMotion()`; Kotlin `motionOk()`: 0 у любой из двух шкал. Признак статичен, анимация поверх.
-  При выключенных анимациях сразу показывается конечное состояние.
+- **Reduced motion** — RN `useReducedMotion()`; Kotlin `motionOk()`: 0 у `ANIMATOR_DURATION_SCALE` или
+  `TRANSITION_ANIMATION_SCALE` → конечное состояние; признак статичен, анимация поверх; таймеры тикают.
 - **Тексты** макета — ключи i18n en + ru (`SheetRu` — образец русского), не строки в коде. Данные макета —
   примеры: экран берёт поля контракта; поле, которого нет в `@scry/shared`, не выдумывается — задача `decision`.
 - Публичная страница квитанции (`PublicReceipt.dc.html`) — сервер, машина artem.
