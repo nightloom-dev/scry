@@ -1,15 +1,13 @@
 // Общее форматирование цен и сумм (X-Ray, инцидент, History).
 import { ApiClientError } from './api/client'
+import { fmt, formatUsd } from './usd'
 import { en } from './i18n/en'
 import { lang, t } from './i18n'
 
-const fmt = (n: number, o: Intl.NumberFormatOptions) => n.toLocaleString('en-US', o);
 /** Цена токена: < 1 — 4 значащие цифры (0.00042 -> $0.00042), >= 1 — 2 знака после запятой. */
 export const formatPrice = (n: number | null) =>
   n === null ? '-' : `$${fmt(n, n < 1 ? { maximumSignificantDigits: 4 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-/** Суммы: 2 знака, минус перед `$`. */
-export const formatUsd = (n: number | null, digits = 2) =>
-  n === null ? '-' : `${n < 0 ? '\u2212' : ''}$${fmt(Math.abs(n), { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+export { formatUsd };
 /** Проценты со знаком: 0.39 -> +0.39%, -1 -> −1% (U+2212, как в formatUsd). */
 export const formatPct = (n: number) => `${n > 0 ? '+' : n < 0 ? '\u2212' : ''}${Math.abs(n)}%`;
 /** Количества: до 4 знаков после запятой. */

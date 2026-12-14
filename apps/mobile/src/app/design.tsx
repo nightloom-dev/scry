@@ -138,6 +138,7 @@ export default function DesignScreen() {
         <Row gap={space[4]}>
           <Button label="Small" onPress={noop} small variant="secondary" />
           <Button label="Text button" onPress={noop} variant="text" />
+          <Button danger label="Buy anyway…" onPress={noop} variant="text" />
         </Row>
       </Section>
 

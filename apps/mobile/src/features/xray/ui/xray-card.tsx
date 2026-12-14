@@ -49,6 +49,7 @@ export function XrayTokenCard({ mint, armed = false, compact = false, onFull, on
   const chart = price1h ? <PriceChart chart={price1h} height={64} label={t('xray.price1h')} /> : null
   if (compact) {
     const hold = holdView(data.personal, token.priceUsd)
+    const rows = sheetFacts(verdict.facts, verdict)
     return (
       <View style={{ gap: space[4] }}>
         <TokenHeader status={verdict.status} token={token} />
@@ -56,16 +57,12 @@ export function XrayTokenCard({ mint, armed = false, compact = false, onFull, on
         <ScoreBlock refined={refined} refining={refining} verdict={verdict} />
         <Text variant="heading">{t(verdict.headline)}</Text>
         {chart}
-        <FactList>
-          {sheetFacts(verdict.facts).map((f) => <FactRow key={f.rule} label={t(f.title)} source={sourceText(f.sources)} tone={factTone(f.severity)} />)}
-          {wallet ? (
-            <FactRow
-              label={t('overlay.sk.hold')}
-              tone={hold ? 'ink' : 'inkMuted'}
-              value={hold ? `${formatNum(hold.amount)} ${token.symbol}${hold.usd === null ? '' : ` · ${formatUsd(hold.usd)}`}` : t('sheet.hold_none')}
-            />
-          ) : null}
-        </FactList>
+        {rows.length || hold ? (
+          <FactList>
+            {rows.map((f) => <FactRow key={f.rule} label={t(f.title)} source={sourceText(f.sources)} severity={f.severity} tone={factTone(f.severity)} />)}
+            {hold ? <FactRow indent label={t('overlay.sk.hold')} tone="ink" value={`${formatNum(hold.amount)} ${token.symbol}${hold.usd === null ? '' : ` · ${formatUsd(hold.usd)}`}`} /> : null}
+          </FactList>
+        ) : null}
         <TokenActions key={verdict.id} armed={armed} compact mint={mint} onArm={onArm} onClose={onClose} onFull={onFull} onOpenToken={onOpenToken} onTrade={onTrade} original={original} receiptUrl={receiptUrl} token={token} verdict={verdict} />
         <CoinGeckoAttribution variant="footer" />
       </View>

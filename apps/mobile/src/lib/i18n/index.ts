@@ -1,5 +1,6 @@
 import type { I18n } from '@scry/shared';
 import { en } from './en';
+import { formatUsdShort } from '../usd';
 import { ru } from './ru';
 
 export type Lang = 'en' | 'ru';
@@ -29,7 +30,7 @@ export function shortAgo(sec: number): string {
   return t(`time.${unit}`, { n: Math.floor(Math.max(0, sec) / div) });
 }
 
-/** t({key, params}) или t(key, params): подставляет `{param}`; нет ключа в ru → en; нет и там — ключ как есть (видно в UI). */
+/** t({key, params}) или t(key, params): подставляет `{param}` (число `usd` -> «$18K»); нет ключа в ru → en; нет и там — ключ как есть (видно в UI). */
 export function t(key: string, params?: I18n['params']): string;
 export function t(msg: { key: string; params?: I18n['params'] }): string;
 export function t(a: string | { key: string; params?: I18n['params'] }, p?: I18n['params']): string {
@@ -37,6 +38,7 @@ export function t(a: string | { key: string; params?: I18n['params'] }, p?: I18n
   return (dicts[lang][key] ?? dicts.en[key] ?? key).replace(/\{(\w+)\}/g, (m, k: string) => {
     if (!(k in params)) return m;
     const v = params[k];
-    return (k === 'ago' || k === 'age') && typeof v === 'number' ? shortAgo(v) : String(v);
+    if ((k === 'ago' || k === 'age') && typeof v === 'number') return shortAgo(v);
+    return k === 'usd' && typeof v === 'number' ? formatUsdShort(v) : String(v);
   });
 }

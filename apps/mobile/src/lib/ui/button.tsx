@@ -14,13 +14,13 @@ type ButtonProps = {
   accessibilityLabel?: string;
   onPress?: () => void;
   variant?: 'primary' | 'secondary' | 'text';
+  /** Рискованное или необратимое действие (продажа, «Buy anyway…»): подпись danger у любого варианта; у primary/secondary ещё и рамка danger (primary без заливки). */
+  danger?: boolean;
   /** small: 44 dp, body-sm (Components: «Small»); по умолчанию 48 dp, body. */
   small?: boolean;
   disabled?: boolean;
   /** Выбранное состояние для a11y (например, поданный голос). */
   selected?: boolean;
-  /** Красный контур и текст: необратимое действие (продажа). */
-  danger?: boolean;
   testID?: string;
 };
 
@@ -28,16 +28,17 @@ type ButtonProps = {
 const ripple = (c: string) => ({ color: `${c}33` });
 
 /** Кнопки макета: Primary (заливка ink), Secondary (рамка line-strong), Disabled, Small, Text button. */
-export function Button({ label, accessibilityLabel, onPress, variant = 'primary', small = false, disabled = false, selected, danger = false, testID }: ButtonProps) {
+export function Button({ label, accessibilityLabel, onPress, variant = 'primary', danger = false, small = false, disabled = false, selected, testID }: ButtonProps) {
   const a11y = { accessibilityLabel: accessibilityLabel ?? label, accessibilityRole: 'button' as const, accessibilityState: { disabled, selected }, disabled, onPress, testID };
   if (variant === 'text') {
     return (
-      <Pressable {...a11y} android_ripple={ripple(color.ink)} style={{ alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', height: 44 }}>
-        <Text tone={disabled ? 'inkFaint' : 'inkMuted'} variant="label">{label}</Text>
+      <Pressable {...a11y} android_ripple={ripple(color.ink)} style={{ alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', height: 48 }}>
+        <Text tone={disabled ? 'inkFaint' : danger ? 'danger' : 'inkMuted'} variant="label">{label}</Text>
       </Pressable>
     );
   }
-  const primary = variant === 'primary' && !disabled;
+  const primary = variant === 'primary' && !disabled && !danger;
+  const red = danger && !disabled;
   return (
     <Pressable
       {...a11y}
@@ -46,7 +47,7 @@ export function Button({ label, accessibilityLabel, onPress, variant = 'primary'
       style={{
         alignItems: 'center',
         backgroundColor: disabled ? color.bg200 : primary ? color.ink : 'transparent',
-        borderColor: disabled ? color.line : danger ? color.danger : primary ? color.ink : color.lineStrong,
+        borderColor: disabled ? color.line : red ? color.danger : primary ? color.ink : color.lineStrong,
         borderRadius: radius.md,
         borderWidth: 1,
         flexDirection: 'row',
@@ -56,7 +57,7 @@ export function Button({ label, accessibilityLabel, onPress, variant = 'primary'
         paddingVertical: space[1],
       }}
     >
-      <Text numberOfLines={2} style={{ fontFamily: font.semibold, textAlign: 'center' }} tone={disabled ? 'inkFaint' : primary ? 'inkInverse' : danger ? 'danger' : 'ink'} variant={small ? 'bodySm' : 'body'}>
+      <Text numberOfLines={2} style={{ fontFamily: font.semibold, textAlign: 'center' }} tone={disabled ? 'inkFaint' : red ? 'danger' : primary ? 'inkInverse' : 'ink'} variant={small ? 'bodySm' : 'body'}>
         {label}
       </Text>
     </Pressable>

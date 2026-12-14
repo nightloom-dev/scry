@@ -12,9 +12,10 @@ import { color, radius, space } from '@/lib/ui/tokens'
 import { REVEAL_MS, revealOpacity } from '../util/sheet-state'
 import { SheetHeader } from './sheet-frame'
 
-const BODY_H = 560
+/** Содержимое скелета ≈ 575-590 dp (с подвалом в 1-2 строки на 320 dp), поэтому 600, а не макетные 560: подвал не обрезается. */
+const BODY_H = 600
 const HEADER_H = 69 // 68 + линия
-/** Высота скелета целиком (макет SheetLoading: 560 + шапка). */
+/** Высота скелета целиком (макет SheetLoading: 560 + шапка, у нас 600, см. BODY_H). */
 const SKELETON_H = HEADER_H + BODY_H
 
 const Bar = ({ w, h = 16 }: { w: number | `${number}%`; h?: number }) => <View style={{ backgroundColor: color.bg200, borderRadius: radius.sm, height: h, width: w }} />
@@ -22,29 +23,35 @@ const hr = { borderTopColor: color.line, borderTopWidth: 1 } as const
 
 function FactSkeleton({ label, w }: { label: string; w: number }) {
   return (
-    <View style={[hr, { alignItems: 'center', flexDirection: 'row', gap: space[3], height: 45 }]}>
+    <View style={[hr, { alignItems: 'center', flexDirection: 'row', gap: space[3], height: 49 }]}>
       <Text tone="inkFaint" variant="label">{label}</Text>
       <View style={{ flex: 1 }} />
       <Bar w={w} />
-      <View style={{ alignItems: 'center', height: 44, justifyContent: 'center', marginRight: -space[3], width: 44 }}><Icon name="info" size={16} tone="line" /></View>
+      <View style={{ alignItems: 'center', height: 48, justifyContent: 'center', marginRight: -space[3], width: 48 }}><Icon name="info" size={16} tone="line" /></View>
     </View>
   )
 }
 
-/** Тело скелета (SheetLoading): блоки bg-200, линейка делений, строки фактов с «i», атрибуция внизу. 560 dp. */
+/** Тело скелета (SheetLoading): блоки bg-200, линейка делений, строки фактов с «i», атрибуция внизу. 600 dp. */
 function SkeletonBody() {
   return (
-    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={{ height: BODY_H, paddingBottom: space[6], paddingHorizontal: space[6], paddingTop: 20 }}>
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={{ minHeight: BODY_H, paddingBottom: space[6], paddingHorizontal: space[6], paddingTop: 20 }}>
       <View style={{ alignItems: 'center', flexDirection: 'row', height: 24, justifyContent: 'space-between' }}>
         <Bar h={24} w={88} />
         <Bar w={104} />
       </View>
-      <View style={{ flexDirection: 'row', gap: space[4], height: 56, marginTop: space[3] }}>
+      {/* Как настоящий ScoreBlock: две строки подписи (шкала и «Computed by SCRY») и полоса 20 dp, minHeight 56 — высота не прыгает при проявлении. */}
+      <View style={{ flexDirection: 'row', gap: space[4], marginTop: space[3], minHeight: 56 }}>
         <Bar h={56} w={40} />
         <View style={{ flex: 1, justifyContent: 'space-between', minWidth: 0 }}>
-          <Text tone="inkFaint" variant="label">{`${t('score.safety_scale')} · ${t('attribution.computed_by_scry')}`}</Text>
-          <View style={{ flexDirection: 'row', height: 8, overflow: 'hidden' }}>
-            {Array.from({ length: 57 }, (_, i) => <View key={i} style={{ backgroundColor: color.line, marginRight: 5, width: 1 }} />)}
+          <View>
+            <Text tone="inkFaint" variant="label">{t('score.safety_scale')}</Text>
+            <Text tone="inkFaint" variant="label">{t('attribution.computed_by_scry')}</Text>
+          </View>
+          <View style={{ height: 20, justifyContent: 'flex-end' }}>
+            <View style={{ flexDirection: 'row', height: 8, overflow: 'hidden' }}>
+              {Array.from({ length: 57 }, (_, i) => <View key={i} style={{ backgroundColor: color.line, marginRight: 5, width: 1 }} />)}
+            </View>
           </View>
         </View>
       </View>
@@ -81,7 +88,7 @@ const Scanning = () => <Text tone="inkFaint" variant="label">{t('overlay.status.
 /** Скелет ожидания (SheetLoading): шапка + блоки; линия скана k-scan идёт, пока ждём ответ. */
 export function SheetSkeleton({ label }: { label: string | null }) {
   return (
-    <View accessibilityLabel={t('overlay.loading')} accessibilityLiveRegion="polite" style={{ height: SKELETON_H }}>
+    <View accessibilityLabel={t('overlay.loading')} accessibilityLiveRegion="polite" style={{ minHeight: SKELETON_H }}>
       <SkeletonHeader label={label} scanning={<Scanning />} />
       <SkeletonBody />
       <ScanLine seconds={1.6} />

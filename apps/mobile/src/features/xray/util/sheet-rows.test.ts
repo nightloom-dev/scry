@@ -1,15 +1,41 @@
-import type { Fact } from '@scry/shared';
+import type { Fact, Verdict } from '@scry/shared';
 import { describe, expect, it } from 'vitest';
 import { holdView, sheetFacts, walletRows } from './sheet-rows';
 
-const fact = (rule: string, group: Fact['group'], severity: Fact['severity']): Fact => ({ rule, severity, group, title: { key: `fact.${rule}`, params: {} }, sources: [{ endpoint: 'e', fetchedAt: '2026-01-01T00:00:00Z' }] });
+const fact = (rule: string, group: Fact['group'], severity: Fact['severity'], key = rule): Fact => ({ rule, severity, group, title: { key: `fact.${key}`, params: {} }, sources: [{ endpoint: 'e', fetchedAt: '2026-01-01T00:00:00Z' }] });
+
+const head = (key: string, status: Verdict['status'] = 'ORIGINAL') => ({ headline: { key, params: {} }, status });
+const plain = head('headline.healthy');
 
 describe('sheetFacts', () => {
   it('по одному худшему факту liquidity и smart_money, в этом порядке', () => {
-    const r = sheetFacts([fact('a', 'smart_money', 'info'), fact('b', 'liquidity', 'positive'), fact('c', 'liquidity', 'critical'), fact('d', 'creator', 'critical'), fact('e', 'smart_money', 'warn')]);
+    const r = sheetFacts([fact('a', 'smart_money', 'info'), fact('b', 'liquidity', 'positive'), fact('c', 'liquidity', 'critical'), fact('d', 'creator', 'critical'), fact('e', 'smart_money', 'warn')], plain);
     expect(r.map((f) => f.rule)).toEqual(['c', 'e']);
   });
-  it('нет групп — пусто', () => expect(sheetFacts([fact('d', 'creator', 'warn')])).toEqual([]));
+  it('нет групп — пусто', () => expect(sheetFacts([fact('d', 'creator', 'warn')], plain)).toEqual([]));
+});
+
+describe('sheetFacts: заголовок и клон', () => {
+  const lp = fact('R07', 'liquidity', 'critical', 'lp_removed');
+  const top = fact('R12', 'smart_money', 'warn', 'top_traders_exited');
+  const low = fact('R10', 'liquidity', 'warn', 'low_liquidity');
+  it('факт, который уже сказал заголовок, не повторяется; берётся следующий в группе', () => {
+    expect(sheetFacts([low, fact('R20', 'liquidity', 'info', 'pool_young')], head('headline.low_liquidity')).map((f) => f.rule)).toEqual(['R20']);
+  });
+  it('«Insiders exiting» закрывает оба своих факта (вывод ликвидности и выход топ-трейдеров)', () => {
+    expect(sheetFacts([lp, top], head('headline.insiders_exiting'))).toEqual([]);
+    expect(sheetFacts([lp, top, low], head('headline.insiders_exiting')).map((f) => f.rule)).toEqual(['R10']);
+  });
+  it('клон: первым объяснение клона (группа context), затем факты групп', () => {
+    const clone = fact('R11', 'context', 'critical', 'clone');
+    expect(sheetFacts([lp, clone, top], head('headline.lp_removed', 'CLONE')).map((f) => f.rule)).toEqual(['R11', 'R12']);
+  });
+  it('клон: если заголовок уже «Clone: 1 of N», объяснение не дублируется', () => {
+    expect(sheetFacts([fact('R11', 'context', 'critical', 'clone')], head('headline.clone', 'CLONE'))).toEqual([]);
+  });
+  it('не клон: факт клона в шторку не попадает', () => {
+    expect(sheetFacts([fact('R11', 'context', 'critical', 'clone')], plain)).toEqual([]);
+  });
 });
 
 describe('holdView', () => {
