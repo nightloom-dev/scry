@@ -131,6 +131,7 @@ export function ScanScreen() {
       )}
 
       <View style={{ gap: space[3], marginTop: space[6] }}>
+        <Button label={t('onboarding.judge')} onPress={() => router.push('/judge' as Href)} testID="scan-judge" variant="secondary" />
         <ModeCard compact n="sandbox" onPress={() => router.push('/sandbox' as Href)} testID="scan-sandbox" />
         <ModeCard compact n="drill" onPress={() => router.push('/drill' as Href)} testID="scan-drill" />
       </View>

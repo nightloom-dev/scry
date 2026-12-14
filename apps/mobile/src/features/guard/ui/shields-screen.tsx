@@ -1,7 +1,9 @@
 import { useState } from 'react'
+import { useRouter, type Href } from 'expo-router'
 import { ActivityIndicator, View } from 'react-native'
 
 import { useNet } from '@/features/cluster/data-access/use-net'
+import { ModeCard } from '@/features/onboarding/ui/mode-card'
 import { PermissionBanners } from '@/features/onboarding/ui/permission-banner'
 import { NetworkBadge } from '@/features/shell/ui/network-badge'
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
@@ -26,6 +28,21 @@ import { armedCount, buildShields, monitoringOn, protectedTotal, savedTotal } fr
 import { ArmGuardCard } from './arm-guard-card'
 import { BundlePreview } from './bundle-preview'
 import { PositionsSection } from './positions-section'
+
+/** What Shields would show, and a way to see it work without real funds. */
+function TryIt({ body, title }: { body: string; title: string }) {
+  const router = useRouter()
+  return (
+    <View style={{ gap: space[3] }} testID="shields-try">
+      <View>
+        <Text accessibilityRole="header" style={{ fontFamily: font.semibold }}>{title}</Text>
+        <Text style={{ marginTop: space[1] }} tone="inkMuted" variant="bodySm">{body}</Text>
+      </View>
+      <ModeCard compact n="sandbox" onPress={() => router.push('/sandbox' as Href)} testID="shields-sandbox" />
+      <ModeCard compact n="drill" onPress={() => router.push('/drill' as Href)} testID="shields-drill" />
+    </View>
+  )
+}
 
 function Total({ label, value }: { label: string; value: string }) {
   return (
@@ -67,7 +84,8 @@ export function ShieldsScreen() {
   const body = !account ? (
     <View style={{ gap: space[3], marginTop: space[4] }}>
       <PermissionBanners permission={false} />
-      <Text>{t('guard.connect_first')}</Text>
+      <TryIt body={t('shields.try_body')} title={t('shields.try_title')} />
+      <Text tone="inkMuted" variant="bodySm">{t('guard.connect_first')}</Text>
       <WalletConnectButton button={<Button disabled={connecting} label={t('wallet.connect')} onPress={() => void connect()} />} />
     </View>
   ) : (
@@ -96,7 +114,10 @@ export function ShieldsScreen() {
       {positions.isPending ? <ActivityIndicator accessibilityLabel={t('overlay.loading')} color={color.inkFaint} style={{ marginTop: space[6] }} /> : null}
       {positions.isError ? <View style={{ marginTop: space[6] }}><ErrorState body={t('shields.error_body')} title={t('shields.positions_error')} /></View> : null}
       {guards.isSuccess && !positions.isPending && !positions.isError && !rows.length && !notRated.length && !hidden.length ? (
-        <EmptyState body={t('guard.empty')} title={t('shields.positions_empty')} />
+        <View style={{ gap: space[4], marginTop: space[6] }}>
+          <EmptyState body={t('guard.empty')} title={t('shields.positions_empty')} />
+          <TryIt body={t('shields.try_body')} title={t('shields.try_title')} />
+        </View>
       ) : null}
       <PositionsSection
         actions={{ armable: (m) => positions.tokens[m]?.guardSupported, canAct, lockOf: (m) => (sign.data ? undefined : mintLock(m)), dead: (g) => !idle || locked.has(g.id), deadMint: (m) => !idle || lockedMints.has(m), onArm: setArming, onCancel: cancel, onResign: resign, onSell: sell }}

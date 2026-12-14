@@ -187,6 +187,8 @@ export const en = {
   'guard.floor_auto': 'Auto',
   'guard.floor_value_auto': '{pct}% (auto)',
   'shields.positions': 'Positions',
+  'shields.try_title': 'Shields watch your tokens for a rug.',
+  'shields.try_body': 'When a pool is drained, an armed guard sells for you and your phone rings. See it work first, with no real funds.',
   'shields.positions_empty': 'No token positions found.',
   'shields.positions_error': 'Could not load positions',
   'shields.spam': '{n} tokens hidden',

@@ -191,6 +191,8 @@ export const ru: Record<keyof typeof en, string> = {
   'guard.floor_auto': 'Авто',
   'guard.floor_value_auto': '{pct}% (авто)',
   'shields.positions': 'Позиции',
+  'shields.try_title': 'Щиты следят за вашими токенами и ловят раг.',
+  'shields.try_body': 'Если пул опустошают, включённая защита продаёт за вас, и телефон звонит. Сначала посмотрите, как это работает, без реальных денег.',
   'shields.positions_empty': 'Позиций в токенах не найдено.',
   'shields.positions_error': 'Не удалось загрузить позиции',
   'shields.spam': 'Скрыто токенов: {n}',
