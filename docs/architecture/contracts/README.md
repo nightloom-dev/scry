@@ -1,10 +1,11 @@
-# Контракты между модулями
+# Contracts between modules
 
-Источник правды — код в `packages/shared` (ADR-0003, ARCHITECTURE.md «Контракт между половинами»):
-- `packages/shared/src/api/` — zod-схемы DTO API v1 (SPEC §5.2, §5.5.5), FCM payload, WS-сообщения;
-- `packages/shared/test-vectors/entities.json` — грамматика сущностей (TS ↔ Kotlin);
-- `packages/shared/fixtures/` — эталонные ответы для моков.
-IDL `scry_guard` — внутренний контракт `server` ↔ `guard` (`programs/scry-guard/target/idl/`).
+The source of truth is code in `packages/shared`:
 
-Изменение контракта = ADR + задачи владельцам всех затронутых модулей; ADR принимают оба лида.
-До готовности чужого модуля работаем против мока контракта.
+- `packages/shared/src/api/`: zod schemas for the v1 API DTOs, the FCM payloads and the WebSocket messages.
+- `packages/shared/test-vectors/entities.json`: the entity grammar, shared by TypeScript and Kotlin.
+- `packages/shared/fixtures/`: reference responses used by mocks and tests.
+
+The `scry_guard` program interface is the internal contract between `server` and `guard`: `programs/scry-guard/idl/scry_guard.json`.
+
+A contract change needs an ADR and tasks for the owners of every affected module. Until a neighbouring module is ready, work against a mock of its contract.
