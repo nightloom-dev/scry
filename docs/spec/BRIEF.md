@@ -47,7 +47,7 @@ SOL/USDC на кошелёк владельца. При раге keeper испо
 - ✅ M1 Guarded Trade на **devnet** (DAMM v2 учебный пул) с проверкой цены; ⚠️ M2 mainnet (Jupiter).
 - ✅ M1 Escape Hatch: arm/cancel/execute, Ступень A; ⚠️ Ступень B и PumpSwap CPI — по итогам S5.
 - ✅ M1 Red Phone: FCM → `IncomingAlarmActivity` поверх блокировки, TTS, `Test call`.
-- ✅ M1 Режим судьи: песочница (5 постов, A-100) + учебная тревога devnet (§8.2) на одном drill pack.
+- ✅ M1 Режим судьи: песочница (5 постов, A-101) + учебная тревога devnet (§8.2) на одном drill pack.
 - ⚠️ M2 SGT Crowd Radar (голос), квитанции, чаевые SKR. ❌ SKR-стейкинг, Rug-Bounty.
 - ✅ M1 атрибуция и маркировка; ⚠️ M3 пакет dApp Store (делает человек).
 

@@ -286,7 +286,7 @@ export const ru: Record<keyof typeof en, string> = {
   'headline.gt_score_low': 'Оценка GeckoTerminal низкая: {score}',
   'headline.liquidity_unlocked': 'Ликвидность не заблокирована: заблокировано только {pct}%',
   'headline.low_liquidity': 'Мало ликвидности: {usd} в пуле',
-  'headline.no_liquidity_pool': 'Нет ликвидности: продать токен может не получиться',
+  'headline.no_liquidity_pool': 'Пул не найден: продать токен может не получиться',
   'headline.pool_young': 'Пулу всего {age}',
   'headline.pump_holders_falling': 'После пампа холдеры уходят: {from} → {to}, цена +{pct}% за 24 ч',
   'headline.sell_pressure': 'Давление продаж: продавцов {sellers}, покупателей {buyers}',

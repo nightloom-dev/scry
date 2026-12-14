@@ -282,7 +282,7 @@ export const en = {
   'headline.gt_score_low': 'GeckoTerminal score is low: {score}',
   'headline.liquidity_unlocked': 'Liquidity is not locked: only {pct}% is locked',
   'headline.low_liquidity': 'Low liquidity: {usd} in the pool',
-  'headline.no_liquidity_pool': 'No liquidity: this token may be impossible to sell',
+  'headline.no_liquidity_pool': 'No pool found: this token may be impossible to sell',
   'headline.pool_young': 'Pool is only {age} old',
   'headline.pump_holders_falling': 'Holders are leaving after the pump: {from} to {to}, price +{pct}% in 24h',
   'headline.sell_pressure': 'Sell pressure: {sellers} sellers vs {buyers} buyers',
