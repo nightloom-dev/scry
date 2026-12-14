@@ -1,10 +1,10 @@
-# server: пуши, NoticePush
+# server: pushes, NoticePush
 
-## Пуш без звонка `NoticePush` (scry-9t0.49, ADR-0022)
-- `AlarmPush` уходит только для звонка (`call`, `call_autoexit`, `PUSH_ACTIONS` в `detector/detector.ts`). Действия `silent` и `headsup` шлют `NoticePush` через `raiseNotice` (`incidents/notifier.ts`) на те же устройства, что и звонок (`pushTo`).
-- Когда: первый раз по инциденту, при росте уровня (1 -> 2) или при смене главной причины на том же уровне. На каждый тик сигнала, при том же уровне и причине, и при понижении уровня пуша нет.
-- Состояние «последний отправленный»: `incidents.signals.notice = {level, reason}`. Проверка и запись — один `UPDATE` (два прохода детектора не пошлют оба); миграции нет.
-- Порядок со звонком: после первого звонка (`ring_count > 0`), исполнения или закрытия инцидента notice больше не уходит. Сам звонок идёт как раньше, приложение снимает notice само.
-- Поля: `level` ('1'/'2'; у `pin` L3 ограничен до 2), `style` (`quiet` для `silent`, `headsup` для `headsup`), `incidentId`, `mint`, `symbol`, `logoUrl?`, `reason` (строка, как у звонка), `detail?` (`noticeDetail` в `detector/texts.ts`: числа сигнала плюс режим Guard; без чисел поля нет; «Data: CoinGecko» добавляет клиент), `exit`, `cluster`, `drill`.
-- `exit='1'` только у `headsup` и только если watch не `pin` (у `pin` нет позиции, которую продаст ручной выход); у `quiet` всегда '0' (кнопка в макете только у heads-up).
-- Сбой FCM пишется в лог и проход детектора не ломает (как у звонка, `pushTo`); мёртвые токены обрабатываются там же.
+## Push without a ring: `NoticePush` (scry-9t0.49, ADR-0022)
+- `AlarmPush` is sent only for a ring (`call`, `call_autoexit`, `PUSH_ACTIONS` in `detector/detector.ts`). The actions `silent` and `headsup` send `NoticePush` through `raiseNotice` (`incidents/notifier.ts`) to the same devices as the ring (`pushTo`).
+- When: the first time for an incident, when the level rises (1 -> 2), or when the main reason changes at the same level. No push for further ticks at the same level and reason, or when the level drops.
+- The "last sent" state is `incidents.signals.notice = {level, reason}`. The check and the write are one `UPDATE` (two detector passes will not both send); there is no migration.
+- Order relative to the ring: after the first ring (`ring_count > 0`), an execution or the closing of the incident, the notice is no longer sent. The ring itself is unaffected, and the app removes the notice itself.
+- Fields: `level` ('1'/'2'; for `pin`, L3 is capped to 2), `style` (`quiet` for `silent`, `headsup` for `headsup`), `incidentId`, `mint`, `symbol`, `logoUrl?`, `reason` (a string, as for the ring), `detail?` (`noticeDetail` in `detector/texts.ts`: the signal numbers plus the Guard mode; without numbers the field is absent; "Data: CoinGecko" is added by the client), `exit`, `cluster`, `drill`.
+- `exit='1'` only for `headsup` and only if the watch is not `pin` (a `pin` has no position that a manual exit would sell); for `quiet` it is always '0' (the button in the mockup exists only for heads-up).
+- An FCM failure is logged and does not break the detector pass (as for the ring, `pushTo`); dead tokens are handled in the same place.
