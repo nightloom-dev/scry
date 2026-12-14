@@ -1,5 +1,5 @@
-// Арх-инвариант: Kotlin-копии контракта совпадают с @scry/shared и src/types.ts.
-// Kotlin читается как текст (Gradle не нужен); расхождение молча ломает тревогу.
+// Architecture invariant: the Kotlin copies of the contract match @scry/shared and src/types.ts.
+// Kotlin is read as text (no Gradle needed); a mismatch would silently break the alarm.
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { AUTH_HEADER, AlarmPush, Cluster, EntityInput, GuardsResponse, GuardStatus, IncidentAckRequest, INSTALL_HEADER, Level, NoticePush, ResolveQuickRequest, routes, WidgetPush } from '@scry/shared';
@@ -17,22 +17,22 @@ const kt = (f: string) =>
   readFileSync(new URL(`${f}.kt`, ktDir), 'utf8');
 
 const text = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8');
-/** Первая группа регэкспа; пустое совпадение — падение теста, а не тихий пропуск. */
+/** First regex group; an empty match fails the test instead of passing silently. */
 const must = (src: string, re: RegExp) => {
   const m = re.exec(src);
-  if (!m) throw new Error(`не найдено: ${re}`);
+  if (!m) throw new Error(`not found: ${re}`);
   return m[1]!;
 };
 const strings = (s: string) => [...s.matchAll(/"([^"]*)"/g)].map((m) => m[1]);
-/** Строковые литералы внутри `<decl> ... (...)` или `= ...` до конца первой скобочной группы. */
+/** String literals inside `<decl> ... (...)` or `= ...` up to the end of the first parenthesized group. */
 const listOf = (src: string, decl: RegExp) => {
   const m = decl.exec(src);
-  if (!m) throw new Error(`Kotlin: объявление не найдено: ${decl}`);
+  if (!m) throw new Error(`Kotlin: declaration not found: ${decl}`);
   return strings(m[1]!);
 };
 
-describe('Kotlin ↔ контракт', () => {
-  it('IncidentAck: заголовки и действия ack', () => {
+describe('Kotlin <-> contract', () => {
+  it('IncidentAck: headers and ack actions', () => {
     const src = kt('IncidentAck');
     expect(src.match(/const val INSTALL_HEADER = "([^"]*)"/)?.[1]).toBe(INSTALL_HEADER);
     expect(src.match(/const val AUTH_HEADER = "([^"]*)"/)?.[1]).toBe(AUTH_HEADER);
@@ -40,23 +40,23 @@ describe('Kotlin ↔ контракт', () => {
     expect([...actions].sort()).toEqual([...IncidentAckRequest.shape.action.options].sort());
   });
 
-  it('AlarmPayload: поля = AlarmPush без type/signature/cluster', () => {
+  it('AlarmPayload: fields = AlarmPush without type/signature/cluster', () => {
     const src = kt('AlarmPayload');
     const fields = [...(/data class AlarmPayload\(([^)]*)\)/.exec(src)?.[1] ?? '').matchAll(/val (\w+):/g)].map((m) => m[1]);
-    const skipped = ['type', 'signature', 'cluster']; // signature (tx авто-выхода) и cluster экран тревоги не показывает, §4.10 п.3; type — маршрутизация
+    const skipped = ['type', 'signature', 'cluster']; // the alarm screen shows neither signature (auto-exit tx) nor cluster; type is routing
     const expected = Object.keys(AlarmPush.shape).filter((k) => !skipped.includes(k));
     expect(fields.sort()).toEqual(expected.sort());
-    // toExtras несёт те же ключи
+    // toExtras carries the same keys
     const extras = strings(/fun toExtras\(\)[\s\S]*?\)\n/.exec(src)?.[0] ?? '').filter((s) => /^[a-zA-Z]+$/.test(s));
     expect(extras.sort()).toEqual(expected.sort());
-    // провод читает fromMap: ключи s("…") / m?.get("…")
+    // the wire is read by fromMap: keys s("…") / m?.get("…")
     const body = /fun fromMap[\s\S]*?\n {4}}\n/.exec(src)?.[0] ?? '';
     const wire = [...new Set([...body.matchAll(/(?:s|get)\("(\w+)"/g)].map((m) => m[1]))];
     expect(wire.length).toBeGreaterThan(0);
     expect(wire.sort()).toEqual(expected.sort());
   });
 
-  it('AlarmPayload.PUSH_KEYS = обязательные поля AlarmPush без type/signature/cluster', () => {
+  it('AlarmPayload.PUSH_KEYS = required AlarmPush fields without type/signature/cluster', () => {
     const skipped = ['type', 'signature', 'cluster'];
     const push = listOf(kt('AlarmPayload'), /PUSH_KEYS = listOf\(([^)]*)\)/);
     const required = Object.entries(AlarmPush.shape)
@@ -65,7 +65,7 @@ describe('Kotlin ↔ контракт', () => {
     expect(push.sort()).toEqual(required.sort());
   });
 
-  it('levelTone (ScryUi): строки = Level; BubbleLogic: ключи fromMap = ключи Pin', () => {
+  it('levelTone (ScryUi): strings = Level; BubbleLogic: fromMap keys = Pin keys', () => {
     const tone = /fun levelTone[\s\S]*?\n}\n/.exec(kt('ScryUi'))?.[0] ?? '';
     expect(strings(tone).sort()).toEqual([...Level.options].sort());
     const src = kt('BubbleLogic');
@@ -75,28 +75,28 @@ describe('Kotlin ↔ контракт', () => {
     expect(keys.sort()).toEqual(Object.keys(pin).sort());
   });
 
-  it('Permissions.KINDS = PERMISSION_KINDS (порядок тоже)', () => {
+  it('Permissions.KINDS = PERMISSION_KINDS (order too)', () => {
     expect(listOf(kt('Permissions'), /val KINDS = listOf\(([^)]*)\)/)).toEqual([...PERMISSION_KINDS]);
   });
 
-  it('Events(...) = JS-подписки addListener (index.ts, native.ts)', () => {
+  it('Events(...) = JS subscriptions addListener (index.ts, native.ts)', () => {
     const events = listOf(kt('ScryNativeModule'), /^\s*Events\(([^)]*)\)/m);
     const js = (f: string) => [...new Set([...text(f).matchAll(/addListener\((?:event: )?'(\w+)'/g)].map((m) => m[1]))];
     expect(events.length).toBeGreaterThan(0);
     expect(js('./index.ts').sort()).toEqual([...events].sort());
     expect(js('./src/native.ts').sort()).toEqual([...events].sort());
-    // имена в sendEvent/OnStartObserving/OnStopObserving по всем .kt ∈ Events
+    // names in sendEvent/OnStartObserving/OnStopObserving across all .kt are in Events
     let seen = 0;
     for (const f of readdirSync(ktDir).filter((n) => n.endsWith('.kt'))) {
       for (const m of kt(f.slice(0, -3)).matchAll(/(?:sendEvent|OnStartObserving|OnStopObserving)\("(\w+)"/g)) {
         seen++;
-        expect(events, `${f}: событие ${m[1]}`).toContain(m[1]);
+        expect(events, `${f}: event ${m[1]}`).toContain(m[1]);
       }
     }
     expect(seen).toBeGreaterThan(0);
   });
 
-  it('payload событий: onPushToken {token}, onBubble ← BubbleEvent', () => {
+  it('event payloads: onPushToken {token}, onBubble ← BubbleEvent', () => {
     expect(kt('ScryNativeModule')).toMatch(/onPushToken", mapOf\("token" to it\)/);
     expect(text('./src/native.ts')).toMatch(/'onPushToken', cb: \(e: \{ token: string \}\)/);
     const kot = [...kt('BubbleService').matchAll(/emit\?\.invoke\(mapOf\("type" to "(\w+)"(?:, "(\w+)" to \w+)?\)\)/g)].map((m) => `${m[1]}:${m[2] ?? ''}`);
@@ -106,7 +106,7 @@ describe('Kotlin ↔ контракт', () => {
     expect(kot.sort()).toEqual(js.sort());
   });
 
-  it('setSession: ключи ScryNativeModule и Session.kt = SessionInput', () => {
+  it('setSession: ScryNativeModule and Session.kt keys = SessionInput', () => {
     const probe: Required<SessionInput> = { apiBase: '', installToken: '', jwt: '', locale: '' };
     const expected = Object.keys(probe).sort();
     const uniq = (xs: string[]) => [...new Set(xs)].sort();
@@ -117,14 +117,14 @@ describe('Kotlin ↔ контракт', () => {
     expect(uniq([...ses.matchAll(/getString\("(\w+)"/g)].map((m) => m[1]!))).toEqual(expected);
   });
 
-  it('ClipboardLogic.source: значения ⊂ LaunchSource', () => {
+  it('ClipboardLogic.source: values ⊂ LaunchSource', () => {
     const fn = must(kt('ClipboardLogic'), /fun source\(([^\n]*)/);
     const values = [...fn.matchAll(/"(\w+)"/g)].map((m) => m[1]!);
     expect(values).toEqual(expect.arrayContaining(['tile', 'clipboard', 'process_text']));
     for (const v of values) expect(LAUNCH_SOURCES as readonly string[]).toContain(v);
   });
 
-  it('LaunchParser: source ⊂ LaunchSource, ключи ⊂ LaunchPayload, entity ⊂ EntityInput', () => {
+  it('LaunchParser: source ⊂ LaunchSource, keys ⊂ LaunchPayload, entity ⊂ EntityInput', () => {
     const src = kt('LaunchParser');
     const sources = new Set([...src.matchAll(/"source" to "(\w+)"/g)].map((m) => m[1]!));
     expect(sources.size).toBeGreaterThan(0);
@@ -156,7 +156,7 @@ describe('Kotlin ↔ контракт', () => {
     expect(AlarmPush.shape.status.options).toContain(must(src, /^[^/\n]*status == "(\w+)"/m));
   });
 
-  it('NoticeLogic: type, обязательные ключи, значения level/style/exit/drill и каналы = NoticePush', () => {
+  it('NoticeLogic: type, required keys, level/style/exit/drill values and channels = NoticePush', () => {
     const src = kt('NoticeLogic');
     expect(must(src, /const val TYPE = "(\w+)"/)).toBe(NoticePush.shape.type.value);
     const required = Object.entries(NoticePush.shape)
@@ -166,30 +166,30 @@ describe('Kotlin ↔ контракт', () => {
     expect(listOf(src, /val LEVELS = listOf\(([^)]*)\)/)).toEqual([...NoticePush.shape.level.options]);
     expect(listOf(src, /val FLAGS = listOf\(([^)]*)\)/)).toEqual([...NoticePush.shape.drill.options]);
     expect(NoticePush.shape.exit.options).toEqual(NoticePush.shape.drill.options);
-    // стили: wire-значения enum NoticeStyle
+    // styles: wire values of the NoticeStyle enum
     const styles = [...src.matchAll(/^\s+(?:QUIET|HEADSUP)\("(\w+)", "scry_\w+"\)/gm)].map((m) => m[1]);
     expect(styles.sort()).toEqual([...NoticePush.shape.style.options].sort());
-    // fromPush читает optional-поле detail и обязательные поля по ключам провода
+    // fromPush reads the optional detail field and the required fields by their wire keys
     const body = /fun fromPush[\s\S]*?\n {4}}\n/.exec(src)?.[0] ?? '';
     const wire = new Set([...body.matchAll(/data\["(\w+)"\]/g)].map((m) => m[1]!));
     for (const k of ['type', 'incidentId', 'style', 'symbol', 'reason', 'detail', 'exit']) expect(wire.has(k), k).toBe(true);
   });
 
-  it('IncidentAck: путь = routes.incidentAck.path', () => {
+  it('IncidentAck: path = routes.incidentAck.path', () => {
     const url = must(kt('IncidentAck'), /trimEnd\('\/'\)\}(\/v1\/[^"]*)"/);
     expect(url.replace('$id', ':id')).toBe(routes.incidentAck.path);
   });
 
-  it('ScryOverlay: getMainComponentName = registerComponent в overlay-entry.tsx', () => {
+  it('ScryOverlay: getMainComponentName = registerComponent in overlay-entry.tsx', () => {
     const k = must(kt('OverlayActivity'), /getMainComponentName\(\) = "(\w+)"/);
     expect(must(text('../../src/overlay-entry.tsx'), /registerComponent\('(\w+)'/)).toBe(k);
   });
 
-  it('мета: каждый .kt с sendEvent(/Events(/fromMap/getString("…") сверяется через kt(...) или в исключениях', () => {
-    // Исключения: файл, причина. Новая копия контракта = новый кейс выше, а не запись сюда.
+  it('meta: every .kt with sendEvent(/Events(/fromMap/getString("…") is checked via kt(...) or listed in the exceptions', () => {
+    // Exceptions: file, reason. A new copy of the contract means a new case above, not an entry here.
     const exempt: Record<string, string> = {
-      IncomingAlarmActivity: 'только вызывает AlarmPayload.fromMap, своих литералов контракта нет',
-      ScryWidgetProvider: 'getString("…") — внутренние prefs виджета, не контракт; провод разбирает WidgetLogic',
+      IncomingAlarmActivity: 'only calls AlarmPayload.fromMap, has no contract literals of its own',
+      ScryWidgetProvider: 'getString("…") reads the widget internal prefs, not the contract; WidgetLogic parses the wire',
     };
     const self = text('./contract.test.ts');
     const read = new Set([...self.replace(/\/\/.*$/gm, '').matchAll(/\bkt\('(\w+)'\)/g)].map((m) => m[1]));
@@ -198,27 +198,27 @@ describe('Kotlin ↔ контракт', () => {
     const risky = files.filter((f) => /sendEvent\(|Events\(|fromMap|getString\("|emit\?\.invoke\(mapOf\(/.test(kt(f)));
     expect(risky).toContain('ScryNativeModule');
     for (const f of risky) {
-      expect(read.has(f) || f in exempt, `${f}.kt: нет сверки kt('${f}') и нет в исключениях`).toBe(true);
+      expect(read.has(f) || f in exempt, `${f}.kt: no kt('${f}') check and not in the exceptions`).toBe(true);
     }
-    for (const f of Object.keys(exempt)) expect(risky, `исключение ${f} устарело`).toContain(f);
+    for (const f of Object.keys(exempt)) expect(risky, `exception ${f} is stale`).toContain(f);
   });
 
-  it('Widget: WidgetPush (type, ключи), путь и кластеры GET /v1/guards', () => {
+  it('Widget: WidgetPush (type, keys), path and clusters GET /v1/guards', () => {
     const logic = kt('WidgetLogic');
     expect(must(logic, /const val PUSH_TYPE = "(\w+)"/)).toBe(WidgetPush.shape.type.value);
     const keys = Object.keys(WidgetPush.shape).filter((k) => k !== 'type');
-    // fromPush читает ровно эти ключи провода
+    // fromPush reads exactly these wire keys
     const body = /fun fromPush[\s\S]*?\n {2}}\n/.exec(logic)?.[0] ?? '';
     const wire = [...new Set([...body.matchAll(/data\["(\w+)"\]/g)].map((m) => m[1]!))];
     expect(wire.sort()).toEqual(['type', ...keys].sort());
     expect(must(logic, /const val GUARDS_PATH = "([^"]*)"/)).toBe(routes.guards.path);
     expect(listOf(logic, /val CLUSTERS = listOf\(([^)]*)\)/)).toEqual([...Cluster.options]);
-    // GuardsResponse: поля, которые парсит Kotlin, и статус ARMED
+    // GuardsResponse: the fields Kotlin parses and the ARMED status
     expect([must(logic, /val GUARDS = Regex\("{4}(\w+)"/), must(logic, /val HEARTBEAT = Regex\("{4}(\w+)"/)].sort()).toEqual(Object.keys(GuardsResponse.shape).sort());
     expect(GuardStatus.options).toContain(must(logic, /"status"\\s\*:\\s\*"(\w+)"/));
   });
 
-  it('AssistChips: resolve/quick — путь, лимит сущностей, уровни', () => {
+  it('AssistChips: resolve/quick — path, entity limit, levels', () => {
     const src = kt('AssistChips');
     expect(src.match(/const val PATH = "([^"]*)"/)?.[1]).toBe(routes.resolveQuick.path);
     const max = Number(src.match(/const val MAX_ENTITIES = (\d+)/)?.[1]);

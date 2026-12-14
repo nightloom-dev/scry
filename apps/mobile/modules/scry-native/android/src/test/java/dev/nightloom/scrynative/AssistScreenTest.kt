@@ -35,12 +35,12 @@ class AssistScreenTest {
         leaf("hunter2", 0x1 or 0x80), // text password
         leaf("hunter3", 0x1 or 0xe0), // web password
         leaf("hunter4", 0x1 or 0x90), // visible password
-        leaf("https://x.y", 0x1 or 0x10), // URI — не пароль, сохраняется
+        leaf("https://x.y", 0x1 or 0x10), // a URI is not a password, kept
         leaf("1234", 0x2 or 0x10), // numeric password
       ),
     )
-    assertFalse(AssistScreen.isPassword(0x1)) // обычный текст
-    assertFalse(AssistScreen.isPassword(0x2)) // обычное число
+    assertFalse(AssistScreen.isPassword(0x1)) // plain text
+    assertFalse(AssistScreen.isPassword(0x2)) // plain number
     assertFalse(AssistScreen.isPassword(0))
   }
 
@@ -71,7 +71,7 @@ class AssistScreenTest {
     assertEquals(1, ((p["screen"] as Map<*, *>)["texts"] as List<*>).size)
   }
 
-  @Test fun emptyScreenGivesEmptyTexts() { // FLAG_SECURE: структура пуста или null → шторка покажет подсказку
+  @Test fun emptyScreenGivesEmptyTexts() { // FLAG_SECURE: structure is empty or null, so the sheet shows a hint
     val p = payload(emptyList(), null, 1L)
     assertNull(p["entity"])
     assertTrue(((p["screen"] as Map<*, *>)["texts"] as List<*>).isEmpty())
@@ -83,7 +83,7 @@ class AssistScreenTest {
   }
 
   @Test fun ocrCandidateUsesFirstVariantAsValue() {
-    val cand = mint.replaceFirst("1", "l") // 'l' нет в base58 -> OCR-кандидат
+    val cand = mint.replaceFirst("1", "l") // 'l' is not in base58, so an OCR candidate
     val p = payload(listOf(leaf("CA $cand")), null, 0L)
     val e = p["entity"] as Map<*, *>
     assertEquals("address", e["kind"])

@@ -68,7 +68,7 @@ class WidgetLogicTest {
     val parts = listOf(WidgetLogic.Snapshot(2, 100L), WidgetLogic.Snapshot(1, 300L), WidgetLogic.Snapshot(0, 50L))
     val d = WidgetLogic.combine(parts, 999L)!!
     assertEquals(3, d.armed)
-    assertEquals(100L, d.heartbeatAtMs) // кластер без щитов (50) не в счёт, живой (300) не маскирует мёртвый
+    assertEquals(100L, d.heartbeatAtMs) // a cluster without shields (50) does not count, a live one (300) does not mask a dead one
     assertEquals(999L, d.receivedAtMs)
     assertNull(WidgetLogic.combine(emptyList(), 1L))
   }
@@ -107,7 +107,7 @@ class WidgetLogicTest {
     assertEquals(Monitoring.ON, WidgetLogic.monitoring(d(5_000, recvAgo = WidgetLogic.DATA_MAX_AGE_MS), t0))
     assertEquals(Monitoring.STALE, WidgetLogic.monitoring(d(5_000, recvAgo = WidgetLogic.DATA_MAX_AGE_MS + 1), t0))
     assertEquals(Monitoring.STALE, WidgetLogic.monitoring(d(null, recvAgo = WidgetLogic.DATA_MAX_AGE_MS + 1), t0))
-    // часы сервера чуть впереди — не предупреждение
+    // server clock slightly ahead: not a warning
     assertEquals(Monitoring.ON, WidgetLogic.monitoring(WidgetData(1, t0 + 2_000, t0, null, null), t0))
   }
 

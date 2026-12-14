@@ -7,14 +7,14 @@ import androidx.core.content.FileProvider
 import java.io.File
 import java.net.URI
 
-// Свой провайдер (ADR-0020): только cache-path и external-cache-path (res/xml/scry_share_paths.xml).
+// Own provider (ADR-0020): only cache-path and external-cache-path (res/xml/scry_share_paths.xml).
 class ScryShareFileProvider : FileProvider()
 
-// Шаринг PNG без ожидания результата: expo-sharing держит pendingPromise до onActivityResult своей Activity (ADR-0020, scry-9t0.39).
+// Share a PNG without waiting for a result: expo-sharing holds pendingPromise until its Activity's onActivityResult (ADR-0020).
 object ShareImage {
   /**
-   * file:// без authority/query/fragment, расширение .png, файл внутри одного из [roots] (cacheDir, externalCacheDir)
-   * по canonicalFile с разделителем в префиксе (без `..` и симлинков наружу). Любая ошибка разбора или канонизации даёт null.
+   * file:// with no authority/query/fragment, .png extension, file inside one of [roots] (cacheDir, externalCacheDir)
+   * by canonicalFile with a separator in the prefix (no `..` or symlinks escaping). Any parse or canonicalization error gives null.
    */
   fun resolve(roots: List<File?>, fileUri: String): File? = runCatching {
     val u = URI(fileUri)
@@ -29,7 +29,7 @@ object ShareImage {
     val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.ScryShareFileProvider", file)
     val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
       .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    // ClipData с тем же uri: по ней система выдаёт чузеру и получателю грант на чтение и показывает превью.
+    // ClipData with the same uri: the system grants the chooser and the recipient read access through it and shows the preview.
     send.clipData = ClipData.newRawUri(null, uri)
     if (!text.isNullOrEmpty()) send.putExtra(Intent.EXTRA_TEXT, text)
     val chooser = Intent.createChooser(send, title)

@@ -1,8 +1,8 @@
 package dev.nightloom.scrynative
 
 /**
- * Узел AssistStructure без Android-типов (чистая функция обхода гоняется в JUnit). Координаты — как у ViewNode:
- * left/top относительно родителя, scroll родителя вычитается при переходе к детям.
+ * AssistStructure node without Android types (the pure traversal runs in JUnit). Coordinates match ViewNode:
+ * left/top are relative to the parent, the parent scroll is subtracted when descending to children.
  */
 data class AssistNode(
   val text: String? = null,
@@ -17,12 +17,12 @@ data class AssistNode(
   val children: List<AssistNode> = emptyList(),
 )
 
-// §4.3.1 п.3, 6: дерево экрана → ScreenText → payload источника assist. Текст чужого экрана: не логируем, не пишем на диск.
+// Screen tree → ScreenText → the assist source payload. Text of another app's screen is never logged or written to disk.
 object AssistScreen {
   private const val MAX_TEXT = 4000
   private const val MAX_TEXTS = 500
 
-  // android.text.InputType: класс 0xf, вариация 0xff0.
+  // android.text.InputType: class 0xf, variation 0xff0.
   private const val CLASS_TEXT = 0x1
   private const val CLASS_NUMBER = 0x2
   private val TEXT_PASSWORDS = setOf(0x80, 0x90, 0xe0) // PASSWORD, VISIBLE_PASSWORD, WEB_PASSWORD (0x10 — URI)
@@ -37,7 +37,7 @@ object AssistScreen {
     }
   }
 
-  /** Видимые непустые тексты в порядке обхода; пароли и скрытые поддеревья пропускаются. */
+  /** Visible non-empty texts in traversal order; passwords and hidden subtrees are skipped. */
   fun collect(roots: List<AssistNode>): List<Map<String, Any?>> {
     val out = ArrayList<Map<String, Any?>>()
     fun walk(n: AssistNode, ox: Int, oy: Int) {
@@ -54,10 +54,10 @@ object AssistScreen {
     return out
   }
 
-  /** Сущность экрана (чипы стоят в карточке снизу, позиция в тексте не нужна). */
+  /** Screen entity (chips sit in the bottom card, the position in the text is not needed). */
   data class Located(val ref: Map<String, Any?>)
 
-  /** Сущности по текстам (каждый узел отдельно), одинаковые схлопнуты (первая остаётся). Без PostTime. */
+  /** Entities per text (each node separately), duplicates collapsed (first one stays). No PostTime. */
   fun located(texts: List<Map<String, Any?>>): List<Located> {
     val seen = HashSet<Map<String, Any?>>()
     val out = ArrayList<Located>()
@@ -71,7 +71,7 @@ object AssistScreen {
     return out
   }
 
-  /** Одна сущность на экране → она же в `entity` (сразу X-Ray); иначе решает JS по `screen.texts` (выбор/подсказка). */
+  /** One entity on screen is also put in `entity` (straight to X-Ray); otherwise JS decides from `screen.texts` (picker/hint). */
   fun payloadOf(texts: List<Map<String, Any?>>, packageName: String?, nowMs: Long, entity: Map<String, Any?>?): Map<String, Any?> =
     buildMap {
       put("source", "assist")
@@ -85,7 +85,7 @@ object AssistScreen {
 
   private fun entityRef(e: ExtractedEntity): Map<String, Any?> = when (e) {
     is ExtractedEntity.Address -> {
-      // как toEntityInputs (TS): OCR-кандидат — value = первый вариант, остальные в ocrVariants
+      // same as toEntityInputs (TS): OCR candidate has value = first variant, the rest go to ocrVariants
       val vs = e.ocrVariants ?: listOf(e.value)
       buildMap<String, Any?> { put("kind", "address"); put("value", vs[0]); if (vs.size > 1) put("ocrVariants", vs.drop(1)) }
     }

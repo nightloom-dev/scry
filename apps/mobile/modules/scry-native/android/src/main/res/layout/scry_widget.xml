@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- RemoteViews: только FrameLayout/LinearLayout/TextView/ImageView. Шрифты системные (Geist в RemoteViews недоступен, ADR-0023). -->
+<!-- RemoteViews: only FrameLayout/LinearLayout/TextView/ImageView. System fonts (Geist is unavailable in RemoteViews, ADR-0023). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/scry_w_root"
     android:layout_width="match_parent"

@@ -1,5 +1,5 @@
 <resources>
-  <!-- Токены ADR-0021 / docs/design/v2/tokens.json; тема одна — тёмная. -->
+  <!-- Tokens from ADR-0021 / docs/design/v2/tokens.json; a single dark theme. -->
   <color name="scry_bg_000">#07090B</color>
   <color name="scry_bg_100">#0D1013</color>
   <color name="scry_bg_200">#151A1E</color>
@@ -15,6 +15,6 @@
   <color name="scry_clean_dim">#0B2622</color>
   <color name="scry_caution_dim">#2B2008</color>
   <color name="scry_danger_dim">#33120E</color>
-  <!-- info из lib/ui/tokens.ts: ромб статуса в RedPhoneDark. -->
+  <!-- info from lib/ui/tokens.ts: status diamond in RedPhoneDark. -->
   <color name="scry_info">#6EA8FF</color>
 </resources>

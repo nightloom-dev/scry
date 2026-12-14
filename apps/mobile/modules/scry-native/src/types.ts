@@ -14,12 +14,12 @@ export type LaunchSource = (typeof LAUNCH_SOURCES)[number];
 
 export type ScreenText = { text: string; bounds: [l: number, t: number, r: number, b: number] };
 
-/** Сущность, выбранная в нативной сессии ассистента (вход резолва из @scry/shared). */
+/** Entity picked in the native assistant session (resolve input from @scry/shared). */
 export type EntityRef = EntityInput;
-/** Закреплённый токен пузыря (§4.3.4): поля PinMessage без дискриминатора + symbol? (подпись из кэша клиента, ADR-0013). */
 export type BubbleEvent = { type: 'unpin'; mint: string } | { type: 'hidden' };
+/** Pinned bubble token: PinMessage fields without the discriminator + symbol? (label from the client cache, ADR-0013). */
 export type Pin = { mint: string; level: Level | null; incidentLevel: number; symbol?: string };
-/** Тестовая тревога онбординга — подмножество FCM-payload'а тревоги. */
+/** Onboarding test alarm: a subset of the FCM alarm payload. */
 export type AlarmPayload = Partial<Omit<AlarmPush, 'type'>>;
 
 export type LaunchPayload = {
@@ -43,7 +43,7 @@ export type PermissionKind = (typeof PERMISSION_KINDS)[number];
 export const PERMISSION_STATUSES = ['granted', 'denied', 'unavailable'] as const;
 export type PermissionStatus = (typeof PERMISSION_STATUSES)[number];
 
-/** Данные для нативных HTTP-вызовов (ack из Red Phone без JS, §4.10 п.7). */
+/** Data for native HTTP calls (ack from Red Phone without JS). */
 export type SessionInput = { apiBase: string; installToken: string; jwt?: string; locale: string };
 
 export type Subscription = { remove(): void };
@@ -52,12 +52,12 @@ export interface ScryNativeApi {
   getLaunchPayload(): Promise<LaunchPayload | null>;
   addLaunchListener(cb: (p: LaunchPayload) => void): Subscription;
   finishOverlay(): void;
-  /** «Назад» в OverlayActivity (ADR-0009). Без подписчика шторка закрывается сама. */
+  /** Back in OverlayActivity (ADR-0009). Without a subscriber the sheet closes itself. */
   addOverlayBackListener(cb: () => void): Subscription;
   recognizeText(uri: string): Promise<{ text: string; bounds: number[] }[]>;
   /**
-   * Системный чузер для PNG (ADR-0020), без ожидания результата. `title` — заголовок чузера, `text` — EXTRA_TEXT.
-   * Только file:// *.png внутри cacheDir/externalCacheDir приложения; иное — отказ.
+   * System chooser for a PNG (ADR-0020), without waiting for a result. `title` is the chooser title, `text` is EXTRA_TEXT.
+   * Only file:// *.png inside the app cacheDir/externalCacheDir; anything else is rejected.
    */
   shareImage(fileUri: string, opts?: { title?: string; text?: string }): Promise<void>;
   permissions: {
@@ -65,11 +65,11 @@ export interface ScryNativeApi {
     request(kind: PermissionKind): Promise<void>;
   };
   bubble: {
-    /** 1–5 токенов (лишние отбрасываются). Без права overlay промис отклоняется. */
+    /** 1-5 tokens (extra ones are dropped). Without the overlay permission the promise is rejected. */
     show(pins: Pin[]): Promise<void>;
     update(pins: Pin[]): Promise<void>;
     hide(): Promise<void>;
-    /** Меню пузыря (ADR-0013): unpin — mint убран из пузыря, JS снимает закрепление; hidden — сервис остановлен. */
+    /** Bubble menu (ADR-0013): unpin removes the mint from the bubble and JS unpins it; hidden means the service stopped. */
     addListener(cb: (e: BubbleEvent) => void): Subscription;
   };
   alarm: { test(payload?: AlarmPayload): Promise<void> };

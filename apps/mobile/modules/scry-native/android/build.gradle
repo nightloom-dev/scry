@@ -9,9 +9,9 @@ android {
 }
 
 dependencies {
-  // OverlayActivity: ReactActivity (без ReactActivityDelegateWrapper: :expo зависит от модуля — цикл)
+  // OverlayActivity: ReactActivity (no ReactActivityDelegateWrapper: :expo depends on the module, so it would be a cycle)
   compileOnly "com.facebook.react:react-android"
-  implementation "androidx.appcompat:appcompat:1.7.0" // тема Theme.AppCompat для OverlayActivity
+  implementation "androidx.appcompat:appcompat:1.7.0" // Theme.AppCompat theme for OverlayActivity
   implementation "androidx.security:security-crypto:1.1.0" // setSession (ADR-0004)
   implementation "com.google.mlkit:text-recognition:16.0.1" // recognizeText, bundled (ADR-0004)
   implementation "com.google.firebase:firebase-messaging:26.0.3" // FCM §4.10 (ADR-0004)

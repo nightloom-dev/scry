@@ -12,9 +12,9 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 
 /**
- * Слой чипов ассистента (макет AssistChips): карточка снизу «SCRY assistant · N on this screen» и ряд чипов-сущностей.
- * Первый чип — залитый, остальные — контурные; значок вердикта (форма + цвет): сразу кольцо «нет вердикта», меняется, когда пришёл ответ resolve/quick.
- * Тап по пустому месту — [onDismiss].
+ * Assistant chip layer: bottom card "SCRY assistant · N on this screen" and a row of entity chips.
+ * The first chip is filled, the rest are outlined; verdict badge (shape + color): a "no verdict" ring at first, it changes when the resolve/quick answer arrives.
+ * A tap on empty space calls [onDismiss].
  */
 class ChipLayer(ctx: Context, onDismiss: () -> Unit) : FrameLayout(ctx) {
   private val dp = ctx.resources.displayMetrics.density
@@ -40,7 +40,7 @@ class ChipLayer(ctx: Context, onDismiss: () -> Unit) : FrameLayout(ctx) {
       orientation = LinearLayout.VERTICAL
       setBackgroundResource(R.drawable.scry_sheet_bg)
       setPadding(0, px(16), 0, px(28))
-      isClickable = true // тап по карточке не закрывает слой
+      isClickable = true // a tap on the card does not close the layer
       visibility = View.GONE
     }
     val head = LinearLayout(context).apply {
@@ -91,7 +91,7 @@ class ChipLayer(ctx: Context, onDismiss: () -> Unit) : FrameLayout(ctx) {
         compoundDrawablePadding = px(8)
         setTextColor(color(if (primary) R.color.scry_ink_inverse else R.color.scry_ink))
         setPadding(px(16), 0, px(16), 0)
-        val fill = if (primary) color(R.color.scry_ink) else 0 // 0 = прозрачный
+        val fill = if (primary) color(R.color.scry_ink) else 0 // 0 = transparent
         val stroke = color(if (primary) R.color.scry_ink else R.color.scry_line_strong)
         background = GradientDrawable().apply {
           cornerRadius = px(22).toFloat()
@@ -110,7 +110,7 @@ class ChipLayer(ctx: Context, onDismiss: () -> Unit) : FrameLayout(ctx) {
     val v = chips.getOrNull(i) ?: return
     val tone = levelTone(level)
     v.contentDescription = context.getString(tone.labelRes()) + ", " + v.text
-    // На залитом первом чипе «нет вердикта» рисуем inverse: ink_muted на ink почти не виден.
+    // "No verdict" is drawn inverse on the filled first chip: ink_muted on ink is almost invisible.
     val c = if (i == 0 && tone == LevelTone.NONE) color(R.color.scry_ink_inverse) else color(tone.colorRes())
     val badge = ToneBadge(tone, c).apply { setBounds(0, 0, px(10), px(10)) }
     v.setCompoundDrawables(badge, null, null, null)

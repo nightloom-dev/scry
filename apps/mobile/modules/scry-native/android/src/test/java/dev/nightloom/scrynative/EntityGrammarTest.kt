@@ -5,9 +5,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Общие векторы с TS: packages/shared/test-vectors/entities.json (AC-23, §4.4). Без org.json: на JVM его нет. */
+/** Shared vectors with TS: packages/shared/test-vectors/entities.json. No org.json: the JVM has none. */
 class EntityGrammarTest {
-  /** Минимальный разбор JSON: массивы, объекты, строки (\uXXXX), boolean, null. */
+  /** Minimal JSON parser: arrays, objects, strings (\uXXXX), boolean, null. */
   private class Json(private val s: String) {
     private var i = 0
 
@@ -89,7 +89,7 @@ class EntityGrammarTest {
     }
   }
 
-  /** Ищет вектор вверх по дереву от рабочей папки модуля (и от её realpath, если путь — симлинк). */
+  /** Looks for the vector up the tree from the module working dir (and from its realpath if the path is a symlink). */
   private fun vectorsFile(): File {
     val rel = "packages/shared/test-vectors/entities.json"
     val start = File(System.getProperty("user.dir")!!)
@@ -101,10 +101,10 @@ class EntityGrammarTest {
         d = d.parentFile
       }
     }
-    error("$rel не найден выше ${start.path}")
+    error("$rel not found above ${start.path}")
   }
 
-  /** Вид как в векторе: без start/end, ocrVariants только когда есть. */
+  /** Shape as in the vector: no start/end, ocrVariants only when present. */
   private fun ExtractedEntity.toVector(): Map<String, Any?> = when (this) {
     is ExtractedEntity.Address ->
       if (ocrVariants == null) mapOf("kind" to "address", "value" to value)
@@ -117,7 +117,7 @@ class EntityGrammarTest {
 
   @Test fun sharedVectorsMatch() {
     val vectors = Json(vectorsFile().readText(Charsets.UTF_8)).parse() as List<*>
-    assertTrue("векторов ≥40", vectors.size >= 40)
+    assertTrue("vectors >= 40", vectors.size >= 40)
     val failures = ArrayList<String>()
     for (v in vectors) {
       val vec = v as Map<*, *>

@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports, no-undef -- CJS config plugin Expo */
-// Плагин должен стоять в app.json plugins РАНЬШЕ expo-dev-client (моды идут в обратном порядке; иначе exp+scry попадёт в фильтр с хостами).
-// §4.3.5: scry://xray/* открывает шторку (OverlayActivity), остальные хосты — MainActivity (expo-router).
-// Expo вешает на MainActivity голый <data scheme="scry"/>: он совпал бы с xray и дал бы системный выбор из двух Activity.
+// The plugin must come before expo-dev-client in app.json plugins (mods run in reverse order; otherwise exp+scry lands in the host filter).
+// scry://xray/* opens the sheet (OverlayActivity), other hosts go to MainActivity (expo-router).
+// Expo puts a bare <data scheme="scry"/> on MainActivity: it would match xray and show a system chooser of two Activities.
 const fs = require('fs')
 const path = require('path')
 const { withAndroidManifest } = require('expo/config-plugins')
@@ -15,8 +15,8 @@ const filterOf = () => ({
   data: HOSTS.map((h) => ({ $: { 'android:scheme': 'scry', 'android:host': h } })),
 })
 
-// Идемпотентно: убираем scry-data из фильтров (там остаётся exp+scry без хостов — схемы × хосты иначе перемножились бы
-// и сломали exp+scry://expo-development-client), затем один отдельный фильтр scry × HOSTS.
+// Idempotent: strip scry-data from the filters (exp+scry stays there without hosts, since schemes x hosts would multiply
+// and break exp+scry://expo-development-client), then add one separate scry x HOSTS filter.
 const withIntentFilters = (config) =>
   withAndroidManifest(config, (c) => {
     const main = c.modResults.manifest.application?.[0].activity?.find((a) => a.$['android:name'] === '.MainActivity')
@@ -27,8 +27,8 @@ const withIntentFilters = (config) =>
     return c
   })
 
-// FCM (§4.10, A-18): google-services.json даёт человек (в git нет). Файла нет — googleServicesFile не задаём, FCM выключен.
-// Остальное (classpath, apply plugin, копия json) делает встроенный мод Expo android.googleServicesFile.
+// FCM: google-services.json is supplied by a human (not in git). If the file is missing, googleServicesFile is not set and FCM is off.
+// The rest (classpath, apply plugin, json copy) is done by the built-in Expo mod android.googleServicesFile.
 const withGoogleServices = (config) =>
   fs.existsSync(path.join(__dirname, '../../google-services.json'))
     ? { ...config, android: { ...config.android, googleServicesFile: './google-services.json' } }

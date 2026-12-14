@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-  <!-- Только debug-сборка, для спайка S3: adb shell am broadcast -n <pkg>/dev.nightloom.scrynative.DebugAlarmReceiver -->
+  <!-- Debug build only: adb shell am broadcast -n <pkg>/dev.nightloom.scrynative.DebugAlarmReceiver -->
   <application>
     <receiver android:name="dev.nightloom.scrynative.DebugAlarmReceiver" android:exported="true" />
   </application>

@@ -13,8 +13,8 @@ import java.net.URL
 import java.util.Date
 
 /**
- * Виджет щитов (ADR-0023, §4.11): RemoteViews без JS. Данные: WidgetPush (ScryMessagingService) и
- * GET /v1/guards по updatePeriodMillis/добавлению виджета (onUpdate). Ошибка или 401 — остаются последние данные.
+ * Shield widget (ADR-0023): RemoteViews without JS. Data: WidgetPush (ScryMessagingService) and
+ * GET /v1/guards on updatePeriodMillis / widget add (onUpdate). On an error or 401 the last data stays.
  */
 class ScryWidgetProvider : AppWidgetProvider() {
   override fun onUpdate(c: Context, mgr: AppWidgetManager, ids: IntArray) {
@@ -34,16 +34,16 @@ class ScryWidgetProvider : AppWidgetProvider() {
 
   companion object {
     private const val PREFS = "scry_widget"
-    private const val TIMEOUT_MS = 2000 // goAsync: 2 запроса × (connect+read) ≈ 8 с в худшем случае
+    private const val TIMEOUT_MS = 2000 // goAsync: 2 requests x (connect+read) is ~8 s worst case
     private const val MAX_BODY = 256 * 1024
 
-    /** Push с новыми данными: сохранить и перерисовать (из любого потока). */
+    /** Push with new data: store and redraw (from any thread). */
     fun push(c: Context, d: WidgetData) {
       mergeAndSave(c, d)
       renderAll(c)
     }
 
-    /** Блокирующе, только с фонового потока. Нет сессии/JWT, не-2xx, сеть, чужой формат — данные не трогаем. */
+    /** Blocking, background thread only. No session/JWT, non-2xx, network or foreign format: leave the data alone. */
     fun refresh(c: Context) {
       val s = SessionStore.load(c) ?: return
       if (s.jwt == null) return
@@ -54,7 +54,7 @@ class ScryWidgetProvider : AppWidgetProvider() {
       renderAll(c)
     }
 
-    /** push и refresh идут с разных потоков: слияние с прежним событием и запись — атомарно. */
+    /** push and refresh run on different threads: merging with the previous event and the write are atomic. */
     @Synchronized
     private fun mergeAndSave(c: Context, d: WidgetData) = save(c, WidgetLogic.keepEvent(d, load(c)))
 
@@ -74,7 +74,7 @@ class ScryWidgetProvider : AppWidgetProvider() {
       }
     }.getOrNull()
 
-    /** Тело не больше MAX_BODY символов; больше — null (старые данные остаются). */
+    /** Body at most MAX_BODY chars; longer gives null (old data stays). */
     private fun readCapped(conn: HttpURLConnection): String? {
       val buf = CharArray(MAX_BODY + 1)
       conn.inputStream.bufferedReader().use { r ->

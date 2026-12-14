@@ -11,13 +11,13 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.File
 
-// §4.2 recognizeText: ML Kit v2 bundled, даунскейл до 1600 px, файл удаляется после OCR (AC-3).
-// §11.3: в логи — только класс исключения, ни текста, ни URI.
+// recognizeText: ML Kit v2 bundled, downscale to 1600 px, the file is deleted after OCR.
+// Logs get only the exception class, never text or URI.
 object Ocr {
   const val MAX_SIDE = 1600
   const val MAX_PIXELS = 100_000_000L
 
-  /** Размер после даунскейла: длинная сторона ≤ [max], пропорции сохранены; меньшие не растягиваем. */
+  /** Size after downscale: long side <= [max], aspect kept; smaller images are not stretched. */
   fun targetSize(w: Int, h: Int, max: Int = MAX_SIDE): Pair<Int, Int> {
     val long = maxOf(w, h)
     if (long <= max) return w to h
@@ -25,20 +25,20 @@ object Ocr {
     return maxOf(1, Math.round(w * k).toInt()) to maxOf(1, Math.round(h * k).toInt())
   }
 
-  /** Степень двойки для inSampleSize: декодируем не меньше цели (экономия памяти на больших фото). */
+  /** Power of two for inSampleSize: decode no smaller than the target (saves memory on big photos). */
   fun sampleSize(w: Int, h: Int, max: Int = MAX_SIDE): Int {
     var s = 1
     while (maxOf(w, h) / (s * 2) >= max) s *= 2
     return s
   }
 
-  /** Удаляем только свою копию: файл прямо в [cacheDir] с именем scry-share-*; всё остальное не трогаем. */
+  /** Delete only our own copy: a file directly in [cacheDir] named scry-share-*; touch nothing else. */
   fun isOwnCopy(cacheDir: File, f: File): Boolean =
     f.name.startsWith("scry-share-") && f.canonicalFile.parentFile == cacheDir.canonicalFile
 
   /**
-   * OCR готового Bitmap (скриншот ассистента — без файла на диске). [w]×[h] — размер оригинала для bounds,
-   * если [src] уже декодирован с inSampleSize. [src] не рециклим: владелец — вызывающий. Блокирует: только с фонового потока.
+   * OCR of a ready Bitmap (assistant screenshot, no file on disk). [w]x[h] is the original size for bounds,
+   * used when [src] was already decoded with inSampleSize. [src] is not recycled: the caller owns it. Blocks: background thread only.
    */
   fun recognizeBitmap(src: Bitmap, w: Int = src.width, h: Int = src.height): List<Map<String, Any?>> {
     val (tw, th) = targetSize(w, h)

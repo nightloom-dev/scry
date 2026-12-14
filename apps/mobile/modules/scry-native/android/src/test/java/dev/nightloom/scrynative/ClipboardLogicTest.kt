@@ -9,7 +9,7 @@ class ClipboardLogicTest {
 
   @Test fun entityInClipboardOpensText() {
     assertEquals(ClipboardLogic.Action.OpenText(mint), ClipboardLogic.decide(mint, null))
-    // сущность в буфере важнее токена пузыря
+    // an entity in the clipboard beats the bubble token
     assertEquals(ClipboardLogic.Action.OpenText("\$BONK"), ClipboardLogic.decide("\$BONK", other))
   }
 
