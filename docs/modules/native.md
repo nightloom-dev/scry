@@ -34,7 +34,7 @@ SEND text), `permissions`, `setSession`, `alarm.test`, `recognizeText` (ML Kit, 
 
 `bubble.show(pins)` (нужно право overlay, иначе промис отклоняется), `update(pins)` (пока пузырь скрыт — no-op),
 `hide()`, `addListener(cb)` — Expo-событие `onBubble` (ADR-0013): `{type:'unpin', mint}` | `{type:'hidden'}`. Ниже API 26 `show` отклоняется. 1–5 токенов (`BubbleLogic.normalize`),
-`Pin.symbol?` — подпись кружка (иначе 4 символа mint). Значок статуса в углу кружка — по `level` (круг/треугольник/квадрат/кольцо, цвет `@color/scry_*`), пульсация при `incidentLevel ≥ 1` (не при выключенных аниматорах).
+`Pin.symbol?` — подпись кружка (иначе 4 символа mint). Значок статуса в углу кружка — по `level` (круг/треугольник/квадрат/кольцо, цвет `@color/scry_*`), ореол caution/danger при `incidentLevel ≥ 1`, мигает с анимацией.
 Тап → `ClipboardProbeActivity` (§4.3.4): в буфере есть сущность → шторка с текстом (`source: clipboard`), иначе `OverlayActivity` по `scry://xray/token/{mint}` (`source: bubble`, extra `scry_origin`); долгий тап → меню: открепить, открыть щиты, скрыть.
 Foreground `specialUse`, subtype `floating_token_monitor`. ponytail: статусы из `update` + FCM; WS `/v1/live/pins`
 при видимом пузыре — позже.

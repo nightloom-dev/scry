@@ -62,9 +62,11 @@ class ScryNativeModule : Module() {
     AsyncFunction("alarmTest") { payload: Map<String, Any?>? ->
       val ctx = appContext.reactContext ?: error("no context")
       // Тексты тестовой тревоги — из ресурсов (en/ru), если JS их не передал.
-      val withText = payload.orEmpty().toMutableMap()
-      for ((k, id) in listOf("tts" to R.string.scry_rp_test_tts, "reason" to R.string.scry_rp_test_reason))
-        if (withText[k]?.toString().isNullOrEmpty()) withText[k] = ctx.getString(id)
+      val withText = withTestDefaults(payload, mapOf(
+        "tts" to ctx.getString(R.string.scry_rp_test_tts),
+        "reason" to ctx.getString(R.string.scry_rp_test_reason),
+        "statusText" to ctx.getString(R.string.scry_rp_test_status),
+      ))
       AlarmController.ring(ctx, AlarmPayload.fromMap(withText))
     }
     AsyncFunction("pushGetToken") { promise: Promise ->

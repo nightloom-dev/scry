@@ -33,6 +33,9 @@
   <string name="scry_rp_drill">УЧЕНИЕ · devnet</string>
   <string name="scry_rp_test_tts">Это тестовый звонок SCRY. Ваш Red Phone работает.</string>
   <string name="scry_rp_test_reason">Тестовая тревога</string>
+  <string name="scry_rp_test_status">Тестовый звонок · позиции не затронуты</string>
+  <string name="scry_bubble_incident_caution">активный инцидент, осторожно</string>
+  <string name="scry_bubble_incident_danger">активный инцидент, опасность</string>
   <string name="scry_done">Готово</string>
   <string name="scry_exit_pct">Выйти из %d%%</string>
   <string name="scry_channel_bubble">Пузырь токенов</string>
