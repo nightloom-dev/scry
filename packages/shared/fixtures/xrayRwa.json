@@ -33,5 +33,61 @@
       "endpoint": "rwas/{id}",
       "fetchedAt": "2026-12-11T19:30:00.000Z"
     }
-  ]
+  ],
+  "verdict": {
+    "level": "CLEAN",
+    "score": 100,
+    "headline": {
+      "key": "headline.rwa_clean",
+      "params": {}
+    },
+    "computedBy": "SCRY"
+  },
+  "change24hPct": 0.95,
+  "backing": null,
+  "redeemable": null,
+  "liveFlow": {
+    "buyShare": 0.41,
+    "trades": [
+      {
+        "side": "buy",
+        "mint": "4GEXWVv8JaqAAb63nNpXpLhVAbBp4bqCRhps7SE8Dw6w",
+        "symbol": "NVDAX",
+        "amountSol": 0.8,
+        "valueUsd": 120,
+        "trader": "11111111111111111111111111111111",
+        "txHash": "mockflow0",
+        "at": "2026-12-12T12:00:00.000Z"
+      },
+      {
+        "side": "sell",
+        "mint": "4GEXWVv8JaqAAb63nNpXpLhVAbBp4bqCRhps7SE8Dw6w",
+        "symbol": "NVDAX",
+        "amountSol": 3.6,
+        "valueUsd": 540,
+        "trader": "22222222222222222222222222222222",
+        "txHash": "mockflow1",
+        "at": "2026-12-12T11:59:15.000Z"
+      },
+      {
+        "side": "sell",
+        "mint": "4GEXWVv8JaqAAb63nNpXpLhVAbBp4bqCRhps7SE8Dw6w",
+        "symbol": "NVDAX",
+        "amountSol": 0.233,
+        "valueUsd": 35,
+        "trader": "33333333333333333333333333333333",
+        "txHash": "mockflow2",
+        "at": "2026-12-12T11:58:30.000Z"
+      }
+    ]
+  },
+  "personal": {
+    "holdings": [
+      {
+        "mint": "4GEXWVv8JaqAAb63nNpXpLhVAbBp4bqCRhps7SE8Dw6w",
+        "amount": 2.5,
+        "valueUsd": 454.75
+      }
+    ]
+  }
 }
