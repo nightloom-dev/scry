@@ -1,6 +1,7 @@
 package dev.nightloom.scrynative
 
 import java.net.URLEncoder
+import java.util.Locale
 
 /** Тревога Red Phone; поля как у `AlarmPush` из @scry/shared (все значения — строки FCM data). */
 data class AlarmPayload(
@@ -42,7 +43,7 @@ data class AlarmPayload(
         reason = s("reason", "Liquidity pulled: 92% of the pool removed in 3 blocks"),
         status = s("status", "manual_needed"),
         statusText = s("statusText", "Manual exit needed"),
-        tts = s("tts", "Alarm. Test token liquidity is being pulled. Exit now."),
+        tts = s("tts", if (Locale.getDefault().language == "ru") "Это тестовый звонок SCRY. Ваш Red Phone работает." else "This is a test call from SCRY. Your Red Phone works."),
         drill = s("drill", "1") == "1",
       )
     }

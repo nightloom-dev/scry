@@ -1,7 +1,6 @@
 package dev.nightloom.scrynative
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -75,7 +74,7 @@ class RedPhoneLogicTest {
     assertEquals(AnsweredLayout.TEST, answeredLayout(AlarmPayload.fromMap(mapOf("incidentId" to "test-1", "drill" to "1"))))
     // Drill с серверным id — боевой поток
     assertEquals(AnsweredLayout.EXIT_PRIMARY, answeredLayout(AlarmPayload.fromMap(mapOf("incidentId" to "inc_7", "drill" to "1", "status" to "manual_needed"))))
-    assertFalse(isTestCall(AlarmPayload.fromMap(mapOf("incidentId" to "inc_7", "drill" to "0"))))
+    assertEquals(AnsweredLayout.EXIT_PRIMARY, answeredLayout(AlarmPayload.fromMap(mapOf("incidentId" to "inc_7", "drill" to "0"))))
   }
 
   @Test fun autoExecutedMakesExitSecondary() {

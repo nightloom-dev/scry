@@ -64,14 +64,12 @@ const val RING_PERIOD_MS = 1600L
 const val BLINK_PERIOD_MS = 1000L
 const val VOICE_BAR_COUNT = 40
 
-/** Тестовый звонок — только локальный `alarm.test` (incidentId `test-…`); Drill с серверным id — боевой поток. */
-fun isTestCall(p: AlarmPayload) = isLocalTest(p.incidentId)
-
-/** Раскладка после ответа: тест (только «Готово»), Escape Hatch продал (Exit вторичны), нужен ручной выход (Exit главные). */
+/** Тест — только локальный `alarm.test` (`test-…`); Drill с серверным id — боевой поток.
+ * Раскладка после ответа: тест (только «Готово»), Escape Hatch продал (Exit вторичны), нужен ручной выход (Exit главные). */
 enum class AnsweredLayout { TEST, EXIT_SECONDARY, EXIT_PRIMARY }
 
 fun answeredLayout(p: AlarmPayload) = when {
-  isTestCall(p) -> AnsweredLayout.TEST
+  isLocalTest(p.incidentId) -> AnsweredLayout.TEST
   p.autoExecuted -> AnsweredLayout.EXIT_SECONDARY
   else -> AnsweredLayout.EXIT_PRIMARY
 }
