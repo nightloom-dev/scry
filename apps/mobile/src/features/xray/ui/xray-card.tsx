@@ -85,7 +85,7 @@ export function XrayTokenCard({ mint, armed = false, compact = false, onFull, on
       {data.radar ? <RadarBlock mint={mint} radar={data.radar} /> : null}
       {data.radar ? <SkrTip radar={data.radar} /> : null}
       <CoinGeckoAttribution variant="footer" />
-      <TokenActions key={verdict.id} armed={armed} mint={mint} onArm={onArm} onOpenToken={onOpenToken} onTrade={onTrade} original={original} receiptUrl={receiptUrl} token={token} verdict={verdict} />
+      <TokenActions key={verdict.id} armed={armed} mint={mint} onClose={onClose} onArm={onArm} onOpenToken={onOpenToken} onTrade={onTrade} original={original} receiptUrl={receiptUrl} token={token} verdict={verdict} />
     </View>
   )
 }

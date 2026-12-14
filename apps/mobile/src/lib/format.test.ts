@@ -66,12 +66,14 @@ describe('formatError', () => {
     expect(formatError(new Error('boom'))).toBe('boom');
     expect(formatError({ message: 'obj' })).toBe('obj');
     expect(formatError('text')).toBe('text');
+    expect(formatError(new ApiClientError('mainnet_unsupported', 'send arm null', 501))).toBe(t('error.mainnet_unsupported'));
+    expect(formatError(new TypeError('Network request failed'))).toBe(t('error.network'));
     expect(formatError(null)).toBe(t('wallet.unknown_error'));
     expect(formatError('  ')).toBe(t('wallet.unknown_error'));
   });
-  it('ApiClientError: известный код — текст словаря, неизвестный — message', () => {
+  it('ApiClientError: known code gives the dictionary text, unknown gives a generic line, never the raw message', () => {
     expect(formatError(new ApiClientError('cluster_mismatch', 'raw', 400))).toBe(t('error.cluster_mismatch'));
-    expect(formatError(new ApiClientError('weird', 'raw message', 500))).toBe('raw message');
+    expect(formatError(new ApiClientError('weird', 'raw message', 500))).toBe(t('error.server'));
   });
 });
 

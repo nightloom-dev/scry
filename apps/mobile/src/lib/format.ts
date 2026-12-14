@@ -27,6 +27,9 @@ export function retryInText(sec: number) {
   return min > 60 ? t('error.rate_limited_in_h', { h: String(Math.ceil(min / 60)) }) : t('error.rate_limited_in', { min: String(min) })
 }
 
+/** A failed fetch: no response from the server at all. */
+export const isNetworkError = (e: unknown) => e instanceof TypeError && /network request failed|failed to fetch/i.test(e.message)
+
 /** Текст ошибки (API, кошелёк) для показа пользователю. */
 export function formatError(error: unknown) {
   const key = apiErrorKey(error)
@@ -35,6 +38,13 @@ export function formatError(error: unknown) {
   }
   if (key) {
     return t(key)
+  }
+  // Server text is for logs, not for people: unmapped codes get a generic line.
+  if (error instanceof ApiClientError) {
+    return t('error.server')
+  }
+  if (isNetworkError(error)) {
+    return t('error.network')
   }
   if (error instanceof Error) {
     return error.message

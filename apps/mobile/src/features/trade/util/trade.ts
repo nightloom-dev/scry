@@ -108,5 +108,8 @@ export const retryWaitSec = (error: unknown, errorUpdatedAt: number, now: number
 /** Причина сбоя для UI: только лимит (с Retry-After); общий «не удалось» не дублируем. */
 export const rateLimitText = (e: unknown) => (apiErrorKey(e) === 'error.rate_limited' ? t('error.rate_limited') : null);
 
-/** Текст сбоя котировки: на 429 — про лимит (срок — отсчётом на кнопке Refresh), иначе общий. */
-export const quoteErrorText = (e: unknown) => (apiErrorKey(e) === 'error.rate_limited' ? t('error.rate_limited') : t('trade.quote_error'));
+/** Текст сбоя котировки: на 429 — про лимит (срок — отсчётом на кнопке Refresh), для пула/сети без поддержки — своя причина, иначе общий. */
+export const quoteErrorText = (e: unknown) => {
+  const key = apiErrorKey(e);
+  return key === 'error.rate_limited' || key === 'error.pool_unsupported' || key === 'error.mainnet_unsupported' ? t(key) : t('trade.quote_error');
+};

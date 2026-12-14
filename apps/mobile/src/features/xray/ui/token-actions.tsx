@@ -1,7 +1,8 @@
 import type { Verdict, XrayTokenResponse } from '@scry/shared'
 import { useState } from 'react'
-import { View } from 'react-native'
+import { Linking, View } from 'react-native'
 
+import { useNet } from '@/features/cluster/data-access/use-net'
 import { PinButton } from '@/features/bubble/ui/pin-button'
 import { SaveReceiptButton } from '@/features/receipt/ui/save-receipt-button'
 import { t } from '@/lib/i18n'
@@ -36,7 +37,8 @@ type Props = {
 export function TokenActions({ mint, token, verdict, receiptUrl, armed, original, onOpenToken, onArm, onTrade, compact, onFull, onClose }: Props) {
   const [notice, setNotice] = useState<Notice | null>(null)
   const notify = (text: string, danger = false) => setNotice(text ? { text, danger } : null)
-  const layout = actionLayout(verdict.level, { canTrade: !!onTrade, guardSupported: token.guardSupported, hasOriginal: !!(original && onOpenToken) })
+  const net = useNet()
+  const layout = actionLayout(verdict.level, { net, canTrade: !!onTrade, guardSupported: token.guardSupported, hasOriginal: !!(original && onOpenToken) })
   const buyBtn = (b: BuyLayout['buy'][number]) => {
     const arm = b.kind === 'buy_arm'
     const label = b.style === 'text' ? t('xray.action.buy_anyway') : arm ? t('xray.action.buy_arm_short') : t('trade.buy')
@@ -47,10 +49,21 @@ export function TokenActions({ mint, token, verdict, receiptUrl, armed, original
     )
   }
   const solid = layout.buy.filter((b) => b.style !== 'text')
+  const openDrill = () => {
+    void Linking.openURL('scry://drill')
+    onClose?.()
+  }
   const buy = (
     <>
+      {layout.devnetNote ? (
+        <View style={{ gap: space[2] }}>
+          <Text tone="inkMuted" variant="bodySm">{t('xray.devnet_note')}</Text>
+          <Button label={t('xray.open_drill')} onPress={openDrill} testID="xray-open-drill" variant="secondary" />
+        </View>
+      ) : null}
       {solid.length ? <View style={{ flexDirection: 'row', gap: space[2] }}>{solid.map(buyBtn)}</View> : null}
       {layout.buy.filter((b) => b.style === 'text').map(buyBtn)}
+      {net === 'mainnet' && layout.buy.length ? <Text tone="inkMuted" variant="bodySm">{t('xray.mainnet_note')}</Text> : null}
     </>
   )
   const noticeText = notice ? <Text tone={notice.danger ? 'danger' : 'inkMuted'} variant="bodySm">{notice.text}</Text> : null
@@ -83,7 +96,7 @@ export function TokenActions({ mint, token, verdict, receiptUrl, armed, original
       </View>
       {noticeText}
       {originalBtn}
-      {onArm && token.guardSupported && !armed ? <Button label={t('guard.arm')} onPress={onArm} variant="secondary" /> : null}
+      {onArm && token.guardSupported && net === 'devnet' && !armed ? <Button label={t('guard.arm')} onPress={onArm} variant="secondary" /> : null}
       {buy}
     </View>
   )

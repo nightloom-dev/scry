@@ -125,6 +125,9 @@ describe('quoteRefetchMs / quoteErrorText', () => {
   it('текст: 429 — про лимит, иначе trade.quote_error', () => {
     expect(quoteErrorText(new ApiClientError('rate_limited', 'x', 429, 600))).toBe(t('error.rate_limited'));
     expect(quoteErrorText(new ApiClientError('rate_limited', 'x', 429))).toBe(t('error.rate_limited'));
+    expect(quoteErrorText(new ApiClientError('pool_unsupported', 'x', 409))).toBe(t('error.pool_unsupported'));
+    expect(quoteErrorText(new ApiClientError('mainnet_unsupported', 'x', 501))).toBe(t('error.mainnet_unsupported'));
+    expect(quoteErrorText(new ApiClientError('weird', 'x', 500))).toBe(t('trade.quote_error'));
     expect(quoteErrorText(new Error('boom'))).toBe(t('trade.quote_error'));
   });
 });
