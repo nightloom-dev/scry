@@ -25,7 +25,7 @@ type Actions = {
   canAct: boolean
   /** Токен поддерживает Guard (X-Ray token.guardSupported). */
   armable: (mint: string) => boolean | undefined
-  /** Подпись по mint ушла, итога нет. */
+  /** Signature for this mint is sent and its outcome is not on screen. */
   lockOf: (mint: string) => { signatures: string[]; cluster: 'devnet' | 'mainnet' } | undefined
   onCancel: (g: Guard) => void
   onResign: (g: Guard) => void
@@ -52,7 +52,7 @@ function Avatar({ letter }: { letter: string }) {
   )
 }
 
-function Row({ row, symbol, actions, scan, signed }: { row: ShieldRow; symbol: string | null; actions?: Actions; scan?: boolean; signed?: boolean }) {
+function Row({ row, symbol, actions, scan }: { row: ShieldRow; symbol: string | null; actions?: Actions; scan?: boolean }) {
   const router = useRouter()
   const short = ellipsify(row.mint)
   const known = !!symbol
@@ -65,6 +65,8 @@ function Row({ row, symbol, actions, scan, signed }: { row: ShieldRow; symbol: s
   const dead = g ? !!actions?.dead(g) : false
   const lock = actions?.lockOf(row.mint)
   const sell = !!actions?.canAct && canSell(row)
+  // Mainnet has no exit/guard prepare: a DANGER row would otherwise show no actions and no reason.
+  const note = !!actions && !actions.canAct && row.level === 'DANGER'
   const arm = sell && canArm(row, actions?.armable(row.mint))
   const sellBtn = actions ? <Button accessibilityLabel={t('shields.sell_a11y', { name })} danger={row.level === 'DANGER'} disabled={actions.deadMint(row.mint)} key="sell" label={t('shields.sell')} onPress={() => actions.onSell(row.mint)} testID={`shields-sell-${row.mint}`} variant="secondary" /> : null
   const armBtn = actions && arm ? <Button accessibilityLabel={t('shields.arm_a11y', { name })} disabled={actions.deadMint(row.mint)} key="arm" label={t('shields.arm')} onPress={() => actions.onArm(row.mint)} testID={`shields-arm-${row.mint}`} variant="secondary" /> : null
@@ -99,9 +101,10 @@ function Row({ row, symbol, actions, scan, signed }: { row: ShieldRow; symbol: s
         {scan ? <Button label={t('shields.scan')} onPress={open} small variant="secondary" /> : null}
       </Pressable>
       {actions ? (
-        <View style={{ gap: space[2], paddingBottom: sell || (g && canCancel(g)) || lock ? space[3] : 0 }}>
+        <View style={{ gap: space[2], paddingBottom: sell || note || (g && canCancel(g)) || lock ? space[3] : 0 }}>
           {chips}
-          {lock && !signed ? (
+          {note ? <Text tone="inkMuted" variant="bodySm">{t('shields.mainnet_note')}</Text> : null}
+          {lock ? (
             <SignStatus body={t('sign.sent_body')} kind="sent" title={t('sign.sent_title')}>
               <PendingExplorerLink lock={lock} />
             </SignStatus>
@@ -120,12 +123,10 @@ type Props = {
   actions: Actions
   /** Под списком позиций: «Sell N protected» и далее (карточка Red Phone, scry-9t0.145). */
   footer?: ReactNode
-  /** Итог подписи уже на экране: «подпись отправлена» под строкой не нужна. */
-  signed?: boolean
 }
 
 /** Позиции кошелька: Guard-строки с вердиктом и суммой, «Not rated» со Scan и свёрнутый «Spam» (макет Shields, §4.5). */
-export function PositionsSection({ rows, notRated, hidden, symbolOf, actions, footer, signed }: Props) {
+export function PositionsSection({ rows, notRated, hidden, symbolOf, actions, footer }: Props) {
   const [open, setOpen] = useState(false)
   return (
     <View testID="shields-positions">
@@ -133,7 +134,7 @@ export function PositionsSection({ rows, notRated, hidden, symbolOf, actions, fo
         <View style={{ marginTop: space[6] }}>
           <SectionLabel right={t('shields.columns')}>{t('shields.positions')}</SectionLabel>
           <View style={{ marginTop: space[2] }}>
-            {rows.map((r) => <Row actions={actions} signed={signed} key={r.guard?.id ?? r.mint} row={r} symbol={symbolOf(r)} />)}
+            {rows.map((r) => <Row actions={actions} key={r.guard?.id ?? r.mint} row={r} symbol={symbolOf(r)} />)}
           </View>
           {footer}
         </View>

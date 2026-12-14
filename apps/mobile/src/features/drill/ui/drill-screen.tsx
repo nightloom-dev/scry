@@ -123,8 +123,8 @@ function Running({ setup, onAgain }: { setup: DrillSetupResponse; onAgain: () =>
       <Frame
         footer={
           <View style={{ flexDirection: 'row', gap: space[2] }}>
-            <View style={{ flex: 1 }}><Button label={t('drill.again')} onPress={onAgain} variant="secondary" /></View>
-            <View style={{ flex: 1 }}><Button label={t('drill.done')} onPress={() => router.replace('/(tabs)/shields' as Href)} /></View>
+            <View style={{ flex: 1 }}><Button fill label={t('drill.again')} onPress={onAgain} variant="secondary" /></View>
+            <View style={{ flex: 1 }}><Button fill label={t('drill.done')} onPress={() => router.replace('/(tabs)/shields' as Href)} /></View>
           </View>
         }
       >

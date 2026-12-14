@@ -63,7 +63,7 @@ export function XrayTokenCard({ mint, armed = false, compact = false, onFull, on
         {rows.length || hold ? (
           <FactList>
             {rows.map((f) => <FactRow key={f.rule} label={t(f.title)} source={sourceText(f.sources)} severity={f.severity} tone={factTone(f.severity)} />)}
-            {hold ? <FactRow indent label={t('overlay.sk.hold')} tone="ink" value={`${formatNum(hold.amount)} ${token.symbol}${hold.usd === null ? '' : ` · ${formatUsd(hold.usd)}`}`} /> : null}
+            {hold ? <FactRow indent label={t('overlay.sk.hold')} tone="ink" value={`${[formatNum(hold.amount), token.symbol].filter(Boolean).join(' ')}${hold.usd === null ? '' : ` · ${formatUsd(hold.usd)}`}`} /> : null}
           </FactList>
         ) : null}
         <TokenActions key={verdict.id} armed={armed} compact mint={mint} onArm={onArm} onClose={onClose} onFull={onFull} onOpenToken={onOpenToken} onTrade={onTrade} original={original} receiptUrl={receiptUrl} token={token} verdict={verdict} />

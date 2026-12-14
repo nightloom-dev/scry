@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useMemo, useRef } from 'react'
 import { PanResponder, Pressable, ScrollView, View } from 'react-native'
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
 
+import { t } from '@/lib/i18n'
 import { Text } from '@/lib/ui/text'
 import { color, font, radius, space } from '@/lib/ui/tokens'
 
@@ -33,7 +34,7 @@ export function SheetFrame({ onClose, header, children }: { onClose: () => void;
 
   return (
     <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-      {/* Фон закрывает касанием; для TalkBack скрыт: «Закрыть» там даёт кнопка карточки и жест «назад» (ADR-0009), иначе два Close подряд. */}
+      {/* Scrim closes by tap; hidden from TalkBack, which gets the handle's Close and the back gesture (ADR-0009). */}
       <Pressable accessible={false} importantForAccessibility="no" onPress={onClose} style={{ bottom: 0, left: 0, position: 'absolute', right: 0, top: 0 }}>
         <Animated.View style={[{ flex: 1, backgroundColor: SCRIM }, scrimStyle]} />
       </Pressable>
@@ -41,7 +42,10 @@ export function SheetFrame({ onClose, header, children }: { onClose: () => void;
         {...swipe.panHandlers}
         style={{ backgroundColor: color.bg100, borderColor: color.line, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, borderTopWidth: 1, maxHeight: '85%', overflow: 'hidden' }}
       >
-        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ alignSelf: 'center', backgroundColor: color.lineStrong, borderRadius: 2, height: 4, marginBottom: space[1], marginTop: space[2], width: 36 }} />
+        {/* The handle is the sheet's own Close for TalkBack (the scrim is hidden from it): a 48 dp target, pulled up under the header's empty top padding. */}
+        <Pressable accessibilityLabel={t('overlay.close')} accessibilityRole="button" onPress={onClose} style={{ alignItems: 'center', height: 48, justifyContent: 'center', marginBottom: -space[4] }}>
+          <View style={{ backgroundColor: color.lineStrong, borderRadius: 2, height: 4, width: 36 }} />
+        </Pressable>
         {header}
         <ScrollView keyboardShouldPersistTaps="handled" onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y }} scrollEventThrottle={16}>
           {children}

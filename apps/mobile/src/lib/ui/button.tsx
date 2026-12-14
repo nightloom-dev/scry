@@ -23,6 +23,8 @@ type ButtonProps = {
   selected?: boolean;
   /** Идёт запрос: вместо подписи индикатор, кнопка неактивна (a11y busy). */
   loading?: boolean;
+  /** Fills its parent's height: paired buttons in a row stay equal when one label wraps. */
+  fill?: boolean;
   testID?: string;
 };
 
@@ -30,7 +32,7 @@ type ButtonProps = {
 const ripple = (c: string) => ({ color: `${c}33` });
 
 /** Кнопки макета: Primary (заливка ink), Secondary (рамка line-strong), Disabled, Small, Text button. */
-export function Button({ label, accessibilityLabel, onPress, variant = 'primary', danger = false, small = false, disabled = false, selected, loading = false, testID }: ButtonProps) {
+export function Button({ label, accessibilityLabel, onPress, variant = 'primary', danger = false, small = false, disabled = false, selected, loading = false, fill = false, testID }: ButtonProps) {
   const off = disabled || loading;
   const a11y = { accessibilityLiveRegion: loading ? ('polite' as const) : ('none' as const), accessibilityLabel: accessibilityLabel ?? label, accessibilityRole: 'button' as const, accessibilityState: { disabled: off, selected, busy: loading }, disabled: off, onPress, testID };
   if (variant === 'text') {
@@ -53,6 +55,7 @@ export function Button({ label, accessibilityLabel, onPress, variant = 'primary'
         borderColor: disabled ? color.line : red ? color.danger : primary ? color.ink : color.lineStrong,
         borderRadius: radius.md,
         borderWidth: 1,
+        flex: fill ? 1 : undefined,
         flexDirection: 'row',
         justifyContent: 'center',
         minHeight: small ? 44 : 48,

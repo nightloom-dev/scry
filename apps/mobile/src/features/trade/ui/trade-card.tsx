@@ -303,8 +303,8 @@ function ActionArea({ training, blocked, buyLabel, hasQuote, mode, off, onConfir
         </View>
       ) : hasQuote && blocked ? (
         <View style={{ flexDirection: 'row', gap: space[2] }}>
-          <View style={{ flex: 1 }}><Button label={t('trade.refresh')} onPress={onRefresh} variant="secondary" /></View>
-          <View style={{ flex: 1 }}><Button disabled label={t('trade.blocked')} /></View>
+          <View style={{ flex: 1 }}><Button fill label={t('trade.refresh')} onPress={onRefresh} variant="secondary" /></View>
+          <View style={{ flex: 1 }}><Button disabled fill label={t('trade.blocked')} /></View>
         </View>
       ) : hasQuote && !off ? (
         mode === 'hold' ? <HoldButton label={t(training ? 'trade.hold_buy' : 'trade.hold_anyway')} neutral={training} onConfirm={onConfirm} /> : <Button disabled={mode === 'disabled'} label={buyLabel} onPress={onConfirm} />

@@ -1,5 +1,7 @@
 // Чистая логика экранов тикера (§5.4.2), кошелька (§5.6) и RWA (§5.8).
-import type { XrayRwaResponse, XrayTickerResponse } from '@scry/shared';
+import type { XrayRwaResponse, XrayTickerResponse, XrayTokenResponse } from '@scry/shared';
+
+import { ellipsify } from '../../../lib/format';
 
 type Clone = XrayTickerResponse['clones'][number];
 
@@ -51,3 +53,12 @@ export function rwaView(r: RwaExtra) {
     target: top ? { mint: top.mint, symbol: top.symbol } : null,
   };
 }
+
+type TokenIdent = Pick<XrayTokenResponse['token'], 'symbol' | 'name' | 'mint'>;
+
+/** Title of the token header: `$SYMBOL`, else the name, else the short mint. The server sends an empty symbol for unknown tokens. */
+export const tokenTitle = (t: TokenIdent): string => (t.symbol ? `$${t.symbol}` : t.name || ellipsify(t.mint));
+
+/** Subtitle under the title: `name · mint`; just the mint when the name is the title or empty; none when the title is already the mint. */
+export const tokenSubtitle = (t: TokenIdent): string | null =>
+  t.symbol ? (t.name ? `${t.name} · ${ellipsify(t.mint)}` : ellipsify(t.mint)) : t.name ? ellipsify(t.mint) : null;

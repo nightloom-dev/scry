@@ -16,6 +16,8 @@ export const VERDICT_BADGE: Record<Level, BadgeView> = {
   CAUTION: { labelKey: 'xray.level.CAUTION', shape: 'triangle', bg: 'cautionDim', fg: 'caution' },
   DANGER: { labelKey: 'xray.level.DANGER', shape: 'square', bg: 'dangerDim', fg: 'danger' },
 };
+/** Neutral stand-in for the verdict while the deep check is still running. */
+export const CHECKING_BADGE: BadgeView = { labelKey: 'level.checking', shape: 'ring', bg: 'bg200', fg: 'inkMuted' };
 /** Без уровня — «Unrated», нейтральный. */
 export const UNRATED_BADGE: BadgeView = { labelKey: 'level.unrated', shape: 'ring', bg: 'bg200', fg: 'inkMuted' };
 

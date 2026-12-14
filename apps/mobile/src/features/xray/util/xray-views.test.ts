@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import ticker from '@scry/shared/fixtures/xrayTicker.json';
 import danger from '@scry/shared/fixtures/xrayToken.danger.json';
-import { ageOf, candidatesOf, originalFor, originalOf, premiumWarn, rwaView, sortClones, sortRwaTokens } from './xray-views';
+import { ageOf, candidatesOf, originalFor, originalOf, premiumWarn, rwaView, sortClones, sortRwaTokens, tokenSubtitle, tokenTitle } from './xray-views';
 
 const c = (reserveUsd: number | null) => ({ reserveUsd }) as Parameters<typeof sortClones>[0][number];
 
@@ -55,5 +55,21 @@ describe('xray-views', () => {
     expect(originalFor(t, danger.token.mint)).toBe(ticker.canonical.address);
     expect(originalFor(t, ticker.canonical.address)).toBeNull();
     expect(originalFor({ ...t, ambiguous: true }, danger.token.mint)).toBeNull();
+  });
+});
+
+describe('tokenTitle / tokenSubtitle', () => {
+  const mint = 'So11111111111111111111111111111111111111112';
+  it('uses $SYMBOL when present', () => {
+    expect(tokenTitle({ symbol: 'WIF', name: 'dogwifhat', mint })).toBe('$WIF');
+    expect(tokenSubtitle({ symbol: 'WIF', name: 'dogwifhat', mint })).toMatch(/^dogwifhat · /);
+  });
+  it('falls back to the name, then the short mint, never a bare $', () => {
+    expect(tokenTitle({ symbol: '', name: 'Mystery', mint })).toBe('Mystery');
+    expect(tokenSubtitle({ symbol: '', name: 'Mystery', mint })).not.toContain('Mystery');
+    const bare = tokenTitle({ symbol: '', name: '', mint });
+    expect(bare).not.toMatch(/^\$/);
+    expect(bare).toContain('…');
+    expect(tokenSubtitle({ symbol: '', name: '', mint })).toBeNull();
   });
 });

@@ -115,7 +115,7 @@ export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => vo
           ) : (
             <Text variant="body">{t(outcomeKey(sign.data, 'guard'))}</Text>
           )}
-          <Button label={t('overlay.back')} onPress={onDone} variant="secondary" />
+          {onDone ? <Button label={t('overlay.back')} onPress={onDone} variant="secondary" /> : null}
         </View>
       ) : null}
     </View>

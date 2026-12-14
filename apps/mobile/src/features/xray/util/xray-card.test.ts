@@ -1,7 +1,7 @@
 import { FactGroup, type Fact, type Verdict } from '@scry/shared';
 import { describe, expect, it } from 'vitest';
 import { en } from '../../../lib/i18n/en';
-import { GROUP_ORDER, groupFacts, pickVerdict, topFacts } from './xray-card';
+import { GROUP_ORDER, groupFacts, pickVerdict, scoreNote, topFacts } from './xray-card';
 import { LEVEL_VIEW } from '../../../lib/level-view';
 
 const src = [{ endpoint: '/x', fetchedAt: '2026-12-11T00:00:00Z' }];
@@ -61,5 +61,17 @@ describe('topFacts', () => {
     expect(topFacts(input).map((f) => f.rule)).toEqual(['b', 'a']);
     expect(input.map((f) => f.severity)).toEqual(['info', 'critical', 'warn']);
     expect(topFacts([])).toEqual([]);
+  });
+});
+
+describe('scoreNote', () => {
+  it('while refining a fast partial:false CLEAN is still marked as a quick check, with no age', () => {
+    expect(scoreNote({ partial: false, dataAsOf: '2026-12-14T10:00:00Z' }, false, true)).toBe('xray.partial');
+    expect(scoreNote({ partial: false, dataAsOf: '2026-12-14T10:00:00Z' }, true, true)).toBe('xray.partial');
+  });
+  it('after refining: missing data, age, or nothing', () => {
+    expect(scoreNote({ partial: true }, true, false)).toBe('xray.partial_done');
+    expect(scoreNote({ partial: false, dataAsOf: '2026-12-14T10:00:00Z' }, true, false)).toBe('updated');
+    expect(scoreNote({ partial: false }, false, false)).toBeNull();
   });
 });

@@ -43,6 +43,18 @@ export function deepRefining(r: { isPending: boolean; isFetching: boolean }, s: 
   return isPending || isFetching || (!!s && deepPolling(s));
 }
 
+export type ScoreNote = 'xray.partial' | 'xray.partial_done' | 'updated' | null;
+
+/**
+ * Note next to the verdict badge. While deep is loading the verdict is provisional whatever `partial` says:
+ * the server may send a fast CLEAN 100 as partial:false, and the sheet must not show it as final.
+ */
+export function scoreNote(v: { partial?: boolean; dataAsOf?: string }, refined: boolean, refining: boolean): ScoreNote {
+  if (refining) return 'xray.partial';
+  if (v.partial) return 'xray.partial_done';
+  return refined && v.dataAsOf ? 'updated' : null;
+}
+
 /**
  * «Главные» факты для share-карточки (§4.11): по серьёзности critical > warn > info > positive;
  * при равенстве — порядок, в котором их отдал сервер (стабильная сортировка). Дубли по rule отбрасываются.

@@ -16,6 +16,7 @@ import { formatUsd } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { Button } from '@/lib/ui/button'
 import { EmptyState, ErrorState } from '@/lib/ui/states'
+import { Screen } from '@/lib/ui/screen'
 import { TabPage } from '@/lib/ui/tab-page'
 import { Text } from '@/lib/ui/text'
 import { color, font, space } from '@/lib/ui/tokens'
@@ -44,7 +45,7 @@ export function ShieldsScreen() {
   const list = guards.data?.guards ?? []
   const positions = usePositions()
   const heldMints = [...positions.pending, ...positions.rated, ...positions.spam].map((p) => p.mint)
-  const { sign, prep, prepared, locked, lockedMints, mintLock, cancel, resign, exitAll, sell, confirm, dismiss } = useGuardActions(list, heldMints)
+  const { sign, prep, prepared, locked, lockedMints, mintLock, outcomeMints, cancel, resign, exitAll, sell, confirm, dismiss } = useGuardActions(list, heldMints)
   const [arming, setArming] = useState<string | null>(null)
   // Пока идёт prepare/подпись или открыт предпросмотр, новые действия закрыты.
   const idle = !prep.isPending && !sign.isPending && !prepared
@@ -99,8 +100,7 @@ export function ShieldsScreen() {
         <EmptyState body={t('guard.empty')} title={t('shields.positions_empty')} />
       ) : null}
       <PositionsSection
-        actions={{ armable: (m) => positions.tokens[m]?.guardSupported, canAct, lockOf: (m) => (sign.data ? undefined : mintLock(m)), dead: (g) => !idle || locked.has(g.id), deadMint: (m) => !idle || lockedMints.has(m), onArm: setArming, onCancel: cancel, onResign: resign, onSell: sell }}
-        signed={!!sign.data}
+        actions={{ armable: (m) => positions.tokens[m]?.guardSupported, canAct, lockOf: (m) => (sign.isPending || (sign.data && outcomeMints.includes(m)) ? undefined : mintLock(m)), dead: (g) => !idle || locked.has(g.id), deadMint: (m) => !idle || lockedMints.has(m), onArm: setArming, onCancel: cancel, onResign: resign, onSell: sell }}
         footer={protectedNow && canAct ? <View style={{ marginTop: space[4] }}><Button accessibilityLabel={exitLabel} danger disabled={!idle || exitLocked} label={exitLabel} onPress={exitAll} testID="shields-exit-all" variant="secondary" /></View> : null}
         hidden={hidden}
         key={net}
@@ -113,12 +113,11 @@ export function ShieldsScreen() {
 
   if (arming && account) {
     return (
-      <TabPage scrollKey={`arm:${arming}`} status={null} title={t('screen.shields.title')}>
-        <View style={{ gap: space[4], marginTop: space[4] }}>
-          <Button label={t('overlay.back')} onPress={() => setArming(null)} variant="secondary" />
-          <ArmGuardCard mint={arming} onDone={() => setArming(null)} />
+      <Screen back={t('screen.shields.title')} bottomInset={false} onBack={() => setArming(null)} scrollKey={`arm:${arming}`} topGap={space[4]}>
+        <View style={{ marginTop: space[4] }}>
+          <ArmGuardCard mint={arming} />
         </View>
-      </TabPage>
+      </Screen>
     )
   }
 
