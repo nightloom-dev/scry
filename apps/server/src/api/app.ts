@@ -9,7 +9,7 @@ import type { CgCache, CgClient } from '../cg/client.js';
 import { discoverRoutes } from '../discover/routes.js';
 import type { DiscoverStore } from '../discover/store.js';
 import type { MintAccount } from '../xray/deep.js';
-import { DEEP_CAPS, installLimited, RESOLVE_CAPS, RESOLVE_QUICK_CAPS, XRAY_CAPS, type Caps } from '../xray/limit.js';
+import { DEEP_CAPS, installLimited, RESOLVE_CAPS, RESOLVE_QUICK_CAPS, ROUTE_CAPS, XRAY_CAPS, type Caps } from '../xray/limit.js';
 import { xrayMoreRoutes } from '../xray/routes.js';
 import type { DexIds } from '../xray/rules.config.js';
 import type { RwaStore } from '../xray/rwa.store.js';
@@ -54,9 +54,10 @@ export function buildApp(deps: Deps, opts: { logger?: boolean | { level: string;
   installErrorHandlers(app);
   const auth = deps.auth && createAuth(deps.auth);
   if (auth) void app.register(auth.plugin);
+  const lim = (name: string, caps: Caps, g: preHandlerAsyncHookHandler) => installLimited(deps.auth, name, caps, g); // per-install limits (xray/limit.ts)
   // no auth deps = no way to check install tokens: the route refuses everything rather than being open
-  void app.register(rpcRoutes, { upstream: deps.rpcUpstream, auth: auth ? auth.installAuth : denyAll });
-  if (auth && deps.auth) void app.register(incidentRoutes, { db: deps.auth.db, install: auth.installAuth, jwt: auth.jwtAuth, cg: deps.cg, now: deps.xray?.now, drillChart: deps.drill && createDrillChart(deps.auth.db, deps.drill.packs) });
+  void app.register(rpcRoutes, { upstream: deps.rpcUpstream, auth: lim('rpc', ROUTE_CAPS.rpc, auth ? auth.installAuth : denyAll) });
+  if (auth && deps.auth) void app.register(incidentRoutes, { db: deps.auth.db, devicesAuth: lim('devices', ROUTE_CAPS.devices, auth.installAuth), ackAuth: lim('ack', ROUTE_CAPS.ack, auth.installAuth), jwt: auth.jwtAuth, cg: deps.cg, now: deps.xray?.now, drillChart: deps.drill && createDrillChart(deps.auth.db, deps.drill.packs) });
   if (auth && deps.auth) void app.register(liveRoutes, { auth, db: deps.auth.db, redis: deps.auth.redis, cg: deps.cg, options: deps.live });
   // the X-Ray routes only require an install token; a valid session JWT, when sent, names the wallet (a failure is not an error)
   const sessionWallet = auth && (async (req: FastifyRequest) => {
@@ -72,13 +73,12 @@ export function buildApp(deps: Deps, opts: { logger?: boolean | { level: string;
     wallet: sessionWallet,
   } : { wallet: sessionWallet };
   if ('views' in crowd && crowd.views) deps.xray?.onViews?.(crowd.views);
-  const lim = (name: string, caps: Caps, g: preHandlerAsyncHookHandler) => installLimited(deps.auth, name, caps, g); // per-install limits (xray/limit.ts)
   const xrayLim = (g: preHandlerAsyncHookHandler) => lim('xray', XRAY_CAPS, g);
   void app.register(xrayRoutes, { ...crowd, cg: deps.cg, dexIds: deps.xray?.dexIds, budgetMs: deps.xray?.budgetMs, rwa: deps.xray?.rwa, auth: xrayLim(auth ? auth.guard[routes.xrayToken.auth] : denyAll) });
   void app.register(xrayMoreRoutes, { cg: deps.cg, ...deps.xray, ...crowd, guard: (k) => xrayLim(auth ? auth.guard[k] : denyAll), deepLimit: (g) => lim('xray-deep', DEEP_CAPS, g) });
-  void app.register(discoverRoutes, { cg: deps.cg, ...deps.discover, dexIds: deps.xray?.dexIds, auth: auth ? auth.guard[routes.discover.auth] : denyAll });
+  void app.register(discoverRoutes, { cg: deps.cg, ...deps.discover, dexIds: deps.xray?.dexIds, auth: lim('discover', ROUTE_CAPS.discover, auth ? auth.guard[routes.discover.auth] : denyAll) });
   void app.register(radarRoutes, {
-    installAuth: auth ? auth.guard[routes.radarToken.auth] : denyAll, voteAuth: auth ? auth.guard[routes.radarVote.auth] : denyAll, resolveSgt: auth ? auth.resolveSgt : async () => ({ ok: false }), cg: deps.cg,
+    installAuth: lim('radar-token', ROUTE_CAPS.radarToken, auth ? auth.guard[routes.radarToken.auth] : denyAll), voteAuth: auth ? auth.guard[routes.radarVote.auth] : denyAll, resolveSgt: auth ? auth.resolveSgt : async () => ({ ok: false }), cg: deps.cg,
     deps: deps.auth && { db: deps.auth.db, redis: deps.auth.redis, prefix: deps.auth.prefix },
   });
   // like the other jwt routes: without auth deps nothing is served (denyAll)
