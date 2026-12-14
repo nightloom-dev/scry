@@ -58,7 +58,7 @@ class ScryMessagingService : FirebaseMessagingService() {
     /** Without google-services.json FirebaseApp is not initialized: a clear error instead of a crash. */
     fun token(ctx: Context, ok: (String) -> Unit, fail: (Exception) -> Unit) {
       if (FirebaseApp.getApps(ctx).isEmpty()) {
-        return fail(IllegalStateException("FCM disabled: google-services.json is missing (A-18)"))
+        return fail(IllegalStateException("FCM disabled: google-services.json is missing"))
       }
       FirebaseMessaging.getInstance().token
         .addOnSuccessListener(ok)
