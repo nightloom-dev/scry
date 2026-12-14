@@ -5,8 +5,8 @@ import { formatHm, formatShortDate } from '../../../lib/format'
 
 const REL_MS = { m: 60_000, min: 60_000, h: 3_600_000, hr: 3_600_000, d: 86_400_000 } as const
 
-// ponytail: форматы времени дублируют TIME_RES в packages/shared/src/entities.ts; при новом формате там — добавить и сюда.
-/** Сырое время поста из текста («12:41», «2h», «вчера») → ISO; null — не разобрали. «HH:MM» — сегодня по локальному времени, а если оно в будущем, то вчера. */
+// Limitation: these time formats duplicate TIME_RES in packages/shared/src/entities.ts; a new format there must be added here too.
+/** Raw post time from the text ("12:41", "2h", "yesterday") to ISO; null if it cannot be parsed. "HH:MM" is today in local time, or yesterday if that time is still in the future. */
 export function parsePostTime(raw: string, now: Date = new Date()): string | null {
   const hm = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(raw)
   if (hm) {
@@ -21,14 +21,14 @@ export function parsePostTime(raw: string, now: Date = new Date()): string | nul
   return null
 }
 
-/** Все разобранные времена поста без дублей, в порядке появления — кандидаты для чипов (§5.6 п.5). */
+/** All parsed post times without duplicates, in order of appearance: the candidates for the chips. */
 export function postTimeCandidates(entities: ExtractedEntity[], now?: Date): string[] {
   const out = new Set<string>()
   for (const e of entities) if (e.kind === 'post_time') { const ts = parsePostTime(e.value, now); if (ts) out.add(ts) }
   return [...out]
 }
 
-/** Ручной ввод: форматы parsePostTime или «YYYY-MM-DD HH:MM» (локально); переполнение компонентов, будущее и мусор → null. */
+/** Manual input: any parsePostTime format or "YYYY-MM-DD HH:MM" (local time); overflowing components, a future time and garbage give null. */
 export function parseManualPostTime(raw: string, now: Date = new Date()): string | null {
   const s = raw.trim()
   const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})$/.exec(s)
@@ -42,7 +42,7 @@ export function parseManualPostTime(raw: string, now: Date = new Date()): string
   return ts && new Date(ts) <= now ? ts : null
 }
 
-/** Короткая подпись чипа (§5.6): «2h ago», «12:41 today», иначе дата и время без секунд. */
+/** Short chip label: "2h ago", "12:41 today", otherwise the date and time without seconds. */
 export function formatPostTime(iso: string, now: Date = new Date()): string {
   const d = new Date(iso)
   const sec = Math.floor((now.getTime() - d.getTime()) / 1000)

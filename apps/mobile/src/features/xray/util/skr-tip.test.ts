@@ -7,16 +7,16 @@ import { signErrorView } from '../../wallet/util/sign-error-view';
 import { ageSec } from './updated-note';
 import { TIP_AMOUNTS, prepareTip, savingFlags, showHeldLock, tipLockId } from './skr-tip';
 
-describe('вид блока чаевых', () => {
-  it('во время подписи и при итоге «отправлено» по замку не показывается', () => {
+describe('tip block view', () => {
+  it('the held lock is hidden while signing and once the outcome is "sent"', () => {
     const lock = { signatures: [], at: 1 };
     expect(showHeldLock(lock, true, { isPending: true })).toBe(false);
     expect(showHeldLock(lock, true, { isPending: false, data: {} })).toBe(false);
     expect(showHeldLock(lock, true, { isPending: false })).toBe(true);
-    expect(showHeldLock(lock, false, { isPending: true })).toBe(true); // замок другого флага
+    expect(showHeldLock(lock, false, { isPending: true })).toBe(true); // the lock of another flag
     expect(showHeldLock(undefined, true, { isPending: false })).toBe(false);
   });
-  it('возраст флага в секундах — общий ageSec', () => {
+  it('flag age in seconds uses the shared ageSec', () => {
     expect(ageSec('2026-12-11T18:30:00Z', Date.parse('2026-12-11T18:32:00Z'))).toBe(120);
     expect(ageSec('2026-12-11T18:30:00Z', 0)).toBe(0);
   });
@@ -25,7 +25,7 @@ describe('вид блока чаевых', () => {
 const SIG = '5'.repeat(88);
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
 
-/** Граница — fetch (сервер) и кошелёк; prepareTip, settleSign и txConfirm настоящие. */
+/** The boundary is fetch (the server) and the wallet; prepareTip, settleSign and txConfirm are real. */
 async function setup() {
   const store = memoryStore();
   await store.set(ACCESS_TOKEN_KEY, 'jwt');
@@ -42,14 +42,14 @@ async function setup() {
 }
 const confirmVia = (api: Awaited<ReturnType<typeof setup>>['api'], cluster: 'devnet' | 'mainnet') => (p: Parameters<Parameters<typeof settleSign>[4]>[0]) => api('txConfirm', { body: { ...p, cluster } });
 
-describe('чаевые SKR', () => {
-  it('фикстура Radar: подтверждённый флаг есть; без поля — пусто', () => {
+describe('SKR tips', () => {
+  it('Radar fixture has a confirmed flag; without the field the list is empty', () => {
     expect(savingFlags(radarToken).map((f) => f.id)).toEqual(['flag_demo_1']);
     expect(savingFlags({})).toEqual([]);
     expect(tipLockId('flag_demo_1')).toBe('tip:flag_demo_1');
   });
 
-  it.each(TIP_AMOUNTS)('%i SKR: prepare -> signAndSend -> txConfirm с purpose tip', async (amount) => {
+  it.each(TIP_AMOUNTS)('%i SKR: prepare -> signAndSend -> txConfirm with purpose tip', async (amount) => {
     const { api, calls } = await setup();
     const bundle = await prepareTip(api, 'flag_demo_1', amount);
     const sign = vi.fn(async () => [SIG]);
@@ -60,11 +60,11 @@ describe('чаевые SKR', () => {
     expect(outcomeKey(res, 'skr.tip')).toBe('skr.tip.done');
   });
 
-  it('суммы только 10/50/100', () => {
+  it('amounts are only 10/50/100', () => {
     expect(TIP_AMOUNTS).toEqual([10, 50, 100]);
   });
 
-  it('отмена в кошельке: бросок без txConfirm, UI молчит', async () => {
+  it('canceled in the wallet: throws without txConfirm, the UI stays silent', async () => {
     const { api, calls } = await setup();
     const bundle = await prepareTip(api, 'flag_demo_1', 10);
     const cancel = { code: 'cancelled' };
