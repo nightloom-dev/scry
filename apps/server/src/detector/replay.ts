@@ -1,7 +1,7 @@
 // Drill pack replay (SPEC 8.3): a manifest.json plus raw CoinGecko responses go through the same engine as the live path.
 // Manifest: { slug, synthetic?, mint, pool, captured_at, files: [{ endpoint, params?, file, sha256 }] } with endpoint one of
 // ohlcv/second, trades/range, liquidity_events, tokens/info, top_holders, top_traders, pools. Several files of one endpoint
-// (paged liquidity_events) are concatenated. The real packs come with scry-0ow.39; this reader verifies sha256 and ignores unknown endpoints.
+// (paged liquidity_events) are concatenated. This reader verifies sha256 and ignores unknown endpoints.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

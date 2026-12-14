@@ -43,7 +43,7 @@ export function heliusUpstream(cfg: Pick<Config, 'HELIUS_API_KEY' | 'HELIUS_MAIN
 
 /**
  * POST /v1/rpc/:cluster. Single JSON-RPC calls only, method allowlist from @scry/shared.
- * `auth` is the hook point for the install-token check (route auth is `install`, task scry-2ez.10).
+ * `auth` is the install-token check plus the per-install limit (route auth is `install`, wired in api/app.ts).
  */
 export async function rpcRoutes(app: FastifyInstance, opts: { upstream?: RpcUpstream; auth: preHandlerAsyncHookHandler }) {
   app.post<{ Params: { cluster: string } }>(

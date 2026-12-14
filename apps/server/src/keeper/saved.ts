@@ -92,7 +92,7 @@ const missed = new Map<string, number>();
 export const savedMissedCount = () => missed.size;
 
 /**
- * Worker-loop entry (the lead wires an interval of about a minute). First backfills unreadable amounts, then for every
+ * Worker-loop entry (the worker runs it about once a minute, SAVED_INTERVAL_MS). First backfills unreadable amounts, then for every
  * confirmed auto-exit of the last 24 h computes the latest due checkpoint that is not yet recorded. Returns the number of
  * incidents updated. A price outage or a non-finite value skips the row until the next tick.
  */

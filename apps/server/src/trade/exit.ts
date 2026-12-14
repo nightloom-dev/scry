@@ -122,7 +122,7 @@ export async function exitRoutes(app: FastifyInstance, d: TradeDeps & { auth: pr
       const sells: Sell[] = [];
       let firstSkip: Failure | undefined;
       for (const p of positions) {
-        // skipped positions are visible only in this log line: the contract has no field for them (scry-9t0.42)
+        // skipped positions are visible only in this log line: the contract has no field for them
         const skip = (f: Failure) => {
           if (target.kind !== 'all') return;
           firstSkip ??= f;

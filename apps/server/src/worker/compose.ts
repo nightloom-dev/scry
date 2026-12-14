@@ -33,9 +33,9 @@ export type WorkerDeps = {
   /** Null = no keeper key: the detector runs and every auto-exit answers manual. */
   signer: KeyPairSigner | null;
   log: { warn(o: object, msg: string): void; info?(o: object, msg: string): void };
-  /** RWA allow-list refresh (scry-0ow.54): needs Redis `get` for its cursor. Absent = the job does not start. */
+  /** RWA allow-list refresh: needs Redis `get` for its cursor. Absent = the job does not start. */
   rwa?: { redis: Pick<Redis, 'get' | 'set'>; timer?: NonNullable<Parameters<typeof createRwaJob>[0]['timer']> };
-  /** Rug Drill (scry-0ow.39): the chain implementation and the usable packs. Absent = the drill jobs do not start and the "drill is up" marker is never written. */
+  /** Rug Drill: the chain implementation and the usable packs. Absent = the drill jobs do not start and the "drill is up" marker is never written. */
   drill?: Pick<DrillJobDeps, 'chain' | 'packs' | 'upKey' | 'reread'> & { /** PoolFeed.holds: the feed has read the pool of this object. Absent = not checked. */ feedHolds?: (object: string) => boolean } & { log?: DrillJobDeps['log'] };
 } & Pick<DetectorDeps, 'send' | 'now' | 'timer'> & { metrics?: Metrics; keeperRetry?: Parameters<typeof withRetry>[1] };
 

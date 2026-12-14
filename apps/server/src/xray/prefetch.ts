@@ -1,4 +1,4 @@
-// Ahead-of-time `top_traders` (scry-9t0.105): a cold call takes 3-10 s at CoinGecko, so the deep X-Ray would miss its 4 s budget. Fire and forget, priority 3.
+// Ahead-of-time `top_traders`: a cold call takes 3-10 s at CoinGecko, so the deep X-Ray would miss its 4 s budget. Fire and forget, priority 3.
 import type { CgClient } from '../cg/client.js';
 import { CG_TTL } from '../cg/ttl.js';
 import { NET } from './endpoints.js';

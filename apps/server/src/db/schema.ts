@@ -4,7 +4,7 @@ import {
   bigint, boolean, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid,
 } from 'drizzle-orm/pg-core';
 
-// SPEC §10. Types beyond the spec's key fields are a minimal guess; refine with the owning feature.
+// SPEC §10.
 const ts = (name: string) => timestamp(name, { withTimezone: true });
 const id = () => uuid('id').defaultRandom().primaryKey();
 const created = () => ts('created_at').notNull().defaultNow();

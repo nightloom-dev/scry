@@ -183,7 +183,7 @@ export function readGuardExecuted(idl: Idl, logs: readonly string[]): { stage: n
 
 export const DEX_PUMPSWAP = 1;
 export const DEX_DAMM_V2 = 2;
-/** Measured `execute` maximum is ~183k CU (PumpSwap, docs/modules/guard.md); the program notes ask for 300k explicitly. */
+/** Measured `execute` maximum is ~186k CU (DAMM v2 USDC, PumpSwap; docs/modules/guard.md); the program notes ask for 300k explicitly. */
 export const KEEPER_CU_LIMIT = 300_000;
 /** Micro-lamports per CU: 300k CU * 100k = 0.00003 SOL at most; a flat figure until the SPEC 7.5 fee estimate is wired. */
 export const KEEPER_PRIORITY_MICROLAMPORTS = 100_000n;

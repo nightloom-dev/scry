@@ -79,7 +79,7 @@ export const INSIDER = {
 } as const;
 export const CG_ATTRIBUTION_MS = 4_000;
 export const RPC_CALL_MS = 3_000;
-/** Lead decision: the detector waits this long for the keeper before it rings; a later `executed` becomes a follow-up push. */
+/** The detector waits this long for the keeper before it rings; a later `executed` becomes a follow-up push. */
 export const AUTO_EXIT_RING_BUDGET_MS = 4_000;
 export const WS_BACKOFF = { baseMs: 500, maxMs: 15_000 } as const;
 export const WS_PING_MS = 30_000;

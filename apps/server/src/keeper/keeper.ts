@@ -29,7 +29,7 @@ export const KEEPER_FINALIZE_BOUND_MS = 4 * (KEEPER_RPC_BUDGET_MS + 200) + KEEPE
 
 export type AutoExitResult =
   | { status: 'executed'; stage: 'A' | 'B'; signature: string; executionId: string; amountOut: bigint | null; latencyMs: number; savedUsdEst: number | null;
-      /** Alarm text only (scry-9t0.141), read from the transaction `finalize` already fetched; absent or null = unknown, the text stays plain. */
+      /** Alarm text only, read from the transaction `finalize` already fetched; absent or null = unknown, the text stays plain. */
       amountIn?: bigint | null; tokenDecimals?: number | null; quoteIsWsol?: boolean }
   | { status: 'manual'; reason: string };
 

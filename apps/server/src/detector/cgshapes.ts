@@ -1,6 +1,6 @@
 // Raw CoinGecko (GeckoTerminal onchain) response shapes -> detector inputs. Shared by the live workers and the drill replay,
 // so a recorded pack goes through exactly the code the live path uses. Field names follow the CoinGecko onchain API;
-// the wrappers of top_holders / top_traders (`attributes.holders` / `attributes.traders`) are an assumption until real packs exist.
+// the wrappers of top_holders / top_traders (`attributes.holders` / `attributes.traders`) match the recorded pack in drill-packs/.
 import { INSIDER } from './detector.config.js';
 
 type Attrs = Record<string, unknown>;

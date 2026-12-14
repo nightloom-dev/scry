@@ -1,4 +1,4 @@
-// Simulation of the Jupiter buy transaction before it is handed to the app (scry-9t0.72): what the wallet would really lose and receive.
+// Simulation of the Jupiter buy transaction before it is handed to the app: what the wallet would really lose and receive.
 import { address, getAddressDecoder, getAddressEncoder, getBase64Encoder, type Address } from '@solana/kit';
 import { type Rpc, timedRpc } from '../rpc/client.js';
 import { simulateRaw } from './market.js';

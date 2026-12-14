@@ -3,7 +3,7 @@ import { CgClient, CreditGovernor, type CgFetch } from '../cg/client.js';
 import { loadCandidates } from './clones.js';
 import { MINT, NOW, OTHER, searchDoc } from './testkit.js';
 
-// scry-9t0.104: tokens/multi and the candidate infos run together; their answers are applied in a fixed order (multi, then infos in candidate order).
+// tokens/multi and the candidate infos run together; their answers are applied in a fixed order (multi, then infos in candidate order).
 const rows = [{ a: MINT, symbol: 'GIGA', reserve: 9000 }, { a: OTHER, symbol: 'GIGA', reserve: 5000 }];
 const res = (body: unknown) => ({ status: 200, headers: { get: () => null }, json: async () => body });
 const multi = { data: [{ attributes: { address: OTHER, price_usd: '1', coingecko_coin_id: 'multi-coin' } }, { attributes: { address: MINT, price_usd: '1', coingecko_coin_id: 'multi-coin-2' } }] };

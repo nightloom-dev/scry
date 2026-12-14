@@ -4,7 +4,7 @@ export class Metrics {
   observe(name: string, ms: number): void {
     const a = this.h.get(name) ?? [];
     a.push(ms);
-    if (a.length > 1000) a.shift(); // ponytail: last 1000 samples per metric; export to Prometheus when the worker gets /metrics
+    if (a.length > 1000) a.shift(); // Limit: the last 1000 samples per metric are kept; nothing exports them yet.
     this.h.set(name, a);
   }
   samples(name: string): number[] { return [...(this.h.get(name) ?? [])]; }

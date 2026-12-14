@@ -61,7 +61,7 @@ export async function cleanGainers(c: Ctx): Promise<Feed> {
     try {
       const [info, market] = await fetchFastSources(c.cg, p.address, FAST_PATH_BUDGET_MS, P);
       if (info.status === 'rejected' || market.status === 'rejected') throw new Error('source failed');
-      // An info document without an attributes object is not "no risk": it is no data. The X-Ray module rejects this shape itself after scry-0ow.34.
+      // An info document without an attributes object is not "no risk": it is no data. The X-Ray module rejects this shape itself.
       const attrs = obj(obj(info.value.data).data).attributes;
       if (typeof attrs !== 'object' || attrs === null || Array.isArray(attrs)) throw new Error('info without attributes');
       const v = buildXray(p.address, info.value, market.value, c.dexIds, { crowd: slotOf(await crowdP, p.address) }).verdict;
@@ -76,7 +76,7 @@ export async function cleanGainers(c: Ctx): Promise<Feed> {
   return { items: cands.filter((_, i) => clean[i]).map((p) => item(p, { level: 'CLEAN' })).slice(0, C.DISCOVER_LIMIT), fetched, complete };
 }
 
-// Detector incidents (SPEC 5.10 first source) join this feed with task scry-0ow.38; the detector does not exist yet.
+// Limit: SPEC 5.10 also lists the detector's own incidents as a source of this feed; they do not join it, only CoinGecko liquidity_events do.
 /** LP dumps: 1 megafilter call (PumpSwap and DAMM v2, trending order, top LP_POOLS pools, one per pool) + 1 liquidity_events call per pool. */
 export async function lpDumps(c: Ctx): Promise<Feed> {
   const r = await c.cg.get('/onchain/pools/megafilter', {

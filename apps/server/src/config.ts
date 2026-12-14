@@ -27,7 +27,7 @@ const schema = z.object({
     try { return JSON.parse(v) as unknown; } catch { ctx.addIssue({ code: 'custom', message: 'not JSON' }); return z.NEVER; }
   }).pipe(z.record(z.string(), z.string())).optional(),
   // Rug Drill (SPEC 8): packs directory (unset = <repo root>/drill-packs), the pack slug to use (unset = first by slug), synthetic packs (tests and local development only),
-  // and a FILE PATH to the drill authority's keypair (worker only; read by the chain implementation of scry-0ow.67, never here)
+  // and a FILE PATH to the drill authority's keypair (worker only; read by the devnet chain in drill/chain-devnet.ts, never in this file)
   DRILL_PACKS_DIR: z.string().min(1).optional(),
   DRILL_PACK: z.string().min(1).optional(),
   DRILL_ALLOW_SYNTHETIC: z.enum(['0', '1']).optional(),

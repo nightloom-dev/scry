@@ -1,4 +1,4 @@
-// Per-install request limits of the routes that spend CoinGecko credits (scry-9t0.107): the APK is public, so anyone with an install token
+// Per-install request limits of the routes that spend CoinGecko credits: the APK is public, so anyone with an install token
 // could ask for random mints and burn credits. Same mechanism and answer as the quote limiter: a fixed window counted in Redis, 429
 // `rate_limited` with `Retry-After`. Unlike the quote limiter it fails OPEN: these routes never depended on the auth Redis, and a Redis error
 // must not take the app's main read path down (one warning per request, the request is served).

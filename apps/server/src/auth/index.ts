@@ -62,10 +62,6 @@ export function createAuth(d: AuthDeps) {
     if (!(await installOf(req.headers))) return fail(reply, 401, 'unauthorized', 'invalid install token');
   };
 
-  /**
-   * preHandler for `jwt` auth: Bearer EdDSA JWT; sets `req.wallet`. A token issued at or before the wallet's deletion
-   * (DELETE /v1/me) is refused, unless `afterDelete` (that route only: it answers the repeat itself).
-   */
   /** Deletion time (unix s) of a wallet, -1 when none. Redis trouble or a garbage value fail open: never a 401. */
   async function deletedAt(wallet: string, log: FastifyRequest['log']): Promise<number> {
     try {
@@ -92,6 +88,10 @@ export function createAuth(d: AuthDeps) {
       return null;
     }
   };
+  /**
+   * preHandler for `jwt` auth: Bearer EdDSA JWT; sets `req.wallet`. A token issued at or before the wallet's deletion
+   * (DELETE /v1/me) is refused, unless `afterDelete` (that route only: it answers the repeat itself).
+   */
   const jwtGuard = (afterDelete: boolean) => async (req: FastifyRequest, reply: FastifyReply) => {
     const j = await jwtOf(req.headers, req.log, afterDelete);
     if (!j) return fail(reply, 401, 'unauthorized', 'invalid or expired token');
@@ -119,7 +119,7 @@ export function createAuth(d: AuthDeps) {
       if (gone.length) await d.db.delete(sgtClaims).where(and(eq(sgtClaims.wallet, wallet), inArray(sgtClaims.sgtMint, gone.map((c) => c.sgtMint))));
       if (live.length) await d.db.update(sgtClaims).set({ verifiedAt: now() }).where(inArray(sgtClaims.sgtMint, live.map((c) => c.sgtMint)));
     }
-    // ponytail: a wallet with several SGTs votes as the lowest mint; per-SGT choice needs a client field
+    // Limit: a wallet with several SGTs votes as the lowest mint; a per-SGT choice would need a client field.
     return { ok: true, mint: live[0]?.sgtMint ?? null };
   }
 
