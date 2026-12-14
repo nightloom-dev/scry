@@ -4,7 +4,7 @@ vi.hoisted(() => { (globalThis as { window?: unknown }).window = {}; });
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { deepRefetchInterval } from './xray-card';
+import { deepRefetchInterval, deepRefining } from './xray-card';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -18,8 +18,12 @@ function run(partials: (boolean | 'throw')[]) {
     return { verdict: { partial: p } };
   });
   const obs = new QueryObserver(qc, { queryKey: ['deep'], queryFn, refetchInterval: deepRefetchInterval });
-  const off = obs.subscribe(() => {});
-  return { queryFn, off };
+  // Как useBaseQuery: слушатель зовётся только при смене прочитанных полей; читаем то же, что use-xray-token.
+  const tracked = obs.trackResult(obs.getCurrentResult());
+  void tracked.data;
+  let refining = deepRefining(tracked, qc.getQueryState(['deep']));
+  const off = obs.subscribe((r) => { refining = deepRefining(r, qc.getQueryState(['deep'])); });
+  return { queryFn, off, refining: () => refining };
 }
 
 describe('deep refetch при partial', () => {
@@ -62,6 +66,23 @@ describe('deep refetch при partial', () => {
     await vi.advanceTimersByTimeAsync(10 * 60_000);
     expect(queryFn).toHaveBeenCalledTimes(n);
     off();
+  });
+
+  it('«уточняем» гаснет после конца опроса: partial, потом 502', async () => {
+    const q = run([true, 'throw']);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(q.refining()).toBe(true);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(q.refining()).toBe(false);
+    q.off();
+  });
+
+  it('«уточняем» гаснет после конца опроса: три одинаковых partial', async () => {
+    const q = run([true]);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(q.queryFn).toHaveBeenCalledTimes(3);
+    expect(q.refining()).toBe(false);
+    q.off();
   });
 
   it('deep сразу упал, данных нет — опроса нет сверх retry', async () => {

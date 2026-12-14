@@ -34,6 +34,16 @@ export const deepPolling = (s: DeepState) => !!s.data?.verdict.partial && s.data
 export const deepRefetchInterval = (q: { state: DeepState }): number | false => (deepPolling(q.state) ? DEEP_REFETCH_MS : false);
 
 /**
+ * «Уточняем» в карточке: deep грузится, идёт запрос или опрос partial ещё не кончился.
+ * isFetching читается всегда: useQuery перерисовывает только по прочитанным полям, а конец опроса
+ * после сбоя или одинакового partial не меняет ни data, ни isPending.
+ */
+export function deepRefining(r: { isPending: boolean; isFetching: boolean }, s: DeepState | undefined): boolean {
+  const { isPending, isFetching } = r;
+  return isPending || isFetching || (!!s && deepPolling(s));
+}
+
+/**
  * «Главные» факты для share-карточки (§4.11): по серьёзности critical > warn > info > positive;
  * при равенстве — порядок, в котором их отдал сервер (стабильная сортировка). Дубли по rule отбрасываются.
  */
