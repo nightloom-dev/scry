@@ -7,28 +7,39 @@ import { Glyph } from './badge';
 import { toneShape } from './badge-view';
 import { Icon } from './icons';
 import { Text } from './text';
-import { color, space } from './tokens';
+import { color, space, typography } from './tokens';
+
+const MIN_H = 48;
+const GLYPH = 10;
+/** Отступ, при котором одна строка текста lineHeight стоит по центру ряда MIN_H; при переносе глиф и «i» остаются у первой строки. */
+const padFor = (lineHeight: number) => (MIN_H - lineHeight) / 2;
+const TONE_LEVEL = { danger: 'DANGER', caution: 'CAUTION', clean: 'CLEAN' } as const;
 
 /**
  * Строка факта (Components: Fact row with source): глиф тяжести (■ danger, ▲ caution, ● clean) и подпись label слева, значение data справа (тон — обычный/caution/danger),
- * кнопка «i» 44x44 раскрывает источник body-sm. Строки склеены линиями 1 px; нижнюю линию списка рисует родитель (`FactList`).
+ * кнопка «i» 48x48 раскрывает источник body-sm. Глиф выравнивается по первой строке подписи; `indent` резервирует место глифа (строка без глифа в одном списке с глифовыми).
+ * TalkBack читает тяжесть («Danger: …») в подписи строки. Строки склеены линиями 1 px; нижнюю линию списка рисует родитель (`FactList`).
  * Без `source` — строка без «i» (Incident, Exit, Receipt); `onPressValue` делает значение ссылкой (подчёркнуто, ink).
  */
-export function FactRow({ label, value, tone = 'ink', source, onPressValue, testID }: { label: string; value?: string; tone?: keyof typeof color; source?: string; onPressValue?: () => void; testID?: string }) {
+export function FactRow({ label, value, tone = 'ink', source, onPressValue, indent = false, testID }: { label: string; value?: string; tone?: keyof typeof color; source?: string; onPressValue?: () => void; indent?: boolean; testID?: string }) {
   const [open, setOpen] = useState(false);
   const shape = toneShape(tone);
+  const level = tone === 'danger' || tone === 'caution' || tone === 'clean' ? TONE_LEVEL[tone] : null;
+  const a11yLabel = level ? t('ui.fact_severity', { level: t(`xray.level.${level}`), name: label }) : undefined;
+  const padLabel = padFor(typography.label.lineHeight ?? 16);
+  const padBody = padFor(typography.bodySm.lineHeight ?? 20);
   return (
     <View style={{ borderTopColor: color.line, borderTopWidth: 1 }} testID={testID}>
-      <View style={{ alignItems: 'center', flexDirection: 'row', gap: space[3], minHeight: 44 }}>
-        {shape ? <Glyph shape={shape} tone={tone} /> : null}
+      <View style={{ alignItems: 'flex-start', flexDirection: 'row', gap: space[3], minHeight: MIN_H }}>
+        {shape ? <View style={{ paddingTop: (MIN_H - GLYPH) / 2 }}><Glyph shape={shape} tone={tone} /></View> : indent ? <View style={{ width: GLYPH }} /> : null}
         {value ? (
           <>
-            <Text style={{ flexShrink: 1 }} tone="inkFaint" variant="label">{label}</Text>
+            <Text accessibilityLabel={a11yLabel} style={{ flexShrink: 1, paddingVertical: padLabel }} tone="inkFaint" variant="label">{label}</Text>
             <View style={{ flex: 1 }} />
             <Text
               accessibilityRole={onPressValue ? 'link' : undefined}
               onPress={onPressValue}
-              style={[{ flexShrink: 1, textAlign: 'right' }, onPressValue ? { borderBottomColor: color[tone], borderBottomWidth: 1 } : null]}
+              style={[{ flexShrink: 1, paddingVertical: padBody, textAlign: 'right' }, onPressValue ? { borderBottomColor: color[tone], borderBottomWidth: 1 } : null]}
               tone={tone}
               variant="data"
             >
@@ -36,7 +47,7 @@ export function FactRow({ label, value, tone = 'ink', source, onPressValue, test
             </Text>
           </>
         ) : (
-          <Text style={{ flex: 1, paddingVertical: space[2] }} tone={tone} variant="bodySm">{label}</Text>
+          <Text accessibilityLabel={a11yLabel} style={{ flex: 1, paddingVertical: padBody }} tone={tone} variant="bodySm">{label}</Text>
         )}
         {source ? (
           <Pressable
@@ -44,7 +55,7 @@ export function FactRow({ label, value, tone = 'ink', source, onPressValue, test
             accessibilityRole="button"
             accessibilityState={{ expanded: open }}
             onPress={() => setOpen(!open)}
-            style={{ alignItems: 'center', height: 44, justifyContent: 'center', marginRight: -space[3], width: 44 }}
+            style={{ alignItems: 'center', height: MIN_H, justifyContent: 'center', marginRight: -space[3], width: MIN_H }}
           >
             <Icon name="info" size={16} tone={open ? 'ink' : 'inkFaint'} />
           </Pressable>

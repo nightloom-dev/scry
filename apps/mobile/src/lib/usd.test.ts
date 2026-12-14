@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest';
+import { t } from './i18n';
+import { formatUsdShort } from './usd';
+
+describe('formatUsdShort', () => {
+  it.each([
+    [18000, '$18K'],
+    [1234567, '$1.2M'],
+    [2500, '$2.5K'],
+    [999950, '$1M'],
+    [950, '$950'],
+    [0.5, '$0.50'],
+    [-18000, '−$18K'],
+    [3_400_000_000, '$3.4B'],
+  ])('%d -> %s', (n, s) => expect(formatUsdShort(n)).toBe(s));
+});
+
+describe('t(): числовой usd', () => {
+  it('число форматируется коротко, знак $ даёт форматтер, а не шаблон', () => {
+    expect(t('fact.lp_removed', { usd: 18000, pct: 42, ago: 240 })).toBe('$18K liquidity (42%) removed 4m ago');
+    expect(t('headline.low_liquidity', { usd: 4231 })).toBe('Low liquidity: $4.2K in the pool');
+  });
+  it('строка usd (уже отформатированная) остаётся как есть', () => {
+    expect(t('guard.saved', { usd: '$1.00' })).toBe('Saved $1.00');
+  });
+});

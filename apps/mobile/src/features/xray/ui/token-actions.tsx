@@ -42,7 +42,7 @@ export function TokenActions({ mint, token, verdict, receiptUrl, armed, original
     const label = b.style === 'text' ? t('xray.action.buy_anyway') : arm ? t('xray.action.buy_arm_short') : t('trade.buy')
     return (
       <View key={b.kind} style={b.style === 'text' ? undefined : { flex: 1 }}>
-        <Button accessibilityLabel={b.style === 'text' && arm ? t('xray.action.buy_anyway_arm') : undefined} label={label} onPress={() => onTrade?.(arm)} testID={arm && b.style !== 'text' ? 'xray-buy-arm' : 'xray-buy'} variant={b.style} />
+        <Button accessibilityLabel={b.style === 'text' && arm ? t('xray.action.buy_anyway_arm') : undefined} danger={b.style === 'text'} label={label} onPress={() => onTrade?.(arm)} testID={arm && b.style !== 'text' ? 'xray-buy-arm' : 'xray-buy'} variant={b.style} />
       </View>
     )
   }
@@ -62,7 +62,8 @@ export function TokenActions({ mint, token, verdict, receiptUrl, armed, original
         {originalBtn}
         {closeBtn}
         {buy}
-        <View style={{ alignItems: 'center', columnGap: space[4], flexDirection: 'row', flexWrap: 'wrap' }}>
+        {/* Линия отделяет покупку от нейтральных инструментов: «Buy anyway» не должен читаться как Pin/Share/Receipt. */}
+        <View style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, columnGap: space[4], flexDirection: 'row', flexWrap: 'wrap', marginTop: space[2] }}>
           <PinButton compact level={verdict.level} mint={mint} onNotice={notify} symbol={token.symbol} />
           <ShareCardButton compact receiptUrl={receiptUrl} symbol={token.symbol} verdict={verdict} />
           <SaveReceiptButton compact onNotice={notify} verdictId={verdict.id} />

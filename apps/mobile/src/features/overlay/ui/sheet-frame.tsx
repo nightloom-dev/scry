@@ -34,7 +34,8 @@ export function SheetFrame({ onClose, header, children }: { onClose: () => void;
 
   return (
     <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-      <Pressable accessibilityLabel={t('overlay.close')} onPress={onClose} style={{ bottom: 0, left: 0, position: 'absolute', right: 0, top: 0 }}>
+      {/* Фон закрывает касанием; для TalkBack скрыт: «Закрыть» там даёт кнопка карточки и жест «назад» (ADR-0009), иначе два Close подряд. */}
+      <Pressable accessible={false} importantForAccessibility="no" onPress={onClose} style={{ bottom: 0, left: 0, position: 'absolute', right: 0, top: 0 }}>
         <Animated.View style={[{ flex: 1, backgroundColor: SCRIM }, scrimStyle]} />
       </Pressable>
       <View

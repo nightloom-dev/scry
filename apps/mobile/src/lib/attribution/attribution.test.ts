@@ -36,7 +36,7 @@ describe('attribution', () => {
   it('CoinGecko inline и footer: тексты макета', async () => {
     const { CoinGeckoAttribution } = await import('./index');
     expect(text(CoinGeckoAttribution({}))).toBe('Powered by CoinGecko API');
-    expect(texts(CoinGeckoAttribution({ variant: 'footer' }))).toEqual(['Powered by CoinGecko API', '· Computed by SCRY']);
+    expect(texts(CoinGeckoAttribution({ variant: 'footer' }))).toEqual(['Powered by CoinGecko API', '· Computed by SCRY, not a CoinGecko field']);
   });
 
   it('все варианты рендерят CoinGeckoLogo', async () => {

@@ -22,11 +22,11 @@ const hr = { borderTopColor: color.line, borderTopWidth: 1 } as const
 
 function FactSkeleton({ label, w }: { label: string; w: number }) {
   return (
-    <View style={[hr, { alignItems: 'center', flexDirection: 'row', gap: space[3], height: 45 }]}>
+    <View style={[hr, { alignItems: 'center', flexDirection: 'row', gap: space[3], height: 49 }]}>
       <Text tone="inkFaint" variant="label">{label}</Text>
       <View style={{ flex: 1 }} />
       <Bar w={w} />
-      <View style={{ alignItems: 'center', height: 44, justifyContent: 'center', marginRight: -space[3], width: 44 }}><Icon name="info" size={16} tone="line" /></View>
+      <View style={{ alignItems: 'center', height: 48, justifyContent: 'center', marginRight: -space[3], width: 48 }}><Icon name="info" size={16} tone="line" /></View>
     </View>
   )
 }
@@ -39,12 +39,18 @@ function SkeletonBody() {
         <Bar h={24} w={88} />
         <Bar w={104} />
       </View>
-      <View style={{ flexDirection: 'row', gap: space[4], height: 56, marginTop: space[3] }}>
+      {/* Как настоящий ScoreBlock: две строки подписи (шкала и «Computed by SCRY») и полоса 20 dp, minHeight 56 — высота не прыгает при проявлении. */}
+      <View style={{ flexDirection: 'row', gap: space[4], marginTop: space[3], minHeight: 56 }}>
         <Bar h={56} w={40} />
         <View style={{ flex: 1, justifyContent: 'space-between', minWidth: 0 }}>
-          <Text tone="inkFaint" variant="label">{`${t('score.safety_scale')} · ${t('attribution.computed_by_scry')}`}</Text>
-          <View style={{ flexDirection: 'row', height: 8, overflow: 'hidden' }}>
-            {Array.from({ length: 57 }, (_, i) => <View key={i} style={{ backgroundColor: color.line, marginRight: 5, width: 1 }} />)}
+          <View>
+            <Text tone="inkFaint" variant="label">{t('score.safety_scale')}</Text>
+            <Text tone="inkFaint" variant="label">{t('attribution.computed_short')}</Text>
+          </View>
+          <View style={{ height: 20, justifyContent: 'flex-end' }}>
+            <View style={{ flexDirection: 'row', height: 8, overflow: 'hidden' }}>
+              {Array.from({ length: 57 }, (_, i) => <View key={i} style={{ backgroundColor: color.line, marginRight: 5, width: 1 }} />)}
+            </View>
           </View>
         </View>
       </View>
