@@ -6,9 +6,10 @@ runs in its own `OverlayActivity`, and a Kotlin Expo module, `modules/scry-nativ
 It needs a development build, not Expo Go. From the repo root:
 
 ```bash
-pnpm i
+pnpm i                                # at the repo root
+cd apps/mobile
 EXPO_PUBLIC_API_MOCK=1 pnpm android   # run on fixtures, no server needed
-pnpm android                          # against EXPO_PUBLIC_API_URL
+EXPO_PUBLIC_API_URL=<server base url> pnpm android
 pnpm dev                              # Metro for an installed dev client
 pnpm android:build                    # expo prebuild -p android only
 ```
