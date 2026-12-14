@@ -1,5 +1,5 @@
-//! `execute` against the real mainnet DEX binaries and dumped pools (the former S5 spike tests, now
-//! driving `scry_guard::execute`). Invariant tests are named `iN_...` after SPEC 6.6.
+//! `execute` against the real mainnet DEX binaries and dumped pools (driving
+//! `scry_guard::execute`). Invariant tests are named `iN_...` after the invariants in the README.
 use crate::common::*;
 use anchor_lang::{AccountDeserialize, AccountSerialize};
 use anchor_spl::{associated_token, token, token_2022};
@@ -184,7 +184,7 @@ fn pumpswap_execute_stage_b_after_a_real_reserve_drop_sells_for_native_sol() {
     pump_native_sale(Stage::B, 1, true);
 }
 
-/// The three trailing `sell` accounts (S5): #21 is the pAMM PDA `["pool-v2", base_mint]`, #23 is the wSOL ATA of #22.
+/// The three trailing `sell` accounts: #21 is the pAMM PDA `["pool-v2", base_mint]`, #23 is the wSOL ATA of #22.
 #[test]
 fn pumpswap_trailing_accounts_derivation() {
     let mut e = Env::new();
@@ -272,7 +272,7 @@ fn execute_fails_with_nothing_to_sell() {
     rejected(e.execute(&s, Stage::A, 0), "NothingToSell");
 }
 
-// ---- invariants I1-I10 (SPEC 6.6) -------------------------------------------------------------------------
+// ---- invariants I1-I10 (see the README) -------------------------------------------------------------------------
 
 #[test]
 fn i1_proceeds_go_only_to_the_guard_owner() {
@@ -371,7 +371,7 @@ fn i5_stage_b_needs_the_reserve_condition_on_chain() {
 
 #[test]
 fn i5_keeper_cannot_raise_the_reference_so_an_inflated_vault_never_opens_stage_b() {
-    // The attack seen in review: inflate the quote vault (a buy), refresh the reference, sell back, execute B.
+    // The attack: inflate the quote vault (a buy), refresh the reference, sell back, execute B.
     // Here the inflation is set directly; `refresh_reference` is owner-only, so the reference stays put.
     let (mut e, s) = damm();
     let keeper = e.keeper.insecure_clone();

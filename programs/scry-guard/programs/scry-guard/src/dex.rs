@@ -1,5 +1,5 @@
-//! Pool-state parsing and the DEX CPIs of `execute` (SPEC 6.4 steps 5-6). Layouts and account orders come
-//! from spike S5 (docs/spikes/S5.md): offsets are absolute, including the 8-byte Anchor discriminator.
+//! Pool-state parsing and the DEX CPIs of `execute`. Layouts and account orders are verified against the
+//! mainnet binaries in tests/fixtures; offsets are absolute, including the 8-byte Anchor discriminator.
 use anchor_lang::prelude::*;
 use anchor_spl::associated_token::get_associated_token_address_with_program_id;
 use anchor_lang::solana_program::{
