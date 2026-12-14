@@ -12,7 +12,7 @@ const Post = z.object({
   image: z.enum(IMAGE_KEYS).optional(),
   imageText: z.string().min(1).optional(),
 }).refine((p) => !p.image || p.imageText, { message: 'imageText is required with image' })
-export const SandboxConfig = z.object({ posts: z.array(Post).length(4) })
+export const SandboxConfig = z.object({ posts: z.array(Post).length(5) })
 export type SandboxPost = z.infer<typeof Post>
 
 export const sandboxPosts: SandboxPost[] = SandboxConfig.parse(raw).posts

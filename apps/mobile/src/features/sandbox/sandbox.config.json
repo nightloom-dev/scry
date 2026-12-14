@@ -1,6 +1,18 @@
 {
   "posts": [
     {
+      "id": "rug",
+      "author": "iceberg_calls",
+      "text": "$ICE is the next 100x, devs are cooking. LP is deep, dev holds nothing, get in before the Binance rumours: Fktdf3tGLDdbPms4NYUq2mqB4vmXGfvcDwsAXdBrV5NT"
+    },
+    {
+      "id": "screenshot",
+      "author": "gem_hunter",
+      "text": "Screenshot of the call, check the address",
+      "image": "jup-post",
+      "imageText": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN $JUP"
+    },
+    {
       "id": "truncated",
       "author": "alpha_desk",
       "text": "BONK still printing. Grab it before the crowd: DezXAZ…B263 $BONK"
@@ -9,13 +21,6 @@
       "id": "wallet",
       "author": "whale_watch",
       "text": "This trader keeps calling tops early. Wallet: GV5TqxnZEY6L73DbejRPf8ZcGBq4rEEoh2Vqa9fqbmCc"
-    },
-    {
-      "id": "screenshot",
-      "author": "gem_hunter",
-      "text": "Screenshot of the call, check the address",
-      "image": "jup-post",
-      "imageText": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN $JUP"
     },
     {
       "id": "rwa",

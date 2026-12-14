@@ -426,7 +426,7 @@ export const en = {
   'judge.desc': 'Two ways to try SCRY without real funds.',
   'judge.sandbox.label': '01 · Sandbox',
   'judge.sandbox.title': 'X-Ray a prepared chat.',
-  'judge.sandbox.desc': 'Four posts: a token with a cut address, a trader wallet, a screenshot and a tokenised stock.',
+  'judge.sandbox.desc': 'Five posts: a rugged token (expect DANGER), a screenshot, a token with a cut address, a trader wallet and a tokenised stock.',
   'judge.sandbox.time': '~30 sec',
   'judge.drill.label': '02 · Drill',
   'judge.drill.title': 'Watch an exit happen.',
