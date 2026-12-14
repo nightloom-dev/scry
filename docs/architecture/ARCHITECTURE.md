@@ -16,6 +16,7 @@ flowchart LR
     host(["one ReactHost, one JS runtime"])
     alarm["IncomingAlarmActivity: Red Phone, native"]
     wallet["Wallet: Seeker Connect or MWA"]
+    notif["Notices: native notifications"]
     entry --> overlay
     entry --> main
     overlay --- host
@@ -35,9 +36,11 @@ flowchart LR
   api & worker --> cg["CoinGecko Pro REST"]
   worker --> cgws["CoinGecko WebSocket, one"]
   api --> jup["Jupiter, mainnet buys"]
-  api & worker --> helius["Helius RPC + WS"]
+  api -->|"RPC"| helius["Helius"]
+  worker -->|"RPC + WebSocket subscriptions"| helius
   worker --> fcm["FCM"]
-  fcm -->|"alarm, notice"| alarm
+  fcm -->|"alarm"| alarm
+  fcm -->|"notice"| notif
   wallet -->|"signAndSendTransactions"| guard["scry_guard on devnet"]
   worker -->|"keeper: execute"| guard
 ```
@@ -103,8 +106,7 @@ sequenceDiagram
   end
 ```
 
-**Rug Drill** runs the same path: the worker mints a devnet token and a DAMM v2 pool (a first-time user also gets
-0.05 SOL); the user buys and arms; the worker replays a real rug recorded from CoinGecko (`drill-packs/`) and, at
+**Rug Drill** runs the same path: the worker mints a devnet token and a DAMM v2 pool (the wallet also gets 0.05 devnet SOL, at most once per 24 h); the user buys and arms; the worker replays a real rug recorded from CoinGecko (`drill-packs/`) and, at
 its liquidity removal, pulls the same share (at most 80%) from the devnet pool.
 
 ## Mainnet and devnet
@@ -119,7 +121,7 @@ its liquidity removal, pulls the same share (at most 80%) from the devnet pool.
 | Rug Drill | - | Yes |
 | Receipt memo, SKR tips, SGT check | Yes (default) | Memo and tips by config |
 
-Only the Guard arm confirm creates a watch. The detector's CoinGecko inputs (LP attribution, insider sets) serve
+Watches are created only when an arm is confirmed. The detector's CoinGecko inputs (LP attribution, insider sets) serve
 mainnet pools and are idle today.
 
 ## The contract
@@ -130,11 +132,11 @@ mainnet pools and are idle today.
   and FCM payloads (`alarm | notice | widget`) are typed there too. `skrPurchasePrepare` is declared, not served.
 - `packages/shared/fixtures/`: with `EXPO_PUBLIC_API_MOCK=1` the app answers from them with no server;
   `e2e/api/ac-0.3.test.ts` checks each against its schema.
-- Kotlin copies push keys, headers, paths and statuses for code that runs without JS;
-  `scry-native/contract.test.ts` fails when a copy drifts.
+- Code that runs without JS keeps Kotlin copies of push keys, headers, paths and statuses;
+  `apps/mobile/modules/scry-native/contract.test.ts` fails when a copy drifts.
 - `programs/scry-guard/idl/scry_guard.json`: `apps/server/src/guard/ix.ts` encodes instructions from it.
 
-## Server inside
+## Inside the server
 
 - **One CoinGecko client** (`apps/server/src/cg/client.ts`, plain fetch): Redis cache with per-endpoint TTLs,
   single-flight, up to 3 retries on 429/5xx, 4 s timeout.
@@ -144,10 +146,10 @@ mainnet pools and are idle today.
 - **One CoinGecko WebSocket** in the leading worker (0.1 credit per message) publishes pool stats on Redis; `api`
   relays them on `WS /v1/live`.
 - **api** serves the app: HTTP, `WS /v1/live`, RPC proxy, receipt page `/r/{hash}`. **worker** acts: Helius stream
-  hub, detector, keeper, FCM, jobs; only the Redis leader-lock holder runs them, and SQL allows one push per outcome.
+  hub, detector, keeper, FCM, jobs; only the Redis leader-lock holder runs them, and a single SQL claim lets only one process push each call.
 - `apps/server/src/*` folders are features, not layers; they import each other.
 
-## Android app inside
+## Inside the Android app
 
 - `MainActivity` (expo-router) and `OverlayActivity` (`ScryOverlay`) are two roots on one ReactHost, so the sheet
   shares the app's runtime and caches.
@@ -155,7 +157,7 @@ mainnet pools and are idle today.
   work without JS; `ScryNative.setSession` hands them the session. The widget polls `GET /v1/guards` every 30 min.
 - Code: `apps/mobile/src/features/<name>/{data-access,ui,util}`.
 - Wallet calls go through `features/wallet/data-access/use-wallet.ts` (Seeker Connect on Seeker, MWA elsewhere). A
-  bundle is one `signAndSendTransactions`; a sign lock blocks a second signature for the same target for 90 s.
+  bundle is one `signAndSendTransactions`; while a signature's outcome is unknown, a sign lock blocks a second one for the same target (up to 90 s, the blockhash lifetime).
 
 ## On-chain: `scry_guard`
 
@@ -193,7 +195,7 @@ owner approves as SPL delegate for a set amount.
 
 ## Enforced rules
 
-`scripts/verify` (typecheck, lint, depcruise, tests) runs in CI on every pull request and push. Rule texts:
+`scripts/verify` (typecheck, lint, depcruise, tests) runs in CI on every pull request and every push to main. Rule texts:
 [INVARIANTS.md](INVARIANTS.md).
 
 | Rule | Check |
@@ -204,7 +206,7 @@ owner approves as SPL delegate for a set amount.
 | Mobile feature graph is acyclic | `apps/mobile/src/lib/feature-graph.test.ts` (INV-12) |
 | Wallet SDKs only in `wallet`, `core`, `cluster`; wallet error classifier only in `wallet` | depcruise `wallet-sdk-only-in-wallet`, `wallet-errors-only-in-wallet` (INV-13, 14) |
 | Fixtures match schemas; every fact has a source | `e2e/api/ac-0.3.test.ts` |
-| TS and Kotlin entity grammars agree | `packages/shared/test-vectors/entities.json` |
+| TS and Kotlin entity grammars agree | `packages/shared/src/entities.test.ts` and `EntityGrammarTest.kt`, both over `packages/shared/test-vectors/entities.json` |
 | Every dependency is allowed by an ADR | verify `deps-allowlist` (INV-3) |
 
 ## Decisions
