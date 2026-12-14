@@ -82,5 +82,7 @@ export function useGuardActions(list: Guard[] = [], mints: string[] = []) {
     locked: lockedIds(locks, list, Date.now()),
     /** mint с отправленной продажей и неясным итогом. */
     lockedMints: new Set(mints.filter((m) => locks[m])),
+    /** Замок mint для PendingExplorerLink. */
+    mintLock: (m: string) => (locks[m] ? { ...locks[m]!, cluster: net } : undefined),
   }
 }

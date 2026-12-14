@@ -56,7 +56,7 @@ export const fixtures: Partial<Record<RouteName, unknown>> = {
 // Варианты по mint (демо в мок-режиме: чистый токен -> зелёный). Глубокий без своего варианта берёт быстрый с тем же mint.
 // Неизвестный минт (позиции «Щитов» -> спам/неоценённые): без своего варианта он откатился бы на clean.
 export const UNKNOWN_MINT = 'Unk1111111111111111111111111111111111111111';
-const xrayTokenUnknown = { ...xrayTokenClean, token: { ...xrayTokenClean.token, mint: UNKNOWN_MINT, symbol: '???' }, verdict: { ...xrayTokenClean.verdict, status: 'UNKNOWN' } };
+const xrayTokenUnknown = { ...xrayTokenClean, token: { ...xrayTokenClean.token, mint: UNKNOWN_MINT, symbol: '' }, verdict: { ...xrayTokenClean.verdict, status: 'UNKNOWN' } };
 const variants: Partial<Record<RouteName, unknown[]>> = {
   xrayToken: [xrayTokenMock, xrayTokenDanger, xrayTokenUnknown],
   xrayTokenDeep: [xrayTokenDeepDanger],

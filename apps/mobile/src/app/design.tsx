@@ -132,6 +132,7 @@ export default function DesignScreen() {
       <Section title="Buttons">
         <Button label="Primary" onPress={noop} />
         <Button label="Secondary" onPress={noop} variant="secondary" />
+        <Button danger label="Danger" onPress={noop} variant="secondary" />
         <Button disabled label="Disabled" />
         <HoldButton onConfirm={noop} />
         <Row gap={space[4]}>

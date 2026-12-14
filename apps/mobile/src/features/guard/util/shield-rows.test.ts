@@ -1,7 +1,7 @@
 import type { Guard, Verdict } from '@scry/shared';
 import { describe, expect, it } from 'vitest';
 
-import { armedCount, buildShields, monitoringOn, needsAction, protectedTotal, savedTotal, shortMint } from './shield-rows';
+import { armedCount, buildShields, canArm, canSell, monitoringOn, protectedTotal, savedTotal } from './shield-rows';
 
 const g = (mint: string, status: Guard['status'], extra: Partial<Guard> = {}) => ({ id: `${mint}-${status}`, mint, status, armedAt: '2026-12-01T00:00:00Z', savedUsd: null, ...extra }) as Guard;
 const v = (level: Verdict['level'], score: number) => ({ level, score, status: 'ORIGINAL' }) as Verdict;
@@ -63,15 +63,35 @@ describe('сортировка по риску', () => {
     expect(out.rows.map((r) => r.mint)).toEqual(['D3', 'D1', 'D2', 'K1', 'P', 'C1', 'X']);
   });
   it('внутри уровня без защиты выше защищённого, потом по стоимости', () => {
-    expect(out.rows.slice(0, 3).map((r) => [r.mint, needsAction(r)])).toEqual([['D3', true], ['D1', true], ['D2', false]]);
+    expect(out.rows.slice(0, 3).map((r) => [r.mint, canSell(r)])).toEqual([['D3', true], ['D1', true], ['D2', false]]);
   });
   it('чипы только у DANGER/CAUTION без живого Guard', () => {
-    expect(needsAction({ level: 'CLEAN', guard: null })).toBe(false);
-    expect(needsAction({ level: 'CAUTION', guard: g('K', 'CANCELLED') })).toBe(true);
-    expect(needsAction({ level: 'DANGER', guard: g('K', 'NEEDS_RESIGN') })).toBe(false);
+    expect(canSell({ level: 'CLEAN', guard: null })).toBe(false);
+    expect(canSell({ level: 'CAUTION', guard: g('K', 'CANCELLED') })).toBe(true);
+    expect(canSell({ level: 'DANGER', guard: g('K', 'NEEDS_RESIGN') })).toBe(false);
   });
-  it('armedCount и shortMint', () => {
+  it('armedCount', () => {
     expect(armedCount([g('a', 'ARMED'), g('b', 'NEEDS_RESIGN'), g('c', 'ARMED')])).toBe(2);
-    expect(shortMint('7xKpAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA9fQa')).toBe('7xKp…9fQa');
+  });
+  it('CALL_ONLY: Sell остаётся, Arm нет (уже наблюдается)', () => {
+    const r = { level: 'DANGER' as const, guard: g('K', 'CALL_ONLY') };
+    expect(canSell(r)).toBe(true);
+    expect(canArm(r, true)).toBe(false);
+  });
+  it('Arm: нужен guardSupported === true и отсутствие ARMED/NEEDS_RESIGN; после EXECUTED/CANCELLED можно', () => {
+    expect(canArm({ level: 'CAUTION', guard: null }, true)).toBe(true);
+    expect(canArm({ level: 'CAUTION', guard: null }, false)).toBe(false);
+    expect(canArm({ level: 'CAUTION', guard: null }, undefined)).toBe(false);
+    expect(canArm({ level: 'DANGER', guard: g('K', 'ARMED') }, true)).toBe(false);
+    expect(canArm({ level: 'DANGER', guard: g('K', 'NEEDS_RESIGN') }, true)).toBe(false);
+    expect(canArm({ level: 'DANGER', guard: g('K', 'CANCELLED') }, true)).toBe(true);
+    expect(canArm({ level: 'CLEAN', guard: null }, true)).toBe(false);
+  });
+  it('ничья: одинаковый уровень и стоимость, и стоимость null — исходный порядок', () => {
+    const tk = { A: { symbol: 'a', priceUsd: 1 }, B: { symbol: 'b', priceUsd: 1 } };
+    const ties = buildShields({ guards: [], pending: [], rated: [rated('A', 'DANGER', 5), rated('B', 'DANGER', 5), rated('N1', 'DANGER', 5), rated('N2', 'DANGER', 5)], spam: [], tokens: tk });
+    expect(ties.rows.map((r) => r.mint)).toEqual(['A', 'B', 'N1', 'N2']);
+    const swapped = buildShields({ guards: [], pending: [], rated: [rated('N2', 'CAUTION', 5), rated('N1', 'CAUTION', 5)], spam: [], tokens: tk });
+    expect(swapped.rows.map((r) => r.mint)).toEqual(['N2', 'N1']);
   });
 });

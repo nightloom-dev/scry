@@ -41,6 +41,7 @@ export function Button({ label, accessibilityLabel, onPress, variant = 'primary'
   return (
     <Pressable
       {...a11y}
+      hitSlop={small ? { bottom: 2, top: 2 } : undefined}
       android_ripple={ripple(primary ? color.inkInverse : color.ink)}
       style={{
         alignItems: 'center',

@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { type ComponentRef, type ReactNode, useEffect, useRef } from 'react';
 import { ScrollView, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BackHeader } from './page-header';
@@ -17,9 +18,10 @@ import { color, space } from './tokens';
 export function Screen({ children, back, right, footer, testID, topGap = space[2], bottomInset = true, scrollKey }: { children: ReactNode; back?: string; right?: ReactNode; footer?: ReactNode; testID?: string; topGap?: number; bottomInset?: boolean; scrollKey?: string }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const reduced = useReducedMotion();
   const ref = useRef<ComponentRef<typeof ScrollView>>(null);
   // Смена scrollKey (появился предпросмотр или итог подписи) возвращает к началу: иначе блок над списком остаётся за кадром.
-  useEffect(() => { if (scrollKey) ref.current?.scrollTo({ y: 0, animated: true }); }, [scrollKey]);
+  useEffect(() => { if (scrollKey) ref.current?.scrollTo({ y: 0, animated: !reduced }); }, [scrollKey]);
   const scroll = (
     <ScrollView
       contentContainerStyle={{ flexGrow: 1, paddingBottom: (bottomInset && !footer ? Math.max(insets.bottom, space[2]) : 0) + space[6], paddingHorizontal: space[6], paddingTop: insets.top + topGap }}
