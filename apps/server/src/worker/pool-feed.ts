@@ -82,7 +82,7 @@ export class PoolFeed {
       } catch (e) {
         if (e instanceof PermanentError) this.bad.add(k);
         else { const attempt = (r?.attempt ?? 0) + 1; this.retry.set(k, { attempt, next: this.now() + backoff(RESOLVE_BACKOFF, attempt) }); }
-        this.d.log?.warn({ errName: (e as Error).name, pool: w.pool, permanent: e instanceof PermanentError }, 'pool not streamable');
+        this.d.log?.warn({ errName: (e as Error | null)?.name, pool: w.pool, permanent: e instanceof PermanentError }, 'pool not streamable');
       }
     }
     for (const c of ['mainnet', 'devnet'] as const) this.d.hub.sync(c, this.subs(c));
@@ -149,7 +149,7 @@ export class PoolFeed {
       p.base = v.base; p.quote = v.quote; p.lastSlot = v.slot;
       if (changed) this.publish(p, v.slot, this.now(), prevQuote);
     } catch (e) {
-      if (attempt >= RESEED_BACKOFF.attempts) { this.d.log?.warn({ errName: (e as Error).name, pool: p.pool }, 'reserve re-read failed'); return; }
+      if (attempt >= RESEED_BACKOFF.attempts) { this.d.log?.warn({ errName: (e as Error | null)?.name, pool: p.pool }, 'reserve re-read failed'); return; }
       p.reseedTimer = setTimeout(() => void this.reseed(p, attempt + 1), backoff(RESEED_BACKOFF, attempt));
     }
   }
@@ -192,7 +192,7 @@ export class PoolFeed {
   /** Reserve event to the detector, and the anomaly checks that start the getTransaction path and the CoinGecko attribution. */
   private publish(p: PoolState, slot: number, at: number, prevQuote: bigint | undefined): void {
     const sol = this.d.solUsd();
-    void this.d.detector.ingest({ type: 'reserve', object: p.object, at, slot, base: Number(p.base), quote: Number(p.quote), quoteUsd: p.solQuote && sol ? (Number(p.quote) / 1e9) * sol : undefined }, at);
+    this.d.detector.ingest({ type: 'reserve', object: p.object, at, slot, base: Number(p.base), quote: Number(p.quote), quoteUsd: p.solQuote && sol ? (Number(p.quote) / 1e9) * sol : undefined }, at).catch((e: Error | null) => this.d.log?.warn({ errName: e?.name }, 'reserve ingest failed'));
     p.hist = p.hist.filter((h) => at - h.at <= ATTRIBUTION_BOTH_WINDOW_MS);
     const peakBase = p.hist.reduce((m, h) => (h.base > m ? h.base : m), p.base), peakQuote = p.hist.reduce((m, h) => (h.quote > m ? h.quote : m), p.quote);
     p.hist.push({ at, base: p.base, quote: p.quote });
@@ -203,7 +203,7 @@ export class PoolFeed {
       || (peakBase > 0n && peakQuote > 0n && 1 - Number(p.base) / Number(peakBase) >= ATTRIBUTION_BOTH_DROP && 1 - Number(p.quote) / Number(peakQuote) >= ATTRIBUTION_BOTH_DROP);
     if (strong && p.guard && at - p.lastAttrAt >= ATTRIBUTION_MIN_INTERVAL_MS) {
       p.lastAttrAt = at;
-      void this.d.attribute?.({ cluster: p.cluster, pool: p.pool, object: p.object })?.catch((e: Error) => this.d.log?.warn({ errName: e.name }, 'attribution failed'));
+      void this.d.attribute?.({ cluster: p.cluster, pool: p.pool, object: p.object })?.catch((e: Error | null) => this.d.log?.warn({ errName: e?.name }, 'attribution failed'));
     }
   }
 
@@ -232,7 +232,7 @@ export class PoolFeed {
           }
         }
         this.seen.add(l.sig); // only after a successful ingest
-      } catch (e) { this.d.log?.warn({ errName: (e as Error).name }, 'getTransaction failed'); }
+      } catch (e) { this.d.log?.warn({ errName: (e as Error | null)?.name }, 'getTransaction failed'); }
       finally { this.inflight.delete(l.sig); }
     }
   }

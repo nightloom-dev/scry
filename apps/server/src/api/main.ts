@@ -58,7 +58,10 @@ const app = buildApp({ drill: { packs: drillPacks, packSlug: cfg.DRILL_PACK }, c
   },
 }, { logger: true, trustProxy });
 
+// last resort only: the code gives every started promise its handler (docs/modules/server-xray-fields.md); log the name, never the error (it may quote request data)
+process.on('unhandledRejection', (e) => app.log.error({ errName: (e as Error | null)?.name }, 'unhandled rejection'));
 const stop = async () => { await app.close(); await governor.stop(); redis.disconnect(); await pg.end(); };
-process.once('SIGTERM', () => void stop());
-process.once('SIGINT', () => void stop());
+const shutdown = () => void stop().catch((e: Error | null) => { app.log.error({ errName: e?.name }, 'shutdown failed'); process.exit(1); }); // a failed stop must not leave open connections holding the process
+process.once('SIGTERM', shutdown);
+process.once('SIGINT', shutdown);
 await app.listen({ port: cfg.PORT, host: cfg.HOST });

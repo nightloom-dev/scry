@@ -3,7 +3,7 @@ import { ApiError, routes } from '@scry/shared';
 import { describe, expect, it } from 'vitest';
 import type { CgCache } from '../cg/client.js';
 import { RANGE_FROM_SLACK_SEC, RANGE_LAG_MARGIN_SEC, RANGE_WINDOW_SEC } from './rules.config.js';
-import { DEV, MINT, NOW, OTHER, TOKEN, addr, ago, appWith, chartDoc, getJson, holdersDoc, infoDoc, liqDoc, marketDoc, memRwa, pnlDoc, poolAttrs, poolDoc, priceDoc, searchDoc, splMint, tradersDoc, tradesDoc, withOver, healthy, type Table } from './testkit.js';
+import { DEV, MINT, NOW, OTHER, TOKEN, addr, ago, appWith, chartDoc, getJson, holdersDoc, infoDoc, liqDoc, marketDoc, memRwa, pnlDoc, poolAttrs, poolDoc, priceDoc, searchDoc, splMint, tradersDoc, bearer, WALLET, tradesDoc, withOver, healthy, type Table } from './testkit.js';
 import type { RwaStore } from './rwa.store.js';
 import { authMint, token22 } from './token2022.fixture.js';
 
@@ -619,5 +619,32 @@ describe('live CoinGecko shapes (spike S4)', () => {
     const r = await run();
     const asked = r.urls.filter((u) => u.includes('top_holders')).map((u) => Number(new URL(u, 'http://x').searchParams.get('holders')));
     expect(asked).toEqual([40]);
+  });
+});
+
+describe('a started promise always has a handler (scry-9t0.93)', () => {
+  /** Runs `fn` with a process listener; returns what the process saw as unhandled after a few event-loop turns. */
+  const unhandled = async (fn: () => Promise<void>) => {
+    const seen: unknown[] = [];
+    const on = (e: unknown) => { seen.push(e); };
+    process.on('unhandledRejection', on);
+    try { await fn(); for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); } finally { process.off('unhandledRejection', on); }
+    return seen;
+  };
+  const asWallet = async (key: boolean, table: Table, delayMs = 0) => {
+    const { app } = appWith(table, { mintAccount: splMint }, key, undefined, undefined, delayMs);
+    const r = await getJson(app, `${url}?wallet=${WALLET}`, TOKEN, { authorization: await bearer(WALLET) });
+    return [r.status, r.body.error?.code];
+  };
+  it('upstream rejects before the session check resolves (no key): 503, nothing unhandled', async () => {
+    let got: unknown;
+    expect(await unhandled(async () => { got = await asWallet(false, healthy()); })).toEqual([]);
+    expect(got).toEqual([503, 'upstream_not_configured']);
+  });
+  // behaviour test: the handlers are attached by then in any case, so this one cannot fail without the fix
+  it('upstream rejects after the session check: 502, nothing unhandled', async () => {
+    let got: unknown;
+    expect(await unhandled(async () => { got = await asWallet(true, withOver([[re('/info'), 500]]), 60); })).toEqual([]);
+    expect(got).toEqual([502, 'upstream_unavailable']);
   });
 });
