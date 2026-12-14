@@ -1,4 +1,4 @@
-// Discover, Crowd Radar, квитанции, SKR, режим судьи. SPEC §5.10 (630-640), §8.2 (869-897), §9 (918-955).
+// Discover, Crowd Radar, receipts, SKR, judge mode.
 import { z } from 'zod';
 import { Address, Atoms, I18n, IsoTime, Level, Signature, TxBundle } from './common';
 
@@ -39,14 +39,14 @@ export const ReceiptResponse = z.object({
     dataAsOf: IsoTime,
     issuedAt: IsoTime,
   }),
-  signature: z.string(), // ed25519 сервера, base58
-  memo: TxBundle, // необязательная фиксация on-chain
+  signature: z.string(), // server ed25519, base58
+  memo: TxBundle, // optional on-chain anchoring
 });
 
 export const SkrStatusResponse = z.object({
   balance: Atoms,
   decimals: z.number().int(),
-  staked: Atoms.nullable(), // null — стейк не декодируется (§9.5)
+  staked: Atoms.nullable(), // null when the stake cannot be decoded
   tier: z.enum(['free', 'premium']),
   premiumReason: z.enum(['sgt', 'skr', 'paid']).nullable(),
   limits: z.object({ deepXrayPerDay: z.number().int().nullable(), guards: z.number().int(), watches: z.number().int() }),
@@ -55,7 +55,6 @@ export const SkrTipRequest = z.object({ flagId: z.string(), amount: z.union([z.l
 export const SkrPurchaseRequest = z.object({ plan: z.literal('premium_30d') });
 export const SkrPrepareResponse = z.object({ bundle: TxBundle, orderId: z.string().nullable() });
 
-// ---- режим судьи §8.2 ----
 export const DrillSetupRequest = z.object({ wallet: Address });
 export const DrillSetupResponse = z.object({
   drillId: z.string(),
@@ -74,7 +73,7 @@ export const DrillResponse = z.object({
   timeline: z.array(z.object({ t: z.number(), kind: z.string(), text: I18n })),
   incidentId: z.string().nullable(),
   executionTx: Signature.nullable(),
-  savedPer100Usd: z.number().nullable(), // вычисление SCRY по drill pack
+  savedPer100Usd: z.number().nullable(), // computed by SCRY from the drill pack
 });
 
 export type DiscoverResponse = z.infer<typeof DiscoverResponse>;

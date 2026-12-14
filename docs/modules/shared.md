@@ -24,7 +24,7 @@
 - `src/entities.ts` — `extractEntities(text)`: полный/обрезанный адрес, тикер, ссылки, время поста;
   `toEntityInputs` (→ вход `resolve`), `ocrVariants` (коррекция OCR), `isBase58Pubkey`. Тест-векторы
   `test-vectors/entities.json` — их же проходит Kotlin `EntityGrammar.kt` (native).
-- `src/constants.ts` — `APP_NAME`, ID PumpSwap/DAMM v2, минты WSOL/USDC/SKR, SGT, URL атрибуции;
+- `src/constants.ts` — `APP_NAME`, ID PumpSwap/DAMM v2, минты WSOL/USDC/SKR, URL атрибуции;
   `SCRY_GUARD_PROGRAM_ID` — адрес `scry_guard` на devnet (как в IDL `programs/scry-guard/idl`).
 - `fixtures/` — эталонные ответы API (в т.ч. `receipt.json` для `POST /v1/receipts`, scry-9t0.27); мок-клиент mobile
   отдаёт их через `api()` со схемами (`client.test.ts`, `fixtures.test.ts`).

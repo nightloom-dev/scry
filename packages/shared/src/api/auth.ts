@@ -1,4 +1,4 @@
-// Аутентификация: installToken, SIWS, JWT. SPEC §4.7 (321-326), §5.9.1 (613-619).
+// Authentication: installToken, SIWS, JWT.
 import { z } from 'zod';
 import { Address, Cluster, IsoTime } from './common';
 
@@ -9,7 +9,7 @@ export const InstallRequest = z.object({ platform: z.literal('android'), appVers
 export const InstallResponse = z.object({ installToken: z.string().min(16) });
 
 export const SiwsChallengeQuery = z.object({ cluster: Cluster });
-/** SolanaSignInInput (Wallet Standard / SIWS), передаётся в `signIn(payload)` без изменений. */
+/** SolanaSignInInput (Wallet Standard / SIWS), passed to `signIn(payload)` unchanged. */
 export const SiwsInput = z.object({
   domain: z.string(),
   address: Address.optional(),
@@ -22,7 +22,7 @@ export const SiwsInput = z.object({
   expirationTime: IsoTime.optional(),
   resources: z.array(z.string()).optional(),
 });
-/** Результат signIn: байты в base64. */
+/** signIn result: bytes as base64. */
 export const SiwsOutput = z.object({
   account: z.object({ address: Address, publicKey: z.string() }),
   signature: z.string(),
