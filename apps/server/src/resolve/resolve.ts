@@ -25,6 +25,7 @@ import { readLpFlag } from '../xray/lpflag.js';
 import type { CrowdVotes } from '../xray/crowd.js';
 import { crowdSlots } from '../xray/crowd.db.js';
 import type { Slot } from '../xray/sink.js';
+import { errName } from '../api/log.js';
 
 export const RPC_BATCH = 100; // getMultipleAccounts key limit
 export const MULTI_BATCH = 50; // tokens/multi address limit (SPEC 5.3)
@@ -213,7 +214,7 @@ export async function resolveRoutes(app: FastifyInstance, opts: ResolveOpts) {
         .where(and(like(tokenIndex.prefix8, `${e.prefix}%`), like(tokenIndex.suffix8, `%${e.suffix}`)))
         .orderBy(sql`${tokenIndex.lastSeen} desc`).limit(MAX_CHOICES + 1);
       for (const r of rows) found.set(r.mint, { address: r.mint, symbol: r.symbol, name: r.name, logoUrl: null, reserveUsd: null });
-    } catch (err) { failed = true; app.log.warn({ errName: (err as Error)?.name }, 'resolve: token_index lookup failed'); }
+    } catch (err) { failed = true; app.log.warn({ errName: errName(err) }, 'resolve: token_index lookup failed'); }
     let limited = false;
     if (search) try {
       for (const c of await search) if (c.address.startsWith(e.prefix) && c.address.endsWith(e.suffix)) found.set(c.address, c);
@@ -333,7 +334,7 @@ export async function resolveRoutes(app: FastifyInstance, opts: ResolveOpts) {
         r.candidates = r.candidates.filter((c) => Candidate.safeParse(c).success); // no upstream value may fail the batch parse
         return r;
       } catch (err) { // one bad entity never fails the batch
-        app.log.warn({ errName: (err as Error)?.name }, 'resolve: entity failed');
+        app.log.warn({ errName: errName(err) }, 'resolve: entity failed');
         return unknown('resolve.failed');
       }
     }));
@@ -428,7 +429,7 @@ export async function resolveRoutes(app: FastifyInstance, opts: ResolveOpts) {
         results[i]!.mint = mint; // known before the colour arrives
         results[i]!.level = await levelOf(s, crowd, mint, false, until).catch(() => null);
       }));
-    })().catch((err) => app.log.warn({ errName: (err as Error)?.name }, 'resolve/quick failed'));
+    })().catch((err) => app.log.warn({ errName: errName(err) }, 'resolve/quick failed'));
     let timer: NodeJS.Timeout | undefined;
     await Promise.race([work, new Promise((r) => { timer = setTimeout(r, opts.quickDeadlineMs ?? QUICK_DEADLINE_MS); })]);
     clearTimeout(timer);

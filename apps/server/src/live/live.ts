@@ -62,7 +62,7 @@ export async function liveRoutes(app: FastifyInstance, d: LiveDeps): Promise<voi
   const kept = new Map<string, PoolState>();
   /** Pools CoinGecko answered 404 for: pool -> expiry. Bounded; refused at upgrade without any call. */
   const notFound = new Map<string, number>();
-  // Limit: fixed one-minute windows in memory (the Redis `hourlyHit` limiter has an hour window); bounded, per process. More than one api process would need a shared Redis bucket.
+  // Limit: fixed one-minute windows in memory (the Redis `hourlyHit` limiter has an hour window); bounded, per process. The api runs 2 replicas, so a client can open up to twice this many; an exact limit would need a shared Redis bucket.
   const opens = new Map<string, { n: number; start: number }>();
   const opened = (key: string, max: number): boolean => {
     const t = o.now();

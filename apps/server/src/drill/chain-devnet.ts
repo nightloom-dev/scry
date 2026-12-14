@@ -16,6 +16,7 @@ import { computeBudgetIxs } from '../guard/ix.js';
 import { KEEPER_CONFIRM_WAIT_MS, KEEPER_POLL_MS, KEEPER_RPC_BUDGET_MS, loadKeeperSigner } from '../keeper/keeper.js';
 import type { Rpc } from '../rpc/client.js';
 import { bytesOf } from '../trade/market.js';
+import { errName } from '../api/log.js';
 import {
   ata, burn, closeAccount, compileV0, createAccountIx, createAtaIdempotent, initializeMint2, MINT_SPACE, mintTo, rentExempt, syncNative, TOKEN_PROGRAM,
   transferSol, type Blockhash,
@@ -312,7 +313,7 @@ export function rpcPort(rpc: Rpc, o: { confirmWaitMs?: number; pollMs?: number; 
         await timed(rpc.sendTransaction(getBase64EncodedWireTransaction(tx) as never, { encoding: 'base64', preflightCommitment: 'confirmed' }), d);
       } catch (e) {
         // a timeout is not a refusal: the transaction may still land, so go on to the confirmation wait (same signature)
-        if ((e as Error)?.name !== 'TimeoutError') throw new DrillTxError('transaction rejected', e, true);
+        if (errName(e) !== 'TimeoutError') throw new DrillTxError('transaction rejected', e, true);
       }
       return getSignatureFromTransaction(tx);
     },

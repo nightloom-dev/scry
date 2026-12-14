@@ -19,6 +19,9 @@ export const logRequest = (req: { method?: string; url?: string; routeOptions?: 
   return { method: req.method, url, version: req.headers?.['accept-version'], host: req.host, remoteAddress: req.ip, remotePort: req.socket?.remotePort };
 };
 
+/** The `name` of a caught value for a log field (never its message): undefined when the value has none. */
+export const errName = (e: unknown): string | undefined => (e as { name?: string } | null | undefined)?.name;
+
 type Dict = Record<string, unknown>;
 /** Own properties that only database, Redis and HTTP-client errors carry: query text, bound parameters, command arguments. */
 const SENSITIVE_KEYS = ['params', 'query', 'sql', 'command', 'args', 'previousErrors', 'detail', 'severity', 'routine', 'where'];

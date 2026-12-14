@@ -5,9 +5,9 @@ import { parseOhlcv } from '../detector/cgshapes.js';
 import { parseLiveTrades } from '../live/trades.js';
 import { addrOf, num, rowsAt, str } from './parse.js';
 import { FLOW } from './rules.config.js';
+import { WSOL_MINT } from './wallet.rules.config.js';
 
 type LiveFlow = NonNullable<XrayTokenResponse['liveFlow']>;
-const WSOL = 'So11111111111111111111111111111111111111112';
 
 /** Close prices of the minute candles of the last hour, oldest first, at most FLOW.price1hMax; undefined when the answer has none. */
 export function price1hOf(doc: unknown, nowMs: number): Array<[number, number]> | undefined {
@@ -41,7 +41,7 @@ export function liveFlowOf(doc: unknown, mint: string, symbol: string | null): L
     const usd = num(r.volume_in_usd);
     if (usd !== null && usd >= 0) { totalUsd += usd; if (side === 'buy') buyUsd += usd; }
     const other = side === 'buy' ? { token: from, amount: num(r.from_token_amount) } : { token: to, amount: num(r.to_token_amount) };
-    trades.push({ side, mint, symbol, amountSol: other.token === WSOL ? other.amount : null, valueUsd: usd, trader, txHash: hash, at: lt.at });
+    trades.push({ side, mint, symbol, amountSol: other.token === WSOL_MINT ? other.amount : null, valueUsd: usd, trader, txHash: hash, at: lt.at });
   }
   if (!trades.length || totalUsd <= 0) return undefined;
   trades.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)); // stable: rows of one second keep the answer's order

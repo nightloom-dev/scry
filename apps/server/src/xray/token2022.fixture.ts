@@ -1,8 +1,6 @@
 // Builds Token-2022 mint account data for tests (base mint + padding + account type + TLV extensions).
 import { EXT } from './token2022.js';
 
-export const ADDR22 = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb';
-
 function tlv(type: number, body: Uint8Array): Uint8Array {
   const out = new Uint8Array(4 + body.length);
   new DataView(out.buffer).setUint16(0, type, true);

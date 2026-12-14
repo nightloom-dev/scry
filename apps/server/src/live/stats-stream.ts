@@ -4,6 +4,7 @@ import { backoffMs } from '../backoff.js';
 import type { CreditGovernor } from '../cg/client.js';
 import type { WsLike } from '../worker/stream-hub.js';
 import { LIVE_MAX_POOLS, LIVE_WANT_KEY, livePoolChannel } from './config.js';
+import { errName } from '../api/log.js';
 
 /** CoinGecko WebSocket (SPEC 5.3). The API key travels in this header, never in the URL. */
 export const STATS_URL = 'wss://stream.coingecko.com/v1';
@@ -89,7 +90,7 @@ export class StatsStream {
     try {
       await this.d.redis.zremrangebyscore(this.wantKey, '-inf', t);
       this.wanted = await this.d.redis.zrevrange(this.wantKey, 0, LIVE_MAX_POOLS - 1);
-    } catch (e) { this.d.log.warn({ errName: (e as Error)?.name }, 'stats: reading the wanted pools failed'); return; }
+    } catch (e) { this.d.log.warn({ errName: errName(e) }, 'stats: reading the wanted pools failed'); return; }
     if (this.stopped) return;
     if (t < this.holdUntil) this.wanted = [];
     if (this.wanted.length === 0) {
@@ -105,7 +106,7 @@ export class StatsStream {
   private connect(): void {
     let ws: NonNullable<StatsStream['ws']>;
     try { ws = this.d.factory(STATS_URL, { [STATS_KEY_HEADER]: this.d.apiKey! }); } catch (e) {
-      if (!this.createLogged) { this.createLogged = true; this.d.log.warn({ errName: (e as Error)?.name }, 'stats: could not create the socket'); }
+      if (!this.createLogged) { this.createLogged = true; this.d.log.warn({ errName: errName(e) }, 'stats: could not create the socket'); }
       this.reconnect(); return;
     }
     this.ws = ws; this.channelUp = false; this.told.clear();
