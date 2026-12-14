@@ -116,11 +116,14 @@ function TradeResult({ exec, filled, symbol, address, onArm, onDone, locked }: {
   )
 }
 
+/** `fixed` — единица и пресеты заданы вызывающим (Drill: дрип 0.05 SOL), переключателя единицы нет, Arm включён и не выключается. */
+type FixedAmount = { unit: Unit; presets: readonly number[]; value: number }
+
 /** Кадр Trade §4.8: сумма -> котировка + проверка цены (OK/WARN/BLOCK) -> Buy (+ Arm одной подписью). */
-export function TradeCard({ mint, guardSupported, onArm, onDone }: { mint: string; guardSupported: boolean; onArm?: () => void; onDone?: () => void }) {
+export function TradeCard({ mint, guardSupported, onArm, onDone, fixed }: { mint: string; guardSupported: boolean; onArm?: () => void; onDone?: () => void; fixed?: FixedAmount }) {
   const { account, busy: connecting, connect } = useWalletSession()
-  const [unit, setUnit] = useState<Unit>('USD')
-  const [text, setText] = useState('')
+  const [unit, setUnit] = useState<Unit>(fixed?.unit ?? 'USD')
+  const [text, setText] = useState(fixed ? String(fixed.value) : '')
   const [arm, setArm] = useState(guardSupported)
   const [filled, setFilled] = useState<Filled | null>(null)
   const input = useRef<ComponentRef<typeof TextInput>>(null)
@@ -145,7 +148,7 @@ export function TradeCard({ mint, guardSupported, onArm, onDone }: { mint: strin
   const mode = buttonMode(fresh ? q : undefined, Date.now())
   const off = exec.isPending || !!exec.data || !!lock
   const buyLabel = t(txs.some((x) => x.purpose === 'arm') ? 'trade.buy_arm_sign' : 'trade.buy_sign')
-  const presets = PRESETS[unit]
+  const presets = fixed?.presets ?? PRESETS[unit]
   const preset: number | 'other' = presets.some((p) => p === value) ? (value as number) : text !== '' ? 'other' : -1
   const note = shown ? priceNote(shown) : null
   const tone = shown ? CHECK_TONE[shown.check] : 'ink'
@@ -157,7 +160,7 @@ export function TradeCard({ mint, guardSupported, onArm, onDone }: { mint: strin
     <View>
       <View style={{ alignItems: 'center', flexDirection: 'row', height: 28, justifyContent: 'space-between' }}>
         <Text tone="inkFaint" variant="label">{t('trade.you_pay')}</Text>
-        <UnitToggle onChange={(u) => edit(() => { setUnit(u); setText('') })()} unit={unit} />
+        {fixed ? null : <UnitToggle onChange={(u) => edit(() => { setUnit(u); setText('') })()} unit={unit} />}
       </View>
       <View style={{ alignItems: 'baseline', flexDirection: 'row', gap: space[3], height: 56, marginTop: space[1] }}>
         <View style={{ alignItems: 'baseline', flexDirection: 'row', flexShrink: 1 }}>
@@ -186,7 +189,7 @@ export function TradeCard({ mint, guardSupported, onArm, onDone }: { mint: strin
       </View>
       {value === null && text !== '' ? <Text style={{ marginTop: space[2] }} tone="inkMuted" variant="bodySm">{t(isAmbiguousAmount(text) ? 'trade.amount_ambiguous' : 'trade.amount_invalid')}</Text> : null}
 
-      {guardSupported ? (
+      {guardSupported && !fixed ? (
         <View style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[4], marginTop: space[2], minHeight: 60, paddingVertical: space[2] }}>
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: font.semibold }}>{t('trade.arm_now')}</Text>
