@@ -1,49 +1,108 @@
-# server: trades
+# server: trade
 
-## Mainnet purchase through Jupiter (scry-9t0.6)
+The trade module builds and confirms buy, sell and guard ([guard.md](guard.md)) transactions. The server never holds user keys: each transaction it builds is an unsigned v0 that the wallet signs and sends.
 
-`POST /v1/trade/quote` with `cluster: 'mainnet'`: buy a token for SOL from the user's wallet through the Jupiter Swap API v2.
-Code: `apps/server/src/trade/jupiter.ts` (client and transaction check), the `mainnetQuote` branch in `trade/routes.ts`.
-Tests: `trade/jupiter.test.ts` (Jupiter behind a substituted fetch, no network).
+## Routes
 
-### Jupiter API: why `/build` and not `/order` (from the documentation as of 2026-12-13; the API itself has not been called)
-- https://developers.jup.ag/docs/swap , .../swap/order-and-execute , .../swap/build , .../api-reference/swap/build.md. Base `https://api.jup.ag/swap/v2`, key in the `x-api-key` header.
-- `/order`: for JupiterZ "there is an additional signer which is the MM", the signature goes through `/execute`, which we do not call (the app sends the transaction itself): we would get two signers.
-- `/build`: "returns raw swap instructions instead of an assembled transaction"; the integrator assembles a v0 transaction, signs it, and sends it "through your own RPC or through `/submit`"; the router is Metis only, landing is "self-managed". This one is chosen.
-- `GET /build`: `inputMint`, `outputMint`, `amount`, `taker`, `slippageBps` (`payer` defaults to taker, we do not set it). Response (the fields we read): `inAmount`, `outAmount`,
-  `otherAmountThreshold`, `slippageBps`, `priceImpactPct` (a string, a fraction: 0.001 = 0.1%, multiplied by 100 for percent), `computeBudgetInstructions`, `setupInstructions`, `swapInstruction`,
-  `cleanupInstruction`, `otherInstructions`, `tipInstruction`, `addressesByLookupTableAddress` (table: addresses), `blockhashWithMetadata`
-  (`blockhash` an array of 32 bytes, `lastValidBlockHeight`). An instruction: `programId`, `accounts[{pubkey,isSigner,isWritable}]`, `data` base64.
-- The server assembles the v0 transaction itself: payer is the taker, blockhash from the response, order: compute budget, setup, swap, cleanup, other, tip; the address tables come from the response (checked against the chain, see below).
-- Errors: only 400 with the body `{"error": string}` is documented; "No routes found" (no route or an unknown DEX). We compare this body and nothing else,
-  and neither log nor return its text. "Insufficient funds" is not documented for `/build`: the simulation will show it. There is no example of a success body, so the shape is checked here (zod).
-- Priority fee: `computeBudgetInstructions` holds only the price (`SetComputeUnitPrice`, tag 3, u64 LE, micro-lamports per unit); the limit (`SetComputeUnitLimit`, tag 2, u32 LE)
-  is set by the integrator. Before the simulation the limit is the one from the response, otherwise 200 000 for every non-ComputeBudget instruction (at most 1 400 000); price x limit must not exceed `MAX_PRIORITY_FEE_LAMPORTS` = 5 000 000 lamports, otherwise 502.
-  A malformed or repeated ComputeBudget instruction: 502. The tags were checked against docs.rs and `guard/ix.ts`.
-- Size: an assembled transaction with room for signatures above 1232 bytes gives 502.
-- `priceImpactPct`: only a non-empty decimal string with a finite number (negative: not documented, the absolute value is taken), otherwise 502.
+Auth is `jwt` unless noted (`packages/shared/src/api/routes.ts`).
 
-### How the route answers
-- The amount is in SOL or in USD (SOL price from CoinGecko). The price check of SPEC 5.7 runs through `priceCheck`, as on devnet; Jupiter's `priceImpactPct` replaces the pool share. `BLOCK` returns `bundle: null`.
-- `verdictLevel`: the quick X-Ray verdict, 2 s budget; otherwise null.
-- `guardSupported: false`, `floorPct: null`, the bundle holds one `buy` transaction, cluster `mainnet`. `audit_log` is not written.
-- Without `JUPITER_API_KEY` the answer is 501 `mainnet_unsupported`. Exit and guards on mainnet are still 501.
-- `arm` not null on mainnet: 501 `mainnet_unsupported`.
-- Errors: the documented "No routes found" gives 404 `pool_not_found`; a mint account not owned by Token or Token-2022, or shorter than 82 bytes, gives 409 `pool_unsupported` (as on devnet); a timeout, 401/429/5xx, a malformed response, a pair or amount that is not ours, a failed check: 502 `swap_unavailable`. The key never reaches responses or logs.
+| Route | Returns |
+| --- | --- |
+| `POST /v1/trade/quote` | price check, `feeUsd`, a buy bundle (plus arm tx if `arm` is set); `bundle: null` on BLOCK |
+| `POST /v1/exit/prepare` | sell bundle for a position, incident or `all` |
+| `POST /v1/guards/prepare`, `/:id/update/prepare`, `/:id/cancel/prepare` | one unsigned `arm`, `update` or `cancel` tx (devnet) |
+| `GET /v1/guards` | the wallet's guards |
+| `POST /v1/tx/confirm` | `confirmed`, `failed` or `pending`; `fill` for a buy |
+| `GET /v1/skr/status`, `POST /v1/skr/tip/prepare` | SKR tier (SGT or a balance >= `SKR_PREMIUM_MIN`; no fee discount); unsigned tip tx |
+| `POST /v1/receipts`, `GET /r/:hash` (no auth) | signed receipt; public page |
 
-### Checking the transaction from Jupiter (`swapTxProblem`)
-v0; the payer equals the wallet of the request; exactly one required signer; no signatures (or all zeros); no extra bytes after the message; the response belongs to our pair and amount.
+## Two execution paths
 
-### Simulation before returning (scry-9t0.72, .87)
-Rules, tolerances and limits: `server-swapsim.md`.
+| | devnet | mainnet |
+| --- | --- | --- |
+| Venue | Meteora DAMM v2 pool, tx built by the server (`market.ts`) | Jupiter Swap v2 `GET /build`, tx compiled by the server (`jupiter.ts`) |
+| Configured by | pool of the drill mint, else `DEVNET_DAMM_POOLS` | `JUPITER_API_KEY` and a mainnet RPC (`HELIUS_API_KEY` or `SOLANA_RPC_URL`) |
+| Not configured | 404 `pool_not_found` | 501 `mainnet_unsupported`; never an unsimulated tx |
+| Guard, exit | supported | 501 (`arm` must be null) |
+| Simulation guard | no; the buy is simulated only to read the output | yes |
 
-### tx/confirm
-`buy` is not "stateful" and works on mainnet too. `fill`, `feeUsd`: `server-trade-fields.md`.
+Why `/build`, not `/order`: an `/order` tx can need the JupiterZ market maker as a second signer via `/execute`, which the server never calls.
 
-### Quote limits (scry-9t0.73, 9t0.92)
-`POST /v1/trade/quote`: five counters, a fixed window, the mechanism `windowHit(redis, key, window_s)` (`api/rate-limit.ts`; `hourlyHit` = window 3600 for rl:tip, rl:vote, rl:install). The order (wallet first, address last: an earlier refusal does not spend the shared address bucket) and the keys (`<prefix>` = `deps.auth.prefix`, `scry:` by default): 1) the wallet from the session (not from the body) and the cluster: `rl:quote-min:<cluster>:<wallet>` 20/min (`QUOTES_PER_MINUTE`), then `rl:quote:<cluster>:<wallet>` 240/hour (`QUOTES_PER_HOUR`); 2) the install token from the `x-install-token` header: `rl:quote-install-min:<sha256[:32]>` 40/min, then `rl:quote-install:<sha256[:32]>` 480/hour (no header: these two are skipped and the address counter remains; the token is not checked against the database here); 3) the client address `req.ip`, as with `rl:install`: `rl:quote-ip:<ip>`, 1200/hour (`QUOTES_PER_IP_HOUR`).
-Counting happens after the body checks, 403 (the wallet in the body differs from the session) and 501 `mainnet_unsupported` (mainnet without Jupiter or the mainnet RPC), before any call to Jupiter, CoinGecko or the RPC. The first exceeded counter answers 429 `rate_limited` with its own `Retry-After`; the following counters are not incremented (the earlier ones are already counted). The 501 for `arm` on mainnet (`mainnetQuote`, `b.arm`) also lands here: it comes after counting and is counted.
-`Retry-After` = the remaining TTL of the key, at least 1 s (Redis returns 0 when less than 0.5 s remain, and -2 if the key expired between calls); with TTL -1 (a key without expiry) it is the window of the counter itself: 60 for minute counters, 3600 for hourly ones. The key gets its expiry in the same transaction (`INCR` + `EXPIRE NX`).
-The numbers: the app re-requests a quote once per its lifetime (60 s, not more often than every 5 s) and 400 ms after an amount edit (`use-trade.ts`); a live user makes tens of requests per hour, a loop makes hundreds per minute. The minute window limits the spend of CoinGecko credits and Jupiter calls; the install and address quotas limit wallet enumeration from one installation. The SPEC (§5, "separate quotas on /trade/quote") gives no numbers.
-Fail closed: if Redis is unavailable, one command inside the transaction returns an error, or a count is not numeric, `windowHit` throws a plain error (name and code, without the key and command arguments: the key contains the wallet), the answer is 500 and the request does not pass. Redis and the prefix come from `deps.auth` (`limit` in `tradeRoutes`), as for the other limits; without `deps.auth` the route is closed (denyAll). The other routes of `trade/routes.ts` and `exit.ts` stay without this limit (guards/prepare, update, cancel, exit, tx/confirm).
-`DELETE /v1/me` deletes the wallet's `rl:quote*` keys (+`rl:quote-cg`, `server-quote-budget.md`) for both clusters together with `rl:tip` and `rl:vote` (`quoteLimitKeys`, `auth/delete-me.ts`); the install and address keys do not contain the wallet.
+## Price check (`pricecheck.ts`) and simulation guard
+
+| Input | WARN | BLOCK |
+| --- | --- | --- |
+| Deviation from the CoinGecko price | > 100 bps | > 500 bps |
+| Price impact (mainnet: Jupiter's) | > 3% | > 10% |
+| Trade share of pool quote reserve (devnet) | | > 5% |
+| No CoinGecko price, verdict DANGER, no verdict (mainnet) | always | never |
+
+A mainnet buy that is not BLOCK is refused with 502 `swap_unavailable` unless: the tx is v0, paid and signed only by the wallet, unsigned, no trailing bytes; the minimum out lies between `outAmount` x (1 - slippage) and `outAmount`; the priority fee is at most `MAX_PRIORITY_FEE_LAMPORTS` (5,000,000); and the simulation (`swapsim.ts`) passes. The tx handed over is the simulated one plus at most a `SetComputeUnitLimit` (1.2x the units used).
+
+**The simulation guard blocks:**
+- wallet SOL (with its token-account lamports) falling by more than `inLamports` plus the simulated fee;
+- an output account missing, of another mint, or short of the minimum out;
+- a non-wSOL wallet token falling; a new delegate, close authority or larger delegated amount; a token account changing owner;
+- the wallet no longer System-owned or gaining data;
+- any other writable account that held the wallet key and is now closed, reassigned, drained by even 1 lamport, or without the key at the same offsets (stake, nonce, NFT record);
+- a bad lookup table, more than `MAX_WRITABLE` (100) accounts, a simulation older than the state read.
+
+So the wallet loses at most `inLamports` plus the fee, and only while receiving the minimum out. Its tokens (except wSOL) and token-account rights stay.
+
+**Residual risk the guard does not remove:**
+- accounts whose data lacks the wallet key: a wallet PDA with seed authority, a hashed or compressed key, a Merkle tree;
+- other edits to an account that holds the key (NFT fields, balances in program state);
+- mint or freeze authority set to none; rights transferred to the wallet;
+- state changing between the read slot and a later simulation slot;
+- no CoinGecko price: the expected output rests on Jupiter alone.
+
+## Fields a client relies on
+
+| Field | Meaning | Null or absent |
+| --- | --- | --- |
+| `feeUsd` | 5,000 lamports per tx (`NETWORK_FEE_LAMPORTS`), plus on mainnet the priority fee at the final limit and a System-transfer tip, at the SOL price | no SOL price, or BLOCK |
+| `fill.outUi` | tokens gained, from tx metadata; exactly one non-wSOL mint must grow | `fill: null` if unreadable, failed, payer not the wallet, or not one mint grew; absent unless a `buy` is confirmed |
+| `fill.priceUsd` | USD spent (SOL and token-account lamports, minus fee) / `outUi` | no SOL price or no spend |
+| `verdictLevel` | quick X-Ray level, 2 s budget | devnet; mainnet when late, capped or failed |
+| `guardSupported`, `floorPct` | false, null on mainnet; devnet default floor `FLOOR_PCT_NO_CANDLES` (30) | |
+
+## Limits
+
+| Constant | Value | Scope |
+| --- | --- | --- |
+| `QUOTES_PER_MINUTE`, `QUOTES_PER_HOUR` | 20, 240 | wallet and cluster |
+| `QUOTES_PER_INSTALL_MINUTE`, `_HOUR` | 40, 480 | install token; skipped without it |
+| `QUOTES_PER_IP_HOUR` | 1,200 | client address, last |
+| `QUOTE_CG_PER_WALLET_DAY`, `_INSTALL_DAY`, `_IP_DAY` | 600, 600, 2,400 | CoinGecko credits per day, 1 per cache miss |
+| `JUPITER_TIMEOUT_MS`, `RPC_BUDGET_MS` | 4 s, 3 s | one Jupiter call; one RPC call or the whole simulation |
+| `CONFIRM_WAIT_MS`, `CONFIRM_GRACE_MS` | 20 s, 3 s | `tx/confirm` polling; last call and follow-up work |
+| `EXIT_DEADLINE_MS`, `EXIT_MAX_TXS` | 20 s, 10 | `exit/prepare` |
+| `TIP_PREPARES_PER_HOUR` | 60 | wallet |
+
+Windows are fixed: twice a limit fits across a boundary. Counters run before any Jupiter, CoinGecko or RPC call; the first one over answers 429 `rate_limited` with `Retry-After` (at least 1 s). Redis failure answers 500. A cache hit is always served; a miss over a daily cap or at governor level `exhausted` is not looked up (no 429), and a USD amount then answers 503 `price_unavailable` without a cached SOL price. One address spends at most 2,400 credits a day (15% of 16,000); many addresses, `exit/prepare` and `tx/confirm` are not bounded.
+
+## Deadlines and error codes
+
+- `tx/confirm` answers within about 23 s; `pending` means retry. Devnet quote and guard prepare routes have no per-call RPC budget. With `target: all`, `exit/prepare` silently skips unsellable, late or extra positions; with none left, it answers the first skip's error.
+- 502 `rpc_unavailable`: chain unreadable or timed out. 502 `swap_unavailable`: Jupiter timeout or error, bad answer, failed check. 404 `pool_not_found`: no pool or route. 409 `pool_unsupported`: not a Token or Token-2022 mint, or an unusable pool.
+- 403 `wallet_mismatch`; 409 `guard_exists`; 404 `guard_not_found`, `unknown_ref`; 409 `cluster_mismatch`; 409 `guard_account_mismatch` (guard account missing or of another wallet or mint).
+- Exit: 400 `nothing_to_sell`, 400 `amount_too_small`, 409 `no_liquidity`, 404 `no_protected_positions`.
+- Tips: 404 `flag_not_found`, 409 `flag_not_confirmed`, `author_unknown`, `tip_mismatch`, 403 `own_flag`, 503 `skr_unavailable`. Receipts: 404 `verdict_not_found`, 503 `receipts_unavailable`, 409 `memo_mismatch`.
+
+## Guarantees
+
+- The Jupiter key, upstream bodies and RPC URLs never reach responses or logs.
+- Quote and tip limits fail closed; `DELETE /v1/me` removes the wallet's quote counters.
+- A tip or receipt memo is recorded only for exactly one matching transfer or memo from the caller; a repeat adds no row.
+- Receipts are ed25519-signed canonical JSON; the receipt hash is an HMAC, so public values cannot reproduce it. The page escapes all text; CSP `default-src 'none'`.
+
+## Known limitations
+
+- Guard and exit are devnet only. Only quote and tip prepare are rate-limited.
+- `feeUsd` omits the Jupiter route fee. Jupiter `/build` follows its docs; it was never called live.
+- A new `RECEIPT_SIGNING_KEY` re-signs every receipt (no key id). Any wallet can get a receipt for any stored `verdictId`. A memo can be anchored twice.
+- Tip confirmation does not re-check that the flag is confirmed; only top-level instructions count.
+
+## Code and tests
+
+`apps/server/src/{trade,skr,receipts}/`, tests beside the code (Jupiter behind a substituted fetch).
