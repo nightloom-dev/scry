@@ -80,9 +80,18 @@ export function quoteRefetchMs(state: { data?: { expiresAt: string }; error: unk
   return Math.max(5000, Date.parse(state.data.expiresAt) - now);
 }
 
-/** Сбой обновления при уже показанной котировке: она устарела, возраст — секунды с последнего успеха; иначе null. */
-export const staleQuote = (s: { isError: boolean; hasData: boolean; dataUpdatedAt: number }, now: number): { ageSec: number } | null =>
-  s.isError && s.hasData ? { ageSec: Math.max(0, Math.floor((now - s.dataUpdatedAt) / 1000)) } : null;
+/** Сбой обновления (вызывать, когда котировка уже показана): она устарела, возраст — секунды с последнего успеха; иначе null. */
+export const staleQuote = (s: { isError: boolean; dataUpdatedAt: number }, now: number): { ageSec: number } | null =>
+  s.isError ? { ageSec: Math.max(0, Math.floor((now - s.dataUpdatedAt) / 1000)) } : null;
+
+/** Сколько секунд до конца Retry-After после 429 (с момента ошибки); 0 — можно обновлять. */
+export const retryWaitSec = (error: unknown, errorUpdatedAt: number, now: number) => {
+  const ms = rateLimitMs(error);
+  return ms === null ? 0 : Math.max(0, Math.ceil((errorUpdatedAt + ms - now) / 1000));
+};
+
+/** Причина сбоя для UI: только лимит (с Retry-After); общий «не удалось» не дублируем. */
+export const rateLimitText = (e: unknown) => (apiErrorKey(e) === 'error.rate_limited' ? formatError(e) : null);
 
 /** Текст сбоя котировки: на 429 — про лимит (с Retry-After), иначе общий. */
 export const quoteErrorText = (e: unknown) => (apiErrorKey(e) === 'error.rate_limited' ? formatError(e) : t('trade.quote_error'));
