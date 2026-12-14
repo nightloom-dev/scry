@@ -4,19 +4,19 @@ import { LOGO_ANIM, GESTURE_FIRST, GESTURE_MS, GESTURE_STATIC, gestureFrame, nee
 
 const MINT = 'So11111111111111111111111111111111111111112';
 
-describe('онбординг §4.12', () => {
-  it('порядок шагов и пропуск ведут дальше, после 3 — на главную', () => {
+describe('onboarding', () => {
+  it('step order and skip lead onward, after 3 go home', () => {
     expect(nextHref('1')).toBe('/onboarding/2');
     expect(nextHref('2')).toBe('/onboarding/3');
     expect(nextHref('3')).toBe('/scan');
     expect(parseStep('x')).toBe('1');
     expect(parseStep('3')).toBe('3');
   });
-  it('первый запуск → онбординг', () => {
+  it('first launch -> onboarding', () => {
     expect(initialHref(false)).toBe('/onboarding/1');
     expect(initialHref(true)).toBe('/scan');
   });
-  it('адрес и тикер → X-Ray, мусор → null', () => {
+  it('address and ticker -> X-Ray, junk -> null', () => {
     expect(entityHref(MINT)).toBe(`/xray/token/${MINT}`);
     expect(entityHref(' $BONK ')).toBe('/xray/ticker/BONK');
     expect(entityHref('bonk')).toBe('/xray/ticker/bonk');
@@ -24,7 +24,7 @@ describe('онбординг §4.12', () => {
     expect(entityHref(MINT.replace('1', 'l'))).toBe(`/xray/token/${MINT}`);
     expect(entityHref('hello world')).toBeNull();
   });
-  it('права: порядок по §4.12, маппинг статусов, баннер', () => {
+  it('permissions: order, status mapping, banner', () => {
     expect(PERMISSION_ORDER).toEqual(['notifications', 'fullScreenIntent', 'dnd', 'batteryOptimization', 'assistant', 'overlay']);
     expect(new Set(PERMISSION_ORDER).size).toBe(6);
     for (const k of PERMISSION_ORDER) expect(en).toHaveProperty([`permissions.${k}.title`]);
@@ -47,8 +47,8 @@ describe('assistantLost', () => {
   it('status not loaded -> no', () => expect(assistantLost(true, null)).toBe(false));
 });
 
-describe('плитка QS', () => {
-  it('добавлена — granted; API 33+ — можно запросить; ниже — вручную', () => {
+describe('QS tile', () => {
+  it('added - granted; API 33+ - can request; below - manual', () => {
     expect(tileState('granted', 30)).toBe('granted');
     expect(tileState('denied', 33)).toBe('allow');
     expect(tileState('denied', 32)).toBe('manual');
@@ -56,20 +56,20 @@ describe('плитка QS', () => {
   });
 });
 
-describe('A-100: набор Red Phone не в онбординге', () => {
-  it('набор — полноэкранные, DND, батарея; в онбординге остаётся только notifications', () => {
+describe('Red Phone permissions are not requested in onboarding', () => {
+  it('the set is full-screen, DND, battery; only notifications stays in onboarding', () => {
     expect(RED_PHONE_KINDS).toEqual(['fullScreenIntent', 'dnd', 'batteryOptimization']);
     for (const k of PERMISSION_ORDER) {
       expect(en).toHaveProperty([`permissions.${k}.title`]);
       expect(en).toHaveProperty([`permissions.${k}.desc`]);
     }
   });
-  it('невыданное в наборе: только denied; статус не пришёл — пусто', () => {
+  it('ungranted in the set: denied only; no status - empty', () => {
     expect(redPhoneMissing({ fullScreenIntent: 'denied', dnd: 'granted', batteryOptimization: 'unavailable', notifications: 'denied' })).toEqual(['notifications', 'fullScreenIntent']);
     expect(redPhoneMissing({ notifications: 'granted', dnd: 'denied' })).toEqual(['dnd']);
     expect(redPhoneMissing(null)).toEqual([]);
   });
-  it('лист: Arm — один раз, тестовый звонок — каждый раз, всё выдано — без листа', () => {
+  it('sheet: Arm once, test call every time, all granted - no sheet', () => {
     expect(needsRedPhoneSheet(['dnd'], true, false)).toBe(true);
     expect(needsRedPhoneSheet(['dnd'], true, true)).toBe(false);
     expect(needsRedPhoneSheet(['dnd'], false, true)).toBe(true);
@@ -77,8 +77,8 @@ describe('A-100: набор Red Phone не в онбординге', () => {
   });
 });
 
-describe('петля жеста шага 1', () => {
-  it('выделение → меню → нажатие → шторка по порядку; шторка держится дольше 1,5 с; края цикла прозрачны', () => {
+describe('step 1 gesture loop', () => {
+  it('selection -> menu -> tap -> sheet in order; the sheet holds longer than 1.5 s; cycle edges are transparent', () => {
     expect(gestureFrame(0).fade).toBe(0);
     expect(gestureFrame(GESTURE_FIRST).fade).toBe(1);
     expect(gestureFrame(GESTURE_FIRST).select).toBe(0);
@@ -92,14 +92,14 @@ describe('петля жеста шага 1', () => {
     expect((0.93 - 0.5) * GESTURE_MS).toBeGreaterThan(1500);
     expect(gestureFrame(1).fade).toBe(0);
   });
-  it('статичный кадр: меню с подсвеченным Scan with SCRY, шторка закрыта', () => {
+  it('static frame: menu with Scan with SCRY highlighted, sheet closed', () => {
     const f = gestureFrame(GESTURE_STATIC);
     expect([f.select, f.menu, f.tap, f.sheet, f.fade]).toEqual([1, 1, 1, 0, 1]);
   });
 });
 
-describe('анимация логотипа c-reveal/c-scan', () => {
-  it('доли ключевых кадров макета: старт 8% и конец 36% цикла 7 с', () => {
+describe('logo reveal/scan animation', () => {
+  it('key frame fractions: start at 8% and end at 36% of the 7 s cycle', () => {
     expect(LOGO_ANIM).toEqual({ delayMs: 560, durationMs: 1960 });
   });
 });

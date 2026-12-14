@@ -14,14 +14,14 @@ import { Icon } from '@/lib/ui/icons'
 import { Text } from '@/lib/ui/text'
 import { color, radius, space, typography } from '@/lib/ui/tokens'
 
-/** Шаг 1 (макет Wordmark): ценность, поле «адрес или тикер», Sandbox и Judge mode. Без кошелька и разрешений. */
+/** Step 1: value, the "address or ticker" field, Sandbox and Judge mode. No wallet and no permissions. */
 export function StepWelcome({ onNext }: { onNext: () => void }) {
   const router = useRouter()
   const [text, setText] = useState('')
   const [invalid, setInvalid] = useState(false)
   const [settled, setSettled] = useState(false)
   const onSettled = useCallback(() => setSettled(true), [])
-  // Низкий экран (эмулятор e2e 320x640): без декора, иначе Sandbox/Judge уходят под футер.
+  // Short screen (e2e emulator 320x640): no decoration, otherwise Sandbox/Judge go under the footer.
   const compact = useWindowDimensions().height < 700
   const go = (href: string) => {
     markOnboardingDone()

@@ -11,7 +11,7 @@ import { MAX_VERDICTS, parseTokenAccounts, splitPositions, TOKEN_2022_PROGRAM, T
 
 const MIN = 60_000
 
-/** Позиции кошелька §4.5 (A-55): getTokenAccountsByOwner через kit-RPC (прокси сервера) для SPL Token и Token-2022 + вердикты X-Ray. Ошибки RPC — isError. */
+/** Wallet positions: getTokenAccountsByOwner via the kit RPC (server proxy) for SPL Token and Token-2022, plus X-Ray verdicts. RPC errors set isError. */
 export function usePositions() {
   const owner = useWallet().account?.address
   const net = useNet()
@@ -29,7 +29,7 @@ export function usePositions() {
     },
   })
   const positions = accounts.data ?? []
-  // Запросы вердиктов — только первым MAX_VERDICTS позициям; остальные без вердикта уходят в «неоценённые».
+  // Verdicts are requested only for the first MAX_VERDICTS positions; the rest go to "not rated" without one.
   const xray = useQueries({ queries: positions.slice(0, MAX_VERDICTS).map((p) => ({ ...xrayTokenQuery(p.mint, owner), staleTime: 5 * MIN, retry: 1 })) })
   const pending = positions.filter((_, i) => xray[i]?.isPending).map((p) => p.mint)
   const settled = positions.filter((p) => !pending.includes(p.mint))

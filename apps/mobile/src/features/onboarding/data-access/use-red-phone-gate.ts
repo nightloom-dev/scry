@@ -5,9 +5,9 @@ import { usePermissions } from './use-permissions'
 import { needsRedPhoneSheet, redPhoneMissing } from '../util/onboarding'
 
 /**
- * A-100: набор Red Phone просим не в онбординге, а перед действием, которому он нужен.
- * `gate(run, once)`: есть невыданное → открыть лист (`pending`), иначе сразу `run`; `once` (Arm) — лист не чаще одного раза.
- * `proceed` закрывает лист и выполняет отложенное действие (права необязательны), `close` — только закрывает.
+ * Red Phone permissions are requested before the action that needs them, not in onboarding.
+ * `gate(run, once)`: if anything is ungranted, open the sheet (`pending`), otherwise run at once; `once` (Arm) shows the sheet at most once.
+ * `proceed` closes the sheet and runs the deferred action (permissions are optional); `close` only closes it.
  */
 export function useRedPhoneGate() {
   const { status, request } = usePermissions()

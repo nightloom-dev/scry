@@ -1,4 +1,4 @@
-// Экран «Щиты» (макет Shields): позиции + Guard в строки, итоги «Saved» / «Protected now», признак «Monitoring on».
+// Shields screen: positions + Guards into rows, the "Saved" / "Protected now" totals, the "Monitoring on" flag.
 import type { Guard, Level, Verdict } from '@scry/shared';
 
 import { canCancel } from './guard';
@@ -9,19 +9,19 @@ export type TokenInfo = { symbol: string; priceUsd: number | null; guardSupporte
 export type ShieldRow = {
   mint: string;
   amount: number | null;
-  /** amount × цена; null — цены нет или позиции нет. */
+  /** amount x price; null if there is no price or no position. */
   value: number | null;
   level: Level | null;
   score: number | null;
   guard: Guard | null;
-  /** Вердикт ещё грузится. */
+  /** The verdict is still loading. */
   pending: boolean;
 };
 
-/** SPEC §11 (пункт про heartbeat): без heartbeat дольше 60 с мониторинг считается неработающим. */
+/** Without a heartbeat for over 60 s, monitoring counts as not working. */
 export const HEARTBEAT_MAX_AGE_MS = 60_000;
 
-/** «Monitoring on» — только если сервер прислал свежий heartbeat (null — не утверждаем). */
+/** "Monitoring on" only if the server sent a fresh heartbeat (null - we do not claim it). */
 export const monitoringOn = (heartbeatAt: string | null | undefined, now: number) => {
   const at = heartbeatAt ? Date.parse(heartbeatAt) : NaN;
   return Number.isFinite(at) && now - at <= HEARTBEAT_MAX_AGE_MS;
@@ -31,24 +31,24 @@ const valueOf = (amount: number, token?: TokenInfo) => (token?.priceUsd != null 
 
 const LEVEL_RANK = { DANGER: 0, CAUTION: 1, CLEAN: 3 } as const;
 
-/** Меньше — выше в списке: DANGER, CAUTION, грузящиеся, CLEAN, в конце Guard без позиции (Executed/Cancelled). */
+/** Lower sorts higher: DANGER, CAUTION, loading, CLEAN, and last a Guard without a position (Executed/Cancelled). */
 const riskRank = (r: ShieldRow) => (r.level ? LEVEL_RANK[r.level] : r.pending ? 2 : r.amount === null ? 4 : 2);
 
-/** Sell: DANGER/CAUTION без живого on-chain Guard (CALL_ONLY — только watch, продать можно). */
+/** Sell: DANGER/CAUTION without a live on-chain Guard (CALL_ONLY is watch only, selling is possible). */
 export const canSell = (r: Pick<ShieldRow, 'level' | 'guard'>) => (r.level === 'DANGER' || r.level === 'CAUTION') && !(r.guard && canCancel(r.guard));
 
-/** Arm: как Sell, плюс токен поддерживает Guard и нет Guard в ARMED/NEEDS_RESIGN/CALL_ONLY (иначе сервер откажет). */
+/** Arm: like Sell, plus the token supports Guard and there is no Guard in ARMED/NEEDS_RESIGN/CALL_ONLY (otherwise the server refuses). */
 export const canArm = (r: Pick<ShieldRow, 'level' | 'guard'>, guardSupported: boolean | undefined) =>
   canSell(r) && guardSupported === true && !(r.guard && (canCancel(r.guard) || r.guard.status === 'CALL_ONLY'));
 
-/** Сортировка по риску: уровень, внутри — без защиты выше, затем по стоимости. Стабильная. */
+/** Sort by risk: level, then unprotected first, then by value. Stable. */
 export const sortByRisk = (rows: ShieldRow[]) =>
   rows
     .map((r, i) => ({ r, i }))
     .sort((a, b) => riskRank(a.r) - riskRank(b.r) || Number(canSell(b.r)) - Number(canSell(a.r)) || (b.r.value ?? 0) - (a.r.value ?? 0) || a.i - b.i)
     .map((x) => x.r);
 
-/** Живой Guard важнее, дальше — свежее по armedAt. ponytail: один Guard на минт в строке; несколько — показываем главный. */
+/** A live Guard wins, then the fresher armedAt. Limitation: one Guard per mint in a row; with several, the main one is shown. */
 function guardByMint(guards: Guard[]) {
   const by = new Map<string, Guard>();
   const rank = (g: Guard) => (canCancel(g) ? 1 : 0);
@@ -65,13 +65,13 @@ type In = {
   rated: (Position & { verdict: Verdict })[];
   spam: Position[];
   tokens: Record<string, TokenInfo | undefined>;
-  /** Позиции загружены: Guard без позиции тогда держит 0, иначе значение неизвестно. */
+  /** Positions are loaded: a Guard without a position then holds 0, otherwise the value is unknown. */
   loaded?: boolean;
 };
 
 /**
- * rows — позиции с вердиктом или Guard (и Guard без позиции: Executed/Cancelled);
- * notRated — есть цена, но нет вердикта (кнопка Scan); hidden — остальное (спам, без данных).
+ * rows - positions with a verdict or a Guard (and a Guard without a position: Executed/Cancelled);
+ * notRated - has a price but no verdict (Scan button); hidden - the rest (spam, no data).
  */
 export function buildShields({ guards, pending, rated, spam, tokens, loaded = false }: In) {
   const guardOf = guardByMint(guards);
@@ -97,11 +97,11 @@ export function buildShields({ guards, pending, rated, spam, tokens, loaded = fa
   return { rows: sortByRisk(rows), notRated, hidden };
 }
 
-/** Взведённые Guard (мониторинг: «Monitoring on · N armed»). */
+/** Armed Guards (monitoring: "Monitoring on - N armed"). */
 export const armedCount = (guards: Pick<Guard, 'status'>[]) => guards.filter((g) => g.status === 'ARMED').length;
 
-/** «Saved» — сумма известных savedUsd. */
+/** "Saved" - the sum of known savedUsd. */
 export const savedTotal = (guards: Pick<Guard, 'savedUsd'>[]) => guards.reduce((s, g) => s + (g.savedUsd ?? 0), 0);
 
-/** «Protected now» — стоимость позиций под живым Guard (без цены — 0). */
+/** "Protected now" - value of positions under a live Guard (no price - 0). */
 export const protectedTotal = (rows: Pick<ShieldRow, 'value' | 'guard'>[]) => rows.reduce((s, r) => (r.guard && canCancel(r.guard) ? s + (r.value ?? 0) : s), 0);

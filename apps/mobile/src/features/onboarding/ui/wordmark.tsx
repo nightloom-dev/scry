@@ -8,11 +8,11 @@ import { LOGO_ANIM } from '@/features/onboarding/util/onboarding'
 import { color, font, space } from '@/lib/ui/tokens'
 
 const H = 120
-// Высота места под логотип не анимируется (раскладка не прыгает): большой логотип при проявлении свисает ниже, потом уменьшается в шапку.
+// The height reserved for the logo is not animated (layout does not jump): the large logo overhangs below while revealing, then shrinks into the header.
 const SHRUNK = 0.4
 const BOX = 88
 const SHRINK_MS = 450
-const SCAN_FADE_MS = 140 // Wordmark.dc.html: линия появляется и гаснет плавно
+const SCAN_FADE_MS = 140 // the line fades in and out smoothly
 const TEXT = { fontFamily: font.semibold, fontSize: 132, letterSpacing: -5.28, x: -6, y: 114 } as const
 
 function Word({ filled }: { filled: boolean }) {
@@ -24,9 +24,9 @@ function Word({ filled }: { filled: boolean }) {
 }
 
 /**
- * Логотип шага 1 (макет Wordmark): контур SCRY lineStrong + заливка ink, которая проявляется сверху вниз (c-reveal),
- * и линия скана 1 px по ней (c-scan). В макете цикл 7 с бесконечный; здесь один проход 8%…36% цикла, дальше заливка остаётся.
- * Проход стартует после скрытия сплэша. Reduced motion — сразу заливка, без линии.
+ * Step 1 logo: SCRY outline lineStrong + an ink fill revealed top to bottom (c-reveal),
+ * and a 1 px scan line over it (c-scan). The cycle is 7 s; here one pass over 8%...36% of it, then the fill stays.
+ * The pass starts after the splash hides. Reduced motion: fill at once, no line.
  */
 export function Wordmark({ compact = false, onSettled }: { compact?: boolean; onSettled?: () => void }) {
   const reduced = useReducedMotion()
@@ -42,7 +42,7 @@ export function Wordmark({ compact = false, onSettled }: { compact?: boolean; on
       return
     }
     if (!shown) return
-    // После прохода вордмарк уменьшается в шапку и освобождает место под петлю жеста (A-100).
+    // After the pass the wordmark shrinks into the header and frees space for the gesture loop.
     small.set(withDelay(LOGO_ANIM.delayMs + LOGO_ANIM.durationMs, withTiming(1, { duration: SHRINK_MS, easing: Easing.out(Easing.cubic) }, (fin) => { if (fin && onSettled) runOnJS(onSettled)() })))
     p.set(withDelay(LOGO_ANIM.delayMs, withTiming(1, { duration: LOGO_ANIM.durationMs, easing: Easing.linear })))
     line.set(

@@ -6,19 +6,19 @@ export type Step = (typeof STEPS)[number];
 
 export const parseStep = (s: string | undefined): Step => STEPS.find((x) => x === s) ?? '1';
 
-/** Следующий маршрут после шага (или пропуска); после последнего — главная. */
+/** Next route after a step (or a skip); after the last one, home. */
 export const nextHref = (s: Step): string => {
   const i = STEPS.indexOf(s);
   return i < STEPS.length - 1 ? `/onboarding/${STEPS[i + 1]}` : '/scan';
 };
 
-/** Первый запуск → онбординг, иначе вкладка Scan (дом приложения). */
+/** First launch goes to onboarding, otherwise to the Scan tab (the app's home). */
 export const initialHref = (done: boolean): string => (done ? '/scan' : '/onboarding/1');
 
-/** Голое слово (2–15 символов) читаем как тикер: `quill` → `$quill`; остальное как есть. */
+/** A bare word (2-15 chars) is read as a ticker: `quill` -> `$quill`; anything else is kept as is. */
 export const normalizeEntityText = (text: string): string => (/^[A-Za-z][A-Za-z0-9]{1,14}$/.test(text) ? '$' + text : text);
 
-/** Поле шага 1: адрес → X-Ray токена, тикер (с «$» или без) → X-Ray тикера; иначе null. */
+/** Step 1 field: address -> token X-Ray, ticker (with or without "$") -> ticker X-Ray; otherwise null. */
 export function entityHref(input: string): string | null {
   const text = input.trim();
   if (!text) return null;
@@ -30,7 +30,7 @@ export function entityHref(input: string): string | null {
   return null;
 }
 
-/** Порядок карточек шага 3 (§4.12). Плитка QS вне списка: состояние — `tileState`, запрос — системный диалог на API 33+. */
+/** Order of the step 3 cards. The QS tile is not in the list: its state is `tileState`, and the request is a system dialog on API 33+. */
 export const PERMISSION_ORDER: readonly PermissionKind[] = [
   'notifications',
   'fullScreenIntent',
@@ -40,11 +40,11 @@ export const PERMISSION_ORDER: readonly PermissionKind[] = [
   'overlay',
 ];
 
-/** Первый API, где плитку можно предложить системным диалогом (requestAddTileService); ниже — только вручную. */
+/** First API where the tile can be offered via a system dialog (requestAddTileService); below it, manual only. */
 const TILE_REQUEST_API = 33;
 export type TileState = 'granted' | 'allow' | 'manual';
 
-/** Плитка QS: добавлена → granted; запрос возможен (API 33+) → allow; иначе подсказка «добавьте сами». */
+/** QS tile: added -> granted; request possible (API 33+) -> allow; otherwise an "add it yourself" hint. */
 export const tileState = (s: PermissionStatus | undefined, api: number): TileState =>
   s === 'granted' ? 'granted' : api >= TILE_REQUEST_API ? 'allow' : 'manual';
 
@@ -53,32 +53,32 @@ export type PermissionUiState = 'granted' | 'needs_action' | 'unavailable';
 export const permissionUiState = (s: PermissionStatus | undefined): PermissionUiState =>
   s === 'granted' ? 'granted' : s === 'denied' ? 'needs_action' : 'unavailable';
 
-/** Баннер §4.12: первое невыданное критичное право (уведомления, полноэкранные тревоги) или null. */
+/** Banner: the first ungranted critical permission (notifications, full-screen alerts) or null. */
 export const bannerKind = (st: Partial<Record<PermissionKind, PermissionStatus>> | null): PermissionKind | null =>
   (['notifications', 'fullScreenIntent'] as const).find((k) => st?.[k] === 'denied') ?? null;
 
-/** §4.3.1: пользователь назначал SCRY ассистентом, а роль сброшена (переустановка) → баннер «вернуть». */
+/** The user had set SCRY as the assistant but the role was reset (reinstall) -> "restore" banner. */
 export const assistantLost = (wasAssigned: boolean, st: Partial<Record<PermissionKind, PermissionStatus>> | null): boolean =>
   wasAssigned && st?.assistant === 'denied';
 
-/** c-reveal/c-scan макета: цикл 7 с, проявление и скан — 8%…36% цикла. В приложении — один проход при открытии шага 1. */
+/** Animation cycle is 7 s; the reveal and the scan run over 8%...36% of it. In the app it plays once when step 1 opens. */
 const LOGO_CYCLE_MS = 7000;
 export const LOGO_ANIM = {
   delayMs: Math.round(LOGO_CYCLE_MS * 0.08),
   durationMs: Math.round(LOGO_CYCLE_MS * (0.36 - 0.08)),
 } as const;
 
-/** Набор Red Phone (A-100): просится при первом Arm и при «Test call», не в онбординге. */
+/** Red Phone permission set: requested on the first Arm and on "Test call", not in onboarding. */
 export const RED_PHONE_KINDS = ['fullScreenIntent', 'dnd', 'batteryOptimization'] as const satisfies readonly PermissionKind[];
 
-/** Невыданные права набора плюс уведомления (без них не придёт даже обычный пуш), уведомления первыми; статус не пришёл — пусто (не мешаем действию). */
+/** Ungranted permissions of the set plus notifications (without them even a regular push does not arrive), notifications first; no status yet -> empty (do not block the action). */
 export const redPhoneMissing = (st: Partial<Record<PermissionKind, PermissionStatus>> | null): PermissionKind[] =>
   (['notifications', ...RED_PHONE_KINDS] as const).filter((k) => st?.[k] === 'denied');
 
-/** Показать лист набора: есть невыданное и (для Arm, `once`) лист ещё не показывали. */
+/** Show the set sheet: something is ungranted and (for Arm, `once`) the sheet was not shown yet. */
 export const needsRedPhoneSheet = (missing: readonly unknown[], once: boolean, seen: boolean): boolean => missing.length > 0 && !(once && seen);
 
-/** Петля жеста на шаге 1 (A-100): 4 с. */
+/** Gesture loop on step 1: 4 s. */
 export const GESTURE_MS = 4000;
 
 const seg = (p: number, a: number, b: number): number => {
@@ -87,8 +87,8 @@ const seg = (p: number, a: number, b: number): number => {
 };
 
 /**
- * Кадр петли «выделение → меню Scan with SCRY → шторка DANGER» по прогрессу цикла 0..1.
- * select — доля выделенного текста, menu — меню, tap — нажатие на пункт, sheet — шторка, fade — общая прозрачность.
+ * Loop frame "selection -> Scan with SCRY menu -> DANGER sheet" by cycle progress 0..1.
+ * select is the share of selected text, menu is the menu, tap is the press on the item, sheet is the sheet, fade is the overall opacity.
  */
 export function gestureFrame(p: number) {
   'worklet';
@@ -101,7 +101,7 @@ export function gestureFrame(p: number) {
   };
 }
 
-/** Кадр до старта цикла: строка без выделения, уже видна. */
+/** Frame before the cycle starts: the line is visible, with no selection. */
 export const GESTURE_FIRST = 0.04;
 
 export const GESTURE_STATIC = 0.36;
