@@ -7,6 +7,8 @@ import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { useGuards } from '@/features/guard/data-access/use-guards'
 import { ArmGuardCard } from '@/features/guard/ui/arm-guard-card'
 import { useNet } from '@/features/cluster/data-access/use-net'
+import { useRedPhoneGate } from '@/features/onboarding/data-access/use-red-phone-gate'
+import { RedPhoneSheet } from '@/features/onboarding/ui/red-phone-sheet'
 import { TradeCard } from '@/features/trade/ui/trade-card'
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
 import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
@@ -162,6 +164,7 @@ export function DrillScreen() {
   // «Close» после неудачной покупки монтирует TradeCard заново (новая котировка), иначе тупик до Leave.
   const [tradeKey, setTradeKey] = useState(0)
   const { setCluster } = useAppCluster()
+  const rp = useRedPhoneGate() // дрилл звонит через Red Phone: набор просим перед запуском, как у Test call
 
   if (s && start.isSuccess) {
     return (
@@ -183,13 +186,13 @@ export function DrillScreen() {
     ) : !account ? (
       <WalletConnectButton button={<Button disabled={busy} label={t('wallet.connect')} onPress={() => void connect()} testID="wallet-connect" />} />
     ) : !s ? (
-      <Button disabled={setup.isPending} label={t(setup.isPending ? 'drill.btn.setup_busy' : setup.isError ? 'ui.try_again' : 'drill.btn.setup')} onPress={() => setup.mutate(account.address)} testID="drill-setup" />
+      <Button disabled={setup.isPending} label={t(setup.isPending ? 'drill.btn.setup_busy' : setup.isError ? 'ui.try_again' : 'drill.btn.setup')} onPress={() => rp.gate(() => setup.mutate(account.address))} testID="drill-setup" />
     ) : (
       <Button disabled={start.isPending || !armed} label={t(armed ? 'drill.step.start' : guards.isError ? 'drill.btn.start_unknown' : 'drill.btn.start_locked')} onPress={() => start.mutate(s.drillId)} testID="drill-start" />
     )
 
   return (
-    <Frame date={s?.pack.incidentDate.slice(0, 10)} footer={action}>
+    <Frame date={s?.pack.incidentDate.slice(0, 10)} footer={rp.open ? <RedPhoneSheet onClose={rp.close} onProceed={rp.proceed} request={rp.request} status={rp.status} /> : action}>
       <Title>{t('drill.title.setup')}</Title>
       <Steps>
         <Step desc={t(s ? 'drill.step.setup_done' : setup.isPending ? 'drill.step.setup_busy' : 'drill.step.setup_todo')} n="01" state={s ? 'done' : setup.isError ? 'failed' : 'active'} title={t('drill.step.setup')} />

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { en } from '../../../lib/i18n/en';
-import { LOGO_ANIM, GESTURE_STATIC, gestureFrame, needsRedPhoneSheet, redPhoneMissing, RED_PHONE_KINDS, PERMISSION_ORDER, entityHref, initialHref, nextHref, parseStep, permissionUiState, bannerKind, assistantLost, tileState } from './onboarding';
+import { LOGO_ANIM, GESTURE_FIRST, GESTURE_MS, GESTURE_STATIC, gestureFrame, needsRedPhoneSheet, redPhoneMissing, RED_PHONE_KINDS, PERMISSION_ORDER, entityHref, initialHref, nextHref, parseStep, permissionUiState, bannerKind, assistantLost, tileState } from './onboarding';
 
 const MINT = 'So11111111111111111111111111111111111111112';
 
@@ -65,7 +65,8 @@ describe('A-100: набор Red Phone не в онбординге', () => {
     }
   });
   it('невыданное в наборе: только denied; статус не пришёл — пусто', () => {
-    expect(redPhoneMissing({ fullScreenIntent: 'denied', dnd: 'granted', batteryOptimization: 'unavailable', notifications: 'denied' })).toEqual(['fullScreenIntent']);
+    expect(redPhoneMissing({ fullScreenIntent: 'denied', dnd: 'granted', batteryOptimization: 'unavailable', notifications: 'denied' })).toEqual(['notifications', 'fullScreenIntent']);
+    expect(redPhoneMissing({ notifications: 'granted', dnd: 'denied' })).toEqual(['dnd']);
     expect(redPhoneMissing(null)).toEqual([]);
   });
   it('лист: Arm — один раз, тестовый звонок — каждый раз, всё выдано — без листа', () => {
@@ -77,19 +78,22 @@ describe('A-100: набор Red Phone не в онбординге', () => {
 });
 
 describe('петля жеста шага 1', () => {
-  it('выделение → меню → нажатие → шторка по порядку; края цикла прозрачны', () => {
+  it('выделение → меню → нажатие → шторка по порядку; шторка держится дольше 1,5 с; края цикла прозрачны', () => {
     expect(gestureFrame(0).fade).toBe(0);
-    expect(gestureFrame(0.2).select).toBeGreaterThan(0);
-    expect(gestureFrame(0.2).menu).toBe(0);
-    expect(gestureFrame(0.5).menu).toBe(1);
-    expect(gestureFrame(0.6).tap).toBe(1);
-    expect(gestureFrame(0.9).sheet).toBe(1);
-    expect(gestureFrame(0.9).menu).toBe(0);
+    expect(gestureFrame(GESTURE_FIRST).fade).toBe(1);
+    expect(gestureFrame(GESTURE_FIRST).select).toBe(0);
+    expect(gestureFrame(0.15).select).toBeGreaterThan(0);
+    expect(gestureFrame(0.15).menu).toBe(0);
+    expect(gestureFrame(0.3).menu).toBe(1);
+    expect(gestureFrame(0.36).tap).toBe(1);
+    expect(gestureFrame(0.5).sheet).toBe(1);
+    expect(gestureFrame(0.5).menu).toBe(0);
+    expect((0.93 - 0.5) * GESTURE_MS).toBeGreaterThan(1500);
     expect(gestureFrame(1).fade).toBe(0);
   });
-  it('статичный кадр показывает итог: текст выделен, шторка открыта', () => {
+  it('статичный кадр: меню с подсвеченным Scan with SCRY, шторка закрыта', () => {
     const f = gestureFrame(GESTURE_STATIC);
-    expect([f.select, f.sheet, f.fade]).toEqual([1, 1, 1]);
+    expect([f.select, f.menu, f.tap, f.sheet, f.fade]).toEqual([1, 1, 1, 0, 1]);
   });
 });
 

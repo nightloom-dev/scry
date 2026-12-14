@@ -1,6 +1,8 @@
 import type { TradeQuoteResponse } from '@scry/shared'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { type ComponentRef, type ReactNode, useEffect, useReducer, useRef, useState } from 'react'
+import { useRedPhoneGate } from '@/features/onboarding/data-access/use-red-phone-gate'
+import { RedPhoneSheet } from '@/features/onboarding/ui/red-phone-sheet'
 import { Linking, Pressable, TextInput, View } from 'react-native'
 
 import { xrayTokenQuery } from '@/features/xray/data-access/use-xray-token'
@@ -70,11 +72,17 @@ function TxPreview({ txs, feeUsd }: { txs: NonNullable<TradeQuoteResponse['bundl
 /** Итог подписи (BuyDone и состояния подписи): снимок котировки, подпись из итога, SignStatus для «статус неизвестен». */
 function TradeResult({ exec, filled, symbol, address, onArm, onDone, locked }: { exec: Sign; filled: Filled | null; symbol?: string; address?: string; onArm?: () => void; onDone?: () => void; locked: boolean }) {
   const r = exec.data!
+  const rp = useRedPhoneGate()
   const key = outcomeKey(r, 'trade')
   const done = key === 'trade.done' && !!filled
   const q = filled?.q
   const arm = !!q?.bundle?.transactions.some((x) => x.purpose === 'arm')
   const armed = done && arm
+  // Первый взвод идёт одной подписью с покупкой (Buy + Arm): набор Red Phone просим после успеха, чтобы котировка не протухла.
+  const { gate } = rp
+  useEffect(() => {
+    if (armed) gate(() => {}, true)
+  }, [armed, gate])
   const sym = symbol ? `$${symbol}` : t('trade.token_fallback')
   const sig = r.signatures[0]
   const cluster = exec.variables?.cluster
@@ -104,6 +112,7 @@ function TradeResult({ exec, filled, symbol, address, onArm, onDone, locked }: {
         </FactList>
       ) : null}
       {armed ? <Text tone="inkMuted" variant="bodySm">{t('trade.armed_note', { sym })}</Text> : null}
+      {rp.open ? <RedPhoneSheet onClose={rp.close} onProceed={rp.proceed} request={rp.request} status={rp.status} /> : null}
       <SignErrorText error={exec.error} />
       <ConfirmRetry prefix="trade" sign={exec} />
       {!done ? <PendingExplorerLink address={address} sign={exec} /> : null}

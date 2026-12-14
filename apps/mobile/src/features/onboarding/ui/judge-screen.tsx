@@ -1,8 +1,9 @@
 import { Stack, useRouter, type Href } from 'expo-router'
 import { Pressable, useWindowDimensions, View } from 'react-native'
 
-import { usePermissions } from '@/features/onboarding/data-access/use-permissions'
-import { bannerKind } from '@/features/onboarding/util/onboarding'
+import { useRedPhoneGate } from '@/features/onboarding/data-access/use-red-phone-gate'
+import { RedPhoneSheet } from '@/features/onboarding/ui/red-phone-sheet'
+import { redPhoneMissing } from '@/features/onboarding/util/onboarding'
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
 import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
 import { ellipsify } from '@/lib/format'
@@ -45,9 +46,9 @@ const Underlined = ({ label, onPress, testID }: { label: string; onPress: () => 
 export function JudgeScreen() {
   const router = useRouter()
   const { account, connect } = useWalletSession()
-  const { status } = usePermissions()
+  const { status, request, open, gate, close, proceed } = useRedPhoneGate()
   const compact = useWindowDimensions().height < 700
-  const redPhoneAllowed = !!status && !bannerKind(status)
+  const redPhoneAllowed = !!status && redPhoneMissing(status).length === 0
 
   const cards = (
     <View style={{ gap: space[3], marginTop: 20 }}>
@@ -68,10 +69,11 @@ export function JudgeScreen() {
           {redPhoneAllowed ? (
             <Text variant="data">{t('permissions.granted')}</Text>
           ) : (
-            <Underlined label={t('judge.allow')} onPress={() => router.push('/onboarding/3' as Href)} testID="judge-allow" />
+            <Underlined label={t('judge.allow')} onPress={() => gate(() => {})} testID="judge-allow" />
           )}
         </LabelRow>
       </View>
+      {open ? <View style={{ marginTop: space[3] }}><RedPhoneSheet onClose={close} onProceed={proceed} request={request} status={status} /></View> : null}
       {account ? null : (
         <View style={{ marginTop: space[3] }}>
           <WalletConnectButton button={<Button label={t('wallet.connect')} onPress={() => void connect()} testID="wallet-connect" variant="secondary" />} />

@@ -68,9 +68,9 @@ export const LOGO_ANIM = {
 /** Набор Red Phone (A-100): просится при первом Arm и при «Test call», не в онбординге. */
 export const RED_PHONE_KINDS = ['fullScreenIntent', 'dnd', 'batteryOptimization'] as const satisfies readonly PermissionKind[];
 
-/** Невыданные права набора; статус не пришёл — пусто (не мешаем действию). */
+/** Невыданные права набора плюс уведомления (без них не придёт даже обычный пуш), уведомления первыми; статус не пришёл — пусто (не мешаем действию). */
 export const redPhoneMissing = (st: Partial<Record<PermissionKind, PermissionStatus>> | null): PermissionKind[] =>
-  RED_PHONE_KINDS.filter((k) => st?.[k] === 'denied');
+  (['notifications', ...RED_PHONE_KINDS] as const).filter((k) => st?.[k] === 'denied');
 
 /** Показать лист набора: есть невыданное и (для Arm, `once`) лист ещё не показывали. */
 export const needsRedPhoneSheet = (missing: readonly unknown[], once: boolean, seen: boolean): boolean => missing.length > 0 && !(once && seen);
@@ -90,13 +90,15 @@ const seg = (p: number, a: number, b: number): number => {
 export function gestureFrame(p: number) {
   'worklet';
   return {
-    select: seg(p, 0.08, 0.32),
-    menu: seg(p, 0.34, 0.4) * (1 - seg(p, 0.66, 0.7)),
-    tap: seg(p, 0.55, 0.6) * (1 - seg(p, 0.64, 0.68)),
-    sheet: seg(p, 0.66, 0.78),
-    fade: Math.min(seg(p, 0, 0.03), 1 - seg(p, 0.95, 1)),
+    select: seg(p, 0.05, 0.2),
+    menu: seg(p, 0.22, 0.26) * (1 - seg(p, 0.4, 0.44)),
+    tap: seg(p, 0.32, 0.34) * (1 - seg(p, 0.4, 0.44)),
+    sheet: seg(p, 0.4, 0.5),
+    fade: Math.min(seg(p, 0, 0.04), 1 - seg(p, 0.93, 1)),
   };
 }
 
-/** Статичный кадр при reduced motion: сразу итог (шторка DANGER). */
-export const GESTURE_STATIC = 0.88;
+/** Кадр до старта цикла: строка без выделения, уже видна. */
+export const GESTURE_FIRST = 0.04;
+
+export const GESTURE_STATIC = 0.36;

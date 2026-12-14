@@ -5,7 +5,7 @@ import { TextInput, useWindowDimensions, View } from 'react-native'
 import { markOnboardingDone } from '@/features/onboarding/data-access/onboarding-flag'
 import { GestureLoop } from '@/features/onboarding/ui/gesture-loop'
 import { OnboardingFrame, StepHeader } from '@/features/onboarding/ui/onboarding-frame'
-import { Ticks, Wordmark } from '@/features/onboarding/ui/wordmark'
+import { Wordmark } from '@/features/onboarding/ui/wordmark'
 import { entityHref } from '@/features/onboarding/util/onboarding'
 import { t } from '@/lib/i18n'
 import { VerdictBadge } from '@/lib/ui/badge'
@@ -39,21 +39,20 @@ export function StepWelcome({ onNext }: { onNext: () => void }) {
         <View>
           {text.trim() ? (
             <View style={{ marginBottom: space[2] }}>
-              <Button label={t('onboarding.entity.open')} onPress={open} testID="onboarding-open-xray" variant="secondary" />
+              <Button label={t('onboarding.entity.open')} onPress={open} testID="onboarding-open-xray" />
             </View>
           ) : null}
-          <Button label={t('onboarding.sandbox')} onPress={() => go('/sandbox')} testID="onboarding-sandbox" />
+          <Button label={t('onboarding.sandbox')} onPress={() => go('/sandbox')} testID="onboarding-sandbox" variant={text.trim() ? 'secondary' : 'primary'} />
           <View style={{ marginTop: space[2] }}>
-            <Button label={t('onboarding.continue')} onPress={onNext} testID="onboarding-next" variant="secondary" />
+            <Button label={t('onboarding.setup')} onPress={onNext} testID="onboarding-next" variant="secondary" />
           </View>
         </View>
       }
       header={<StepHeader bar={false} step={1} />}
     >
       <Wordmark compact={compact} onSettled={onSettled} />
-      {compact ? null : <Ticks />}
       <Text accessibilityRole="header" style={{ marginTop: 28 }} variant="title">{t('onboarding.step1.title')}</Text>
-      {compact ? null : <View style={{ height: 136, marginTop: space[4] }}>{settled ? <GestureLoop /> : null}</View>}
+      {compact ? null : <View style={{ height: 136, marginTop: space[4] }}><GestureLoop active={settled} /></View>}
       <Text style={{ marginTop: space[6] }} tone="inkFaint" variant="label">{t('onboarding.try_it')}</Text>
       <View style={{ marginTop: space[2] }}>
         <View pointerEvents="none" style={{ left: 14, position: 'absolute', top: 14, zIndex: 1 }}>

@@ -54,7 +54,7 @@ export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => vo
   const rp = useRedPhoneGate()
   const { lock, begin } = useSignLock(mint, sign) // после «закрыть → открыть» итога нет, а подпись прошлого Arm ещё может пройти (A-60)
   const off = prep.isPending || !!sign.data || !!lock
-  const frozen = prep.isPending || sign.isPending // параметры не меняем, пока prepare/подпись в пути: подписывается ровно то, что на экране
+  const frozen = prep.isPending || sign.isPending || rp.open // параметры не меняем, пока prepare/подпись в пути: подписывается ровно то, что на экране
   const shown = floorView(params.floorPct, prepared?.floorPct)
   const set = (p: Partial<ArmRequest>) => {
     if (frozen) return
