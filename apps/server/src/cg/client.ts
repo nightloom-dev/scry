@@ -251,6 +251,8 @@ export interface CgGetOptions {
   priority: Priority;
   /** Per-attempt timeout for this call only (default: the client's). */
   timeoutMs?: number;
+  /** A timed-out attempt is not repeated (default false: a timeout is retried like a 5xx). 429, 5xx and network errors are retried either way. For calls with a long `timeoutMs`, where a second attempt would only double the wait and the credits. */
+  noTimeoutRetry?: boolean;
   /** Resolve the body bytes exactly as received (a Buffer: no decoding, parsing or re-serialising); never cached. For recording tools. */
   raw?: boolean;
 }
@@ -292,10 +294,26 @@ export class CgClient {
     return { rel, key: this.prefix + rel };
   }
 
+  /** The credit governor's level, for a route that must make no call at all when it is `exhausted`. */
+  level(): GovernorLevel { return this.o.governor.level(); }
+
   /** Resolves when no `get` is in flight (or after `maxMs`): shutdown waits for retries that still charge credits. */
   async drain(maxMs: number): Promise<void> {
     const end = Date.now() + maxMs;
     while (this.active > 0 && Date.now() < end) await new Promise((r) => setTimeout(r, 50));
+  }
+
+  /** A small record kept in the client's cache beside the CoinGecko documents (a feed's note about a mint), `ttlSec` lifetime. Never throws beyond the cache timeout. */
+  putNote(key: string, value: unknown, ttlSec: number): Promise<unknown> {
+    return within(Promise.resolve(this.o.cache.set(`${this.prefix}note:${key}`, JSON.stringify(value), 'PX', ttlSec * 1000)), CACHE_READ_TIMEOUT_MS);
+  }
+
+  /** The record `putNote` wrote, or undefined (none, expired, broken or a slow cache). No network, no credits. */
+  async getNote(key: string): Promise<unknown> {
+    try {
+      const hit = await within(this.o.cache.get(`${this.prefix}note:${key}`), CACHE_READ_TIMEOUT_MS);
+      return hit === null ? undefined : JSON.parse(hit);
+    } catch { return undefined; }
   }
 
   /** Cache-only read: no network, no credits, no governor. An entry older than `ttlSec` is a miss. */
@@ -346,7 +364,7 @@ export class CgClient {
     }
     this.active++;
     let body: unknown;
-    try { body = await this.fetchWithRetry(rel, opts.priority, opts.timeoutMs ?? this.timeoutMs, opts.raw); } finally { this.active--; }
+    try { body = await this.fetchWithRetry(rel, opts.priority, opts.timeoutMs ?? this.timeoutMs, opts.raw, opts.noTimeoutRetry); } finally { this.active--; }
     const fetchedAt = new Date(this.now()).toISOString();
     if (cached) {
       // Not awaited: a slow or dead Redis must not delay an answer we already paid for.
@@ -357,7 +375,8 @@ export class CgClient {
     return { data: body as T, fetchedAt };
   }
 
-  private async fetchWithRetry(rel: string, priority: Priority, timeoutMs: number, raw = false): Promise<unknown> {
+  /** `noTimeoutRetry`: see `CgGetOptions`. */
+  private async fetchWithRetry(rel: string, priority: Priority, timeoutMs: number, raw = false, noTimeoutRetry = false): Promise<unknown> {
     let last: CgError | undefined;
     for (let attempt = 1; attempt <= CG_MAX_RETRIES + 1; attempt++) {
       if (attempt > 1) await this.sleep(this.backoff(attempt, last));
@@ -393,6 +412,7 @@ export class CgClient {
         clearTimeout(timer);
       }
       last = failure;
+      if (noTimeoutRetry && failure.code === 'timeout') break;
     }
     throw last!;
   }

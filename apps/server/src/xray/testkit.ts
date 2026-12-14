@@ -14,6 +14,8 @@ import type { MintAccount } from './deep.js';
 
 export const TOKEN = 'known-install-token';
 export const NOW = Date.parse('2026-12-12T12:00:00Z');
+/** The `top_traders` calls of a URL list (the fire-and-forget prefetch makes them): tests assert their number explicitly. */
+export const topCalls = (urls: string[]) => urls.filter((u) => u.includes('top_traders'));
 export const MINT = '3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F';
 export const OTHER = 'BgQ41Gv6nrCpz69auVzW5PNFquYsJ6eon3gswgGVuavX';
 export const DEV = 'DgX9xEoN7RZGWevFVCy13JuzKsnmAx9B3VLfvoJxwqKn';
@@ -49,10 +51,12 @@ const jwtKey = generateKeyPairSync('ed25519').privateKey;
 const auth = { installExists: async (t: string) => t === TOKEN, jwtKey, redis: {}, prefix: 't:' } as unknown as AuthDeps;
 /** `Authorization` header of a session JWT for `wallet` (accepted by the apps of `appWith`). */
 export const bearer = async (wallet: string) => `Bearer ${await new SignJWT({}).setProtectedHeader({ alg: 'EdDSA' }).setSubject(wallet).setExpirationTime('5m').sign(jwtKey)}`;
-export function appWith(table: Table, xray: { db?: PostgresJsDatabase; rwa?: RwaStore; mintAccount?: MintAccount; budgetMs?: number; deepBudgetMs?: number } = {}, withKey = true, cache: CgCache = nocache, clock: () => number = () => NOW) {
+export function appWith(table: Table, xray: { db?: PostgresJsDatabase; rwa?: RwaStore; mintAccount?: MintAccount; budgetMs?: number; deepBudgetMs?: number } = {}, withKey = true, cache: CgCache = nocache, clock: () => number = () => NOW, fetchDelayMs = 0, logs?: string[]) {
   const f = fake(table);
+  const inner = f.fetch;
+  if (fetchDelayMs) f.fetch = async (...a) => { await new Promise((r) => setTimeout(r, fetchDelayMs)); return inner(...a); }; // the upstream answers after the session check
   const cg = new CgClient({ apiKey: withKey ? 'k' : undefined, cache, governor: new CreditGovernor(100_000), fetch: f.fetch, sleep: async () => {}, now: clock });
-  const app: FastifyInstance = buildApp({ pingDb: async () => 1, pingRedis: async () => 1, auth, cg, xray: { now: clock, ...xray } });
+  const app: FastifyInstance = buildApp({ pingDb: async () => 1, pingRedis: async () => 1, auth, cg, xray: { now: clock, ...xray } }, logs ? { logger: { level: 'info', stream: { write: (m: string) => { logs.push(m); } } } } : undefined);
   return { app, urls: f.urls };
 }
 export const getJson = async (app: FastifyInstance, url: string, token: string | null = TOKEN, headers: Record<string, string> = {}) => {

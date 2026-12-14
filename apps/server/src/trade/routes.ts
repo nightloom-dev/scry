@@ -1,12 +1,16 @@
 import { randomUUID } from 'node:crypto';
-import { Address as AddressSchema, routes, type Cluster, type Guard, type TxBundle, type UnsignedTx } from '@scry/shared';
+import type { Redis } from 'ioredis';
+import { Address as AddressSchema, INSTALL_HEADER, routes, type Cluster, type Guard, type TxBundle, type UnsignedTx } from '@scry/shared';
 import { address, isSolanaError, type Address, type Signature } from '@solana/kit';
 import { and, desc, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { z } from 'zod';
 import type { FastifyInstance, FastifyReply, FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
 import { fail } from '../api/errors.js';
-import type { CgClient } from '../cg/client.js';
+import { retryAfter, windowHit } from '../api/rate-limit.js';
+import { sha256 } from '../auth/delete-me.js';
+import type { AuthDeps } from '../auth/index.js';
+import { CgError, type CgClient, type CgResult } from '../cg/client.js';
 import { CG_TTL } from '../cg/ttl.js';
 import { PoolError, WSOL } from '../dex/damm-v2.js';
 import { armIx, cancelIx, guardPda, guardProgramId, readGuard, updateIx, type GuardParams, type Idl } from '../guard/ix.js';
@@ -21,6 +25,7 @@ import { JupiterError, swapTxProblem, type JupiterClient } from './jupiter.js';
 import { simulateSwap, NETWORK_FEE_LAMPORTS } from './swapsim.js';
 import { fillOf, lamportsUsd } from './fill.js';
 import { FLOOR_PCT_NO_CANDLES, priceCheck } from './pricecheck.js';
+import { readLpFlag } from '../xray/lpflag.js';
 import { buildXray, fetchFastSources, sane } from '../xray/token.js';
 import { FAST_PATH_BUDGET_MS } from '../xray/rules.config.js';
 import { ata, createAtaIdempotent, TOKEN_2022_PROGRAM, TOKEN_PROGRAM, unsignedV0 } from './tx.js';
@@ -31,6 +36,25 @@ export const B_TRIGGER_BPS = 3000; // SPEC 6.2 default
 export const CONFIRM_WAIT_MS = 20_000; // after this tx/confirm answers `pending` and the client retries (ADR-0015)
 export const CONFIRM_POLL_MS = 1_000;
 export const CONFIRM_GRACE_MS = 3_000; // after the polling window: one last call, and everything that follows a confirmation (about 23 s in all)
+/** Quote quotas (SPEC 5); each is a fixed window counted before any upstream call. Wallet and cluster: the mobile sheet re-quotes about once a minute and on each amount edit. */
+export const QUOTES_PER_HOUR = 240;
+export const QUOTES_PER_MINUTE = 20;
+/** Per install token (one install may sign in with many wallets) and per client address. */
+export const QUOTES_PER_INSTALL_HOUR = 480;
+export const QUOTES_PER_INSTALL_MINUTE = 40;
+export const QUOTES_PER_IP_HOUR = 1200;
+/**
+ * CoinGecko credits per scope per day. Each lookup that misses the cache charges 1 credit to the wallet (+cluster), install and
+ * client-address counters before the upstream call; a scope at its cap gets cache-only answers (no 429). Bounded: credits per scope per
+ * day, so one address spends at most 2400 of the 16 000 daily budget (15%) on this route. Not bounded: many addresses; `exit/prepare`
+ * and `tx/confirm` still call CoinGecko; credits are spent before the mint is validated (an invalid mint costs a credit too).
+ */
+export const QUOTE_CG_PER_WALLET_DAY = 600;
+export const QUOTE_CG_PER_INSTALL_DAY = 600;
+export const QUOTE_CG_PER_IP_DAY = 2400;
+const DAY_S = 86_400;
+const HOUR_S = 3600;
+const MINUTE_S = 60;
 export const MAX_AMOUNT = (1n << 63n) - 1n; // watches.protected_amount is a signed bigint
 
 export type TradeDeps = {
@@ -72,7 +96,10 @@ export const createFindPool = (db: PostgresJsDatabase, envPools: Record<string, 
   return row?.pool ?? envPools[mint] ?? null;
 };
 
-export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: preHandlerAsyncHookHandler }) {
+/** The limiter's Redis and key prefix come from `deps.auth`, as for the other limited routes (and DELETE /v1/me's cleanup). */
+export type QuoteLimit = Pick<AuthDeps, 'redis' | 'prefix'>;
+
+export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: preHandlerAsyncHookHandler; limit?: QuoteLimit }) {
   const now = d.now ?? (() => new Date());
   const programId = guardProgramId(d.idl, d.programId);
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -113,11 +140,37 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
     return x > 0n && x <= MAX_AMOUNT ? x : null;
   };
 
+  /**
+   * The quote route's CoinGecko view: a cache hit is free; a miss at governor level `exhausted` or with a scope at its daily credit cap is
+   * not looked up (CgError budget, the caller treats it as unknown); otherwise 1 credit is charged to every scope, then the real call.
+   * A Redis failure on a charge is kept in `st.fail` for the route to rethrow (the callers swallow lookup errors) and nothing is called upstream.
+   */
+  type QuoteCg = Pick<CgClient, 'get'>;
+  const meteredCg = (redis: Redis, scopes: [key: string, cap: number][], st: { fail?: unknown }): QuoteCg | undefined => {
+    const cg = d.cg;
+    if (!cg) return undefined;
+    return {
+      get: async <T,>(path: string, query: Record<string, string | number | boolean | undefined>, opts: Parameters<CgClient['get']>[2]): Promise<CgResult<T>> => {
+        const hit = opts.ttlSec > 0 && !opts.raw ? await cg.peek<T>(path, query, opts.ttlSec) : undefined;
+        if (hit) return hit;
+        const budget = () => new CgError('budget', 'quote credit cap or exhausted budget: cache only');
+        if (cg.level() === 'exhausted') throw budget();
+        try {
+          for (const [key, cap] of scopes) if (await windowHit(redis, key, DAY_S) > cap) throw budget();
+        } catch (e) {
+          if (!(e instanceof CgError)) st.fail = e;
+          throw budget();
+        }
+        return cg.get<T>(path, query, opts);
+      },
+    };
+  };
+
   /** CoinGecko USD prices of wSOL and the token in one call; null when unknown (devnet tokens, no key, outage). */
-  const refPrices = async (mint: string): Promise<{ sol: number | null; token: number | null }> => {
-    if (!d.cg) return { sol: null, token: null };
+  const refPrices = async (mint: string, cg: QuoteCg | undefined = d.cg): Promise<{ sol: number | null; token: number | null }> => {
+    if (!cg) return { sol: null, token: null };
     try {
-      const r = await d.cg.get<{ data?: { attributes?: { token_prices?: Record<string, string | null> } } }>(
+      const r = await cg.get<{ data?: { attributes?: { token_prices?: Record<string, string | null> } } }>(
         `/onchain/simple/networks/solana/token_price/${WSOL},${mint}`, {}, { ttlSec: CG_TTL.tokenPrice, priority: 1 });
       const p = r.data.data?.attributes?.token_prices ?? {};
       const n = (k: string) => (p[k] != null && Number(p[k]) > 0 ? Number(p[k]) : null);
@@ -126,12 +179,14 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
   };
 
   /** Fast X-Ray verdict level of a mint, null when it cannot be had inside the fast-path budget. Same CoinGecko cache keys as GET /v1/xray/token. */
-  const verdictOf = async (mint: string): Promise<'CLEAN' | 'CAUTION' | 'DANGER' | null> => {
-    if (!d.cg) return null;
+  const verdictOf = async (mint: string, cg: QuoteCg | undefined = d.cg): Promise<'CLEAN' | 'CAUTION' | 'DANGER' | null> => {
+    if (!cg) return null;
     try {
-      const [i0, m0] = await fetchFastSources(d.cg, mint, FAST_PATH_BUDGET_MS);
+      const lpP = readLpFlag(d.cg, mint); // the feed's card, read beside the lookups (never rejects)
+      const [i0, m0] = await fetchFastSources(cg, mint, FAST_PATH_BUDGET_MS);
       const [info, market] = [sane(i0), sane(m0)];
-      return info.status === 'fulfilled' ? buildXray(mint, info.value, market.status === 'fulfilled' ? market.value : undefined).verdict.level : null;
+      const lp = await lpP;
+      return info.status === 'fulfilled' ? buildXray(mint, info.value, market.status === 'fulfilled' ? market.value : undefined, undefined, { lp }).verdict.level : null;
     } catch { return null; }
   };
 
@@ -147,10 +202,11 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
   // ---- POST /v1/trade/quote
   const rq = routes.tradeQuote;
   /** Mainnet buy through Jupiter (SPEC 4.8, 5.7): SOL in, the token out, from the user's wallet. */
-  const mainnetQuote = async (req: FastifyRequest, reply: FastifyReply, b: z.infer<typeof rq.body>) => {
+  const mainnetQuote = async (req: FastifyRequest, reply: FastifyReply, b: z.infer<typeof rq.body>, cg: QuoteCg | undefined, st: { fail?: unknown }) => {
     // the guard program lives on devnet only (lead's decision: the code guard and exit routes already return on mainnet)
     if (b.arm) return fail(reply, 501, 'mainnet_unsupported', 'the guard is not available on mainnet: send arm null');
-    const prices = await refPrices(b.mint);
+    const prices = await refPrices(b.mint, cg);
+    if (st.fail) throw st.fail; // limiter failed closed: 500
     if (b.amount.unit === 'USD' && prices.sol === null) return fail(reply, 503, 'price_unavailable', 'SOL price unavailable for a USD amount');
     const lamports = BigInt(Math.round(b.amount.unit === 'SOL' ? b.amount.value * 1e9 : (b.amount.value / prices.sol!) * 1e9));
     if (lamports <= 0n || lamports > MAX_AMOUNT) return fail(reply, 400, 'bad_request', 'amount out of range');
@@ -159,8 +215,9 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
       const [order, mintAccount, verdictLevel] = await Promise.all([
         d.jupiter!.build({ inputMint: WSOL, outputMint: b.mint, amount: lamports, taker: b.wallet, slippageBps: b.slippageBps ?? DEFAULT_SLIPPAGE_BPS }),
         timedRpc(rpc.getAccountInfo(address(b.mint), { encoding: 'base64' }), d.rpcBudgetMs ?? RPC_BUDGET_MS),
-        verdictOf(b.mint),
+        verdictOf(b.mint, cg),
       ]);
+      if (st.fail) throw st.fail;
       const mint = mintAccount.value;
       const mintData = mint ? bytesOf(mint.data as unknown as [string, string]) : null;
       // same answer as the devnet path gives for a mint it cannot use (PoolError -> 409 pool_unsupported)
@@ -176,7 +233,12 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
       const expectedOutUi = prices.sol && prices.token ? (Number(lamports) / 1e9 * prices.sol) / prices.token : null;
       const deviationBps = expectedOutUi ? ((expectedOutUi - quotedOutUi) / expectedOutUi) * 10_000 : null;
       // no pool to measure against: Jupiter's price impact stands in for the pool-share limit
-      const { check, reasons } = priceCheck({ deviationBps, impactPct, poolSharePct: 0, verdictLevel });
+      let { check, reasons } = priceCheck({ deviationBps, impactPct, poolSharePct: 0, verdictLevel });
+      // a swap never reads as checked when the verdict was not obtained (refused by a cap or exhausted, upstream error, no client): at least WARN, same reason as a missing reference price
+      if (verdictLevel === null) {
+        if (check === 'OK') check = 'WARN';
+        if (!reasons.some((r) => r.key === 'check.no_reference')) reasons = [...reasons, { key: 'check.no_reference', params: {} }];
+      }
       const quoteId = `q_${randomUUID()}`;
       let txs: UnsignedTx[] | null = null;
       let feeLamports: bigint | null = null; // network fee + priority fee at the real limit + a readable System-transfer tip; /build states no route fee, so none is added
@@ -224,13 +286,40 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
     const mainnet = b.cluster === 'mainnet' && !!d.jupiter && !!d.mainnetRpc;
     const bad = prepareCommon(reply, req.wallet, b.wallet, b.cluster, mainnet);
     if (bad) return bad;
-    if (mainnet) return mainnetQuote(req, reply, b);
+    // all counters before any upstream call (Jupiter, CoinGecko, RPC); the first one over its limit answers, the rest are not counted
+    if (!d.limit) return fail(reply, 503, 'unavailable', 'rate limiter unavailable'); // unreachable without auth (denyAll): never an open route
+    const { redis } = d.limit;
+    const pre = d.limit.prefix ?? 'scry:';
+    const install = req.headers[INSTALL_HEADER];
+    const ih = typeof install === 'string' && install.length > 0 ? sha256(install).slice(0, 32) : null; // the token is a credential: its hash names the key
+    const wallet = `${b.cluster}:${req.wallet}`;
+    // wallet first, address last: a request refused by an earlier counter must not drain the address bucket shared by everyone behind that address
+    const counters: [key: string, limit: number, windowS: number][] = [
+      [`${pre}rl:quote-min:${wallet}`, QUOTES_PER_MINUTE, MINUTE_S],
+      [`${pre}rl:quote:${wallet}`, QUOTES_PER_HOUR, HOUR_S],
+      ...(ih ? [[`${pre}rl:quote-install-min:${ih}`, QUOTES_PER_INSTALL_MINUTE, MINUTE_S], [`${pre}rl:quote-install:${ih}`, QUOTES_PER_INSTALL_HOUR, HOUR_S]] as typeof counters : []),
+      [`${pre}rl:quote-ip:${req.ip}`, QUOTES_PER_IP_HOUR, HOUR_S],
+    ];
+    for (const [key, limit, windowS] of counters) {
+      if (await windowHit(redis, key, windowS) > limit) {
+        void reply.header('retry-after', String(await retryAfter(redis, key, windowS)));
+        return fail(reply, 429, 'rate_limited', 'too many quotes');
+      }
+    }
+    const st: { fail?: unknown } = {};
+    const cg = meteredCg(redis, [
+      [`${pre}rl:quote-cg:${wallet}`, QUOTE_CG_PER_WALLET_DAY],
+      ...(ih ? [[`${pre}rl:quote-cg-install:${ih}`, QUOTE_CG_PER_INSTALL_DAY]] as [string, number][] : []), // no install header: no key is touched
+      [`${pre}rl:quote-cg-ip:${req.ip}`, QUOTE_CG_PER_IP_DAY],
+    ], st);
+    if (mainnet) return mainnetQuote(req, reply, b, cg, st);
     const poolAddr = await d.findPool(b.cluster, b.mint);
     if (!poolAddr) return fail(reply, 404, 'pool_not_found', 'no pool for this token');
     // an arm transaction would fail on chain after the buy went through
     if (b.arm && (await activeGuard(b.wallet, b.mint, b.cluster))) return fail(reply, 409, 'guard_exists', 'this token already has an active guard');
     const rpc = d.rpc(b.cluster);
-    const prices = await refPrices(b.mint);
+    const prices = await refPrices(b.mint, cg);
+    if (st.fail) throw st.fail; // limiter failed closed: 500
     if (b.amount.unit === 'USD' && prices.sol === null) return fail(reply, 503, 'price_unavailable', 'SOL price unavailable for a USD amount');
     const lamports = BigInt(Math.round(b.amount.unit === 'SOL' ? b.amount.value * 1e9 : (b.amount.value / prices.sol!) * 1e9));
     if (lamports <= 0n) return fail(reply, 400, 'bad_request', 'amount too small');

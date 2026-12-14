@@ -205,7 +205,8 @@ export class DevnetDrillChain implements DrillChain {
 
   private async position(c: { pool: Address; mint: Address; state: ReturnType<typeof parsePool> }, io: ReturnType<DevnetDrillChain['io']>) {
     const nftMint = (await this.nftSigner(c.mint)).address;
-    const [pos, nft] = await Promise.all([io.account(await positionPda(nftMint)), io.account(await positionNftAccountPda(nftMint))]);
+    const [posAddr, nftAddr] = [await positionPda(nftMint), await positionNftAccountPda(nftMint)]; // both derived before any read starts: a started read never waits unhandled
+    const [pos, nft] = await Promise.all([io.account(posAddr), io.account(nftAddr)]);
     const addr = getAddressDecoder();
     const ours = !!pos && pos.owner === DAMM_V2_PROGRAM && addr.decode(pos.data.subarray(8, 40)) === c.pool && addr.decode(pos.data.subarray(40, 72)) === nftMint
       && !!nft && addr.decode(nft.data.subarray(32, 64)) === this.authority && tokenAmount(nft.data) === 1n;

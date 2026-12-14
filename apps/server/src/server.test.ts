@@ -64,6 +64,36 @@ describe('http (no services)', () => {
     expect(r.statusCode).toBe(500);
     expect(r.json()).toEqual({ error: { code: 'internal', message: 'internal error' } });
   });
+  it('a handler that throws a non-object answers the contract 500 body, no TypeError text', async () => {
+    const a = buildApp({ pingDb: ok, pingRedis: ok });
+    a.get('/null', async () => { throw null; });
+    a.get('/str', async () => { throw 'plain string'; });
+    for (const path of ['/null', '/str']) {
+      const r = await a.inject(path);
+      expect(r.statusCode).toBe(500);
+      expect(r.json()).toEqual({ error: { code: 'internal', message: 'internal error' } });
+      expect(r.body).not.toContain('TypeError');
+    }
+  });
+  it('hostile error shapes answer the contract body, never framework text', async () => {
+    const a = buildApp({ pingDb: ok, pingRedis: ok });
+    const shapes: Record<string, () => unknown> = {
+      '/s99999': () => ({ statusCode: 99999, message: 'x' }),
+      '/s600': () => ({ statusCode: 600, message: 'x' }),
+      '/numcode': () => ({ statusCode: 400, code: 42, message: 'bad' }),
+      '/getter': () => ({ get statusCode(): number { throw new Error('getter secret'); } }),
+      '/nomsg': () => ({ statusCode: 400 }),
+    };
+    for (const [path, make] of Object.entries(shapes)) a.get(path, async () => { throw make(); });
+    const one = async (path: string) => { const r = await a.inject(path); return [r.statusCode, r.json(), r.body] as const; };
+    for (const path of ['/s99999', '/s600', '/getter']) {
+      const [st, body, raw] = await one(path);
+      expect([st, body]).toEqual([500, { error: { code: 'internal', message: 'internal error' } }]);
+      expect(raw).not.toMatch(/getter secret|TypeError/);
+    }
+    expect((await one('/numcode')).slice(0, 2)).toMatchObject([400, { error: { code: 'bad_request', message: 'bad' } }]);
+    expect((await one('/nomsg')).slice(0, 2)).toMatchObject([400, { error: { code: 'bad_request', message: 'bad request' } }]);
+  });
   it('4xx errors keep their status', async () => {
     const r = await app.inject({ method: 'POST', url: '/health' });
     expect(r.statusCode).toBe(404);

@@ -6,6 +6,7 @@ import { within } from '../api/errors.js';
 import { CgError, type CgClient } from '../cg/client.js';
 import { CG_TTL } from '../cg/ttl.js';
 import { rwaMints } from '../db/schema.js';
+import { STOCKS_REQUEST, stockHints } from '../discover/filters.js';
 import { isObj, str } from '../xray/parse.js';
 import { RWA_ASSET_QUERY, rwaAttrsOf, rwaTokensOf } from '../xray/rwa.js';
 
@@ -22,7 +23,9 @@ const PRIORITY = 3;
 export const RWA_STATE_KEY = 'scry:rwa:refresh';
 
 type Row = typeof rwaMints.$inferInsert;
-type State = { after: string; cycleStart: string; /** a cycle has completed at least once */ full?: boolean };
+/** Most assets a pass reads out of order because the `stocks` feed shows their token (while the first cycle is not complete). */
+export const RWA_HINT_MAX = 20;
+type State = { after: string; cycleStart: string; /** a cycle has completed at least once */ full?: boolean; /** ids read out of order this cycle (from the stocks feed) */ hinted?: string[] };
 
 export type RwaJobDeps = {
   db: PostgresJsDatabase; redis: Pick<Redis, 'get' | 'set'>; cg: Pick<CgClient, 'get'>;
@@ -42,7 +45,7 @@ export function createRwaJob(d: RwaJobDeps) {
   let running = false, gen = 0, loadedFull = false; // loadedFull: the last pass loaded a cursor that shows a completed first cycle
   const load = async (): Promise<State | null> => {
     const raw = await d.redis.get(RWA_STATE_KEY); // a Redis error is a failed pass, never "no cursor"
-    try { const s = JSON.parse(raw ?? 'null') as Partial<State> | null; return s && typeof s.after === 'string' && typeof s.cycleStart === 'string' ? ({ after: s.after, cycleStart: s.cycleStart, full: s.full === true }) : null; } catch { return null; }
+    try { const s = JSON.parse(raw ?? 'null') as Partial<State> | null; return s && typeof s.after === 'string' && typeof s.cycleStart === 'string' ? ({ after: s.after, cycleStart: s.cycleStart, full: s.full === true, hinted: Array.isArray(s.hinted) ? s.hinted.filter((x): x is string => typeof x === 'string') : [] }) : null; } catch { return null; }
   };
   const get = (path: string, q: Record<string, string | number | boolean>) => within(d.cg.get(path, q, { ttlSec: CG_TTL.rwa, priority: PRIORITY }), RWA_CALL_MS).then((r) => r.data);
 
@@ -51,21 +54,36 @@ export function createRwaJob(d: RwaJobDeps) {
     if (running) return RWA_CATCHUP_INTERVAL_MS; // an earlier pass is still winding down (stop then begin)
     running = true; loadedFull = false;
     const g = gen, stale = () => g !== gen;
-    let delay: number | undefined, calls = 0, assets = 0, upserted = 0, deleted = 0, refused = 0, skipped = 0, failed = false;
+    let firstCycle = false, delay: number | undefined, calls = 0, assets = 0, upserted = 0, deleted = 0, refused = 0, skipped = 0, failed = false;
     try {
       const state: State = (await load()) ?? { after: '', cycleStart: now().toISOString() };
       loadedFull = state.full === true;
+      firstCycle = !loadedFull;
       const cap = d.maxAssetCalls ?? (state.full ? RWA_MAX_ASSET_CALLS : RWA_CATCHUP_ASSET_CALLS);
       const rows = new Map<string, Row>(), keep = new Set<string>();
       let last = state.after, done = false;
+      const readHints: string[] = [];
       try {
         calls++;
         const list = await get('/rwas/list', {});
         if (!Array.isArray(list)) throw new Error('rwas/list is not an array');
-        const ids = [...new Set(list.flatMap((x) => (isObj(x) && str(x.id) ? [str(x.id)!] : [])))].sort().filter((id) => id > state.after);
+        const all = [...new Set(list.flatMap((x) => (isObj(x) && str(x.id) ? [str(x.id)!] : [])))].sort();
+        // First cycle only: assets whose symbol is that of a stock the `stocks` feed shows (cached or one priority-3 call, the feed's own key) are read first, outside the pace.
+        // The list has no mints, so the symbol (`TSLAx` -> `TSLA`) finds the asset; `rwas/{id}` still decides what is listed.
+        const hints = new Set<string>();
+        if (!state.full) {
+          const feed = await within(d.cg.get(STOCKS_REQUEST.path, STOCKS_REQUEST.query, { ttlSec: STOCKS_REQUEST.ttlSec, priority: PRIORITY }), RWA_CALL_MS).then((r) => r.data, () => null);
+          const bySymbol = new Map<string, string[]>();
+          for (const x of list) if (isObj(x) && str(x.id) && str(x.symbol)) bySymbol.set(str(x.symbol)!.toLowerCase(), [...(bySymbol.get(str(x.symbol)!.toLowerCase()) ?? []), str(x.id)!]);
+          for (const h of stockHints(feed)) {
+            for (const sym of [h.symbol, h.symbol.replace(/x$/i, '')]) for (const id of bySymbol.get(sym.toLowerCase()) ?? []) if (id > state.after && !state.hinted?.includes(id) && hints.size < RWA_HINT_MAX) hints.add(id);
+          }
+        }
+        const ids = all.filter((id) => id > state.after && !hints.has(id) && !state.hinted?.includes(id));
         const batch = ids.slice(0, cap);
+        const order = [...hints, ...batch];
         let stopped = false;
-        for (const id of batch) {
+        for (const id of order) {
           if (stale()) { stopped = true; break; }
           calls++;
           // A 4xx answer or a body without a `tokens` array skips the asset (its rows are kept); 5xx, timeout, network and budget stop the pass here.
@@ -76,9 +94,10 @@ export function createRwaJob(d: RwaJobDeps) {
           const aa = body && rwaAttrsOf(body.data);
           if (!aa || !Array.isArray(aa.tokens)) { skipped++; keep.add(id); d.log.warn({ skippedAsset: id }, 'rwa asset skipped: no usable document'); }
           else for (const t of rwaTokensOf(aa)) rows.set(t.mint, { mint: t.mint, rwaId: id, issuerId: t.issuerId ?? 'unknown', symbol: t.symbol });
-          assets++; last = id;
+          assets++;
+          if (hints.has(id)) readHints.push(id); else last = id;
         }
-        done = !stopped && batch.length === ids.length;
+        done = !stopped && batch.length === ids.length && readHints.length === hints.size;
       } catch (e) {
         failed = true;
         if ((e as { code?: string })?.code === 'budget') refused++;
@@ -97,12 +116,13 @@ export function createRwaJob(d: RwaJobDeps) {
       });
       upserted = rows.size;
       const next: State = done && !failed ? { after: '', cycleStart: new Date(at.getTime() + 1).toISOString(), full: true } : // +1 ms: rows of this last pass belong to the cycle that just ended
-       { after: last, cycleStart: state.cycleStart, full: state.full === true };
+       { after: last, cycleStart: state.cycleStart, full: state.full === true, hinted: [...(state.hinted ?? []), ...readHints] };
       delay = !state.full && !(done && !failed) ? RWA_CATCHUP_INTERVAL_MS : RWA_REFRESH_MS;
-      if (!failed || last !== state.after) await d.redis.set(RWA_STATE_KEY, JSON.stringify(next));
+      if (!failed || last !== state.after || readHints.length) await d.redis.set(RWA_STATE_KEY, JSON.stringify(next));
     } finally {
       running = false;
       d.log.info({ assets, upserted, deleted, skipped, calls, refused }, 'rwa allow-list pass');
+      if (firstCycle && delay !== RWA_REFRESH_MS) d.log.warn({ assets, refused }, 'rwa allow-list: first cycle incomplete, a tokenized stock not yet listed reads as an ordinary token (R01/R02, DANGER) until it is');
     }
     return delay ?? RWA_REFRESH_MS;
   }

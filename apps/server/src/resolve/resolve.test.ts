@@ -5,6 +5,7 @@ import { buildApp } from '../api/app.js';
 import type { AuthDeps } from '../auth/index.js';
 import { CgClient, CreditGovernor, type CgCache, type CgFetch } from '../cg/client.js';
 import { tokenInfo } from '../cg/fixtures.js';
+import { writeLpFlag, type LpFlag } from '../xray/lpflag.js';
 import { createClusterRpc } from '../rpc/client.js';
 import { RPC_BATCH, MAX_CHOICES } from './resolve.js';
 import fixture from '../../../../packages/shared/fixtures/resolve.json';
@@ -310,6 +311,20 @@ describe('POST /v1/resolve/quick', () => {
     expect(m.urls.some((u) => u.includes('search'))).toBe(false); // the cheap path never searches
   });
 
+  it('top_traders is asked ahead of time once per uncached mint, from the second pass only; a cached verdict asks for nothing', async () => {
+    const top = (urls: string[]) => urls.filter((u) => u.includes('top_traders'));
+    const cold = mk({ [GIGA]: mint, [OTHER]: mint });
+    await post(cold.app, '/v1/resolve/quick', { entities: [{ kind: 'address', value: GIGA }, { kind: 'address', value: OTHER }] });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(top(cold.urls)).toHaveLength(2); // one per mint, not one per pass
+    const warmCache: CgCache = { get: async (k) => (k.includes('top_traders') ? null : JSON.stringify({ d: k.includes('/info') ? { data: { attributes: { ...tokenInfo.data.attributes, freeze_authority: 'yes' } } } : market, t: new Date().toISOString() })), set: async () => {} };
+    const warm = mk({ [GIGA]: mint }, { cache: warmCache });
+    const r = await post(warm.app, '/v1/resolve/quick', { entities: [{ kind: 'address', value: GIGA }] });
+    expect(routes.resolveQuick.response.parse(r.json()).results[0]!.level).not.toBeNull(); // answered from the cache
+    await new Promise((r2) => setTimeout(r2, 20));
+    expect(warm.urls).toEqual([]); // no verdict call and no prefetch behind a cached chip
+  });
+
   it('accepts 20 entities, rejects 21 with an ApiError', async () => {
     const m = mk({ [GIGA]: mint });
     const e = (n: number) => Array.from({ length: n }, () => ({ kind: 'address', value: GIGA }));
@@ -464,6 +479,21 @@ describe('limits, failures and links', () => {
     expect(q.results.map((x) => x.level)).toEqual(Array(6).fill('DANGER'));
     expect(hot.urls).toHaveLength(0);
     expect(hot.calls).toHaveLength(0); // a cached verdict needs no RPC either
+  });
+
+  it('quick chip reads the feed record like the X-ray: CLEAN without it, DANGER with it, CAUTION with a warn card', async () => {
+    const clean = (u: string) => (u.includes('/info') ? res(200, { data: { attributes: { ...tokenInfo.data.attributes } } }) : res(200, market));
+    const chip = async (flag?: LpFlag) => {
+      const store = new Map<string, string>();
+      const cache: CgCache = { get: async (k) => store.get(k) ?? null, set: async (k, v) => { store.set(k, v); } };
+      if (flag) await writeLpFlag(new CgClient({ apiKey: 'k', cache, governor: new CreditGovernor(1000) }), GIGA, flag);
+      const q = routes.resolveQuick.response.parse((await post(mk({ [GIGA]: mint }, { cg: clean, cache }).app, '/v1/resolve/quick', { entities: [{ kind: 'address', value: GIGA }] })).json());
+      return q.results[0]!.level;
+    };
+    const rec = { at: '2026-12-12T12:00:00.000Z', usd: 50_000, lastMs: Date.parse('2026-12-12T11:50:00Z') };
+    expect(await chip()).toBe('CLEAN');
+    expect(await chip({ ...rec, pct: 50, level: 'DANGER' })).toBe('DANGER');
+    expect(await chip({ ...rec, pct: 20, level: 'CAUTION' })).toBe('CAUTION');
   });
 
   it('quick deadline: a hung RPC or a hung CoinGecko never greys out cached chips', async () => {

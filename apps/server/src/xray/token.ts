@@ -6,13 +6,15 @@ import type { FastifyInstance, FastifyRequest, preHandlerAsyncHookHandler } from
 import { fail, within } from '../api/errors.js';
 import { CgError, type CgClient, type CgResult, type Priority } from '../cg/client.js';
 import { CG_TTL } from '../cg/ttl.js';
+import { readLpFlag, type LpFlag } from './lpflag.js';
 import { cloneRule, type Cand } from './clones.js';
 import { crowdRule, type CrowdVotes, type RadarReader, type RadarSummary } from './crowd.js';
 import { EP } from './endpoints.js';
 import type { Headline, Personal } from './extras.js';
 import { addrOf, attrsOf, isObj, isoOrNull, logoOf, ms, num, poolOf, str, supplyOf, txt } from './parse.js';
 import { chainRules, coreRules, type RwaState } from './rules.core.js';
-import { DEFAULT_DEX_IDS, FAST_PATH_BUDGET_MS, RULES_VERSION, RULES_VERSION_DEEP, type DexIds } from './rules.config.js';
+import { DEFAULT_DEX_IDS, FAST_PATH_BUDGET_MS, PENALTY, RULE, RULES_VERSION, RULES_VERSION_DEEP, type DexIds } from './rules.config.js';
+import { prefetchTopTraders } from './prefetch.js';
 import { storeVerdict } from './store.js';
 import { poolRules } from './rules.pool.js';
 import { smartRules } from './rules.smart.js';
@@ -36,7 +38,7 @@ export function fastRequests(mint: string) {
 }
 
 /** The two fast-path CoinGecko sources, in parallel; a source over `ms` counts as failed (SPEC 5.5.1). */
-export function fetchFastSources(cg: CgClient, mint: string, ms: number, priority: Priority = 1): Promise<[PromiseSettledResult<Src>, PromiseSettledResult<Src>]> {
+export function fetchFastSources(cg: Pick<CgClient, 'get'>, mint: string, ms: number, priority: Priority = 1): Promise<[PromiseSettledResult<Src>, PromiseSettledResult<Src>]> {
   const late = () => new CgError('timeout', `fast path budget ${ms} ms`);
   const [i, m] = fastRequests(mint);
   return Promise.allSettled([
@@ -56,7 +58,9 @@ export function dexOf(id: string | undefined, ids: DexIds) {
  * `crowd`: only the votes (R19), for the overlay and Discover, which read `radarVotes`; it is used for R19 before `radar`.
  * `personal`, `news` and `insight`: deep-path extras; they never change `partial`.
  */
-export type Ext = { rwa?: RwaState; price?: Slot<Price>; deep?: Deep; radar?: Slot<RadarSummary>; crowd?: Slot<CrowdVotes>; personal?: Personal | null; news?: Got<Headline>; insight?: Got<Headline> };
+export type Ext = { rwa?: RwaState; price?: Slot<Price>; deep?: Deep; radar?: Slot<RadarSummary>; crowd?: Slot<CrowdVotes>; personal?: Personal | null; news?: Got<Headline>; insight?: Got<Headline>; /** Filled with the reasons the verdict skipped rules (names only), for the request log. */ skips?: string[];
+  /** Fast path only: the card the Discover feed `lp_dumps` showed for this mint (`readLpFlag`). Deep has its own R07 from fresh events. */
+  lp?: LpFlag };
 
 /** A CoinGecko document that is shaped like one: `data.attributes` is an object and `included`, when present, an array. */
 export const docOk = (d: unknown): boolean => attrsOf(d) !== null && (!isObj(d) || d.included === undefined || Array.isArray(d.included));
@@ -78,8 +82,8 @@ export function buildXray(mint: string, info: Src, market0: Src | undefined, dex
   let cloneStatus: 'CLONE' | 'ORIGINAL' | null = null;
   if (deep) {
     const dev = addrOf(ia.developer_address);
-    if (!dev) s.skip(); // no (valid) creator address: R06 and R16 cannot run
-    if (market && !poolAddr) s.skip(); // no top pool in the market document: every pool rule is unevaluated
+    if (!dev) s.skip('no_creator_address'); // no (valid) creator address: R06 and R16 cannot run
+    if (market && !poolAddr) s.skip('no_top_pool'); // no top pool in the market document: every pool rule is unevaluated
     const created = ms(pa.pool_created_at);
     chainRules(s, rwa, deep.mint22);
     poolRules(s, {
@@ -98,6 +102,14 @@ export function buildXray(mint: string, info: Src, market0: Src | undefined, dex
       cloneStatus = cloneRule(s, deep.clones, self, deep.nowMs, { top10 });
     } else s.take(deep.clones); // nothing to search by
   }
+  if (ext.lp && !deep) { // the feed's own level and percentage, no thresholds of ours
+    const crit = ext.lp.level === 'DANGER';
+    s.add({
+      rule: 'R07', severity: crit ? 'critical' : 'warn', group: 'liquidity', key: 'fact.lp_removed',
+      params: { usd: Math.round(ext.lp.usd), pct: ext.lp.pct, ago: Math.max(0, Math.round((Date.now() - ext.lp.lastMs) / 1000)) },
+      pts: crit ? PENALTY.critical : RULE.R07.warnPts, at: ext.lp.lastMs, sources: ref(EP.liq, ext.lp.at),
+    });
+  }
   crowdRule(s, ext.crowd ?? ext.radar); // R19: only votes of real SGTs (the summary never counts unweighted ones)
   const nowMs = deep?.nowMs ?? Date.now();
   for (const [rule, key, endpoint, item] of [['N01', 'fact.news', EP.news, ext.news], ['N02', 'fact.insight', EP.insights, ext.insight]] as const) {
@@ -112,9 +124,10 @@ export function buildXray(mint: string, info: Src, market0: Src | undefined, dex
   const status: TokenStatus = rwaHit ? 'RWA' : cloneStatus === 'CLONE' ? 'CLONE' : completed === false ? 'LAUNCHPAD'
     : cloneStatus === 'ORIGINAL' ? 'ORIGINAL' : completed === true ? 'GRADUATED' : 'UNKNOWN';
   const top = s.top;
+  ext.skips?.push(...s.skips);
   const price = ext.price ?? deep?.price;
   const priceGot = price && price !== 'failed' ? price.v : null;
-  const ats = [info.fetchedAt, market?.fetchedAt, ...(deep ? Object.values(deep).map((v) => (isObj(v) && typeof v.at === 'string' ? v.at : undefined)) : [])];
+  const ats = [info.fetchedAt, market?.fetchedAt, deep ? undefined : ext.lp?.at, ...(deep ? Object.values(deep).map((v) => (isObj(v) && typeof v.at === 'string' ? v.at : undefined)) : [])];
   return {
     token: {
       mint, name: txt(ia.name) ?? txt(ma.name) ?? '', symbol: txt(ia.symbol) ?? txt(ma.symbol) ?? '',
@@ -187,9 +200,26 @@ export async function xrayRoutes(app: FastifyInstance, opts: CrowdOpts & { cg?: 
     }
     const state: RwaState = rwa.status === 'fulfilled' ? (rwa.value ? { rwaId: rwa.value.rwaId, issuerId: rwa.value.issuerId, updatedAt: rwa.value.updatedAt } : null) : 'unknown';
     const radar = await radarP; // database only: the fast path gets no new CoinGecko call
-    const body = buildXray(mint.data, info.value, market.status === 'fulfilled' ? market.value : undefined, opts.dexIds, { rwa: state, radar });
+    const lp = await readLpFlag(opts.cg, mint.data); // the feed's card for this mint, if it showed one (one cache read)
+    const skips: string[] = [];
+    const body = buildXray(mint.data, info.value, market.status === 'fulfilled' ? market.value : undefined, opts.dexIds, { rwa: state, radar, lp, skips });
+    logSources(req.log, 'fast', body.verdict.partial, [
+      ...(market.status === 'rejected' ? [['market', codeOf(market.reason)] as const] : []),
+      ...(rwa.status === 'rejected' ? [['rwa', codeOf(rwa.reason)] as const] : []),
+      ...(radar === 'failed' ? [['radar', 'failed'] as const] : []),
+    ], skips);
+    prefetchTopTraders(opts.cg, [mint.data]); // a deep request opened next finds top_traders in the cache
     await reply.send(r.response.parse(await storeVerdict(opts.db, body, req.log)));
     opts.views?.record(req, mint.data);
     return reply;
   });
+}
+
+/** Reason code of a failed source: the CoinGecko error code, `parse` (the parser rejected the document), else `error`. Never the message. */
+export const codeOf = (e: unknown): string => (e instanceof CgError ? e.code : e === 'parse' ? 'parse' : 'error');
+
+/** One info line per X-Ray request that is partial or had something fail or skip: which sources failed, were late or were rejected by their parser (names and codes only) and which rules skipped, so a `partial` verdict is explained. */
+export function logSources(log: { info(o: object, m: string): void }, route: 'fast' | 'deep', partial: boolean, failed: ReadonlyArray<readonly [string, string]>, skips: string[]): void {
+  if (!partial && !failed.length && !skips.length) return; // everything arrived: no extra line
+  log.info({ route, partial, failed: failed.map(([source, code]) => ({ source, code })), skipped: [...new Set(skips)] }, 'xray sources');
 }

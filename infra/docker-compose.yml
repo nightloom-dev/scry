@@ -1,3 +1,4 @@
+name: scry # fixed project name: --remove-orphans only ever touches this stack
 # Run from the repo root:  docker compose -f infra/docker-compose.yml up -d --build
 # Secrets: infra/.env (not in git, see .env.example) is read by compose for ${...} below.
 # Only what both api and worker read. Empty = unset: defaults live in apps/server/src/config.ts.
@@ -16,8 +17,8 @@ x-app-env: &app-env
 # drill-packs/ is not in the image (infra/Dockerfile.dockerignore): both services read it from the checkout, where the server looks for it (<repo root>/drill-packs = /app/drill-packs).
 x-packs: &packs ["../drill-packs:/app/drill-packs:ro"]
 
+# One image, built by api only (two services building the same tag collide on export); worker reuses it and never pulls it.
 x-server: &server
-  build: { context: .., dockerfile: infra/Dockerfile }
   image: scry-server
   restart: unless-stopped
   depends_on:
@@ -52,6 +53,7 @@ services:
 
   api:
     <<: *server
+    build: { context: .., dockerfile: infra/Dockerfile }
     command: ["pnpm", "run", "api"]
     deploy: { replicas: 2 }
     volumes: *packs
@@ -81,6 +83,7 @@ services:
 
   worker:
     <<: *server
+    pull_policy: never
     command: ["pnpm", "run", "worker"]
     # the worker does not migrate: wait for the api (which does) to be healthy
     depends_on:

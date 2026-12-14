@@ -8,6 +8,7 @@ import type { Slot } from '../xray/sink.js';
 import type { CrowdVotes } from '../xray/crowd.js';
 import { within } from '../api/errors.js';
 import { buildXray, fetchFastSources, num, str } from '../xray/token.js';
+import { writeLpFlag } from '../xray/lpflag.js';
 import * as C from './discover.config.js';
 import { StoreError, type DiscoverStore } from './store.js';
 
@@ -87,34 +88,41 @@ export async function lpDumps(c: Ctx): Promise<Feed> {
   const fetched = [r.fetchedAt];
   const events = await Promise.allSettled(pools.map((p) =>
     c.cg.get(`${SOL}/pools/${p.pool}/liquidity_events`, { kind: 'remove', per_page: C.LP_EVENTS_PER_PAGE }, { ttlSec: CG_TTL.discoverLiquidity, priority: P })));
-  const found: Array<{ p: PoolRow; pct: number }> = [];
+  const found: Array<{ p: PoolRow; pct: number; usd: number; lastMs: number; fetchedAt: string }> = [];
   pools.forEach((p, i) => {
     const e = events[i]!;
     if (e.status !== 'fulfilled') return;
     fetched.push(e.value.fetchedAt);
     if (p.reserveUsd === null || !(p.reserveUsd > 0)) return; // unknown or empty reserve: no honest percentage
-    let removed = 0;
+    let removed = 0, lastMs = 0;
     for (const ev of arr(obj(e.value.data).data)) {
       const a = obj(obj(ev).attributes);
       const t = Date.parse(str(a.block_timestamp) ?? '');
       const usd = num(a.volume_in_usd);
-      if ((a.kind === undefined || a.kind === 'remove') && t >= since && t <= now && usd !== null && usd >= 0) removed += usd;
+      if ((a.kind === undefined || a.kind === 'remove') && t >= since && t <= now && usd !== null && usd >= 0) { removed += usd; lastMs = Math.max(lastMs, t); }
     }
     const pct = Math.round((removed / (p.reserveUsd + removed)) * 100);
-    if (removed > 0 && pct >= C.LP_MIN_PCT) found.push({ p, pct });
+    if (removed > 0 && pct >= C.LP_MIN_PCT) found.push({ p, pct, usd: removed, lastMs, fetchedAt: [r.fetchedAt, e.value.fetchedAt].sort()[0]! }); // the older of the two documents the card is built from
   });
   found.sort((a, b) => b.pct - a.pct);
   const perMint = dedupe(found, (f) => f.p.address); // sorted: the first is the worst pool; the list keys rows by mint
+  const shown = perMint.slice(0, C.DISCOVER_LIMIT).map((f) => ({ ...f, level: f.pct >= C.LP_DANGER_PCT ? 'DANGER' as const : 'CAUTION' as const }));
+  // the feed owns the fact: every card it shows is also kept per mint for LP_WINDOW_SEC, for the fast verdicts (a later build that no longer shows the mint leaves it to expire)
+  // `at` is when the documents were fetched, not when the feed was built: the verdict's dataAsOf must not look fresher than the events
+  await Promise.allSettled(shown.map(({ p, pct, usd, lastMs, level, fetchedAt }) => writeLpFlag(c.cg, p.address, { pct, level, at: fetchedAt, usd, lastMs })));
   return {
-    items: perMint.slice(0, C.DISCOVER_LIMIT).map(({ p, pct }) =>
-      item(p, { level: pct >= C.LP_DANGER_PCT ? 'DANGER' : 'CAUTION', note: { key: 'discover.lp_removed', params: { pct } } })),
+    items: shown.map(({ p, pct, level }) =>
+      item(p, { level, note: { key: 'discover.lp_removed', params: { pct } } })),
     fetched, complete: events.every((e) => e.status === 'fulfilled'),
   };
 }
 
 /** Tokenized stocks: 1 megafilter call with the rwa_stock quote preset, by 24 h volume. The preset filters the QUOTE token, so the stock is the quote side of each pool (live answer, S4). */
+export const STOCKS_REQUEST = { path: '/onchain/pools/megafilter', query: { networks: 'solana', quote_token_preset: 'rwa_stock', sort: C.STOCKS_SORT, include: INCLUDE }, ttlSec: CG_TTL.megafilter, priority: P } as const;
+/** Stock mints and symbols of a `stocks` feed document (the RWA allow-list job reads assets for these first; a hint for ordering, never a listing). */
+export const stockHints = (doc: unknown): Array<{ mint: string; symbol: string }> => parsePools(doc, 'quote').flatMap((p) => (p.symbol ? [{ mint: p.address, symbol: p.symbol }] : []));
 export async function stocks(c: Ctx): Promise<Feed> {
-  const r = await c.cg.get('/onchain/pools/megafilter', { networks: 'solana', quote_token_preset: 'rwa_stock', sort: C.STOCKS_SORT, include: INCLUDE }, { ttlSec: CG_TTL.megafilter, priority: P });
+  const r = await c.cg.get(STOCKS_REQUEST.path, STOCKS_REQUEST.query, { ttlSec: STOCKS_REQUEST.ttlSec, priority: STOCKS_REQUEST.priority });
   // a stock listed in several pools: the pool with the largest reserve (liquidity) represents it, not the busiest one
   // the feed keeps the API order (24 h volume): each stock sits where it first appears, with its largest-reserve pool
   const rows = parsePools(r.data, 'quote');

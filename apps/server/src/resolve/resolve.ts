@@ -19,7 +19,9 @@ import { RWA_ASSET_QUERY, rwaAttrsOf, rwaTokensOf } from '../xray/rwa.js';
 import type { RwaStore } from '../xray/rwa.store.js';
 import { rwaIdOf } from '../xray/ticker.js';
 import { parseBalances } from '../xray/wallet.parse.js';
+import { prefetchTopTraders } from '../xray/prefetch.js';
 import { buildXray, fastRequests, num, type Src } from '../xray/token.js';
+import { readLpFlag } from '../xray/lpflag.js';
 import type { CrowdVotes } from '../xray/crowd.js';
 import { crowdSlots } from '../xray/crowd.db.js';
 import type { Slot } from '../xray/sink.js';
@@ -378,15 +380,18 @@ export async function resolveRoutes(app: FastifyInstance, opts: ResolveOpts) {
    * an unreadable or late radar never gives a confident CLEAN, it gives null (grey chip); a level it cannot change is kept.
    */
   async function levelOf(s: Session, crowd: Crowd, mint: string, cacheOnly: boolean, until: number): Promise<Level | null> {
+    const lpP = readLpFlag(opts.cg, mint); // the feed's card, read beside the lookups (never rejects)
     const [i, m] = fastRequests(mint).map((q) => s.cgGet<Src['data']>(q.path, q.query, q.ttlSec, { cacheOnly }));
     const [info, market] = await Promise.allSettled([i!, m!]);
     if (info.status === 'rejected') return null;
+    if (!cacheOnly && opts.cg) prefetchTopTraders(opts.cg, [mint]); // ahead of a deep X-Ray of this token
     const mk = market.status === 'fulfilled' ? market.value : undefined;
-    const base = buildXray(mint, info.value, mk, opts.dexIds).verdict;
+    const lp = await lpP;
+    const base = buildXray(mint, info.value, mk, opts.dexIds, { lp }).verdict;
     const slotP = crowd.get(mint);
     if (!slotP || base.level === 'DANGER' || (base.level === 'CAUTION' && base.score >= LEVEL_DANGER_BELOW + R19_PTS)) return base.level;
     const radar = await within(slotP, Math.max(0, until - Date.now())).catch(() => 'failed' as const);
-    const v = buildXray(mint, info.value, mk, opts.dexIds, { crowd: radar }).verdict;
+    const v = buildXray(mint, info.value, mk, opts.dexIds, { crowd: radar, lp }).verdict;
     return radar === 'failed' && v.level === 'CLEAN' ? null : v.level;
   }
 

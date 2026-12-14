@@ -10,7 +10,7 @@ export const FAST_PATH_BUDGET_MS = 2000; // SPEC 5.5.1: a source slower than thi
  *  looks at the first RULE.R18.slots slots after the earliest buy, so only the first RANGE_WINDOW_SEC seconds of the pool are requested:
  *  10 s: block_number advances about 46 per 10 s (live pages), a margin over the 2 slots read in case the first buy comes a few seconds after the pool is created.
  *  A normal launch fits in one page = 1 credit (the whole 600 s window needed 12-26 pages). A busier window follows the cursor up to
- *  RANGE_MAX_PAGES (worst case 3 credits per X-Ray, ~+2 on the ~17 calls of a deep X-Ray); a window not exhausted by then, or by the
+ *  RANGE_MAX_PAGES (worst case 3 credits per X-Ray, ~+2 on the ~21 calls of a deep X-Ray (5 search pages, 1 tokens/multi, 3 candidate infos)); a window not exhausted by then, or by the
  *  end of the deep budget, is a failed source (partial): R18 must never judge the newest trades as if they were the earliest. */
 export const RANGE_WINDOW_SEC = 10;
 export const RANGE_MAX_PAGES = 3;
@@ -22,6 +22,13 @@ export const RANGE_FROM_SLACK_SEC = 5;
 /** CoinGecko limits (spike S4): top_holders above 40 answers 401; tokens/multi takes 50 addresses. */
 export const TOP_HOLDERS_MAX = 40;
 export const MULTI_MAX_ADDRESSES = 50;
+/** Per-call limit of the deep sources: a call slower than the 4 s answer budget keeps running after the answer and lands in the cache, so the next request is complete.
+ *  Live 14.12: a cold `top_traders` takes 3-10 s at CoinGecko, 24-39 ms once it has been computed there. */
+export const DEEP_SOURCE_TIMEOUT_MS = 15_000;
+/** CgGetOptions of every deep source call and of the prefetch: the long limit, and a call that hits it is not repeated. */
+export const DEEP_CALL = { timeoutMs: DEEP_SOURCE_TIMEOUT_MS, noTimeoutRetry: true } as const;
+/** The Discover feed asks for `top_traders` ahead of time for its first items only: 5 per build keeps the five warm feeds near 140 P3 calls an hour (all 20 would be about 500). */
+export const DISCOVER_PREFETCH_MAX = 5;
 export const DEEP_PATH_BUDGET_MS = 4000; // SPEC 5.5.2: "2-4 s"; the whole deep path, sources included
 export const WALLET_BUDGET_MS = 4000; // assumed: the spec gives no budget for the wallet route
 export const RWA_BUDGET_MS = 4000; // assumed
@@ -53,7 +60,9 @@ export const CLONE_SCORE = {
   coinId: 40, gtVerified: 20, reserve: 15, age: 15, holders: 10,
   reserveCapUsd: 10_000_000, ageCapHours: 24 * 90, holdersCap: 100_000,
   searchPages: 5, // SPEC 5.4.2: pages 1-5 (ticker route)
-  searchPagesDeep: 2, // the clone rule of the deep verdict reads at most this many pages (credits)
+  // SPEC 5.4.2: the canonical token is defined on pages 1-5, so the deep clone rule reads them all. Measured on the live server 14.12: symbol searches return full pages,
+  // so a smaller depth (it was 2, to save credits) left the candidate list cut and made every deep verdict partial.
+  searchPagesDeep: 5,
   searchPageSize: 20, // assumed: a page with fewer results is the last one, paging stops
   multiMax: 50, // = MULTI_MAX_ADDRESSES (declared above, live limit 50)
   infoTopN: 3, // assumed: gt_verified and holders cost one /info call per candidate; only the top by reserve get it

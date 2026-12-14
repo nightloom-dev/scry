@@ -1,15 +1,21 @@
 import { ApiError, routes } from '@scry/shared';
 import { address, getAddressEncoder, getCompiledTransactionMessageDecoder, getTransactionDecoder, getBase64EncodedWireTransaction, getBase64Encoder, getBase64Decoder, type Address } from '@solana/kit';
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import type { FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import Fastify, { type FastifyInstance } from 'fastify';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../api/app.js';
-import type { CgClient } from '../cg/client.js';
+import { CgClient, CreditGovernor, type CgCache, type CgFetch } from '../cg/client.js';
+import { writeLpFlag, type LpFlag } from '../xray/lpflag.js';
+import { fake as xfake, infoDoc, marketDoc } from '../xray/testkit.js';
 import { WSOL } from '../dex/damm-v2.js';
 import { loadIdl } from '../guard/ix.js';
 import { hasMainnetRpc, type Rpc } from '../rpc/client.js';
 import { createTestDb } from '../testdb.js';
-import { ADDRESS_LOOKUP_TABLE_PROGRAM, NETWORK_FEE_LAMPORTS, MAX_WRITABLE } from './swapsim.js';
+import { Redis } from 'ioredis';
+import { tradeRoutes } from './routes.js';
+import { sha256 } from '../auth/delete-me.js';
+import { ADDRESS_LOOKUP_TABLE_PROGRAM, FEE_SLACK_LAMPORTS, NETWORK_FEE_LAMPORTS, MAX_WRITABLE, simulateSwap } from './swapsim.js';
+import { MAX_PRIORITY_FEE_LAMPORTS } from './jupiter.js';
 import { createJupiter, JupiterError, priorityFeeLamports, swapTxProblem, type JupiterFetch } from './jupiter.js';
 import { acc, authDeps, BLOCKHASH, cgWith, decode, jwtFor, mintAcc, rnd } from './testkit.js';
 import { ata, compileV0, SYSTEM_PROGRAM, TOKEN_2022_PROGRAM, TOKEN_PROGRAM, transferSol } from './tx.js';
@@ -56,7 +62,7 @@ const tokAcc = (t: { mint: string; owner?: string; amount: bigint; delegate?: st
   return rawAcc(lamports, program, d);
 };
 type World = { pre: Map<string, unknown>; post: Map<string, unknown> };
-type Sim = { err?: unknown; units?: bigint | null; spent?: bigint; got?: bigint | null; program?: Address; walletPost?: null; malformed?: boolean; mut?: (w: World) => void };
+type Sim = { err?: unknown; units?: bigint | null; spent?: bigint; got?: bigint | null; program?: Address; walletPost?: null; malformed?: boolean; fee?: bigint | null; preSlot?: bigint | null; simSlot?: bigint | null; retrySlot?: bigint; mut?: (w: World) => void };
 /**
  * A fake mainnet RPC: the mint account, getMultipleAccounts (state before) and simulateTransaction (state after) answer from a world of
  * accounts by address, so a hostile case is a post-state; `calls` records what was asked. Default: the wallet spends `spent` (all of it into
@@ -74,9 +80,9 @@ const mintRpc = (v: unknown = acc(mintAcc(), TOKEN_PROGRAM), o: Sim & { pre?: bi
   const read = (m: Map<string, unknown>, addrs: string[]) => addrs.map((a) => m.get(a) ?? null);
   return {
     getAccountInfo: () => ({ send: async () => ({ value: v }) }),
-    getMultipleAccounts: (addrs: string[], ...a: unknown[]) => (rec('getMultipleAccounts', addrs, ...a), o.hang ? { send: () => new Promise(() => {}) } : sent({ value: read(w.pre, addrs) })),
-    simulateTransaction: (tx: string, cfg: { accounts: { addresses: string[] } }) => (rec('simulateTransaction', tx, cfg), sent({ value: o.malformed ? null : {
-      err: o.err ?? null, unitsConsumed: o.units === undefined ? 150_000n : o.units, accounts: read(w.post, cfg.accounts.addresses),
+    getMultipleAccounts: (addrs: string[], ...a: unknown[]) => (rec('getMultipleAccounts', addrs, ...a), o.hang ? { send: () => new Promise(() => {}) } : sent({ context: o.preSlot === null ? undefined : { slot: o.preSlot ?? 100n }, value: read(w.pre, addrs) })),
+    simulateTransaction: (tx: string, cfg: { minContextSlot?: bigint; accounts: { addresses: string[] } }) => (rec('simulateTransaction', tx, cfg), sent({ context: o.simSlot === null ? undefined : { slot: cfg.minContextSlot !== undefined && o.retrySlot !== undefined ? o.retrySlot : o.simSlot ?? 100n }, value: o.malformed ? null : {
+      err: o.err ?? null, ...(o.fee === undefined ? {} : { fee: o.fee }), unitsConsumed: o.units === undefined ? 150_000n : o.units, accounts: read(w.post, cfg.accounts.addresses),
     } })),
   } as unknown as Rpc;
 };
@@ -165,6 +171,20 @@ describe('jupiter client (fake fetch)', () => {
   });
 });
 
+// A CoinGecko client on a counting fake; `cache` makes the client's own cache real (a Map), `spent` pushes the governor over its budget
+const countingCg = (o: { spent?: number; cache?: boolean; prices?: Record<string, string> } = {}) => {
+  const urls: string[] = [];
+  const store = new Map<string, string>();
+  const fetch: CgFetch = async (url) => {
+    urls.push(url);
+    return { status: 200, headers: { get: () => null }, json: async () => ({ data: { attributes: { token_prices: o.prices ?? { [WSOL]: '100', [MINT]: '65.78947368' } } } }) };
+  };
+  const governor = new CreditGovernor(1000);
+  if (o.spent) governor.charge(1, o.spent);
+  const cache = o.cache ? { get: async (k: string) => store.get(k) ?? null, set: async (k: string, v: string) => { store.set(k, v); } } : { get: async () => null, set: async () => {} };
+  return { urls, governor, cg: new CgClient({ apiKey: 'k', cache, governor, fetch, sleep: async () => {} }) };
+};
+
 const DB = process.env.SCRY_TEST_DATABASE_URL;
 describe.skipIf(!DB)('mainnet quote (Postgres)', () => {
   let tdb: Awaited<ReturnType<typeof createTestDb>>;
@@ -206,6 +226,48 @@ describe.skipIf(!DB)('mainnet quote (Postgres)', () => {
     expect(new URL(calls[0]!.url).searchParams.get('amount')).toBe('100000000');
     expect(q).toMatchObject({ check: expect.stringMatching(/OK|WARN/), refPriceUsd: expect.any(Number) });
     expect(['CLEAN', 'CAUTION', 'DANGER', null]).toContain(q.verdictLevel);
+  });
+
+  it('governor exhausted with a WARM cache: the answer is the base one (BLOCK, no transaction), no upstream call', async () => {
+    const c = countingCg({ cache: true, prices: { [WSOL]: '150', [MINT]: '0.0131' } });
+    const app = mk({ cg: c.cg });
+    const warm = routes.tradeQuote.response.parse((await quote(app, body())).json());
+    expect(warm).toMatchObject({ check: 'BLOCK', bundle: null });
+    await new Promise((res) => setTimeout(res, 20)); // the cache write is not awaited by the client
+    const calls = c.urls.length;
+    c.governor.charge(1, 1000);
+    expect(c.governor.level()).toBe('exhausted');
+    const q = routes.tradeQuote.response.parse((await quote(app, body())).json());
+    expect(q).toMatchObject({ check: 'BLOCK', bundle: null, refPriceUsd: warm.refPriceUsd, verdictLevel: warm.verdictLevel });
+    expect(q.checkReasons).toEqual(warm.checkReasons);
+    expect(q.refPriceUsd).not.toBeNull();
+    expect(c.urls.length).toBe(calls);
+  });
+  it('governor exhausted with a cold cache: no CoinGecko call at all; no reference price (SOL amount), a USD amount answers 503 price_unavailable', async () => {
+    const c = countingCg({ spent: 1000 });
+    expect(c.governor.level()).toBe('exhausted');
+    const app = mk({ cg: c.cg });
+    const r = await quote(app, body());
+    expect(r.statusCode).toBe(200);
+    expect(routes.tradeQuote.response.parse(r.json())).toMatchObject({ refPriceUsd: null, verdictLevel: null, expectedOutUi: null, deviationBps: null, lossUsd: null });
+    expect(await err(app, body({ amount: { value: 10, unit: 'USD' } }))).toEqual([503, 'price_unavailable']);
+    expect(c.urls).toEqual([]);
+  });
+  it('governor not exhausted: the same cold quote does ask CoinGecko (the check above is not vacuous)', async () => {
+    const c = countingCg({ spent: 100 });
+    expect((await quote(mk({ cg: c.cg }), body())).statusCode).toBe(200);
+    expect(c.urls.length).toBeGreaterThan(0);
+  });
+  it('a repeated quote of one mint inside the cache window makes no second reference-price call (client cache, 10 s)', async () => {
+    const c = countingCg({ cache: true });
+    const app = mk({ cg: c.cg });
+    const prices = () => c.urls.filter((u) => u.includes('/token_price/')).length;
+    expect((await quote(app, body())).statusCode).toBe(200);
+    await new Promise((res) => setTimeout(res, 20));
+    const first = prices();
+    expect(first).toBe(1);
+    expect((await quote(app, body())).statusCode).toBe(200);
+    expect(prices()).toBe(first);
   });
 
   it('BLOCK on a price far from the reference returns no transaction', async () => {
@@ -478,6 +540,105 @@ describe.skipIf(!DB)('mainnet quote (Postgres)', () => {
     expect((await quote(mk({ rpc: run(9n) }), body())).statusCode).toBe(200);
     expect(await err(mk({ rpc: run(11n) }), body())).toEqual([502, 'swap_unavailable']);
   });
+
+  // ---- review follow-ups: general key rule, the fee of the simulation, the slot of the read
+  const heldBy = (w: string, at: number, size = 200) => { const d = new Uint8Array(size); d.set(getAddressEncoder().encode(address(w)), at); return d; };
+  const keyed = (pre: Uint8Array<ArrayBuffer>, post: Uint8Array<ArrayBuffer> | null, o: { owner?: string; postOwner?: string } = {}) => (w: World) => {
+    w.pre.set(OTHER_TOK, rawAcc(1_000_000n, o.owner ?? STRANGER, pre));
+    if (post) w.post.set(OTHER_TOK, rawAcc(1_000_000n, o.postOwner ?? o.owner ?? STRANGER, post));
+  };
+  const ok200 = async (rpc: Rpc) => expect((await quote(mk({ rpc }), body())).statusCode).toBe(200);
+  const refused = async (rpc: Rpc) => expect(await err(mk({ rpc }), body())).toEqual([502, 'swap_unavailable']);
+
+  it('an account that held the wallet key keeps it at every offset, its owner and its existence; growing, new and keyless accounts pass', async () => {
+    const two = heldBy(WALLET, 8); two.set(getAddressEncoder().encode(address(WALLET)), 100);
+    const mutated = (d: Uint8Array<ArrayBuffer>, at: number) => { const c = d.slice(); c[at] = c[at]! ^ 1; return c; };
+    await ok200(mintRpc(undefined, { mut: keyed(two, two.slice()) })); // unchanged
+    await ok200(mintRpc(undefined, { mut: keyed(two, mutated(two, 7)) })); // other bytes may change
+    await ok200(mintRpc(undefined, { mut: keyed(two, new Uint8Array([...two, ...new Uint8Array(50)])) })); // grows
+    await ok200(mintRpc(undefined, { mut: keyed(new Uint8Array(100).fill(3), null) })); // never held the key: may be closed
+    await ok200(mintRpc(undefined, { mut: (w) => w.post.set(OTHER_TOK, rawAcc(1n, STRANGER, heldBy(WALLET, 4))) })); // new account
+    await refused(mintRpc(undefined, { mut: keyed(two, mutated(two, 8)) })); // first copy changed (a stake account's authority)
+    await refused(mintRpc(undefined, { mut: keyed(two, mutated(two, 131)) })); // second copy changed
+    await refused(mintRpc(undefined, { mut: keyed(two, new Uint8Array(50)) })); // shrunk past an offset
+    await refused(mintRpc(undefined, { mut: keyed(two, null) })); // closed
+    await refused(mintRpc(undefined, { mut: keyed(two, two.slice(), { postOwner: OTHER }) })); // reassigned
+    await refused(mintRpc(undefined, { mut: keyed(heldBy(WALLET, 4, 82), heldBy(STRANGER, 4, 82), { owner: TOKEN_PROGRAM }) })); // a mint whose authority is handed over
+  });
+
+  it('an account of the answer that cannot be decoded after the simulation is refused, not skipped', async () => {
+    await refused(mintRpc(undefined, { mut: (w) => { w.pre.set(OTHER_TOK, rawAcc(1n, STRANGER, heldBy(WALLET, 4))); w.post.set(OTHER_TOK, { ...rawAcc(1n, STRANGER), data: ['AAAA', 'base58'] }); } }));
+  });
+
+  it('the fee comes from the simulation answer: the priority estimate is no allowance for a stranger; a route without builtin instructions is not refused on the estimate', async () => {
+    const ceiling = build({ computeBudgetInstructions: [price(25_000_000n)] }); // estimate: 5 000 000 lamports of priority fee
+    const real = 5_200n, taken = 3_500_000n; // the runtime charges 5200; the wallet loses 3.5M more
+    const loses = { spent: IN + real + taken, fee: real };
+    expect(await err(mk({ fetch: okFetch(ceiling), rpc: mintRpc(undefined, loses) }), body())).toEqual([502, 'swap_unavailable']);
+    expect((await quote(mk({ fetch: okFetch(ceiling), rpc: mintRpc(undefined, { spent: IN + real, fee: real }) }), body())).statusCode).toBe(200);
+    expect((await quote(mk({ fetch: okFetch(ceiling), rpc: mintRpc(undefined, { spent: IN + real + 1n, fee: real }) }), body())).statusCode).toBe(502);
+    // no builtin instructions: the estimate is 5000, the simulation reports 8000 (and the wallet pays it)
+    const bare = okFetch(build({ computeBudgetInstructions: [] }));
+    expect((await quote(mk({ fetch: bare, rpc: mintRpc(undefined, { spent: IN + 8_000n, fee: 8_000n }) }), body())).statusCode).toBe(200);
+    // no fee in the answer (null or absent): the estimate stays as the fallback
+    expect((await quote(mk({ fetch: bare, rpc: mintRpc(undefined, { spent: IN + 5_000n, fee: null }) }), body())).statusCode).toBe(200);
+    expect(await err(mk({ fetch: bare, rpc: mintRpc(undefined, { spent: IN + 8_000n }) }), body())).toEqual([502, 'swap_unavailable']);
+    await refused(mintRpc(undefined, { fee: -1n })); // not a fee
+  });
+
+  it('the simulation must not be older than the read of the state before: retried once with minContextSlot, then refused', async () => {
+    const calls: { m: string; args: unknown[] }[] = [];
+    await ok200(mintRpc(undefined, { preSlot: 100n, simSlot: 100n })); // same slot
+    await ok200(mintRpc(undefined, { preSlot: 100n, simSlot: 105n })); // the simulation is newer
+    await ok200(mintRpc(undefined, { preSlot: 100n, simSlot: 99n, retrySlot: 101n, calls })); // older: one retry, which the node answers from a newer slot
+    const sims = calls.filter((c) => c.m === 'simulateTransaction');
+    expect(sims).toHaveLength(2);
+    expect((sims[0]!.args[1] as { minContextSlot?: bigint }).minContextSlot).toBeUndefined();
+    expect((sims[1]!.args[1] as { minContextSlot?: bigint }).minContextSlot).toBe(100n);
+    await refused(mintRpc(undefined, { preSlot: 100n, simSlot: 99n })); // the retry is still older
+    await refused(mintRpc(undefined, { preSlot: 100n, simSlot: 99n, retrySlot: 99n }));
+    await refused(mintRpc(undefined, { preSlot: null })); // no slot on the read
+    await refused(mintRpc(undefined, { simSlot: null })); // no slot on the simulation
+  });
+
+  it('an account that held the wallet key may not lose lamports: drained with its data intact (stake, nonce) is refused as closed, one lamport less is refused, equal or more passes', async () => {
+    const stake = heldBy(WALLET, 12, 200); stake.set(getAddressEncoder().encode(address(WALLET)), 44);
+    const nonce = heldBy(WALLET, 8, 80);
+    const withLamports = (d: Uint8Array<ArrayBuffer>, before: bigint, after: bigint, dataAfter: Uint8Array<ArrayBuffer> = d.slice()) => mintRpc(undefined, { mut: (w) => { w.pre.set(OTHER_TOK, rawAcc(before, STRANGER, d)); w.post.set(OTHER_TOK, rawAcc(after, STRANGER, dataAfter)); } });
+    for (const d of [stake, nonce]) {
+      await refused(withLamports(d, 5_000_000_000n, 0n)); // whole withdraw: the bytes stay, the lamports are gone
+      await refused(withLamports(d, 5_000_000_000n, 4_999_999_999n)); // one lamport
+      await ok200(withLamports(d, 5_000_000_000n, 5_000_000_000n));
+      await ok200(withLamports(d, 5_000_000_000n, 5_000_000_001n));
+    }
+    const grown = new Uint8Array([...nonce.slice(0, 60), 9, 9, ...nonce.slice(62)]); // a pool-like account: data changes, lamports grow
+    await ok200(withLamports(nonce, 1_000_000n, 2_000_000n, grown));
+  });
+
+  it('the fee of the answer is bounded: base fee + priority ceiling + slack passes, one lamport above is refused', async () => {
+    const top = NETWORK_FEE_LAMPORTS + MAX_PRIORITY_FEE_LAMPORTS + FEE_SLACK_LAMPORTS;
+    await ok200(mintRpc(undefined, { fee: top, spent: IN + top }));
+    await refused(mintRpc(undefined, { fee: top + 1n, spent: IN + top + 1n }));
+    await refused(mintRpc(undefined, { fee: 10_000_000_000n, spent: IN + 5_000_000_000n }));
+  });
+
+  it('the retry shares the one budget of the read and the simulation: a slow first simulation leaves the retry only what is left', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      const base = mintRpc(undefined, { preSlot: 100n, simSlot: 99n }) as unknown as Record<string, unknown>;
+      let n = 0;
+      const rpc = { ...base, simulateTransaction: (...a: unknown[]) => (n++ === 0
+        ? { send: () => new Promise((res) => setTimeout(() => res((base.simulateTransaction as (...x: unknown[]) => { send(): Promise<unknown> })(...a).send()), 2_000)) }
+        : { send: () => new Promise(() => {}) }) } as unknown as Rpc;
+      const run = simulateSwap(rpc, { tx: GOOD, wallet: WALLET, mint: MINT, tokenProgram: TOKEN_PROGRAM, inLamports: IN, minOut: MIN_OUT, priorityFee: PRIO, writable: [WALLET, ATA1], lookups: [], budgetMs: 3_000 });
+      let done = false;
+      void run.then(() => { done = true; });
+      while (n === 0) await new Promise((r) => setImmediate(r)); // the address derivation is real async work: the timers start after it
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(done).toBe(true); // 2000 for the first answer + 1000 left for the retry, not another 3000
+      expect(await run).toMatchObject({ ok: false });
+    } finally { vi.useRealTimers(); }
+  });
 });
 
 describe('priorityFeeLamports limit cap', () => {
@@ -494,5 +655,301 @@ describe('hasMainnetRpc', () => {
     expect(hasMainnetRpc({})).toBe(false);
     expect(hasMainnetRpc({ HELIUS_API_KEY: 'k' })).toBe(true);
     expect(hasMainnetRpc({ SOLANA_RPC_URL: 'https://rpc.example' })).toBe(true);
+  });
+});
+
+const REDIS = process.env.SCRY_TEST_REDIS_URL;
+describe.skipIf(!DB || !REDIS)('quote limit per wallet (Postgres + Redis)', () => {
+  let tdb: Awaited<ReturnType<typeof createTestDb>>;
+  let redis: Redis, app: FastifyInstance, calls: Call[];
+  const prefix = `t-${rnd().slice(0, 8)}:`;
+  const B = (o: Record<string, unknown> = {}) => ({ mint: MINT, cluster: 'mainnet', wallet: WALLET, amount: { value: 0.1, unit: 'SOL' }, arm: null, ...o });
+  const q = async (payload: unknown, w = WALLET, extra: Record<string, string> = {}) => app.inject({ method: 'POST', url: routes.tradeQuote.path, payload: payload as never, headers: { authorization: `Bearer ${await jwtFor(w)}`, ...extra } });
+  const key = (cluster: string, w = WALLET) => `${prefix}rl:quote:${cluster}:${w}`;
+  const minKey = (cluster: string, w = WALLET) => `${prefix}rl:quote-min:${cluster}:${w}`;
+  const IT = `it-${rnd()}`, IH = sha256(IT).slice(0, 32);
+  const instHour = `${prefix}rl:quote-install:${IH}`, instMin = `${prefix}rl:quote-install-min:${IH}`, ipKey = `${prefix}rl:quote-ip:127.0.0.1`;
+  const withInstall = { 'x-install-token': IT };
+  beforeEach(async () => { const ks = await redis.keys(`${prefix}*`); if (ks.length) await redis.del(...ks); vi.restoreAllMocks(); });
+  beforeAll(async () => {
+    tdb = await createTestDb(DB!); redis = new Redis(REDIS!); calls = [];
+    app = buildApp({
+      pingDb: async () => 1, pingRedis: async () => 1, auth: { ...authDeps, redis, prefix },
+      trade: { db: drizzle(tdb.pg), rpc: () => mintRpc(), idl: loadIdl(), findPool: async () => null, jupiter: createJupiter({ apiKey: KEY, fetch: okFetch(build(), calls) }), mainnetRpc: true, rpcBudgetMs: 50 },
+    });
+  });
+  afterAll(async () => {
+    const keys = await redis.keys(`${prefix}*`);
+    if (keys.length) await redis.del(...keys);
+    await Promise.all(extra.map((x) => x.close())); await app.close(); redis.disconnect(); await tdb.drop();
+  });
+
+  it('passes up to the limit, then answers 429 with Retry-After and no upstream call; other wallet and cluster are unaffected; the window resets', async () => {
+    await redis.set(key('mainnet'), String(239), 'EX', 3600);
+    expect((await q(B())).statusCode).toBe(200); // the last allowed one
+    const before = calls.length;
+    const r = await q(B());
+    expect(r.statusCode).toBe(429);
+    expect(ApiError.parse(r.json()).error.code).toBe('rate_limited');
+    const wait = Number(r.headers['retry-after']);
+    expect(Number.isInteger(wait) && wait >= 1 && wait <= 3600).toBe(true);
+    expect(calls.length).toBe(before); // a refused request costs nothing upstream
+    expect((await q(B({ wallet: OTHER }), OTHER)).statusCode).not.toBe(429); // another wallet (502: the stand-in Jupiter transaction is for WALLET)
+    expect((await q(B({ cluster: 'devnet' }))).statusCode).toBe(404); // the devnet counter is separate: it passed the limit (no pool)
+    expect(await redis.get(key('devnet'))).toBe('1');
+    // the identity is the session's, not the body's: a body wallet of another user is refused before counting
+    expect((await q(B({ wallet: OTHER }))).statusCode).toBe(403);
+    expect(await redis.get(key('mainnet', OTHER))).toBe('1'); // counted once (the 403 was not)
+    // window end: the key expires, the wallet is served again
+    await redis.pexpire(key('mainnet'), 1);
+    for (let i = 0; i < 50 && await redis.exists(key('mainnet')); i++) await new Promise((res) => setTimeout(res, 5));
+    expect((await q(B())).statusCode).toBe(200);
+  });
+  it('an invalid body is not counted', async () => {
+    await redis.del(key('mainnet', STRANGER));
+    expect((await q({ nope: 1 }, STRANGER)).statusCode).toBe(400);
+    expect(await redis.exists(key('mainnet', STRANGER))).toBe(0);
+  });
+  it('minute window: 20 pass, the 21st is 429 with its own Retry-After, the hour window still counts, every key has an expiry', async () => {
+    for (let i = 0; i < 20; i++) expect((await q(B(), WALLET, withInstall)).statusCode).toBe(200);
+    const before = calls.length;
+    const r = await q(B(), WALLET, withInstall);
+    expect(r.statusCode).toBe(429);
+    expect(ApiError.parse(r.json()).error.code).toBe('rate_limited');
+    const wait = Number(r.headers['retry-after']);
+    expect(wait >= 1 && wait <= 60).toBe(true);
+    expect(calls.length).toBe(before);
+    expect(await redis.get(minKey('mainnet'))).toBe('21');
+    // the refused one stopped at the wallet minute counter: every later counter still holds 20
+    for (const k of [key('mainnet'), instMin, instHour, ipKey]) expect(await redis.get(k), k.slice(prefix.length)).toBe('20');
+    // the route sets the exact expiry itself on the keys it creates (60 s and 3600 s windows)
+    for (const [k, win] of [[minKey('mainnet'), 60], [instMin, 60], [key('mainnet'), 3600], [instHour, 3600], [ipKey, 3600]] as const) {
+      const ttl = await redis.ttl(k);
+      expect(ttl >= win - 5 && ttl <= win, `${k.slice(prefix.length)} ${ttl}`).toBe(true);
+    }
+  });
+  it('order: a request refused at the wallet counter leaves the install and address counters untouched', async () => {
+    await redis.set(minKey('mainnet'), '20', 'EX', 40);
+    const before = calls.length;
+    const r = await q(B(), WALLET, withInstall);
+    expect(r.statusCode).toBe(429);
+    expect(Number(r.headers['retry-after'])).toBeLessThanOrEqual(40);
+    expect(await redis.exists(key('mainnet'), instMin, instHour, ipKey)).toBe(0);
+    expect(calls.length).toBe(before);
+    await redis.set(key('mainnet'), '240', 'EX', 3000); // the wallet hour counter too: install and address stay untouched
+    await redis.del(minKey('mainnet'));
+    expect((await q(B(), WALLET, withInstall)).statusCode).toBe(429);
+    expect(await redis.exists(instMin, instHour, ipKey)).toBe(0);
+  });
+  it('install token quotas: refused at the install counter, the address counter is not touched, nothing upstream', async () => {
+    await redis.set(instMin, '40', 'EX', 33);
+    const before = calls.length;
+    const r = await q(B(), WALLET, withInstall);
+    expect(r.statusCode).toBe(429);
+    expect(Number(r.headers['retry-after'])).toBeLessThanOrEqual(33);
+    expect(Number(r.headers['retry-after'])).toBeGreaterThanOrEqual(30);
+    expect(await redis.exists(instHour, ipKey)).toBe(0);
+    expect(calls.length).toBe(before);
+    await redis.del(instMin);
+    await redis.set(instHour, '480', 'EX', 3000);
+    expect((await q(B(), WALLET, withInstall)).statusCode).toBe(429);
+    expect(await redis.exists(ipKey)).toBe(0);
+    expect(calls.length).toBe(before);
+    expect((await q(B(), WALLET, { 'x-install-token': `${IT}-other` })).statusCode).toBe(200); // another install is not affected
+  });
+  it('address quota is checked last: refused with its own Retry-After after every other counter counted', async () => {
+    await redis.set(ipKey, '1200', 'EX', 777);
+    const before = calls.length;
+    const r = await q(B(), WALLET, withInstall);
+    expect(r.statusCode).toBe(429);
+    expect(Number(r.headers['retry-after'])).toBeLessThanOrEqual(777);
+    expect(Number(r.headers['retry-after'])).toBeGreaterThan(770);
+    for (const k of [minKey('mainnet'), key('mainnet'), instMin, instHour]) expect(await redis.get(k)).toBe('1');
+    expect(calls.length).toBe(before);
+  });
+  it.each([['wallet minute', 20], ['wallet hour', 240], ['install minute', 40], ['install hour', 480], ['address hour', 1200]] as const)('the %s limit is %i: the last one passes, the next is 429', async (name, limit) => {
+    const k = { 'wallet minute': minKey('mainnet'), 'wallet hour': key('mainnet'), 'install minute': instMin, 'install hour': instHour, 'address hour': ipKey }[name];
+    await redis.set(k, String(limit - 1), 'EX', 50);
+    expect((await q(B(), WALLET, withInstall)).statusCode).toBe(200);
+    expect((await q(B(), WALLET, withInstall)).statusCode).toBe(429);
+  });
+  const extra: FastifyInstance[] = [];
+  const cgApp = (cg: CgClient, findPool: () => Promise<string | null> = async () => null) => {
+    const a = buildApp({
+      pingDb: async () => 1, pingRedis: async () => 1, auth: { ...authDeps, redis, prefix },
+      trade: { db: drizzle(tdb.pg), rpc: () => mintRpc(), cg, idl: loadIdl(), findPool, jupiter: createJupiter({ apiKey: KEY, fetch: okFetch(build(), calls) }), mainnetRpc: true, rpcBudgetMs: 50 },
+    });
+    extra.push(a);
+    return a;
+  };
+  const qa = async (a: FastifyInstance, payload: unknown, w = WALLET, extra: Record<string, string> = {}) => a.inject({ method: 'POST', url: routes.tradeQuote.path, payload: payload as never, headers: { authorization: `Bearer ${await jwtFor(w)}`, ...extra } });
+  const creditKey = `${prefix}rl:quote-cg:mainnet:${WALLET}`, creditInst = `${prefix}rl:quote-cg-install:${IH}`, creditIp = `${prefix}rl:quote-cg-ip:127.0.0.1`;
+  const flush = () => new Promise((res) => setTimeout(res, 20)); // the client's cache write is not awaited
+  it.each([['wallet', 600], ['install', 600], ['address', 2400]] as const)('credit cap per %s is %i per day: the last charged lookup passes, the next ones are served from cache only (no 429, no upstream call)', async (name, cap) => {
+    const k = { wallet: creditKey, install: creditInst, address: creditIp }[name];
+    await redis.set(k, String(cap - 1), 'EX', 80_000);
+    const c = countingCg();
+    const a = cgApp(c.cg);
+    const r = await qa(a, B(), WALLET, withInstall);
+    expect(r.statusCode).toBe(200); // the reference-price lookup was the cap-th credit; the two verdict lookups were over the cap
+    expect(c.urls).toHaveLength(1);
+    expect(c.urls[0]).toContain('/token_price/');
+    for (let i = 0; i < 2; i++) {
+      const again = await qa(a, B(), WALLET, withInstall);
+      expect(again.statusCode).toBe(200);
+      expect(routes.tradeQuote.response.parse(again.json()).refPriceUsd).toBeNull(); // cold cache over the cap: no price, no 429
+    }
+    expect(c.urls).toHaveLength(1);
+  });
+  it('the credit keys expire in a day window', async () => {
+    await qa(cgApp(countingCg().cg), B(), WALLET, withInstall);
+    for (const k of [creditKey, creditInst, creditIp]) { const ttl = await redis.ttl(k); expect(ttl > 86_390 && ttl <= 86_400, k.slice(prefix.length)).toBe(true); }
+  });
+  it('over the cap and at exhausted, cached values are still returned; a cache hit charges nothing', async () => {
+    const c = countingCg({ cache: true });
+    const a = cgApp(c.cg);
+    const warm = routes.tradeQuote.response.parse((await qa(a, B(), WALLET, withInstall)).json());
+    expect(warm.refPriceUsd).not.toBeNull();
+    await flush();
+    const calls = c.urls.length, charged = await redis.get(creditKey);
+    expect(Number(charged)).toBeGreaterThan(0);
+    const hit = routes.tradeQuote.response.parse((await qa(a, B(), WALLET, withInstall)).json());
+    expect(hit.refPriceUsd).toBe(warm.refPriceUsd);
+    expect(await redis.get(creditKey)).toBe(charged);
+    expect(await redis.get(creditIp)).toBe(charged);
+    await redis.set(creditKey, '600', 'EX', 80_000); // over the wallet cap
+    expect(routes.tradeQuote.response.parse((await qa(a, B(), WALLET, withInstall)).json()).refPriceUsd).toBe(warm.refPriceUsd);
+    c.governor.charge(1, 1000); // and exhausted
+    expect(routes.tradeQuote.response.parse((await qa(a, B(), WALLET, withInstall)).json()).refPriceUsd).toBe(warm.refPriceUsd);
+    expect(c.urls).toHaveLength(calls);
+  });
+  it('no install header: no credit key of an install is ever written', async () => {
+    expect((await qa(cgApp(countingCg().cg), B())).statusCode).toBe(200);
+    expect(await redis.keys(`${prefix}rl:quote-cg-install*`)).toEqual([]);
+    expect(await redis.exists(creditKey, creditIp)).toBe(2);
+    expect((await qa(cgApp(countingCg().cg), B(), WALLET, withInstall)).statusCode).toBe(200);
+    expect(await redis.exists(creditInst)).toBe(1);
+  });
+  it('worst case for one address: several wallets together get at most 2400 charged lookups', async () => {
+    await redis.set(creditIp, String(2400 - 10), 'EX', 80_000);
+    const c = countingCg();
+    const a = cgApp(c.cg);
+    for (let i = 0; i < 8; i++) { const w = rnd(); await qa(a, B({ wallet: w }), w); } // 8 x 3 lookups against 10 credits left
+    expect(c.urls).toHaveLength(10);
+    expect(Number(await redis.get(creditIp))).toBeGreaterThanOrEqual(2400);
+  });
+  // fails the credit charge (rl:quote-cg incr) from the `from`-th one on; everything else in Redis works
+  const failCharges = (from: number) => {
+    const real = redis.multi.bind(redis);
+    let n = 0;
+    vi.spyOn(redis, 'multi').mockImplementation((() => {
+      let bad = false;
+      const r = real();
+      const m = {
+        incr: (k: string) => { bad = k.includes('rl:quote-cg') && ++n >= from; r.incr(k); return m; },
+        expire: (...x: [string, number, 'NX']) => { r.expire(...x); return m; },
+        exec: async () => (bad ? null : r.exec()),
+      };
+      return m;
+    }) as never);
+  };
+  it('a verdict that was not obtained is not OK: price known, verdict lookups refused by the cap, check is WARN with check.no_reference; a BLOCK stays BLOCK', async () => {
+    await redis.set(creditKey, '599', 'EX', 80_000); // only the price lookup is charged
+    const c = countingCg();
+    const r = routes.tradeQuote.response.parse((await qa(cgApp(c.cg), B())).json());
+    expect(c.urls).toHaveLength(1);
+    expect(r.refPriceUsd).not.toBeNull();
+    expect(r.verdictLevel).toBeNull();
+    expect(r.check).toBe('WARN');
+    expect(r.checkReasons).toEqual([{ key: 'check.no_reference', params: {} }]);
+    await redis.set(creditKey, '599', 'EX', 80_000);
+    const far = routes.tradeQuote.response.parse((await qa(cgApp(countingCg({ prices: { [WSOL]: '150', [MINT]: '0.0131' } }).cg), B())).json());
+    expect(far.check).toBe('BLOCK');
+  });
+  it('the buy check reads the feed record like the X-ray: verdictLevel and its reason follow the card, CAUTION only changes the level', async () => {
+    const level = async (flag?: LpFlag) => {
+      const store = new Map<string, string>();
+      const cache: CgCache = { get: async (k) => store.get(k) ?? null, set: async (k, v) => { store.set(k, v); } };
+      const f = xfake([
+        [/token_price/, { data: { attributes: { token_prices: { [WSOL]: '100', [MINT]: '65.78947368' } } } }],
+        [/\/info(\?|$)/, infoDoc()],
+        [/./, marketDoc()],
+      ]);
+      const cg = new CgClient({ apiKey: 'k', cache, governor: new CreditGovernor(1000), fetch: f.fetch, sleep: async () => {} });
+      if (flag) await writeLpFlag(cg, MINT, flag);
+      const r = routes.tradeQuote.response.parse((await qa(cgApp(cg), B())).json());
+      return [r.verdictLevel, r.checkReasons.map((x) => x.key)] as const;
+    };
+    const rec = { at: '2026-12-12T12:00:00.000Z', usd: 50_000, lastMs: Date.parse('2026-12-12T11:50:00Z') };
+    expect((await level())[0]).toBe('CLEAN');
+    const danger = await level({ ...rec, pct: 50, level: 'DANGER' });
+    expect(danger[0]).toBe('DANGER');
+    expect(danger[1]).toContain('check.verdict_danger'); // a critical R07 makes the verdict DANGER: the buy check is WARN with that reason, never BLOCK
+    expect((await level({ ...rec, pct: 20, level: 'CAUTION' }))[0]).toBe('CAUTION');
+  });
+  it('a Redis failure at a verdict-step charge is 500 (not a 200 without verdict); by then Jupiter /build and the price lookup have run, only that one lookup reached CoinGecko', async () => {
+    const c = countingCg();
+    const a = cgApp(c.cg);
+    failCharges(4); // the price lookup charges 3 scopes (wallet, install, address); the next charge is the verdict step's
+    const before = calls.length;
+    expect((await qa(a, B(), WALLET, withInstall)).statusCode).toBe(500);
+    expect(c.urls).toHaveLength(1);
+    expect(calls.length).toBe(before + 1);
+  });
+  it('the devnet price lookup is metered too: it charges the credit key, and a failed charge is 500 with no CoinGecko call', async () => {
+    const c = countingCg();
+    const a = cgApp(c.cg, async () => rnd());
+    await qa(a, B({ cluster: 'devnet' }));
+    expect(Number(await redis.get(`${prefix}rl:quote-cg:devnet:${WALLET}`))).toBeGreaterThanOrEqual(1);
+    const urls = c.urls.length;
+    failCharges(1);
+    expect((await qa(a, B({ cluster: 'devnet' }))).statusCode).toBe(500);
+    expect(c.urls).toHaveLength(urls);
+  });
+  it('fails closed at the credit step: a Redis failure there is 500, no CoinGecko call, no Jupiter call', async () => {
+    const c = countingCg();
+    const a = cgApp(c.cg);
+    const real = redis.multi.bind(redis);
+    vi.spyOn(redis, 'multi').mockImplementation((() => {
+      let bad = false;
+      const r = real();
+      const m = {
+        incr: (k: string) => { bad = k.includes('rl:quote-cg'); r.incr(k); return m; },
+        expire: (...x: [string, number, 'NX']) => { r.expire(...x); return m; },
+        exec: async () => (bad ? null : r.exec()),
+      };
+      return m;
+    }) as never);
+    const before = calls.length;
+    expect((await qa(a, B(), WALLET, withInstall)).statusCode).toBe(500);
+    expect(c.urls).toHaveLength(0);
+    expect(calls.length).toBe(before);
+  });
+  it('without a limiter dependency the route refuses (503), never passes', async () => {
+    const bare = Fastify();
+    await bare.register(tradeRoutes, { db: {} as never, rpc: () => mintRpc(), idl: loadIdl(), findPool: async () => null, auth: async (req) => { req.wallet = WALLET; } });
+    const before = calls.length;
+    const r = await bare.inject({ method: 'POST', url: routes.tradeQuote.path, payload: B({ cluster: 'devnet' }) as never });
+    expect(r.statusCode).toBe(503);
+    expect(calls.length).toBe(before);
+    await bare.close();
+  });
+  it.each([[0, '1'], [-2, '1'], [-1, '60'], [42, '42']])('Retry-After for a remaining time of %i is %s', async (ttl, want) => {
+    await redis.set(minKey('mainnet'), '20', 'EX', 50); // the next hit is over the minute limit
+    vi.spyOn(redis, 'ttl').mockResolvedValueOnce(ttl);
+    const r = await q(B());
+    expect(r.statusCode).toBe(429);
+    expect(r.headers['retry-after']).toBe(want); // -1 (no expiry): the counter's own window
+  });
+  it.each([
+    ['an error reply for one command', [[Object.assign(new Error('OOM'), { name: 'ReplyError', code: 'OOM' }), null], [null, 1]]],
+    ['a non-numeric count', [[null, 'many'], [null, 1]]],
+    ['an aborted transaction', null],
+  ])('fails closed on %s: 500, no upstream call', async (_n, exec) => {
+    const m = { incr: () => m, expire: () => m, exec: async () => exec };
+    vi.spyOn(redis, 'multi').mockReturnValue(m as never);
+    const before = calls.length;
+    expect((await q(B())).statusCode).toBe(500);
+    expect(calls.length).toBe(before);
   });
 });

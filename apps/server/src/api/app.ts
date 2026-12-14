@@ -23,6 +23,9 @@ import { skrRoutes, type SkrConfig } from '../skr/skr.js';
 import { tradeRoutes, type TradeDeps } from '../trade/routes.js';
 import { rpcRoutes, type RpcUpstream } from '../rpc/routes.js';
 import { fail, installErrorHandlers, within } from './errors.js';
+import { logErr, logHooks, logRequest } from './log.js';
+
+export { logRequest };
 
 /** Dependencies are probes so the app can be built (and unit-tested) without live services. */
 export type Deps = {
@@ -45,7 +48,8 @@ const denyAll: preHandlerAsyncHookHandler = async (_req, reply) => {
 
 // ponytail: hand-written Prometheus text; switch to prom-client (needs an ADR) when we need histograms
 export function buildApp(deps: Deps, opts: { logger?: boolean | { level: string; stream: { write(msg: string): void } }; trustProxy?: boolean | number | string } = {}): FastifyInstance {
-  const app = Fastify({ logger: opts.logger ?? false, trustProxy: opts.trustProxy ?? false } as FastifyServerOptions);
+  const logger = opts.logger ? { ...(opts.logger === true ? {} : opts.logger), serializers: { req: logRequest, err: logErr }, hooks: logHooks } : false;
+  const app = Fastify({ logger, trustProxy: opts.trustProxy ?? false } as FastifyServerOptions);
   installErrorHandlers(app);
   const auth = deps.auth && createAuth(deps.auth);
   if (auth) void app.register(auth.plugin);
@@ -75,7 +79,7 @@ export function buildApp(deps: Deps, opts: { logger?: boolean | { level: string;
     deps: deps.auth && { db: deps.auth.db, redis: deps.auth.redis, prefix: deps.auth.prefix },
   });
   // like the other jwt routes: without auth deps nothing is served (denyAll)
-  if (deps.trade) void app.register(tradeRoutes, { skr: deps.skr, receiptCluster: deps.receipts?.cluster, ...deps.trade, auth: auth ? auth.guard[routes.tradeQuote.auth] : denyAll });
+  if (deps.trade) void app.register(tradeRoutes, { skr: deps.skr, receiptCluster: deps.receipts?.cluster, ...deps.trade, limit: deps.auth, auth: auth ? auth.guard[routes.tradeQuote.auth] : denyAll });
   if (auth && deps.auth && deps.trade) {
     void app.register(skrRoutes, { jwtAuth: auth.guard[routes.skrStatus.auth], resolveSgt: auth.resolveSgt, db: deps.auth.db, redis: deps.auth.redis, keyPrefix: deps.auth.prefix, rpc: deps.trade.rpc, cfg: deps.skr, budgetMs: deps.trade.rpcBudgetMs });
   }
