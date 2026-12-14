@@ -2,7 +2,7 @@
 import { CgError, type CgClient } from '../cg/client.js';
 import { CG_TTL } from '../cg/ttl.js';
 import { EP, NET } from './endpoints.js';
-import { addrOf, attrsOf, isObj, iso, logoOf, ms, num, rowsAt, str, txt, type Obj } from './parse.js';
+import { addrOf, attrsOf, isObj, iso, logoOf, ms, num, rowsAt, str, tokenId, txt, type Obj } from './parse.js';
 import { CLONE_SCORE, PENALTY, RULE } from './rules.config.js';
 import { ref, type Sink, type Slot, type SrcRef } from './sink.js';
 
@@ -32,11 +32,6 @@ export function rank(cands: Cand[], now: number): { ranked: Ranked[]; ambiguous:
   const ranked = cands.map((c) => ({ c, score: scoreOf(c, now) })).sort((a, b) => b.score - a.score);
   return { ranked, ambiguous: ranked.length > 1 && ranked[0]!.score - ranked[1]!.score < RULE.R11.ambiguousGap };
 }
-
-const tokenId = (v: unknown): string | null => {
-  const id = isObj(v) && isObj(v.data) ? str(v.data.id) : null;
-  return id ? id.replace(/^solana_/, '') : null;
-};
 
 /** Candidates from the pool search: base tokens whose symbol equals `symbol` (case-insensitive), best pool per token. */
 export function parseSearch(doc: unknown, symbol: string): Cand[] | null {

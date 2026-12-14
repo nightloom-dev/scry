@@ -49,14 +49,26 @@ export function supplyOf(a: Obj): number | null {
   return raw !== null && raw > 0 && d !== null && Number.isInteger(d) && d >= 0 && d <= 24 ? raw / 10 ** d : null;
 }
 
-/** The top pool of a token market document (`included`), read without trusting any shape. */
-export function poolOf(doc: unknown): { attrs: Obj; dexId: string | undefined } | null {
+/** The token address of a JSON:API relationship (`{ data: { id: 'solana_<address>' } }`), or null. */
+export const tokenId = (v: unknown): string | null => {
+  const id = isObj(v) && isObj(v.data) ? str(v.data.id) : null;
+  return id ? id.replace(/^solana_/, '') : null;
+};
+
+/** The top pool of a token market document (`included`), read without trusting any shape; `baseAddr`: its base token, null when the document does not name it. */
+export function poolOf(doc: unknown): { attrs: Obj; dexId: string | undefined; baseAddr: string | null } | null {
   const inc = isObj(doc) && Array.isArray(doc.included) ? doc.included : [];
   const p = inc.find((i) => isObj(i) && i.type === 'pool');
   if (!isObj(p)) return null;
   const dex = isObj(p.relationships) && isObj(p.relationships.dex) && isObj(p.relationships.dex.data) ? str(p.relationships.dex.data.id) : null;
-  return { attrs: isObj(p.attributes) ? p.attributes : {}, dexId: dex ?? undefined };
+  return { attrs: isObj(p.attributes) ? p.attributes : {}, dexId: dex ?? undefined, baseAddr: isObj(p.relationships) ? addrOf(tokenId(p.relationships.base_token)) : null };
 }
+
+/**
+ * The token is the quote side of its top pool (USDC, wSOL in another token's pool): the pool's buys, sells and first trades are the base
+ * token's, so the rules that read them do not describe this token. False when the document does not name the base token.
+ */
+export const isQuoteSide = (pool: { baseAddr: string | null } | null, mint: string): boolean => !!pool?.baseAddr && pool.baseAddr !== mint;
 
 /** `doc.data.attributes` of a JSON:API document, or null when the document is not shaped like one. */
 export const attrsOf = (doc: unknown): Obj | null => {

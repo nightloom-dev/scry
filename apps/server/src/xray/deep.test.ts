@@ -233,6 +233,39 @@ describe('deep rules: each fires and does not fire', () => {
     expect(none.v.partial).toBe(true);
   });
 
+  it('a token on the quote side of its top pool: R14 and R18 read the base token, so they are not evaluated and nothing is partial', async () => {
+    const withBase = (base: string, over: Record<string, unknown> = {}) => {
+      const d = marketDoc(over);
+      (d.included[0]!.relationships as Record<string, unknown>).base_token = { data: { id: `solana_${base}` } };
+      return d;
+    };
+    const market = (base: string, over: Record<string, unknown> = {}): Table => [[re(`/tokens/${MINT}\\?`), withBase(base, over)]];
+    const dump = poolDoc({ transactions: { m5: { buyers: 5, sellers: 15 } }, buy_volume_usd: { m5: '10' }, sell_volume_usd: { m5: '90' }, reserve_in_usd: '8000' });
+    const pool: Table = [[re('/pools/[^/?]+\\?'), dump]];
+    const base = await run([...market(MINT), ...pool]);
+    expect(rules(base)).toEqual(expect.arrayContaining(['R14', 'R10'])); // the base side reads its own pool, as before
+    expect(base.urls.some((u) => u.includes('trades/range'))).toBe(true);
+    const quote = await run([...market(OTHER), ...pool, [re('trades/range'), 500]]);
+    expect(rules(quote)).toContain('R10'); // an ordinary token keeps the pool rules that describe the pool itself
+    expect(rules(quote)).not.toContain('R14');
+    expect(quote.urls.some((u) => u.includes('trades/range'))).toBe(false);
+    expect(quote.v.partial).toBe(false);
+    // an established token on the quote side (USDC in another token's pool): no pool rule at all, a failed pool source is not a gap
+    const listed: Table = [[re(`tokens/${MINT}/info`), infoDoc({ coingecko_coin_id: 'giga', gt_verified: true })]];
+    const est = await run([...listed, ...market(OTHER, { market_cap_usd: '60000000' }), ...pool]);
+    expect(rules(est).filter((r) => ['R07', 'R08', 'R09', 'R10', 'R14', 'R18'].includes(r))).toEqual([]);
+    const estNoPool = await run([...listed, ...market(OTHER, { market_cap_usd: '60000000' }), [re('/pools/[^/?]+\\?'), 500]]);
+    expect([estNoPool.v.partial, estNoPool.v.level]).toEqual([false, 'CLEAN']);
+    const estBase = await run([...listed, ...market(MINT, { market_cap_usd: '60000000' }), ...pool]);
+    expect(rules(estBase)).toEqual(expect.arrayContaining(['R14', 'R10'])); // an established token on the base side is scored as before
+    const estDump = await run([...listed, ...market(OTHER, { market_cap_usd: '60000000' }), ...pool, [re(`/tokens/${MINT}/trades`), tradesDoc([{ kind: 'sell', usd: 300_000, secAgo: 90 }])]]);
+    expect(fact(estDump, 'R06')?.severity).toBe('critical'); // R06 reads the token's own trades, not the pool: it counts on either side
+    // no base token in the document, or an id that is not a Solana address: the side is unknown, scored as before
+    for (const m of [[[re(`/tokens/${MINT}\\?`), marketDoc({ market_cap_usd: '60000000' })]] as Table, market(`0x${OTHER}`, { market_cap_usd: '60000000' })]) {
+      expect(rules(await run([...listed, ...m, ...pool]))).toEqual(expect.arrayContaining(['R14', 'R10']));
+    }
+  });
+
   it('R18 bundle: first-two-slot buyers hold >= 20% of supply', async () => {
     const buys = (rows: Array<[number, string]>) => tradesDoc(rows.map(([slot, from]) => ({ kind: 'buy', secAgo: 800_000, from, out: 120_000_000, slot })));
     const bundle = await run([[re('trades/range'), buys([[100, addr(1)], [100, addr(2)], [101, addr(3)], [140, addr(4)]])]]);
