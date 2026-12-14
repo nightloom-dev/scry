@@ -59,7 +59,7 @@ const app = buildApp({ drill: { packs: drillPacks, packSlug: cfg.DRILL_PACK }, c
   },
 }, { logger: true, trustProxy });
 
-// last resort only: the code gives every started promise its handler (docs/modules/server-xray-fields.md); log the name, never the error (it may quote request data)
+// last resort only: a promise read after another await gets its handler when it starts (`started` in xray/deep.ts, `search` in resolve/resolve.ts, `crowdP` in discover/filters.ts); log the name, never the error (it may quote request data)
 process.on('unhandledRejection', (e) => app.log.error({ errName: (e as Error | null)?.name }, 'unhandled rejection'));
 const stop = async () => { await app.close(); await governor.stop(); redis.disconnect(); await pg.end(); };
 const shutdown = () => void stop().catch((e: Error | null) => { app.log.error({ errName: e?.name }, 'shutdown failed'); process.exit(1); }); // a failed stop must not leave open connections holding the process

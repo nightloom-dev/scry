@@ -1,16 +1,105 @@
-# server: Rug Drill, core
+# server: Rug Drill
 
-Supplements [server.md](server.md).
+Supplements [server.md](server.md). SPEC 8.2-8.4.
 
-## Rug Drill, server core (scry-0ow.39)
-Code: `src/drill/` (`config.ts` holds all numbers, `chain.ts` the chain interface, plus `packs.ts`, `view.ts`, `routes.ts`, `job.ts`). SPEC §8.2 to §8.4.
-- Flow: `POST /v1/drill/setup` inserts a `drills` row with status `requested` and waits (500 ms step, at most `DRILL_SETUP_WAIT_MS` = 45 s) until the `drillJob` task of the leader worker makes it `ready`; the response follows the contract. The API holds no keys. The app then buys and arms Guard (watch `auto`, devnet, on the drill mint); `POST /v1/drill/:id/start` moves `ready` -> `running` (`started_at`); after 12 s the worker removes the liquidity, the detector sees the vault change, and the keeper executes the exit.
-- Internal row statuses: `requested`, `setting_up` (claimed by the worker), `ready`, `running`, `failed`. `requested` and `setting_up` are not shown in contract responses (404). The status for the app is computed on read (`view.ts`): `ready`/`running` come from the row; `triggered` means the incident of this wallet's watch on the drill mint started after `started_at`; `executed` means the incident has a confirmed execution (`executionTx`); `failed` means the row is `failed` or 3 minutes passed since `started_at` without a confirmed execution. No second state machine is stored. The timeline (`start` at t=0, `lp_removed` at t=12 s with the share `pct`) is returned in full from the very beginning, as in the fixtures: the app screen looks up entries by `kind`. Entries are added as they happen (scry-9t0.140): `detected` (text `drill.detected`, `sec` is the number of seconds from the actual removal to the incident opening) and, after a confirmed execution, `executed` (`drill.executed`, `sec` is the execution's `latency_ms`, the same number as in the push "executed in N s"); `t` of both is the number of seconds since start, one decimal place.
-- Limits over the wallet's `drills` rows: one setup per 10 minutes and 5 per 24 hours, otherwise 429 `rate_limited` with a `Retry-After` header. A `failed` row that the chain never touched (`result.chainCalled` absent) cost nothing and is not counted; a `failed` row that reached the chain counts toward the daily limit but causes a pause of 60 s (`DRILL_FAILED_GAP_MS`), not 10 minutes. `Retry-After` is the later of the pause and the daily limit. The limits and the faucet look at both the wallet and its "deleted key" (see `server-drill-rules.md`). The check and the insert run under the wallet's `pg_advisory_xact_lock`: 10 parallel requests produce one drill. The JWT wallet must match `body.wallet`, otherwise 403 `wallet_mismatch`. No suitable pack, or no worker marker `scry:drill:up` (TTL 15 s, written on every pass): 503 `drill_unavailable` immediately, without a row. A timeout or `failed` gives 503, the row is marked `failed`, and the worker no longer takes it. A start without an active `auto` watch of the wallet on the drill mint (devnet, `ARMED`) gives 409 `drill_not_armed`; a foreign or unknown id gives 404; a repeated start returns the current state.
-- `drillJob` (`src/drill/job.ts`, a leader task in `composeWorker`, `guarded`, stopped by `stopJobs`, runs once a second, the setup phase and the other phases do not block each other): takes up to 3 oldest `requested` rows, claims each with an atomic `UPDATE ... WHERE status='requested'`, calls `chain.setup` (the `fund` faucet only if the wallet has no drill with `fundingTx` within 24 h), and writes the mint, the pool and the data into `result` (`symbol`, `authority`, `fundedLamports`, `fundingTx`). Reserve: less than needed for one setup (5.3 SOL) makes the row `failed` with an error in the log; less than 50 SOL gives one warn at most once per 10 minutes. Removal: for `running` rows at `started_at + 12 s` there is one atomic claim (`result.pullState`), `chain.pullLiquidity` with the pack's share, and the signature goes to `result.pullTx`; on failure there is one retry, then `failed`. Cleanup: rows older than 24 h with a pool get `chain.cleanup` once, and on failure up to 3 attempts in total. A pool completed after the row became `failed` is kept in the row for cleanup.
-- Attribution on devnet: the author of the removal is the drill authority. On every pass the task registers it in the detector (`setInsiderData` of the object `devnet:<mint>`: `creator` and `insiders`), so its removal seen through the pool feed's `getTransaction` counts as a creator removal and S1 reaches level 3 from `insiderL3Drop` (15%), not from `l3Drop` (30%). This works while the detector tracks the mint, that is, after the watch is armed.
-- Packs (`src/drill/packs.ts`): `loadPack` reads all directories under `DRILL_PACKS_DIR`; a non-default value is a path relative to the working directory, the default is `<repository root>/drill-packs` (the path comes from `import.meta.url`: the same under `tsx` and in the image, where the root is `/app`). What is shown comes from the raw files (see `docs/modules/drill.md`). A missing, broken or weak pack, or a synthetic one without `DRILL_ALLOW_SYNTHETIC=1`, gives one warn at start and is skipped. `DRILL_PACK` (slug) is used, otherwise the first by slug. Time: the history before the main removal runs at speed ×20 (second 12 of the drill is the moment of removal), afterwards time is normal. `savedPer100Usd` exists only with `executed`: 100 × (1 - price 5 minutes after the trigger / price at the trigger), prices are the nearest candle not later than the moment from `ohlcv/second`, clamped to 0..100, two decimals; the trigger moment = the removal time in the pack + (incident start - actual removal moment) in real milliseconds (the detector delay is not scaled ×20); time beyond the pack's last candle has no price, `null`, as without candles.
-- The drill incident chart (`createDrillChart` in `view.ts`, wired in `api/app.ts` into `incidentRoutes`): the pack's candles on the drill clock (×20 before the removal, real time after it, the reference point is the actual removal moment), a window like the ordinary chart, at most 300 points; no drill or no pack gives `[]`.
-- Migration `0006`: `drills.created_at` (limits and cleanup count from it), nothing else: claims and outcomes live in `result` (jsonb).
-- Env: `DRILL_PACKS_DIR`, `DRILL_PACK`, `DRILL_ALLOW_SYNTHETIC` (tests and local development only), `DRILL_AUTHORITY_KEYPAIR` (a file path, worker only). In `infra/docker-compose.yml` the `drill-packs` directory is mounted read-only into `api` and `worker` at `/app/drill-packs` (the image does not contain it).
-- Chain: `DevnetDrillChain` (`chain-devnet.ts`, scry-0ow.67: mint, DAMM v2 pool, faucet, liquidity removal, closing); `worker/main.ts` builds it when `DRILL_AUTHORITY_KEYPAIR` is set (an unreadable file is a startup error); without it setup answers 503. The implementation must write into the removal log an instruction that the pool feed recognises (`RemoveLiquidity`, `RemoveAllLiquidity` or `Withdraw` in the logs) and must place the mint and the pool on devnet so that `getTransaction` shows the authority as the signer.
+Rug Drill is a rehearsal of a rug pull. The server creates a real pool on devnet with a training token, the user arms a guard on it, and the server pulls the liquidity on a schedule. The alarm path and the keeper react as in a real rug. It runs on devnet only, with the server's own drill authority key. The API holds no key.
+
+## Flow
+
+```mermaid
+flowchart TD
+  A["POST /v1/drill/setup"] --> B["row requested"]
+  B --> C["drillJob: setting_up, chain.setup: pool and drip"]
+  C --> D["row ready"]
+  D --> E["app arms an auto watch, POST start"]
+  E --> F["row running"]
+  F --> G["drillJob: pullLiquidity at start + 12 s"]
+  G --> H["detector: S1 level 3, incident"]
+  H --> I["keeper: exit"]
+  I --> J["GET /v1/drill/:id: executed"]
+  J --> K["drillJob: chain.cleanup after 24 h"]
+```
+
+Code: `apps/server/src/drill/` (`job.ts` is a leader task run once a second). Setup, pull and cleanup never wait for each other; each step is claimed with one conditional `UPDATE`.
+
+## Statuses
+
+| Row status | Meaning | Moved on by |
+| --- | --- | --- |
+| `requested` | inserted by the API, hidden (404) | the job claims it, or it fails after 45 s |
+| `setting_up` | claimed by the job, hidden | `chain.setup` returns (`ready`) or fails (`failed`) |
+| `ready` | pool exists | `POST /v1/drill/:id/start` |
+| `running` | pull due at start + 12 s | `failed` after a definite pull failure and its retry; else the app status is computed |
+| `failed` | setup or pull failed, or the API gave up | final |
+
+The app sees a status computed on read: `ready`, `running`, `triggered` (an incident of the wallet's watch on the drill mint started after the start), `executed` (that incident has a confirmed execution; wins over a stored `failed`), `failed` (row failed, or 3 minutes after the start without a confirmed execution). Start needs an armed `auto` devnet watch on the drill mint, else 409 `drill_not_armed`. A repeated start returns the current state.
+
+## Limits
+
+Limits are per wallet. There is no global cap; the bound is the authority balance.
+
+| Constant | Value | Effect |
+| --- | --- | --- |
+| `DRILL_LIMITS` | gap 10 min, 5 per 24 h | else 429 with `Retry-After` |
+| `DRILL_FAILED_GAP_MS` | 60 s | gap after a failed row that reached the chain (it still counts toward the cap) |
+| `DRILL_SETUP_WAIT_MS` | 45 s | API wait for `ready`, then 503 and the row fails |
+| `DRILL_PULL_AT_MS`, `DRILL_MAX_PULL_PCT` | 12 s, 80 | pull time and largest share pulled (the app is told the pack's real share) |
+| `DRILL_FAIL_AFTER_MS` | 3 min | no execution: `failed` |
+| `DRILL_CHAIN_LIMIT_MS` | reserve 5 s, setup 40 s, pull 15 s, cleanup 60 s | job cuts a call; a cut is a failure |
+| `DRILL_CLEANUP_AFTER_MS`, `DRILL_CLEANUP_ATTEMPTS` | 24 h, 3 | pool cleanup age and tries |
+| `DRILL_PULL_RETRIES` | 2 | pull tries, only after a definite failure |
+| `DRILL_SETUP_NEED_LAMPORTS` | 5.3 SOL | a setup needs at least this authority balance |
+
+Limits and drip also count a deleted account's rows, so a re-created account inherits them ([privacy](server-privacy.md)). Check and insert run under one per-wallet advisory lock. No usable pack or no worker marker (15 s TTL): 503 `drill_unavailable`.
+
+## Chain operations and cost
+
+| Operation | On chain |
+| --- | --- |
+| `setup` | tx 1: mint `DRILL` (6 decimals, no freeze), whole 1e9 supply to the authority. tx 2: wrap 5 SOL, create a DAMM v2 pool (wSOL is token A, 1% fee, full range, position not locked), and in the same tx the 0.05 SOL drip to the user |
+| `pullLiquidity` | removes `liquidity * pct / 100` (whole percent) and closes the wSOL account |
+| `cleanup` | removes the rest, claims fees, closes the position, burns the remaining `DRILL`, closes temporary accounts; each step checks what still exists, so a repeat sends nothing |
+
+- The position NFT key derives from the authority's signature over `scry-drill-position-nft-v1:<mint>`: the position is found from the pool alone, and nobody else can compute the key.
+- Pull and cleanup refuse (nothing sent) unless the pool is the DAMM v2 pool of (wSOL, mint) and the mint's authority is the drill authority. A position not the authority's is never touched: pull refuses, cleanup skips it.
+- `setup` errors carry `stage`: `balance` (nothing sent), `token` (tx 2 never sent), `pool` (tx 2 sent). The job stores mint and pool of a `pool` failure on the failed row for cleanup.
+
+Cost: a setup takes about 5.1 SOL from the authority (5 SOL of liquidity, the drip, rent, fees). The pull returns its share of the pool's SOL; cleanup returns the rest and the position rent. The rent of pool, two vaults and mint stays, and so does the drip; the chain test asserts the rent loss is below 0.03 SOL. The job warns below 50 SOL.
+
+### The pull is never sent twice
+
+1. The job sets `pullState = 'claimed'` with a conditional `UPDATE` (only from `''` or `retry`) before the chain call. Concurrent passes get no row.
+2. If the pull was sent but not confirmed in time, `pullLiquidity` throws `DrillChainTimeout`. The job's 15 s limit throws the same name.
+3. That error stores `pullState = 'timeout'`, which is never claimed again. The row stays `running`, so a late execution still shows as `executed`; the 3-minute rule fails it otherwise.
+4. Only a definite failure (rejected on send, failed on chain, error before sending) allows one retry.
+
+## What the user sees
+
+- Timeline: `start` at 0, `lp_removed` at the real pull moment, then `detected` and `executed`.
+- Detection latency (`drill.detected`): incident start minus `pulledAt`, set when the job claims the pull just before sending it, in real seconds, one decimal. `drill.executed` shows the execution's `latency_ms`, the number in the push "executed in N s".
+- A drill replays a recorded pack ([drill.md](drill.md)): before its main removal the price history runs 20 times faster (`DRILL_SPEED`), so second 12 is the removal.
+- `savedPer100Usd` exists only with `executed`: 100 x (1 - price 5 min after the trigger / price at the trigger), clamped 0..100. A moment past the last candle gives `null`.
+- The pull waits until the detector tracks `devnet:<mint>` and the pool feed has read the pool. The job registers the authority as creator and insider, so S1 reaches level 3 at `insiderL3Drop` (15%).
+
+## Guarantees
+
+- The key is the file `DRILL_AUTHORITY_KEYPAIR` names, read by the worker only. An unreadable file is a startup error that never prints the path or content.
+- Devnet only: genesis check, and the chain refuses pools and mints the authority did not make.
+- A pull is never sent twice. Every chain call has a time limit, so a hung call never holds a phase while the marker says the drill is up.
+- At most one drip per wallet per 24 h, also across account deletion, and never without its pool.
+- A wallet sets up, starts and reads only its own drills: a foreign `body.wallet` is 403 `wallet_mismatch`, a foreign id 404.
+- A row that failed before the chain was called costs the wallet nothing.
+- A pool from a setup that outlived its limit is stored on the failed row for cleanup, and no second drip follows.
+
+## Known limitations
+
+- Devnet only; the token has no value.
+- What the pull leaves in a pool (all 5 SOL if there was no pull) waits for cleanup, 24 h after creation. Without SOL for a setup, setup answers 503; without SOL for fees, a pull or cleanup fails.
+- After three failed cleanups the pool and its liquidity stay on chain. Pool, vaults and mint are never closed (the program has no pool close).
+- A `token`-stage failure may leave a mint and token account no cleanup finds (about 0.0035 SOL). A process stop before a late setup result loses that pool.
+- A mint the detector never tracks is not pulled; the drill fails after 3 minutes.
+- One pack serves all drills: `DRILL_PACK`, else the first by slug.
+
+## Tests
+
+`apps/server/src/drill/drill.test.ts`, `chain-devnet.test.ts` (LiteSVM, real `damm_v2.so`), `packs.test.ts`; `apps/server/src/worker/drill-wiring.test.ts`.

@@ -36,11 +36,11 @@ Source: `routes.ts` in `@scry/shared`; registered in `src/api/app.ts`.
 | Group | Routes | Note |
 | --- | --- | --- |
 | Auth | `POST /v1/auth/install`, `GET /v1/auth/siws/challenge`, `POST /v1/auth/siws/verify`, `POST /v1/auth/refresh` | below; [limits](server-xray-limit.md) |
-| Account | `DELETE /v1/me` | [log](server-log.md) |
+| Account | `DELETE /v1/me` | [privacy](server-privacy.md) |
 | Resolve | `POST /v1/resolve`, `/v1/resolve/quick` | [xray](server-xray.md), [limits](server-xray-limit.md) |
 | X-Ray | `GET /v1/xray/token/:mint` (+`/deep`), `/ticker/:symbol`, `/wallet/:address`, `/rwa/:query` | [xray](server-xray.md) |
-| Discover | `GET /v1/discover` | [discover](server-discover.md) |
-| Crowd Radar | `POST /v1/radar/votes`, `GET /v1/radar/token/:mint` | [fields](server-xray-fields.md) |
+| Discover | `GET /v1/discover` | [discover](server-discover-rwa.md) |
+| Crowd Radar | `POST /v1/radar/votes`, `GET /v1/radar/token/:mint` | [xray](server-xray.md) |
 | Trade, guard | `POST /v1/trade/quote`, `/v1/exit/prepare`, `/v1/guards/prepare`, `/v1/guards/:id/update/prepare`, `/v1/guards/:id/cancel/prepare`, `/v1/tx/confirm`; `GET /v1/guards` | [trade](server-trade.md) |
 | Incidents | `POST /v1/devices`, `GET /v1/incidents`, `/v1/incidents/:id`, `POST /v1/incidents/:id/ack` | [alarm](server-alarm.md) |
 | SKR | `GET /v1/skr/status`, `POST /v1/skr/tip/prepare` | [trade](server-trade.md) |
@@ -55,14 +55,14 @@ Source: `routes.ts` in `@scry/shared`; registered in `src/api/app.ts`.
 
 | Note | Covers |
 | --- | --- |
-| [server-xray.md](server-xray.md), [fields](server-xray-fields.md), [lp](server-xray-lp.md) | verdicts, response fields, Crowd Radar, quick-path R07 |
-| [server-xray-limit.md](server-xray-limit.md), [server-cg.md](server-cg.md) | per-install limits, 404 cache, shared credit budget |
+| [server-xray.md](server-xray.md) | verdicts, partial rule, wallet fields, Crowd Radar, quick-path R07 |
+| [server-xray-limit.md](server-xray-limit.md), [server-coingecko.md](server-coingecko.md) | per-install limits, 404 cache, mint memo, field details; CoinGecko endpoints, priorities, shared credit budget |
 | [server-alarm.md](server-alarm.md) | detector, incidents, push, keeper, leader lock |
 | [server-trade.md](server-trade.md) | Jupiter buys, simulation guard, quote caps, `feeUsd`, SKR tips, receipts |
-| [server-discover.md](server-discover.md), [server-rwa.md](server-rwa.md) | feeds, flag confirmation, RWA job |
-| [server-drill.md](server-drill.md), [chain](server-drill-chain.md), [rules](server-drill-rules.md) | Rug Drill flow, devnet operations, safeguards |
+| [server-discover-rwa.md](server-discover-rwa.md) | feeds, flag confirmation, RWA job |
+| [server-drill.md](server-drill.md) | Rug Drill flow, devnet operations, safeguards |
 | [server-live.md](server-live.md) | WebSocket streams |
-| [server-log.md](server-log.md) | log policy, account deletion |
+| [server-privacy.md](server-privacy.md) | stored data, `DELETE /v1/me`, log policy, receipts, SKR tips |
 
 Also: [drill.md](drill.md), [guard.md](guard.md), [infra.md](infra.md).
 
@@ -72,8 +72,8 @@ Also: [drill.md](drill.md), [guard.md](guard.md), [infra.md](infra.md).
 - **Rate limits.** X-Ray, resolve, Discover, radar summary, RPC, devices, ack and SIWS challenge are limited per install and fail open when Redis is down. Quote, vote, tip and install limits fail closed (500). Mints unknown to CoinGecko are cached 60 s.
 - **Funds.** The server never signs a user transaction: trade, guard, tip and receipt routes return unsigned v0 transactions. The keeper key signs only guard `execute`; the proceeds, less a fee of at most 1%, go to the owner ([guard.md](guard.md)).
 - **Secrets.** `KEEPER_KEYPAIR` and `DRILL_AUTHORITY_KEYPAIR` are file paths read by the worker only. Without them auto-exit answers `manual` and Drill answers 503. `RECEIPT_SIGNING_KEY` and `JWT_PRIVATE_KEY` are read by the api only; a broken key stops startup and the error never quotes it.
-- **Privacy.** Per install: token, platform, app version, FCM token, last signed-in wallet. Per wallet: watches, incidents, sessions, SGT claims, votes, tips, receipts, views, drills. `DELETE /v1/me` deletes or anonymises the wallet's rows and its installs' FCM tokens, and unlinks the installs (rows and tokens stay; [log](server-log.md)). The chain is not touched: an armed guard stays until the user cancels it.
-- **CoinGecko credits.** One daily budget (`CG_DAILY_CREDIT_BUDGET`, default 16000) is counted in Redis for api and worker. P3 work stops when spending runs ahead of the day; P0 to P2 are never refused, so the quote route caps credits per wallet, install and IP per day ([server-trade.md](server-trade.md), [server-cg.md](server-cg.md)).
+- **Privacy.** `DELETE /v1/me` deletes or anonymises the wallet's account data, unlinks its installs and never touches the chain: an armed guard stays until the user cancels it. Logs carry no wallet addresses ([server-privacy.md](server-privacy.md)).
+- **CoinGecko credits.** One daily budget (`CG_DAILY_CREDIT_BUDGET`, default 16000) is counted in Redis for api and worker. P3 work stops when spending runs ahead of the day; P0 to P2 are never refused, so the quote route caps credits per wallet, install and IP per day. A restart reads the day's total first; the worker waits for calls in flight before its last push ([server-trade.md](server-trade.md), [server-coingecko.md](server-coingecko.md)).
 - **One push per outcome.** One open incident and at most one unresolved send per watch; each alarm update is one check-and-write statement.
 
 ## Known limitations
