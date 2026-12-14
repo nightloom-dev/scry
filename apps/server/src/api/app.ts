@@ -79,7 +79,7 @@ export function buildApp(deps: Deps, opts: { logger?: boolean | { level: string;
     deps: deps.auth && { db: deps.auth.db, redis: deps.auth.redis, prefix: deps.auth.prefix },
   });
   // like the other jwt routes: without auth deps nothing is served (denyAll)
-  if (deps.trade) void app.register(tradeRoutes, { skr: deps.skr, receiptCluster: deps.receipts?.cluster, ...deps.trade, auth: auth ? auth.guard[routes.tradeQuote.auth] : denyAll });
+  if (deps.trade) void app.register(tradeRoutes, { skr: deps.skr, receiptCluster: deps.receipts?.cluster, ...deps.trade, limit: deps.auth, auth: auth ? auth.guard[routes.tradeQuote.auth] : denyAll });
   if (auth && deps.auth && deps.trade) {
     void app.register(skrRoutes, { jwtAuth: auth.guard[routes.skrStatus.auth], resolveSgt: auth.resolveSgt, db: deps.auth.db, redis: deps.auth.redis, keyPrefix: deps.auth.prefix, rpc: deps.trade.rpc, cfg: deps.skr, budgetMs: deps.trade.rpcBudgetMs });
   }

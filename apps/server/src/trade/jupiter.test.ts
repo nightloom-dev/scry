@@ -1,8 +1,8 @@
 import { ApiError, routes } from '@scry/shared';
 import { address, getAddressEncoder, getCompiledTransactionMessageDecoder, getTransactionDecoder, getBase64EncodedWireTransaction, getBase64Encoder, getBase64Decoder, type Address } from '@solana/kit';
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import type { FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import Fastify, { type FastifyInstance } from 'fastify';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../api/app.js';
 import type { CgClient } from '../cg/client.js';
 import { WSOL } from '../dex/damm-v2.js';
@@ -10,7 +10,8 @@ import { loadIdl } from '../guard/ix.js';
 import { hasMainnetRpc, type Rpc } from '../rpc/client.js';
 import { createTestDb } from '../testdb.js';
 import { Redis } from 'ioredis';
-import { QUOTES_PER_HOUR } from './routes.js';
+import { tradeRoutes } from './routes.js';
+import { sha256 } from '../auth/delete-me.js';
 import { ADDRESS_LOOKUP_TABLE_PROGRAM, FEE_SLACK_LAMPORTS, NETWORK_FEE_LAMPORTS, MAX_WRITABLE, simulateSwap } from './swapsim.js';
 import { MAX_PRIORITY_FEE_LAMPORTS } from './jupiter.js';
 import { createJupiter, JupiterError, priorityFeeLamports, swapTxProblem, type JupiterFetch } from './jupiter.js';
@@ -605,13 +606,18 @@ describe.skipIf(!DB || !REDIS)('quote limit per wallet (Postgres + Redis)', () =
   let redis: Redis, app: FastifyInstance, calls: Call[];
   const prefix = `t-${rnd().slice(0, 8)}:`;
   const B = (o: Record<string, unknown> = {}) => ({ mint: MINT, cluster: 'mainnet', wallet: WALLET, amount: { value: 0.1, unit: 'SOL' }, arm: null, ...o });
-  const q = async (payload: unknown, w = WALLET) => app.inject({ method: 'POST', url: routes.tradeQuote.path, payload: payload as never, headers: { authorization: `Bearer ${await jwtFor(w)}` } });
+  const q = async (payload: unknown, w = WALLET, extra: Record<string, string> = {}) => app.inject({ method: 'POST', url: routes.tradeQuote.path, payload: payload as never, headers: { authorization: `Bearer ${await jwtFor(w)}`, ...extra } });
   const key = (cluster: string, w = WALLET) => `${prefix}rl:quote:${cluster}:${w}`;
+  const minKey = (cluster: string, w = WALLET) => `${prefix}rl:quote-min:${cluster}:${w}`;
+  const IT = `it-${rnd()}`, IH = sha256(IT).slice(0, 32);
+  const instHour = `${prefix}rl:quote-install:${IH}`, instMin = `${prefix}rl:quote-install-min:${IH}`, ipKey = `${prefix}rl:quote-ip:127.0.0.1`;
+  const withInstall = { 'x-install-token': IT };
+  beforeEach(async () => { const ks = await redis.keys(`${prefix}*`); if (ks.length) await redis.del(...ks); vi.restoreAllMocks(); });
   beforeAll(async () => {
     tdb = await createTestDb(DB!); redis = new Redis(REDIS!); calls = [];
     app = buildApp({
-      pingDb: async () => 1, pingRedis: async () => 1, auth: authDeps,
-      trade: { db: drizzle(tdb.pg), redis, keyPrefix: prefix, rpc: () => mintRpc(), idl: loadIdl(), findPool: async () => null, jupiter: createJupiter({ apiKey: KEY, fetch: okFetch(build(), calls) }), mainnetRpc: true, rpcBudgetMs: 50 },
+      pingDb: async () => 1, pingRedis: async () => 1, auth: { ...authDeps, redis, prefix },
+      trade: { db: drizzle(tdb.pg), rpc: () => mintRpc(), idl: loadIdl(), findPool: async () => null, jupiter: createJupiter({ apiKey: KEY, fetch: okFetch(build(), calls) }), mainnetRpc: true, rpcBudgetMs: 50 },
     });
   });
   afterAll(async () => {
@@ -621,7 +627,7 @@ describe.skipIf(!DB || !REDIS)('quote limit per wallet (Postgres + Redis)', () =
   });
 
   it('passes up to the limit, then answers 429 with Retry-After and no upstream call; other wallet and cluster are unaffected; the window resets', async () => {
-    await redis.set(key('mainnet'), String(QUOTES_PER_HOUR - 1), 'EX', 3600);
+    await redis.set(key('mainnet'), String(239), 'EX', 3600);
     expect((await q(B())).statusCode).toBe(200); // the last allowed one
     const before = calls.length;
     const r = await q(B());
@@ -645,5 +651,95 @@ describe.skipIf(!DB || !REDIS)('quote limit per wallet (Postgres + Redis)', () =
     await redis.del(key('mainnet', STRANGER));
     expect((await q({ nope: 1 }, STRANGER)).statusCode).toBe(400);
     expect(await redis.exists(key('mainnet', STRANGER))).toBe(0);
+  });
+  it('minute window: 20 pass, the 21st is 429 with its own Retry-After, the hour window still counts, every key has an expiry', async () => {
+    for (let i = 0; i < 20; i++) expect((await q(B(), WALLET, withInstall)).statusCode).toBe(200);
+    const before = calls.length;
+    const r = await q(B(), WALLET, withInstall);
+    expect(r.statusCode).toBe(429);
+    expect(ApiError.parse(r.json()).error.code).toBe('rate_limited');
+    const wait = Number(r.headers['retry-after']);
+    expect(wait >= 1 && wait <= 60).toBe(true);
+    expect(calls.length).toBe(before);
+    expect(await redis.get(minKey('mainnet'))).toBe('21');
+    // the refused one stopped at the wallet minute counter: every later counter still holds 20
+    for (const k of [key('mainnet'), instMin, instHour, ipKey]) expect(await redis.get(k), k.slice(prefix.length)).toBe('20');
+    // the route sets the exact expiry itself on the keys it creates (60 s and 3600 s windows)
+    for (const [k, win] of [[minKey('mainnet'), 60], [instMin, 60], [key('mainnet'), 3600], [instHour, 3600], [ipKey, 3600]] as const) {
+      const ttl = await redis.ttl(k);
+      expect(ttl >= win - 5 && ttl <= win, `${k.slice(prefix.length)} ${ttl}`).toBe(true);
+    }
+  });
+  it('order: a request refused at the wallet counter leaves the install and address counters untouched', async () => {
+    await redis.set(minKey('mainnet'), '20', 'EX', 40);
+    const before = calls.length;
+    const r = await q(B(), WALLET, withInstall);
+    expect(r.statusCode).toBe(429);
+    expect(Number(r.headers['retry-after'])).toBeLessThanOrEqual(40);
+    expect(await redis.exists(key('mainnet'), instMin, instHour, ipKey)).toBe(0);
+    expect(calls.length).toBe(before);
+    await redis.set(key('mainnet'), '240', 'EX', 3000); // the wallet hour counter too: install and address stay untouched
+    await redis.del(minKey('mainnet'));
+    expect((await q(B(), WALLET, withInstall)).statusCode).toBe(429);
+    expect(await redis.exists(instMin, instHour, ipKey)).toBe(0);
+  });
+  it('install token quotas: refused at the install counter, the address counter is not touched, nothing upstream', async () => {
+    await redis.set(instMin, '40', 'EX', 33);
+    const before = calls.length;
+    const r = await q(B(), WALLET, withInstall);
+    expect(r.statusCode).toBe(429);
+    expect(Number(r.headers['retry-after'])).toBeLessThanOrEqual(33);
+    expect(Number(r.headers['retry-after'])).toBeGreaterThanOrEqual(30);
+    expect(await redis.exists(instHour, ipKey)).toBe(0);
+    expect(calls.length).toBe(before);
+    await redis.del(instMin);
+    await redis.set(instHour, '480', 'EX', 3000);
+    expect((await q(B(), WALLET, withInstall)).statusCode).toBe(429);
+    expect(await redis.exists(ipKey)).toBe(0);
+    expect(calls.length).toBe(before);
+    expect((await q(B(), WALLET, { 'x-install-token': `${IT}-other` })).statusCode).toBe(200); // another install is not affected
+  });
+  it('address quota is checked last: refused with its own Retry-After after every other counter counted', async () => {
+    await redis.set(ipKey, '1200', 'EX', 777);
+    const before = calls.length;
+    const r = await q(B(), WALLET, withInstall);
+    expect(r.statusCode).toBe(429);
+    expect(Number(r.headers['retry-after'])).toBeLessThanOrEqual(777);
+    expect(Number(r.headers['retry-after'])).toBeGreaterThan(770);
+    for (const k of [minKey('mainnet'), key('mainnet'), instMin, instHour]) expect(await redis.get(k)).toBe('1');
+    expect(calls.length).toBe(before);
+  });
+  it.each([['wallet minute', 20], ['wallet hour', 240], ['install minute', 40], ['install hour', 480], ['address hour', 1200]] as const)('the %s limit is %i: the last one passes, the next is 429', async (name, limit) => {
+    const k = { 'wallet minute': minKey('mainnet'), 'wallet hour': key('mainnet'), 'install minute': instMin, 'install hour': instHour, 'address hour': ipKey }[name];
+    await redis.set(k, String(limit - 1), 'EX', 50);
+    expect((await q(B(), WALLET, withInstall)).statusCode).toBe(200);
+    expect((await q(B(), WALLET, withInstall)).statusCode).toBe(429);
+  });
+  it('without a limiter dependency the route refuses (503), never passes', async () => {
+    const bare = Fastify();
+    await bare.register(tradeRoutes, { db: {} as never, rpc: () => mintRpc(), idl: loadIdl(), findPool: async () => null, auth: async (req) => { req.wallet = WALLET; } });
+    const before = calls.length;
+    const r = await bare.inject({ method: 'POST', url: routes.tradeQuote.path, payload: B({ cluster: 'devnet' }) as never });
+    expect(r.statusCode).toBe(503);
+    expect(calls.length).toBe(before);
+    await bare.close();
+  });
+  it.each([[0, '1'], [-2, '1'], [-1, '60'], [42, '42']])('Retry-After for a remaining time of %i is %s', async (ttl, want) => {
+    await redis.set(minKey('mainnet'), '20', 'EX', 50); // the next hit is over the minute limit
+    vi.spyOn(redis, 'ttl').mockResolvedValueOnce(ttl);
+    const r = await q(B());
+    expect(r.statusCode).toBe(429);
+    expect(r.headers['retry-after']).toBe(want); // -1 (no expiry): the counter's own window
+  });
+  it.each([
+    ['an error reply for one command', [[Object.assign(new Error('OOM'), { name: 'ReplyError', code: 'OOM' }), null], [null, 1]]],
+    ['a non-numeric count', [[null, 'many'], [null, 1]]],
+    ['an aborted transaction', null],
+  ])('fails closed on %s: 500, no upstream call', async (_n, exec) => {
+    const m = { incr: () => m, expire: () => m, exec: async () => exec };
+    vi.spyOn(redis, 'multi').mockReturnValue(m as never);
+    const before = calls.length;
+    expect((await q(B())).statusCode).toBe(500);
+    expect(calls.length).toBe(before);
   });
 });

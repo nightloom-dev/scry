@@ -86,6 +86,7 @@ describe.skipIf(!DB || !REDIS)('DELETE /v1/me (Postgres + Redis)', () => {
     await redis.set(`${prefix}rl:vote:unweighted:${w}`, '3', 'EX', 600);
     await redis.set(`${prefix}rl:vote:${sgt}`, '3', 'EX', 600);
     await redis.set(`${prefix}rl:tip:${w}`, '3', 'EX', 600);
+    for (const c of ['mainnet', 'devnet']) for (const k of ['rl:quote', 'rl:quote-min']) await redis.set(`${prefix}${k}:${c}:${w}`, '3', 'EX', 600);
     const iat = Math.floor(Date.now() / 1000) - 5; // issued before the deletion, whatever the clock resolution
     const access = await new SignJWT({}).setProtectedHeader({ alg: 'EdDSA' }).setSubject(w).setIssuedAt(iat).setExpirationTime(iat + 900).sign(jwt);
     // the install row stays (signed out), so its token is not searched after the deletion
@@ -110,6 +111,9 @@ describe.skipIf(!DB || !REDIS)('DELETE /v1/me (Postgres + Redis)', () => {
     expect(Object.entries(await hits(a.after)).filter(([, n]) => n > 0)).toEqual([]);
     expect(await hits(b.needles)).toEqual(bBefore);
     expect(await redis.exists(`${prefix}rl:vote:unweighted:${a.w}`, `${prefix}rl:vote:${a.sgt}`, `${prefix}rl:tip:${a.w}`)).toBe(0);
+    const quoteKeys = (w: string) => ['mainnet', 'devnet'].flatMap((c) => ['rl:quote', 'rl:quote-min'].map((k) => `${prefix}${k}:${c}:${w}`));
+    expect(await redis.exists(...quoteKeys(a.w))).toBe(0); // quote limits, all clusters and both windows
+    expect(await redis.exists(...quoteKeys(b.w))).toBe(4);
     expect(await redis.exists(`${prefix}rl:vote:unweighted:${b.w}`, `${prefix}rl:vote:${b.sgt}`, `${prefix}rl:tip:${b.w}`)).toBe(3);
     // audit rows stay, without the wallet
     expect((await pg`select count(*)::int as n from audit_log where action = 'guard.arm.prepare' and wallet is null`)[0]!.n).toBeGreaterThan(0);

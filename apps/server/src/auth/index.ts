@@ -12,7 +12,7 @@ import { fail, within } from '../api/errors.js';
 import { hourlyHit } from '../api/rate-limit.js';
 import { installs, sessions, sgtClaims, users } from '../db/schema.js';
 import { SGT_RECHECK_MS } from '../radar/config.js';
-import { deletedKey, deleteWallet, sha256, voteLimitKeys } from './delete-me.js';
+import { deletedKey, deleteWallet, sha256, quoteLimitKeys, voteLimitKeys } from './delete-me.js';
 
 const JWT_TTL_S = 15 * 60;
 const REFRESH_TTL_MS = 30 * 24 * 3600 * 1000; // SPEC §4.7
@@ -273,7 +273,7 @@ export function createAuth(d: AuthDeps) {
           await d.redis.del(key).catch(() => {});
           return fail(reply, 500, 'internal', 'internal error');
         }
-        await d.redis.del(...voteLimitKeys(pre, wallet, mints)).catch(() => req.log.warn('rate-limit key cleanup failed'));
+        await d.redis.del(...voteLimitKeys(pre, wallet, mints), ...quoteLimitKeys(pre, wallet)).catch(() => req.log.warn('rate-limit key cleanup failed'));
         return r5.response.parse({ ok: true });
       },
     });
