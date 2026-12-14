@@ -44,9 +44,7 @@ const xrayTickerMock = { ...xrayTicker, clones: xrayTicker.clones.map((c, i) => 
 export const fixtures: Partial<Record<RouteName, unknown>> = {
   authInstall, devices, discover, drill, drillSetup, drillStart, exitPrepare, guardCancelPrepare, guardPrepare, guardUpdatePrepare, guards,
   incident, incidentAck, radarToken, radarVote, receipt, resolve, resolveQuick, siwsChallenge, siwsVerify, skrStatus, skrTipPrepare,
-  tradeQuote: { ...tradeQuote, feeUsd: 0.003 },
-  // Мок: исполнение покупки (ADR-0024). Fill отдаётся на любую цель (buy/arm); берёт его клиент только у подтверждённой покупки.
-  txConfirm: { ...txConfirm, fill: { outUi: 5978, priceUsd: 0.004182 } },
+  tradeQuote, txConfirm,
   xrayRwa: {
     ...xrayRwa,
     liveFlow,
