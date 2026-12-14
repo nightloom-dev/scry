@@ -82,12 +82,6 @@
     "trades": 6,
     "winRate": 0.67
   },
-  "fundedBy": {
-    "address": "BgQ41Gv6nrCpz69auVzW5PNFquYsJ6eon3gswgGVuavX",
-    "kind": "wallet",
-    "label": null,
-    "at": "2026-11-20T10:00:00.000Z"
-  },
   "rugDeployerTransfers": 0,
   "pastCalls": {
     "total": 3,

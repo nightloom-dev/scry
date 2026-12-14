@@ -61,7 +61,8 @@ export const fixtures: Partial<Record<RouteName, unknown>> = {
   incidents: { incidents: [...incidents.incidents, { ...incidents.incidents[0], id: 'inc_2', call: 'missed', createdAt: '2026-12-12T08:00:00.000Z' }] },
   xrayToken: withTokenFields(xrayTokenClean),
   xrayTokenDeep: withTokenFields(xrayTokenDeepDanger),
-  xrayWallet,
+  // fundedBy в shared-фикстуре нет: сервер шлёт его только с базой (known creators), тест сервера требует ключи фикстуры ⊆ ответ. Мок показывает блок «Funded by».
+  xrayWallet: { ...xrayWallet, fundedBy: { address: 'BgQ41Gv6nrCpz69auVzW5PNFquYsJ6eon3gswgGVuavX', kind: 'unknown', label: null, at: '2026-11-20T10:00:00.000Z' } },
 };
 
 // Варианты по mint (демо в мок-режиме: чистый токен -> зелёный). Глубокий без своего варианта берёт быстрый с тем же mint.
