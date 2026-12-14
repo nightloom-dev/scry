@@ -23,6 +23,9 @@ import { skrRoutes, type SkrConfig } from '../skr/skr.js';
 import { tradeRoutes, type TradeDeps } from '../trade/routes.js';
 import { rpcRoutes, type RpcUpstream } from '../rpc/routes.js';
 import { fail, installErrorHandlers, within } from './errors.js';
+import { logErr, logHooks, logRequest } from './log.js';
+
+export { logRequest };
 
 /** Dependencies are probes so the app can be built (and unit-tested) without live services. */
 export type Deps = {
@@ -39,18 +42,13 @@ export type Deps = {
   receipts?: ReceiptConfig;
 };
 
-/** The Fastify default request line minus the query string: `?wallet=` and other personal values never reach the log. */
-export const logRequest = (req: { method?: string; url?: string; headers?: Record<string, unknown>; host?: string; ip?: string; socket?: { remotePort?: number } }) => ({
-  method: req.method, url: req.url?.split('?')[0], version: req.headers?.['accept-version'], host: req.host, remoteAddress: req.ip, remotePort: req.socket?.remotePort,
-});
-
 const denyAll: preHandlerAsyncHookHandler = async (_req, reply) => {
   return fail(reply, 401, 'unauthorized', 'authentication unavailable');
 };
 
 // ponytail: hand-written Prometheus text; switch to prom-client (needs an ADR) when we need histograms
 export function buildApp(deps: Deps, opts: { logger?: boolean | { level: string; stream: { write(msg: string): void } }; trustProxy?: boolean | number | string } = {}): FastifyInstance {
-  const logger = opts.logger ? { ...(opts.logger === true ? {} : opts.logger), serializers: { req: logRequest } } : false;
+  const logger = opts.logger ? { ...(opts.logger === true ? {} : opts.logger), serializers: { req: logRequest, err: logErr }, hooks: logHooks } : false;
   const app = Fastify({ logger, trustProxy: opts.trustProxy ?? false } as FastifyServerOptions);
   installErrorHandlers(app);
   const auth = deps.auth && createAuth(deps.auth);

@@ -4,7 +4,7 @@ import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { FastifyInstance } from 'fastify';
 import { Redis } from 'ioredis';
 import { SignJWT } from 'jose';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../api/app.js';
 import { CgClient, CreditGovernor, type CgCache } from '../cg/client.js';
 import { loadIdl } from '../guard/ix.js';
@@ -92,6 +92,21 @@ describe.skipIf(!DB || !REDIS)('X-Ray verdict store (Postgres + Redis)', () => {
     await xray(app);
     const [r] = await tdb.pg`select created_at from xray_verdicts`;
     expect(new Date(r!.created_at).getTime()).toBeGreaterThanOrEqual(before - 1000);
+  });
+
+  it('insert and repeat both take the Node clock, not the database clock', async () => {
+    await tdb.pg`delete from receipts`;
+    await tdb.pg`delete from xray_verdicts`;
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const t1 = Date.UTC(2031, 0, 1), t2 = Date.UTC(2031, 0, 2); // far from the database's real now()
+      vi.setSystemTime(t1);
+      await xray(app);
+      expect(new Date((await tdb.pg`select created_at from xray_verdicts`)[0]!.created_at).getTime()).toBe(t1);
+      vi.setSystemTime(t2);
+      await xray(app);
+      expect(new Date((await tdb.pg`select created_at from xray_verdicts`)[0]!.created_at).getTime()).toBe(t2);
+    } finally { vi.useRealTimers(); }
   });
 
   it('deep path stores too, and a repeat reuses its row', async () => {
