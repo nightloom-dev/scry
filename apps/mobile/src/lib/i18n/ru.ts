@@ -29,6 +29,7 @@ export const ru: Record<keyof typeof en, string> = {
   'check.deviation': 'Цена сделки отличается от цены CoinGecko на {bps} б.п.',
   'check.impact': 'Влияние на цену {pct}%',
   'check.no_reference': 'Нет опорной цены CoinGecko для сравнения',
+  'check.no_verdict': 'Вердикт токена сейчас недоступен',
   'check.pool_share': 'Сделка — {pct}% пула',
   'check.verdict_danger': 'Вердикт X-Ray: ОПАСНО',
   'clones.note': 'Другие токены копируют это имя или лого',

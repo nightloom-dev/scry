@@ -35,6 +35,10 @@ describe('i18n', () => {
   it('проверка цены: ключи checkReasons из фикстур квоты есть в en', () => {
     for (const r of [...quoteBlock.checkReasons, ...quoteReasons.checkReasons]) expectText(r.key, r.params);
   });
+  it('проверка цены: причина check.no_verdict (сервер ставит её котировке без вердикта) есть в en и ru', () => {
+    expectText('check.no_verdict', {});
+    expect((ru as Record<string, string>)['check.no_verdict']).toBe('Вердикт токена сейчас недоступен');
+  });
   it('подсказки resolve: ключи hint из фикстуры (собрана кодом сервера) есть в en', () => {
     for (const { hint } of resolveHints.results) expectText(hint.key, hint.params);
   });
