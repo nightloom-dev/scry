@@ -58,7 +58,7 @@ export function dexOf(id: string | undefined, ids: DexIds) {
  * `crowd`: only the votes (R19), for the overlay and Discover, which read `radarVotes`; it is used for R19 before `radar`.
  * `personal`, `news` and `insight`: deep-path extras; they never change `partial`.
  */
-export type Ext = { rwa?: RwaState; price?: Slot<Price>; deep?: Deep; radar?: Slot<RadarSummary>; crowd?: Slot<CrowdVotes>; personal?: Personal | null; news?: Got<Headline>; insight?: Got<Headline>; /** Filled with the reasons the verdict skipped rules (names only), for the request log. */ skips?: string[];
+export type Ext = { rwa?: RwaState; price?: Slot<Price>; deep?: Deep; radar?: Slot<RadarSummary>; crowd?: Slot<CrowdVotes>; personal?: Personal | null; news?: Got<Headline>; insight?: Got<Headline>; /** Filled with the reasons the verdict skipped rules (names only), for the request log. */ skips?: string[]; /** Filled with what marked the verdict partial (rule ids, or the reason when a skip names no rule), for the request log. */ by?: string[];
   /** Fast path only: the card the Discover feed `lp_dumps` showed for this mint (`readLpFlag`). Deep has its own R07 from fresh events. */
   lp?: LpFlag };
 
@@ -134,6 +134,7 @@ export function buildXray(mint: string, info: Src, market0: Src | undefined, dex
     : cloneStatus === 'ORIGINAL' ? 'ORIGINAL' : completed === true ? 'GRADUATED' : 'UNKNOWN';
   const top = s.top;
   ext.skips?.push(...s.skips);
+  ext.by?.push(...s.marks);
   const price = ext.price ?? deep?.price;
   const priceGot = price && price !== 'failed' ? price.v : null;
   const ats = [info.fetchedAt, market?.fetchedAt, deep ? undefined : ext.lp?.at, ...(deep ? Object.values(deep).map((v) => (isObj(v) && typeof v.at === 'string' ? v.at : undefined)) : [])];
@@ -211,13 +212,14 @@ export async function xrayRoutes(app: FastifyInstance, opts: CrowdOpts & { cg?: 
     const radar = await radarP; // database only: the fast path gets no new CoinGecko call
     const lp = await readLpFlag(opts.cg, mint.data); // the feed's card for this mint, if it showed one (one cache read)
     const skips: string[] = [];
-    const built = buildXray(mint.data, info.value, market.status === 'fulfilled' ? market.value : undefined, opts.dexIds, { rwa: state, radar, lp, skips });
+    const by: string[] = [];
+    const built = buildXray(mint.data, info.value, market.status === 'fulfilled' ? market.value : undefined, opts.dexIds, { rwa: state, radar, lp, skips, by });
     const body = { ...built, verdict: { ...built.verdict, partial: true } }; // SPEC 4.6: the fast verdict is provisional, the deep one replaces it
     logSources(req.log, 'fast', built.verdict.partial, [
       ...(market.status === 'rejected' ? [['market', codeOf(market.reason)] as const] : []),
       ...(rwa.status === 'rejected' ? [['rwa', codeOf(rwa.reason)] as const] : []),
       ...(radar === 'failed' ? [['radar', 'failed'] as const] : []),
-    ], skips);
+    ], skips, by);
     prefetchTopTraders(opts.cg, [mint.data]); // a deep request opened next finds top_traders in the cache
     await reply.send(r.response.parse(await storeVerdict(opts.db, body, req.log)));
     opts.views?.record(req, mint.data);
@@ -229,7 +231,7 @@ export async function xrayRoutes(app: FastifyInstance, opts: CrowdOpts & { cg?: 
 export const codeOf = (e: unknown): string => (e instanceof CgError ? e.code : e === 'parse' ? 'parse' : 'error');
 
 /** One info line per X-Ray request that is partial or had something fail or skip: which sources failed, were late or were rejected by their parser (names and codes only) and which rules skipped, so a `partial` verdict is explained. */
-export function logSources(log: { info(o: object, m: string): void }, route: 'fast' | 'deep', partial: boolean, failed: ReadonlyArray<readonly [string, string]>, skips: string[]): void {
+export function logSources(log: { info(o: object, m: string): void }, route: 'fast' | 'deep', partial: boolean, failed: ReadonlyArray<readonly [string, string]>, skips: string[], by: string[]): void {
   if (!partial && !failed.length && !skips.length) return; // everything arrived: no extra line
-  log.info({ route, partial, failed: failed.map(([source, code]) => ({ source, code })), skipped: [...new Set(skips)] }, 'xray sources');
+  log.info({ route, partial, failed: failed.map(([source, code]) => ({ source, code })), skipped: [...new Set(skips)], by: [...new Set(by)] }, 'xray sources');
 }

@@ -20,6 +20,8 @@ export class Sink {
   readonly quiet = new Set<string>();
   /** Why each skip happened (rule or source codes), for the request log only. */
   readonly skips: string[] = [];
+  /** What marked the verdict partial: the rule, or the reason when the skip names no rule. For the request log only. */
+  readonly marks: string[] = [];
   private readonly meta = new Map<Fact, { pts: number; at: number }>(); // kept off the wire object
 
   add({ key, params = {}, pts = 0, at = null, ...f }: Add): Fact {
@@ -32,7 +34,7 @@ export class Sink {
 
   /** A rule could not be evaluated because its source failed, was late or came in an unexpected shape. */
   skip(why = 'rule', rule?: string): void {
-    if (!rule || !this.quiet.has(rule)) this.partial = true;
+    if (!rule || !this.quiet.has(rule)) { this.partial = true; this.marks.push(rule ?? why); }
     this.skips.push(why);
   }
 

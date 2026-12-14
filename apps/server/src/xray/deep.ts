@@ -161,8 +161,9 @@ export async function xrayDeepRoutes(app: FastifyInstance, opts: DeepOpts) {
     if ('e' in rwaR) failed.push(['rwa', codeOf(rwaR.e)]);
     if (radar === 'failed') failed.push(['radar', 'failed']);
     const skips: string[] = [];
-    const body = buildXray(a, info.v, 'e' in market ? undefined : market.v, opts.dexIds, { rwa, deep: deepData, radar, personal, skips, news: shown(news), insight: shown(insight) });
-    logSources(req.log, 'deep', body.verdict.partial, failed, skips);
+    const by: string[] = [];
+    const body = buildXray(a, info.v, 'e' in market ? undefined : market.v, opts.dexIds, { rwa, deep: deepData, radar, personal, skips, by, news: shown(news), insight: shown(insight) });
+    logSources(req.log, 'deep', body.verdict.partial, failed, skips, by);
     // ADR-0024: a failed or missing source leaves only its own field out
     const price1h = dep.ohlcv && dep.ohlcv !== 'failed' ? dep.ohlcv.v : undefined;
     const flow = dep.flow && dep.flow !== 'failed' ? liveFlowOf(dep.flow.v, a, dep.symbol ?? null) : undefined;
