@@ -1,40 +1,33 @@
-# Модуль shared (`@scry/shared`)
+# shared: `@scry/shared`
 
-- Владелец: naezo (см. OWNERS)
-- Пути: `packages/shared/`
-- Контракты: сам является контрактом между половинами (ARCHITECTURE.md «Контракт между половинами»)
-- Связанные ADR: ADR-0003, ADR-0010 (Kotlin-копии `AlarmPush`, ack — INV-11); proposed — ADR-0007, ADR-0008, ADR-0011,
-  ADR-0015, ADR-0016
+Owner: naezo (see `OWNERS`). Path: `packages/shared/`.
 
-## Назначение
+## Purpose
 
-Общий пакет без зависимостей от приложений: zod-схемы DTO API v1, константы, грамматика извлечения
-сущностей, тест-векторы, фикстуры для моков. SPEC: §5.2 (406–445), §5.5.5 (566–581), §4.4 (268–283),
-§3.4 (167–172).
+The contract between the app and the server: zod schemas for the API v1 DTOs, the route table, constants, the entity-extraction grammar, test vectors and response fixtures. It depends only on `zod` and is a leaf of the import graph (`depcruise:shared-is-leaf`, INV-7).
 
-## Публичный API
+## Public API
 
-- `src/api/` (защищён: только лид через ADR) — схемы запросов/ответов §5.2, `Verdict`, `Fact`,
-  `ApiError`, WS-сообщения `live`, FCM payload (`alarm`, `widget`), `GuardStatus`, `Cluster`; `community.ts` —
-  радар, Discover, квитанции, SKR, drill.
-  `routes.ts` — таблица маршрутов (method, path, auth, схемы) для клиента и сервера, `buildPath`, `RPC_PATH`;
-  `auth.ts` — `INSTALL_HEADER`, `AUTH_HEADER`. Принято: ADR-0007 (`incidentAck.auth = 'install'`), ADR-0008 (`ArmRequest.floorPct` nullable,
-  итог `floorPct` в квоте и prepare), ADR-0011 (`RadarSummary.savingFlagIds`), ADR-0015 (повтор `txConfirm` идемпотентен),
-  ADR-0016 (`ago` — секунды; фикстуры `xrayToken*.danger` — scry-9t0.37).
-- `src/entities.ts` — `extractEntities(text)`: полный/обрезанный адрес, тикер, ссылки, время поста;
-  `toEntityInputs` (→ вход `resolve`), `ocrVariants` (коррекция OCR), `isBase58Pubkey`. Тест-векторы
-  `test-vectors/entities.json` — их же проходит Kotlin `EntityGrammar.kt` (native).
-- `src/constants.ts` — `APP_NAME`, ID PumpSwap/DAMM v2, минты WSOL/USDC/SKR, URL атрибуции;
-  `SCRY_GUARD_PROGRAM_ID` — адрес `scry_guard` на devnet (как в IDL `programs/scry-guard/idl`).
-- `fixtures/` — эталонные ответы API (в т.ч. `receipt.json` для `POST /v1/receipts`, scry-9t0.27); мок-клиент mobile
-  отдаёт их через `api()` со схемами (`client.test.ts`, `fixtures.test.ts`).
-- Экспорты пакета: `.`, `./fixtures/*`, `./test-vectors/*`.
+Package exports: `.`, `./fixtures/*`, `./test-vectors/*`.
 
-## Зависит от
+| Path | Contents |
+| --- | --- |
+| `src/api/` | Request/response schemas, `Verdict`, `Fact`, `ApiError`, `GuardStatus`, `Cluster`, WS `live` messages, push payloads (`AlarmPush`, `NoticePush`, `WidgetPush`, union `Push`). `community.ts` holds Radar, Discover, receipts, SKR and drill. |
+| `src/api/routes.ts` | `routes`: one entry per HTTP route (method, path, auth kind, schemas) used by both the app client and the server. Also `buildPath`, `wsRoutes`, `RPC_PATH`, `RPC_METHODS`. |
+| `src/api/auth.ts` | `INSTALL_HEADER` (`x-install-token`), `AUTH_HEADER`, SIWS and session schemas. |
+| `src/entities.ts` | `extractEntities(text)` (full or truncated address, ticker, links, post time), `toEntityInputs` (input for `resolve`), `ocrVariants` (OCR corrections), `isBase58Pubkey`. |
+| `src/constants.ts` | `APP_NAME`, PumpSwap and DAMM v2 program ids, WSOL/USDC/SKR mints, the devnet `scry_guard` program id, the CoinGecko attribution URL. |
+| `fixtures/` | Canonical API responses. The app's mock client (`EXPO_PUBLIC_API_MOCK=1`) serves them through the same schemas. |
+| `test-vectors/entities.json` | Vectors for the entity grammar, run by both the TypeScript and the Kotlin implementation. |
 
-`zod`. Ничего из `apps/`, `tools/`, `programs/` (`depcruise:shared-is-leaf`).
+## Rules
 
-## Заметки для воркера
+- `src/api/` is a contract: changes go through an ADR and are protected for workers (INV-10).
+- Push payloads and the types of native HTTP calls have Kotlin copies in `scry-native`. After changing `AlarmPush`, `NoticePush`, `WidgetPush`, `IncidentAckRequest`, `ResolveQuickRequest`, `GuardsResponse` or `routes.incidentAck`, update the Kotlin side in the same branch (INV-11, see [native.md](native.md)).
+- After changing `entities.ts`, update `test-vectors/entities.json`; the Kotlin `EntityGrammar` must pass the same vectors.
+- The `ago` parameter of localized texts (`I18n` params) is integer seconds; the client formats it (ADR-0016). `ArmRequest.floorPct` is nullable and the server returns the resolved value (ADR-0008). A repeated `txConfirm` is idempotent (ADR-0015).
+- Fixtures must stay valid against their schemas; a new route needs a fixture the mock client can serve.
 
-Меняешь `entities.ts` — меняй тест-векторы и проверяй, что `EntityGrammar.kt` не разошёлся (JUnit на тех же векторах).
-Меняешь `AlarmPush`, `IncidentAckRequest`, `routes.incidentAck` — правь Kotlin-копии в той же ветке (INV-11).
+## Tests
+
+`pnpm test` (vitest): `src/entities.test.ts` (grammar), `src/api/routes.test.ts` (path building, unique method and path pairs). The mock client is exercised against the fixtures in `apps/mobile/src/lib/api/fixtures.test.ts` and `client.test.ts`. The Kotlin side runs the entity vectors in `EntityGrammarTest`.
