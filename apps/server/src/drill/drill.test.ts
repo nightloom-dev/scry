@@ -415,7 +415,14 @@ describe.skipIf(!DB || !REDIS)('Rug Drill: setup, start, worker job, read (Postg
       expect(s.f.sends).toHaveLength(1);
       const done = routes.drill.response.parse((await read(w, s.body.drillId)).json());
       expect(done).toMatchObject({ status: 'executed', incidentId: inc!.id, executionTx: s.f.sends[0], savedPer100Usd: 60 });
-      expect((await db.select().from(executions).where(eq(executions.watchId, s.watch.id)))[0]!.status).toBe('confirmed');
+      const [exec] = await db.select().from(executions).where(eq(executions.watchId, s.watch.id));
+      expect(exec!.status).toBe('confirmed');
+      // the result screen's two numbers: detected 0.5 s after the pull, executed after the keeper's stored latency
+      const s1 = (ms: number) => Math.round(ms / 100) / 10;
+      expect(done.timeline.slice(2)).toEqual([
+        { t: 12.5, kind: 'detected', text: { key: 'drill.detected', params: { sec: 0.5 } } },
+        { t: s1(12_500 + exec!.latencyMs!), kind: 'executed', text: { key: 'drill.executed', params: { sec: s1(exec!.latencyMs!) } } },
+      ]);
       // the incident chart of a drill incident is the pack's candles on the drill clock
       const detail = routes.incident.response.parse((await call(app, 'GET', routes.incident.path.replace(':id', inc!.id), w)).json());
       expect(detail.chart.length).toBeGreaterThan(5);
@@ -438,6 +445,7 @@ describe.skipIf(!DB || !REDIS)('Rug Drill: setup, start, worker job, read (Postg
       await s.settle();
       const mid = routes.drill.response.parse((await read(w, s.body.drillId)).json());
       expect(mid).toMatchObject({ status: 'triggered', executionTx: null, savedPer100Usd: null });
+      expect(mid.timeline.map((e) => e.kind)).toEqual(['start', 'lp_removed', 'detected']); // no 'executed' before a confirmed exit
       expect(mid.incidentId).not.toBeNull();
       clock = t + 3 * 60_000;
       expect(routes.drill.response.parse((await read(w, s.body.drillId)).json()).status).toBe('failed');

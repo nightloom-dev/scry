@@ -31,19 +31,29 @@ export function savedPer100(p: DrillPack, triggerPackMs: number): number | null 
   return Math.round(Math.min(100, Math.max(0, 100 * (1 - p1 / p0))) * 100) / 100;
 }
 
+/** milliseconds as seconds with one decimal */
+const sec = (ms: number): number => Math.round(ms / 100) / 10;
+
 export async function drillView(db: PostgresJsDatabase, r: DrillRow, p: DrillPack | undefined, now: Date): Promise<DrillResponse> {
-  const timeline = [
+  const timeline: DrillResponse['timeline'] = [
     { t: 0, kind: 'start', text: { key: 'drill.start', params: {} } },
-    { t: Math.round(pullOffsetMs(r) / 100) / 10, kind: 'lp_removed', text: { key: 'drill.lp_removed', params: { pct: p?.pct ?? 0 } } },
+    { t: sec(pullOffsetMs(r)), kind: 'lp_removed', text: { key: 'drill.lp_removed', params: { pct: p?.pct ?? 0 } } },
   ];
   const out = { id: r.id, startedAt: r.startedAt?.toISOString() ?? null, timeline, incidentId: null as string | null, executionTx: null as string | null, savedPer100Usd: null as number | null };
   if (!r.startedAt) return DrillResponse.parse({ ...out, status: r.status === 'failed' ? 'failed' : 'ready' });
-  const [hit] = await db.select({ id: incidents.id, startedAt: incidents.startedAt, tx: executions.signature, xs: executions.status })
+  const [hit] = await db.select({ id: incidents.id, startedAt: incidents.startedAt, tx: executions.signature, xs: executions.status, ms: executions.latencyMs })
     .from(incidents).innerJoin(watches, eq(watches.id, incidents.watchId))
     .leftJoin(executions, eq(executions.id, incidents.executionId))
     .where(and(eq(watches.wallet, r.wallet), eq(watches.mint, r.drillMint!), eq(watches.cluster, 'devnet'), gte(incidents.startedAt, r.startedAt)))
     .orderBy(asc(incidents.startedAt)).limit(1);
-  if (hit) { out.incidentId = hit.id; }
+  if (hit) {
+    out.incidentId = hit.id;
+    // real time: when the detector opened the incident, and how long after the real pull that was
+    const at = hit.startedAt.getTime() - r.startedAt.getTime();
+    timeline.push({ t: sec(at), kind: 'detected', text: { key: 'drill.detected', params: { sec: sec(Math.max(0, at - pullOffsetMs(r))) } } });
+    // the keeper's decision-to-confirmation latency: the same number as the alert's "executed in N s"
+    if (hit.tx && hit.xs === 'confirmed' && hit.ms !== null) timeline.push({ t: sec(at + hit.ms), kind: 'executed', text: { key: 'drill.executed', params: { sec: sec(hit.ms) } } });
+  }
   // a confirmed execution is the truth, whatever the row says (a pull that timed out may still have landed)
   if (hit?.tx && hit.xs === 'confirmed') {
     out.executionTx = hit.tx;
