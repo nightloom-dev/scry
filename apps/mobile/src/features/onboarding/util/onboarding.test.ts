@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { en } from '../../../lib/i18n/en';
-import { LOGO_ANIM, PERMISSION_GROUP, permissionRows, PERMISSION_ORDER, entityHref, initialHref, nextHref, parseStep, permissionUiState, bannerKind, assistantLost, tileState } from './onboarding';
+import { LOGO_ANIM, GESTURE_STATIC, gestureFrame, needsRedPhoneSheet, redPhoneMissing, RED_PHONE_KINDS, PERMISSION_ORDER, entityHref, initialHref, nextHref, parseStep, permissionUiState, bannerKind, assistantLost, tileState } from './onboarding';
 
 const MINT = 'So11111111111111111111111111111111111111112';
 
@@ -56,28 +56,40 @@ describe('плитка QS', () => {
   });
 });
 
-describe('шаг 3: права по одному', () => {
-  it('первое невыданное — now, остальные — next; выданные и недоступные сохраняют статус', () => {
-    const { rows, current } = permissionRows({ notifications: 'granted', fullScreenIntent: 'denied', dnd: 'denied', batteryOptimization: 'unavailable', assistant: 'denied', overlay: 'denied' }, new Set());
-    expect(rows.map((r) => r.state)).toEqual(['granted', 'now', 'next', 'unavailable', 'next', 'next']);
-    expect(current).toEqual({ kind: 'fullScreenIntent', n: 2 });
-  });
-  it('пропущенное уступает карточку следующему; всё выдано или пропущено — карточки нет', () => {
-    const st = { notifications: 'denied', fullScreenIntent: 'denied', dnd: 'granted', batteryOptimization: 'granted', assistant: 'granted', overlay: 'granted' } as const;
-    expect(permissionRows(st, new Set(['notifications'])).rows.slice(0, 2).map((x) => x.state)).toEqual(['skipped', 'now']);
-    expect(permissionRows(st, new Set(['notifications', 'fullScreenIntent'])).current).toBeNull();
-  });
-  it('статус не загружен — карточки нет, все next', () => {
-    const r = permissionRows(null, new Set());
-    expect(r.current).toBeNull();
-    expect(r.rows.every((x) => x.state === 'next')).toBe(true);
-  });
-  it('у каждого права есть группа и тексты карточки в en', () => {
+describe('A-100: набор Red Phone не в онбординге', () => {
+  it('набор — полноэкранные, DND, батарея; в онбординге остаётся только notifications', () => {
+    expect(RED_PHONE_KINDS).toEqual(['fullScreenIntent', 'dnd', 'batteryOptimization']);
     for (const k of PERMISSION_ORDER) {
-      expect(PERMISSION_GROUP).toHaveProperty([k]);
       expect(en).toHaveProperty([`permissions.${k}.title`]);
       expect(en).toHaveProperty([`permissions.${k}.desc`]);
     }
+  });
+  it('невыданное в наборе: только denied; статус не пришёл — пусто', () => {
+    expect(redPhoneMissing({ fullScreenIntent: 'denied', dnd: 'granted', batteryOptimization: 'unavailable', notifications: 'denied' })).toEqual(['fullScreenIntent']);
+    expect(redPhoneMissing(null)).toEqual([]);
+  });
+  it('лист: Arm — один раз, тестовый звонок — каждый раз, всё выдано — без листа', () => {
+    expect(needsRedPhoneSheet(['dnd'], true, false)).toBe(true);
+    expect(needsRedPhoneSheet(['dnd'], true, true)).toBe(false);
+    expect(needsRedPhoneSheet(['dnd'], false, true)).toBe(true);
+    expect(needsRedPhoneSheet([], false, false)).toBe(false);
+  });
+});
+
+describe('петля жеста шага 1', () => {
+  it('выделение → меню → нажатие → шторка по порядку; края цикла прозрачны', () => {
+    expect(gestureFrame(0).fade).toBe(0);
+    expect(gestureFrame(0.2).select).toBeGreaterThan(0);
+    expect(gestureFrame(0.2).menu).toBe(0);
+    expect(gestureFrame(0.5).menu).toBe(1);
+    expect(gestureFrame(0.6).tap).toBe(1);
+    expect(gestureFrame(0.9).sheet).toBe(1);
+    expect(gestureFrame(0.9).menu).toBe(0);
+    expect(gestureFrame(1).fade).toBe(0);
+  });
+  it('статичный кадр показывает итог: текст выделен, шторка открыта', () => {
+    const f = gestureFrame(GESTURE_STATIC);
+    expect([f.select, f.sheet, f.fade]).toEqual([1, 1, 1]);
   });
 });
 

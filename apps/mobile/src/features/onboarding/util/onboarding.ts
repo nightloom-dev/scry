@@ -65,36 +65,38 @@ export const LOGO_ANIM = {
   durationMs: Math.round(LOGO_CYCLE_MS * (0.36 - 0.08)),
 } as const;
 
-export type PermRowState = 'granted' | 'now' | 'next' | 'skipped' | 'unavailable';
+/** Набор Red Phone (A-100): просится при первом Arm и при «Test call», не в онбординге. */
+export const RED_PHONE_KINDS = ['fullScreenIntent', 'dnd', 'batteryOptimization'] as const satisfies readonly PermissionKind[];
+
+/** Невыданные права набора; статус не пришёл — пусто (не мешаем действию). */
+export const redPhoneMissing = (st: Partial<Record<PermissionKind, PermissionStatus>> | null): PermissionKind[] =>
+  RED_PHONE_KINDS.filter((k) => st?.[k] === 'denied');
+
+/** Показать лист набора: есть невыданное и (для Arm, `once`) лист ещё не показывали. */
+export const needsRedPhoneSheet = (missing: readonly unknown[], once: boolean, seen: boolean): boolean => missing.length > 0 && !(once && seen);
+
+/** Петля жеста на шаге 1 (A-100): 4 с. */
+export const GESTURE_MS = 4000;
+
+const seg = (p: number, a: number, b: number): number => {
+  'worklet';
+  return Math.min(1, Math.max(0, (p - a) / (b - a)));
+};
 
 /**
- * Шаг 3 «по одному»: строка на право. Первое невыданное и не пропущенное — `now` (его карточка), остальные невыданные — `next`.
- * `current` — это право и его номер (с 1); статус ещё не пришёл — все `next`, карточки нет.
+ * Кадр петли «выделение → меню Scan with SCRY → шторка DANGER» по прогрессу цикла 0..1.
+ * select — доля выделенного текста, menu — меню, tap — нажатие на пункт, sheet — шторка, fade — общая прозрачность.
  */
-export function permissionRows(
-  st: Partial<Record<PermissionKind, PermissionStatus>> | null,
-  skipped: ReadonlySet<PermissionKind>,
-): { rows: { kind: PermissionKind; state: PermRowState }[]; current: { kind: PermissionKind; n: number } | null } {
-  let current: { kind: PermissionKind; n: number } | null = null;
-  const rows = PERMISSION_ORDER.map((kind, i) => {
-    if (!st) return { kind, state: 'next' as const };
-    const ui = permissionUiState(st[kind]);
-    if (ui !== 'needs_action') return { kind, state: ui };
-    if (skipped.has(kind)) return { kind, state: 'skipped' as const };
-    if (current) return { kind, state: 'next' as const };
-    current = { kind, n: i + 1 };
-    return { kind, state: 'now' as const };
-  });
-  return { rows, current };
+export function gestureFrame(p: number) {
+  'worklet';
+  return {
+    select: seg(p, 0.08, 0.32),
+    menu: seg(p, 0.34, 0.4) * (1 - seg(p, 0.66, 0.7)),
+    tap: seg(p, 0.55, 0.6) * (1 - seg(p, 0.64, 0.68)),
+    sheet: seg(p, 0.66, 0.78),
+    fade: Math.min(seg(p, 0, 0.03), 1 - seg(p, 0.95, 1)),
+  };
 }
 
-/** Группа в подписи карточки права (макет Permissions). */
-export const PERMISSION_GROUP: Record<PermissionKind, 'red_phone' | 'assistant' | 'bubble'> = {
-  notifications: 'red_phone',
-  fullScreenIntent: 'red_phone',
-  dnd: 'red_phone',
-  batteryOptimization: 'red_phone',
-  assistant: 'assistant',
-  overlay: 'bubble',
-  tile: 'bubble',
-};
+/** Статичный кадр при reduced motion: сразу итог (шторка DANGER). */
+export const GESTURE_STATIC = 0.88;

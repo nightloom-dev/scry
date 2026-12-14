@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { ActivityIndicator, Platform, Pressable, View } from 'react-native'
 
-import { usePermissions } from '@/features/onboarding/data-access/use-permissions'
+import { useRedPhoneGate } from '@/features/onboarding/data-access/use-red-phone-gate'
+import { RedPhoneSheet } from '@/features/onboarding/ui/red-phone-sheet'
 import { PERMISSION_ORDER, permissionUiState, tileState, type PermissionUiState } from '@/features/onboarding/util/onboarding'
 import { t } from '@/lib/i18n'
 import { Glyph } from '@/lib/ui/badge'
@@ -26,12 +27,12 @@ function Status({ ui }: { ui: PermissionUiState }) {
 
 /** Права §4.12: строка = название + статус; нажатие на выключенное просит право (как «Выдать» в онбординге). Test call — тестовый звонок Red Phone. */
 export function PermissionsSection() {
-  const { status, request } = usePermissions()
+  const { status, request, open, gate, close, proceed } = useRedPhoneGate()
   const [failed, setFailed] = useState(false)
   const tile = tileState(status?.tile, Number(Platform.Version))
   const testCall = () => {
     setFailed(false)
-    ScryNative.alarm.test().catch(() => setFailed(true))
+    gate(() => ScryNative.alarm.test().catch(() => setFailed(true)))
   }
   return (
     <Section
@@ -43,6 +44,7 @@ export function PermissionsSection() {
       testID="permissions-list"
       title={t('permissions.title')}
     >
+      {open ? <RedPhoneSheet onClose={close} onProceed={proceed} request={request} status={status} /> : null}
       {failed ? <Text accessibilityLiveRegion="polite" testID="settings-test-call-failed" tone="danger" variant="bodySm">{t('onboarding.test_call_failed')}</Text> : null}
       {status ? (
         <FactList>

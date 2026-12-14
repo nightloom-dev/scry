@@ -1,8 +1,9 @@
 import { useRouter, type Href } from 'expo-router'
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { TextInput, useWindowDimensions, View } from 'react-native'
 
 import { markOnboardingDone } from '@/features/onboarding/data-access/onboarding-flag'
+import { GestureLoop } from '@/features/onboarding/ui/gesture-loop'
 import { OnboardingFrame, StepHeader } from '@/features/onboarding/ui/onboarding-frame'
 import { Ticks, Wordmark } from '@/features/onboarding/ui/wordmark'
 import { entityHref } from '@/features/onboarding/util/onboarding'
@@ -18,6 +19,8 @@ export function StepWelcome({ onNext }: { onNext: () => void }) {
   const router = useRouter()
   const [text, setText] = useState('')
   const [invalid, setInvalid] = useState(false)
+  const [settled, setSettled] = useState(false)
+  const onSettled = useCallback(() => setSettled(true), [])
   // Низкий экран (эмулятор e2e 320x640): без декора, иначе Sandbox/Judge уходят под футер.
   const compact = useWindowDimensions().height < 700
   const go = (href: string) => {
@@ -39,17 +42,18 @@ export function StepWelcome({ onNext }: { onNext: () => void }) {
               <Button label={t('onboarding.entity.open')} onPress={open} testID="onboarding-open-xray" variant="secondary" />
             </View>
           ) : null}
-          <Button label={t('onboarding.continue')} onPress={onNext} testID="onboarding-next" />
-          <View style={{ alignItems: 'center', marginTop: space[1] }}>
-            <Button label={t('onboarding.skip')} onPress={onNext} testID="onboarding-skip" variant="text" />
+          <Button label={t('onboarding.sandbox')} onPress={() => go('/sandbox')} testID="onboarding-sandbox" />
+          <View style={{ marginTop: space[2] }}>
+            <Button label={t('onboarding.continue')} onPress={onNext} testID="onboarding-next" variant="secondary" />
           </View>
         </View>
       }
       header={<StepHeader bar={false} step={1} />}
     >
-      <Wordmark compact={compact} />
+      <Wordmark compact={compact} onSettled={onSettled} />
       {compact ? null : <Ticks />}
       <Text accessibilityRole="header" style={{ marginTop: 28 }} variant="title">{t('onboarding.step1.title')}</Text>
+      {compact ? null : <View style={{ height: 136, marginTop: space[4] }}>{settled ? <GestureLoop /> : null}</View>}
       <Text style={{ marginTop: space[6] }} tone="inkFaint" variant="label">{t('onboarding.try_it')}</Text>
       <View style={{ marginTop: space[2] }}>
         <View pointerEvents="none" style={{ left: 14, position: 'absolute', top: 14, zIndex: 1 }}>
@@ -80,13 +84,8 @@ export function StepWelcome({ onNext }: { onNext: () => void }) {
           <VerdictBadge level="DANGER" />
         </View>
       )}
-      <View style={{ flexDirection: 'row', gap: space[2], marginTop: space[6] }}>
-        <View style={{ flex: 1 }}>
-          <Button label={t('onboarding.sandbox')} onPress={() => go('/sandbox')} testID="onboarding-sandbox" variant="secondary" />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Button label={t('onboarding.judge')} onPress={() => go('/judge')} testID="onboarding-judge" variant="secondary" />
-        </View>
+      <View style={{ marginTop: space[6] }}>
+        <Button label={t('onboarding.judge')} onPress={() => go('/judge')} testID="onboarding-judge" variant="secondary" />
       </View>
       {compact ? null : <Text style={{ marginTop: space[3] }} tone="inkMuted" variant="bodySm">{t('onboarding.step1.desc')}</Text>}
     </OnboardingFrame>
