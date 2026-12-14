@@ -4,7 +4,7 @@ import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../api/app.js';
-import type { CgClient } from '../cg/client.js';
+import { CgClient, CreditGovernor, type CgFetch } from '../cg/client.js';
 import { WSOL } from '../dex/damm-v2.js';
 import { loadIdl } from '../guard/ix.js';
 import { hasMainnetRpc, type Rpc } from '../rpc/client.js';
@@ -169,6 +169,20 @@ describe('jupiter client (fake fetch)', () => {
   });
 });
 
+// A CoinGecko client on a counting fake; `cache` makes the client's own cache real (a Map), `spent` pushes the governor over its budget
+const countingCg = (o: { spent?: number; cache?: boolean; prices?: Record<string, string> } = {}) => {
+  const urls: string[] = [];
+  const store = new Map<string, string>();
+  const fetch: CgFetch = async (url) => {
+    urls.push(url);
+    return { status: 200, headers: { get: () => null }, json: async () => ({ data: { attributes: { token_prices: o.prices ?? { [WSOL]: '100', [MINT]: '65.78947368' } } } }) };
+  };
+  const governor = new CreditGovernor(1000);
+  if (o.spent) governor.charge(1, o.spent);
+  const cache = o.cache ? { get: async (k: string) => store.get(k) ?? null, set: async (k: string, v: string) => { store.set(k, v); } } : { get: async () => null, set: async () => {} };
+  return { urls, governor, cg: new CgClient({ apiKey: 'k', cache, governor, fetch, sleep: async () => {} }) };
+};
+
 const DB = process.env.SCRY_TEST_DATABASE_URL;
 describe.skipIf(!DB)('mainnet quote (Postgres)', () => {
   let tdb: Awaited<ReturnType<typeof createTestDb>>;
@@ -210,6 +224,48 @@ describe.skipIf(!DB)('mainnet quote (Postgres)', () => {
     expect(new URL(calls[0]!.url).searchParams.get('amount')).toBe('100000000');
     expect(q).toMatchObject({ check: expect.stringMatching(/OK|WARN/), refPriceUsd: expect.any(Number) });
     expect(['CLEAN', 'CAUTION', 'DANGER', null]).toContain(q.verdictLevel);
+  });
+
+  it('governor exhausted with a WARM cache: the answer is the base one (BLOCK, no transaction), no upstream call', async () => {
+    const c = countingCg({ cache: true, prices: { [WSOL]: '150', [MINT]: '0.0131' } });
+    const app = mk({ cg: c.cg });
+    const warm = routes.tradeQuote.response.parse((await quote(app, body())).json());
+    expect(warm).toMatchObject({ check: 'BLOCK', bundle: null });
+    await new Promise((res) => setTimeout(res, 20)); // the cache write is not awaited by the client
+    const calls = c.urls.length;
+    c.governor.charge(1, 1000);
+    expect(c.governor.level()).toBe('exhausted');
+    const q = routes.tradeQuote.response.parse((await quote(app, body())).json());
+    expect(q).toMatchObject({ check: 'BLOCK', bundle: null, refPriceUsd: warm.refPriceUsd, verdictLevel: warm.verdictLevel });
+    expect(q.checkReasons).toEqual(warm.checkReasons);
+    expect(q.refPriceUsd).not.toBeNull();
+    expect(c.urls.length).toBe(calls);
+  });
+  it('governor exhausted with a cold cache: no CoinGecko call at all; no reference price (SOL amount), a USD amount answers 503 price_unavailable', async () => {
+    const c = countingCg({ spent: 1000 });
+    expect(c.governor.level()).toBe('exhausted');
+    const app = mk({ cg: c.cg });
+    const r = await quote(app, body());
+    expect(r.statusCode).toBe(200);
+    expect(routes.tradeQuote.response.parse(r.json())).toMatchObject({ refPriceUsd: null, verdictLevel: null, expectedOutUi: null, deviationBps: null, lossUsd: null });
+    expect(await err(app, body({ amount: { value: 10, unit: 'USD' } }))).toEqual([503, 'price_unavailable']);
+    expect(c.urls).toEqual([]);
+  });
+  it('governor not exhausted: the same cold quote does ask CoinGecko (the check above is not vacuous)', async () => {
+    const c = countingCg({ spent: 100 });
+    expect((await quote(mk({ cg: c.cg }), body())).statusCode).toBe(200);
+    expect(c.urls.length).toBeGreaterThan(0);
+  });
+  it('a repeated quote of one mint inside the cache window makes no second reference-price call (client cache, 10 s)', async () => {
+    const c = countingCg({ cache: true });
+    const app = mk({ cg: c.cg });
+    const prices = () => c.urls.filter((u) => u.includes('/token_price/')).length;
+    expect((await quote(app, body())).statusCode).toBe(200);
+    await new Promise((res) => setTimeout(res, 20));
+    const first = prices();
+    expect(first).toBe(1);
+    expect((await quote(app, body())).statusCode).toBe(200);
+    expect(prices()).toBe(first);
   });
 
   it('BLOCK on a price far from the reference returns no transaction', async () => {
@@ -623,7 +679,7 @@ describe.skipIf(!DB || !REDIS)('quote limit per wallet (Postgres + Redis)', () =
   afterAll(async () => {
     const keys = await redis.keys(`${prefix}*`);
     if (keys.length) await redis.del(...keys);
-    await app.close(); redis.disconnect(); await tdb.drop();
+    await Promise.all(extra.map((x) => x.close())); await app.close(); redis.disconnect(); await tdb.drop();
   });
 
   it('passes up to the limit, then answers 429 with Retry-After and no upstream call; other wallet and cluster are unaffected; the window resets', async () => {
@@ -714,6 +770,90 @@ describe.skipIf(!DB || !REDIS)('quote limit per wallet (Postgres + Redis)', () =
     await redis.set(k, String(limit - 1), 'EX', 50);
     expect((await q(B(), WALLET, withInstall)).statusCode).toBe(200);
     expect((await q(B(), WALLET, withInstall)).statusCode).toBe(429);
+  });
+  const extra: FastifyInstance[] = [];
+  const cgApp = (cg: CgClient) => {
+    const a = buildApp({
+      pingDb: async () => 1, pingRedis: async () => 1, auth: { ...authDeps, redis, prefix },
+      trade: { db: drizzle(tdb.pg), rpc: () => mintRpc(), cg, idl: loadIdl(), findPool: async () => null, jupiter: createJupiter({ apiKey: KEY, fetch: okFetch(build(), calls) }), mainnetRpc: true, rpcBudgetMs: 50 },
+    });
+    extra.push(a);
+    return a;
+  };
+  const qa = async (a: FastifyInstance, payload: unknown, w = WALLET, extra: Record<string, string> = {}) => a.inject({ method: 'POST', url: routes.tradeQuote.path, payload: payload as never, headers: { authorization: `Bearer ${await jwtFor(w)}`, ...extra } });
+  const creditKey = `${prefix}rl:quote-cg:mainnet:${WALLET}`, creditInst = `${prefix}rl:quote-cg-install:${IH}`, creditIp = `${prefix}rl:quote-cg-ip:127.0.0.1`;
+  const flush = () => new Promise((res) => setTimeout(res, 20)); // the client's cache write is not awaited
+  it.each([['wallet', 600], ['install', 600], ['address', 2400]] as const)('credit cap per %s is %i per day: the last charged lookup passes, the next ones are served from cache only (no 429, no upstream call)', async (name, cap) => {
+    const k = { wallet: creditKey, install: creditInst, address: creditIp }[name];
+    await redis.set(k, String(cap - 1), 'EX', 80_000);
+    const c = countingCg();
+    const a = cgApp(c.cg);
+    const r = await qa(a, B(), WALLET, withInstall);
+    expect(r.statusCode).toBe(200); // the reference-price lookup was the cap-th credit; the two verdict lookups were over the cap
+    expect(c.urls).toHaveLength(1);
+    expect(c.urls[0]).toContain('/token_price/');
+    for (let i = 0; i < 2; i++) {
+      const again = await qa(a, B(), WALLET, withInstall);
+      expect(again.statusCode).toBe(200);
+      expect(routes.tradeQuote.response.parse(again.json()).refPriceUsd).toBeNull(); // cold cache over the cap: no price, no 429
+    }
+    expect(c.urls).toHaveLength(1);
+  });
+  it('the credit keys expire in a day window', async () => {
+    await qa(cgApp(countingCg().cg), B(), WALLET, withInstall);
+    for (const k of [creditKey, creditInst, creditIp]) { const ttl = await redis.ttl(k); expect(ttl > 86_390 && ttl <= 86_400, k.slice(prefix.length)).toBe(true); }
+  });
+  it('over the cap and at exhausted, cached values are still returned; a cache hit charges nothing', async () => {
+    const c = countingCg({ cache: true });
+    const a = cgApp(c.cg);
+    const warm = routes.tradeQuote.response.parse((await qa(a, B(), WALLET, withInstall)).json());
+    expect(warm.refPriceUsd).not.toBeNull();
+    await flush();
+    const calls = c.urls.length, charged = await redis.get(creditKey);
+    expect(Number(charged)).toBeGreaterThan(0);
+    const hit = routes.tradeQuote.response.parse((await qa(a, B(), WALLET, withInstall)).json());
+    expect(hit.refPriceUsd).toBe(warm.refPriceUsd);
+    expect(await redis.get(creditKey)).toBe(charged);
+    expect(await redis.get(creditIp)).toBe(charged);
+    await redis.set(creditKey, '600', 'EX', 80_000); // over the wallet cap
+    expect(routes.tradeQuote.response.parse((await qa(a, B(), WALLET, withInstall)).json()).refPriceUsd).toBe(warm.refPriceUsd);
+    c.governor.charge(1, 1000); // and exhausted
+    expect(routes.tradeQuote.response.parse((await qa(a, B(), WALLET, withInstall)).json()).refPriceUsd).toBe(warm.refPriceUsd);
+    expect(c.urls).toHaveLength(calls);
+  });
+  it('no install header: no credit key of an install is ever written', async () => {
+    expect((await qa(cgApp(countingCg().cg), B())).statusCode).toBe(200);
+    expect(await redis.keys(`${prefix}rl:quote-cg-install*`)).toEqual([]);
+    expect(await redis.exists(creditKey, creditIp)).toBe(2);
+    expect((await qa(cgApp(countingCg().cg), B(), WALLET, withInstall)).statusCode).toBe(200);
+    expect(await redis.exists(creditInst)).toBe(1);
+  });
+  it('worst case for one address: several wallets together get at most 2400 charged lookups', async () => {
+    await redis.set(creditIp, String(2400 - 10), 'EX', 80_000);
+    const c = countingCg();
+    const a = cgApp(c.cg);
+    for (let i = 0; i < 8; i++) { const w = rnd(); await qa(a, B({ wallet: w }), w); } // 8 x 3 lookups against 10 credits left
+    expect(c.urls).toHaveLength(10);
+    expect(Number(await redis.get(creditIp))).toBeGreaterThanOrEqual(2400);
+  });
+  it('fails closed at the credit step: a Redis failure there is 500, no CoinGecko call, no Jupiter call', async () => {
+    const c = countingCg();
+    const a = cgApp(c.cg);
+    const real = redis.multi.bind(redis);
+    vi.spyOn(redis, 'multi').mockImplementation((() => {
+      let bad = false;
+      const r = real();
+      const m = {
+        incr: (k: string) => { bad = k.includes('rl:quote-cg'); r.incr(k); return m; },
+        expire: (...x: [string, number, 'NX']) => { r.expire(...x); return m; },
+        exec: async () => (bad ? null : r.exec()),
+      };
+      return m;
+    }) as never);
+    const before = calls.length;
+    expect((await qa(a, B(), WALLET, withInstall)).statusCode).toBe(500);
+    expect(c.urls).toHaveLength(0);
+    expect(calls.length).toBe(before);
   });
   it('without a limiter dependency the route refuses (503), never passes', async () => {
     const bare = Fastify();

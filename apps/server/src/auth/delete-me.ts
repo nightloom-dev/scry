@@ -81,4 +81,4 @@ export const voteLimitKeys = (pre: string, wallet: string, mints: string[]) =>
 
 /** Quote-limit keys of a wallet (trade/routes.ts: per cluster, hour and minute windows). */
 export const quoteLimitKeys = (pre: string, wallet: string) =>
-  Cluster.options.flatMap((c) => [`${pre}rl:quote:${c}:${wallet}`, `${pre}rl:quote-min:${c}:${wallet}`]);
+  Cluster.options.flatMap((c) => [`${pre}rl:quote:${c}:${wallet}`, `${pre}rl:quote-min:${c}:${wallet}`, `${pre}rl:quote-cg:${c}:${wallet}`]);

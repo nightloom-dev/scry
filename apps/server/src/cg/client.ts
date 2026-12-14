@@ -292,6 +292,9 @@ export class CgClient {
     return { rel, key: this.prefix + rel };
   }
 
+  /** The credit governor's level, for a route that must make no call at all when it is `exhausted`. */
+  level(): GovernorLevel { return this.o.governor.level(); }
+
   /** Resolves when no `get` is in flight (or after `maxMs`): shutdown waits for retries that still charge credits. */
   async drain(maxMs: number): Promise<void> {
     const end = Date.now() + maxMs;

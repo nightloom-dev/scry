@@ -36,7 +36,7 @@ export function fastRequests(mint: string) {
 }
 
 /** The two fast-path CoinGecko sources, in parallel; a source over `ms` counts as failed (SPEC 5.5.1). */
-export function fetchFastSources(cg: CgClient, mint: string, ms: number, priority: Priority = 1): Promise<[PromiseSettledResult<Src>, PromiseSettledResult<Src>]> {
+export function fetchFastSources(cg: Pick<CgClient, 'get'>, mint: string, ms: number, priority: Priority = 1): Promise<[PromiseSettledResult<Src>, PromiseSettledResult<Src>]> {
   const late = () => new CgError('timeout', `fast path budget ${ms} ms`);
   const [i, m] = fastRequests(mint);
   return Promise.allSettled([
