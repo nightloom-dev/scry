@@ -1,7 +1,7 @@
 import { AlarmPush } from '@scry/shared';
 import { sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import { autoExitStatusText, type AutoExit } from '../detector/detector.js';
+import { autoExitStatusText, didNotRunText, type AutoExit } from '../detector/detector.js';
 import { updateAlarm, type Alarm, type PushTransport } from '../incidents/notifier.js';
 import { KEEPER_CONFIRM_WAIT_MS, KEEPER_FINALIZE_BOUND_MS } from './keeper.js';
 
@@ -39,7 +39,7 @@ export async function sweepSent(d: SentSweepDeps): Promise<number> {
     const old = now.getTime() - new Date(r.ts).getTime() > KEEPER_SENT_RECONCILE_ONLY_MS;
     const res = await (old ? d.reconcile : d.autoExit)({ incidentId: r.incident_id, watchId: r.watch_id });
     try {
-      if (res.status === 'executed') await lateAlarm(d, r.incident_id, (x) => ({ signature: res.signature, statusText: autoExitStatusText(res), tts: x.tts.replace(/\. Auto exit .*$/, '. Auto exit executed.') }));
+      if (res.status === 'executed') await lateAlarm(d, r.incident_id, (x) => ({ signature: res.signature, statusText: autoExitStatusText(res, x.symbol), tts: x.tts.replace(/\. Auto exit .*$/, '. Auto exit executed.') }));
       // `confirmed`: the exit happened. `sent`: a new transaction of the policy may still land, and "did not run" would be the first of two wrong calls,
       // but only until MANUAL_AFTER_MS after the first send of the incident (the policy can resend after every expired blockhash: no cap per incident)
       else if ((await d.db.execute(sql`select 1 from executions where id = ${r.id}::uuid and status = 'failed'
@@ -47,7 +47,8 @@ export async function sweepSent(d: SentSweepDeps): Promise<number> {
         and (not exists (select 1 from executions s where s.watch_id = ${r.watch_id}::uuid and s.status = 'sent')
           or (select min(a2.ts) from executions e2 join audit_log a2 on a2.action = 'keeper.send' and a2.data->>'signature' = e2.signature where e2.incident_id = ${r.incident_id}::uuid)
             < ${new Date(now.getTime() - MANUAL_AFTER_MS).toISOString()}::timestamptz)`)).length) {
-        await lateAlarm(d, r.incident_id, (x) => ({ statusText: `Auto-exit did not run: ${res.reason}. Exit manually`, tts: x.tts.replace(/\. Auto exit .*$/, '. Auto exit did not run. Exit manually.'), exit: 'did_not_run' }));
+        d.log?.warn({ incidentId: r.incident_id, reason: res.reason }, 'auto-exit did not run');
+        await lateAlarm(d, r.incident_id, (x) => ({ statusText: didNotRunText(res.reason), tts: x.tts.replace(/\. Auto exit .*$/, '. Auto exit did not run. Exit manually.'), exit: 'did_not_run' }));
       }
     } catch (e) { d.log?.warn({ errName: (e as Error).name }, 'sent sweep: follow-up alarm failed'); }
   }

@@ -79,7 +79,7 @@ describe.skipIf(!DB)('worker composition: real Detector + real keeper on the fak
     expect(f.sends).toHaveLength(0);
     expect(sent).toHaveLength(1);
     expect(AlarmPush.parse(sent[0])).toMatchObject({ level: '3', status: 'manual_needed' });
-    expect(sent[0]!.statusText).toContain('keeper_not_configured');
+    expect(sent[0]!.statusText).toContain('auto-exit is not available right now');
   });
 
   it('a sweep pass running when leadership is lost: the row in flight is settled and its alarm update goes out once, the later rows are not touched', async () => {
@@ -111,7 +111,7 @@ describe.skipIf(!DB)('worker composition: real Detector + real keeper on the fak
     const st = async (i: number) => (await db.select().from(executions).where(eq(executions.id, ids[i]!.e)))[0]!.status;
     expect([await st(1), await st(0)]).toEqual(['failed', 'sent']);
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ status: 'manual_needed', statusText: 'Auto-exit did not run: watch_not_armed. Exit manually' });
+    expect(sent[0]).toMatchObject({ status: 'manual_needed', statusText: 'Auto-exit did not run: Escape Hatch was not armed for this token. Exit manually' });
     expect(f.sends).toHaveLength(0);
   });
 
