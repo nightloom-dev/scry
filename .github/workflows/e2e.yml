@@ -94,7 +94,7 @@ jobs:
           script: |
             adb install "$RUNNER_TEMP/fakewallet.apk"
             adb install "$RUNNER_TEMP/scry.apk"
-            if [ "${{ inputs.suite }}" = ux ]; then mkdir -p "$RUNNER_TEMP/out/ux" && cd "$RUNNER_TEMP/out/ux" && for f in ux-screens ux-motion; do maestro test "$GITHUB_WORKSPACE/e2e/ux/$f.yaml" --debug-output "$RUNNER_TEMP/out/ux/$f" || touch "$RUNNER_TEMP/out/FAILED"; done; fi
+            if [ "${{ inputs.suite }}" = ux ]; then adb shell cmd package resolve-activity --brief -a android.intent.action.VIEW -d scry://judge || true; mkdir -p "$RUNNER_TEMP/out/ux" && cd "$RUNNER_TEMP/out/ux" && for f in ux-screens ux-motion; do maestro test "$GITHUB_WORKSPACE/e2e/ux/$f.yaml" --debug-output "$RUNNER_TEMP/out/ux/$f" || touch "$RUNNER_TEMP/out/FAILED"; done; fi
             if [ "${{ inputs.suite }}" = ux ]; then for k in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $k 0; done; cd "$RUNNER_TEMP/out/ux" && maestro test "$GITHUB_WORKSPACE/e2e/ux/ux-reduced.yaml" --debug-output "$RUNNER_TEMP/out/ux/ux-reduced" || touch "$RUNNER_TEMP/out/FAILED"; fi
             [ "${{ inputs.suite }}" = ux ] || maestro test e2e/maestro --format junit --output "$RUNNER_TEMP/out/report.xml" --debug-output "$RUNNER_TEMP/out/debug" || touch "$RUNNER_TEMP/out/FAILED"
             [ "${{ inputs.suite }}" = ux ] || maestro test e2e/maestro/ac-3.yaml --debug-output "$RUNNER_TEMP/out/ac-3-cache" || touch "$RUNNER_TEMP/out/FAILED"

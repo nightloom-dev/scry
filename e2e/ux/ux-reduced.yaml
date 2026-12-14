@@ -29,7 +29,7 @@ name: UX reduced motion (mock)
     optional: true
 - takeScreenshot: RedPhoneAnswered-reduced
 - tapOn:
-    text: "Decline"
+    text: "(?i)dismiss"
     optional: true
 - scrollUntilVisible:
     element:

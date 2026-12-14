@@ -50,7 +50,7 @@ name: UX motion (mock)
 - waitForAnimationToEnd:
     timeout: 3000
 - tapOn:
-    text: "Decline"
+    text: "(?i)dismiss"
     optional: true
 - stopRecording
 - scrollUntilVisible:
