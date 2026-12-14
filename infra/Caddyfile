@@ -1,4 +1,4 @@
-# DOMAIN comes from the env (compose passes it). Caddy gets a Let's Encrypt cert for it automatically.
+# DOMAIN comes from the env (compose passes it). Caddy gets a certificate for it automatically: from a public ACME CA for a real name, from its internal CA for localhost.
 {$DOMAIN} {
 	encode zstd gzip
 
