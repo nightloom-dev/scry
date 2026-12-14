@@ -9,4 +9,19 @@ Supplements `server.md`. Code: `apps/server/src/api/log.ts`, wired in `buildApp`
 - `hourlyHit`: when Redis fails it throws a plain `Error('rate limiter: redis failed (<name> <code>)')` with no key and no command. Callers fail with 500.
 - "Reply was already sent": Fastify puts the full URL both in the error message and in the log line; `logMethod` replaces the text with a fixed one, and the error goes through `logErr`.
 - `xray_verdicts.created_at`: insert and retry use the Node clock (`new Date()`), like the readers (`recentLevels`, pins) and the neighbouring tables (scry-9t0.54).
-- Limits: `hourlyHit` does not check the error of an individual command in the `exec()` reply (Number(undefined) = NaN, so the limit does not trigger). Known gap, tracked separately. Messages of ordinary errors are not scrubbed: do not put an address in the text of an `Error`.
+- Limits: messages of ordinary errors are not scrubbed: do not put an address in the text of an `Error`.
+
+## Data deletion: `DELETE /v1/me`
+Code: `auth/delete-me.ts` and the route in `auth/index.ts`. Answer `200 {"ok":true}`. Order: a Redis marker, one database transaction in foreign-key order, then Redis key cleanup. Without Redis the marker fails: 503 `unavailable`, nothing is deleted. A failed transaction rolls back, removes the marker and answers 500. **The server does not touch the chain: an armed Guard stays on-chain until the user cancels it.**
+
+| What happens | Data |
+| --- | --- |
+| Deleted | `watches`, `incidents`, `incident_events`, `executions` of the wallet; `devices` (FCM tokens); `sessions` (refresh tokens); `sgt_claims`; `xray_views` and `votes` of the wallet; `receipts`; `skr_payments`; `entitlements`; `users` |
+| Detached | `installs.wallet` becomes null; the install row and token stay |
+| Anonymised | wallet side of `tips` becomes `deleted` (a tip between two deleted wallets is removed); `audit_log` wallet and data become null (also the keeper rows found by the wallet's incidents and signatures); `drills.wallet` becomes `deleted:<sha256>` (rows stay for setup limits and pool cleanup; rows still waiting for setup become `failed`) |
+| Kept, no wallet link | `token_index`, `rwa_mints`, `xray_verdicts`, `insider_sets`, `credits_usage` |
+
+- Access tokens are stateless. The marker `deleted:<sha256(wallet)>` (deletion time, TTL 16 min) makes `jwtAuth` refuse a token issued at or before it. A repeat `DELETE /v1/me` with an old token answers 200 and does nothing, unless the earlier deletion did not finish: then it runs again. A new sign-in works (`iat` is at least marker + 1).
+- Redis rate-limit keys of the wallet (votes, tips, quote limits) are deleted; sign-in nonces and install limits hold no wallet.
+- Fail open: if Redis fails when `jwtAuth` reads the marker, the request passes (one warn line, no wallet). While Redis is down, a deleted wallet's old access token works for up to 15 minutes and can create rows.
+- Known limit: a request that passed the check before the deletion committed can write a row after it. A deletion that meets a parallel write to the same rows can answer 500 with no changes; a retry passes. Lock order and its race test: [server-incidents.md](server-incidents.md).

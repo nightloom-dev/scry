@@ -1,6 +1,6 @@
 # server: Rug Drill, rules
 
-Supplements `server.md`, which is over the size limit and does not grow.
+Supplements [server.md](server.md).
 
 ### Drill: safeguards and edge cases
 - `DELETE /v1/me` does not delete `drills` rows: `wallet` becomes `deleted:<sha256 of the wallet>` (`deletedDrillWallet`, not the address, the same for the same wallet), and `requested`/`setting_up` rows are moved to `failed`. The limits and the faucet look at the wallet and at this key (a deleted and re-created account inherits the limits), the API does not see such rows, and the 24 h cleanup closes their pools.

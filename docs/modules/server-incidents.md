@@ -1,6 +1,6 @@
 # server: incidents, closing
 
-Supplements `server.md`, which is over the size limit and does not grow.
+Supplements [server.md](server.md).
 
 ## Closing an incident (scry-0ow.65)
 
@@ -12,3 +12,11 @@ Supplements `server.md`, which is over the size limit and does not grow.
 - A late `raiseAlarm` / `updateAlarm` of the detector after the deletion fails in the worker (`unknown incident` or 23503), not in DELETE: `enqueue` and the following calls catch the error and log a warn with the error name; the worker does not crash and there is no retry.
 - Not covered (theoretical): an execution created after the deletion's first query (the `executions` lock) is not locked, and `finalize` could cross the deletion in the opposite order. This is unreachable in practice: the keeper creates the execution under the watch's advisory lock for a live armed watch, and the execution insert takes `FOR KEY SHARE` on the watch row that the deletion already holds `FOR UPDATE`, so the insert waits for the commit and fails on the FK.
 - Tests: `src/auth/delete-me.race.test.ts` (signal: 25 pairs; `raiseAlarm`, ack and `finalize`: 60 rounds each; an event held open).
+
+## Ring state, devices and order
+- `createIncident` (`incidents/notifier.ts`) is the only writer of `incidents`: the incident, the `signal` event and (for a ring) the `call` event go in one transaction, and the push follows the commit.
+- Ring state lives in the incident row (`call_status`, `last_ring_at`, `ring_count`); events are only a log. A ring without an ack for `MISSED_CALL_MS` (45 s) becomes `missed` (`sweepMissed`). A missed level-3 ring with no execution, not resolved, older than `REPEAT_AFTER_MS` (2 min), rings again, at most `MAX_REPEATS` (2) times (`sweepRepeats`; `claimRing` resets the counter). Both sweeps run on the leader every `SWEEP_INTERVAL_MS` (5 s). Without a ring: `call: null` in the API.
+- `installs.wallet` is the wallet with which the install last passed SIWS verify. A device and an ack bind to a wallet only through `installs`, at use time; `devices.wallet` stays empty. An ack is accepted only for an incident addressed to the wallet of that install.
+- `FCM_SERVICE_ACCOUNT` (inline JSON, worker only) is optional. If it is missing or broken, the worker logs the error name and runs without pushes.
+- Order: events sort by `ts`, then `seq` (identity column); `GET /v1/incidents` sorts by `started_at desc`, then `id desc`.
+- Callers of `keeper.autoExit` must not await it inside a transaction that touched the incident row: the keeper updates that row (its lock wait is bounded).

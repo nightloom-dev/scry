@@ -1,6 +1,6 @@
 # server: Rug Drill, core
 
-Supplements `server.md`, which is over the size limit and does not grow.
+Supplements [server.md](server.md).
 
 ## Rug Drill, server core (scry-0ow.39)
 Code: `src/drill/` (`config.ts` holds all numbers, `chain.ts` the chain interface, plus `packs.ts`, `view.ts`, `routes.ts`, `job.ts`). SPEC §8.2 to §8.4.

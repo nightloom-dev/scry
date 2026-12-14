@@ -1,131 +1,91 @@
-# server: module overview
+# server: overview
 
 - Owner: artem (see OWNERS)
 - Paths: `apps/server/`
-- Contracts: `@scry/shared` (API v1 DTOs); IDL `scry_guard` (with module `guard`)
-- Related ADRs: ADR-0003
+- Contracts: `@scry/shared` (API v1 routes and DTOs, `packages/shared/src/api/routes.ts`); IDL `scry_guard` ([guard.md](guard.md))
+- ADR: ADR-0003
 
-## Purpose
+## What it is
 
-Processes: `api` (Fastify, HTTP/WS v1) and `worker` (stream-hub, detector, keeper, notifier,
-drill, jobs). SPEC: §5 (395–647), §7 (783–852), §8.2–8.4 (869–914), §9 (918–955), §10 (959–986).
+The server is the backend of the SCRY Android app. It turns CoinGecko data into X-Ray verdicts for tokens, wallets and tokenized assets, runs a watcher that raises the Red Phone alarm on rug signals, and runs a keeper that executes the on-chain guard (auto-exit) for armed watches. It also builds trade and guard transactions, runs Rug Drill (a staged rug on devnet), signs receipts, and serves Discover and RWA feeds, Crowd Radar votes, SKR tips and a live pool stream. Errors are `{ error: { code, message } }`.
 
-## Public API
+## Processes and stores
 
-HTTP/WS API v1 is the table in §5.2 (406–445); all responses follow the `@scry/shared` schemas; errors are
-`{ error: { code, message } }`. Public receipt page: `GET /r/{hash}`. FCM: `type=alarm` and `type=notice` only (no widget push).
+| Component | Role |
+| --- | --- |
+| `api` (2 replicas, Fastify) | HTTP and WebSocket v1, migrations at start, JWT and receipt keys |
+| `worker` (1 replica) | detector, keeper, pushes, CoinGecko jobs, Drill, RWA crawl; the jobs run only under a Redis leader lock |
+| Postgres 16 | users, installs, watches, incidents, executions, verdicts, votes, receipts, audit log |
+| Redis 7 | CoinGecko cache and shared credit counter, rate limits, SIWS nonces, leader lock, heartbeat, deletion markers |
+| Caddy | TLS; forwards only `/v1/*` and `/r/*` to the api (`/health` and `/metrics` stay internal) |
 
-## Depends on
-
-CoinGecko Pro (`COINGECKO_API_KEY`), Helius (mainnet + devnet), Jupiter v2, Firebase service account,
-Postgres 16, Redis 7, program `scry_guard`, keys KEEPER/DRILL_AUTHORITY/RECEIPT_SIGNING (§5.9.2).
-
-## Implementation notes
-
-Layout §3.2: `src/api`, `src/cg`, `src/rpc`, `src/xray`, `src/worker`. Keys live only in the server's `.env`;
-the mobile app uses a proxy. Routes the mobile app depends on: `auth/install`, SIWS,
-`resolve`, `xray/token` (+deep), `trade/quote`, `guards/*`, `tx/confirm`, `devices`, `drill/*`.
-
-## Tests
-
-`pnpm exec vitest run --project @scry/server`. Unit tests need nothing. Integration tests (migrations, `/health`
-on real services) are skipped unless both variables are set; each run uses and drops a throwaway database:
-
-```bash
-export SCRY_TEST_DATABASE_URL=postgres://scry:scry@127.0.0.1:55432/scry_test SCRY_TEST_REDIS_URL=redis://127.0.0.1:56379
+```mermaid
+flowchart LR
+  CG[CoinGecko / Helius] --> W[worker: detector]
+  W -->|signal, incident| PG[(Postgres)]
+  W -->|auto-exit| K[keeper]
+  K -->|execute guard| Chain[Solana]
+  W -->|FCM alarm| App[app]
+  App -->|HTTPS| Caddy --> API[api x2] --> PG
 ```
 
-Local run: `pnpm --filter @scry/server api` (needs `DATABASE_URL`, `REDIS_URL`; `PORT` defaults to 8787).
-Migrations: edit `src/db/schema.ts`, then `pnpm --filter @scry/server db:generate`.
+## Route groups
 
-RPC proxy `POST /v1/rpc/:cluster`: `HELIUS_API_KEY`, `HELIUS_MAINNET_URL`, `HELIUS_DEVNET_URL` (defaults: the Helius hosts); without a key the route answers 503.
+Source: `routes.ts` in `@scry/shared`; registered in `src/api/app.ts`.
 
-Trading and Guard (devnet, DAMM v2): `POST /v1/trade/quote`, `/v1/guards/*`, `GET /v1/guards`, `POST /v1/tx/confirm`. The server signs nothing: all transactions are unsigned v0. `mainnet` in `trade/quote` uses Jupiter (without `JUPITER_API_KEY`: 501; 501 `mainnet_unsupported` without a real mainnet RPC (`hasMainnetRpc`) or for `arm`). `scry_guard` instructions are built from `programs/scry-guard/idl/scry_guard.json` (after a program change: `anchor build`, copy `target/idl/scry_guard.json` there). Token pool: table `drills` (`drill_mint` -> `drill_pool`), else env `DEVNET_DAMM_POOLS` (JSON `{"<mint>":"<pool>"}`). Env `SCRY_GUARD_PROGRAM_ID` is optional (default: the IDL address). Arming state is in `watches`; parameters of prepared arm/update stay in `audit_log` (`guard.arm.prepare`, `guard.update.prepare`) until the signature is confirmed.
+| Group | Routes | Note |
+| --- | --- | --- |
+| Auth | `POST /v1/auth/install`, `GET /v1/auth/siws/challenge`, `POST /v1/auth/siws/verify`, `POST /v1/auth/refresh` | below; [limits](server-xray-limit.md) |
+| Account | `DELETE /v1/me` | [log](server-log.md) |
+| Resolve | `POST /v1/resolve`, `/v1/resolve/quick` | [xray](server-xray.md), [limits](server-xray-limit.md) |
+| X-Ray | `GET /v1/xray/token/:mint` (+`/deep`), `/ticker/:symbol`, `/wallet/:address`, `/rwa/:query` | [xray](server-xray.md) |
+| Discover | `GET /v1/discover` | [discover](server-discover.md) |
+| Crowd Radar | `POST /v1/radar/votes`, `GET /v1/radar/token/:mint` | [fields](server-xray-fields.md) |
+| Trade, guard | `POST /v1/trade/quote`, `/v1/exit/prepare`, `/v1/guards/prepare`, `/v1/guards/:id/update/prepare`, `/v1/guards/:id/cancel/prepare`, `/v1/tx/confirm`; `GET /v1/guards` | [trade](server-trade.md), [fields](server-trade-fields.md) |
+| Incidents | `POST /v1/devices`, `GET /v1/incidents`, `/v1/incidents/:id`, `POST /v1/incidents/:id/ack` | [incidents](server-incidents.md) |
+| SKR | `GET /v1/skr/status`, `POST /v1/skr/tip/prepare` | [trade fields](server-trade-fields.md) |
+| Receipts | `POST /v1/receipts`, `GET /r/:hash` (public page) | [trade fields](server-trade-fields.md) |
+| Rug Drill | `POST /v1/drill/setup`, `/v1/drill/:id/start`, `GET /v1/drill/:id` | [drill](server-drill.md) |
+| RPC proxy | `POST /v1/rpc/:cluster` (allow-listed methods; 503 without `HELIUS_API_KEY`) | [limits](server-xray-limit.md) |
+| Live | WebSocket `/v1/live`, `/v1/live/pins` | [live](server-live.md) |
 
-Trading deadlines and codes: each RPC call is capped at 3 s (`RPC_BUDGET_MS`) and at what remains of the request deadline. `POST /v1/tx/confirm` for any `purpose` (`arm`, `update`, `cancel`, `exit`, `tip`): signature is polled for up to 20 s (`CONFIRM_WAIT_MS`), plus 3 s for the last call and all post-confirmation work (`CONFIRM_GRACE_MS`): the response comes within ~23 s; a hung node gives 502 `rpc_unavailable`. `POST /v1/exit/prepare`: the whole request stays within `EXIT_DEADLINE_MS` (20 s), and each RPC and CoinGecko price call is capped at the remainder; in `target: all`, unsellable positions are skipped with one log line (no contract field, `scry-9t0.42`). Codes: 409 `cluster_mismatch` (request cluster differs from the record's; 409 `guard_account_mismatch` is only for a Guard account mismatch) and 400 `amount_too_small` (the sale amount rounds the payout to 0; `no_liquidity` 409 is only for a pool without liquidity). A confirmed incident exit closes the incident only if the owner's token balance is zero (a missing mint or token account counts as zero).
+`POST /v1/skr/purchase/prepare` is in the contract but not served.
 
-## Devices, incidents, pushes (scry-0ow.37)
+## Topic notes
 
-- `installs.wallet` is beyond SPEC §10: the wallet with which the install passed SIWS verify (the last sign-in owns it). A device and an ack bind to a wallet only through `installs`, at use time; `devices.wallet` stays empty.
-- `FCM_SERVICE_ACCOUNT` is the service-account JSON string, optional; if missing or broken, the worker logs only the error name and runs without pushes.
-- `createIncident` (`src/incidents/notifier.ts`) is the sole writer of `incidents`: incident, `signal` event and (for `ring`) `call` event in one transaction; the push follows the commit. An alarm without an ack for 45 s is `missed`; level 3 without execution rings again after 2 min, at most 2 repeats (`sweepMissed`, `sweepRepeats` in the worker).
-- `incidents.last_ring_at` and `ring_count` are beyond SPEC §10: ring state lives in the row (events are only a log). `sweepMissed`: `call_status = 'pending' and last_ring_at <= now - 45 s`; `sweepRepeats` sets, in one UPDATE, `pending`, `last_ring_at = now`, `ring_count + 1` when `call_status = 'missed'`, the last claimed ring was level 3, no execution, not resolved, last ring older than 2 min, and `signals.repeats < MAX_REPEATS` (reset by `claimRing`). Without a ring (`ring = false`): `last_ring_at = null`, `call: null` in the API.
-- Contract for the detector (scry-0ow.38): repeated rings stop on the user's ack (answer or dismissal); on the detector's side only on a lowered `incidents.level`, a set `resolved_at` or an attached execution (`execution_id`); nothing else stops them.
-- Order: `incident_events.seq` (bigint identity, migration 0005) = insert order; feed `GET /v1/incidents/{id}` and the "last push" choice sort by `ts`, then `seq`; list `GET /v1/incidents` by `started_at desc`, then `id desc`.
+| Note | Covers |
+| --- | --- |
+| [server-xray.md](server-xray.md), [fields](server-xray-fields.md), [lp](server-xray-lp.md) | verdicts, response fields, Crowd Radar, quick-path R07 |
+| [server-xray-limit.md](server-xray-limit.md), [server-cg.md](server-cg.md) | per-install limits, 404 cache, shared credit budget |
+| [server-detector.md](server-detector.md), [server-incidents.md](server-incidents.md), [server-push.md](server-push.md) | alarm flow, ring state, closing, `NoticePush` |
+| [server-keeper.md](server-keeper.md) | keeper, leader lock, sweeps |
+| [server-trade.md](server-trade.md), [swapsim](server-swapsim.md), [quote-budget](server-quote-budget.md), [trade-fields](server-trade-fields.md) | Jupiter buys, simulation guard, quote caps, `feeUsd`, SKR tips, receipts |
+| [server-discover.md](server-discover.md), [server-rwa.md](server-rwa.md) | feeds, flag confirmation, RWA job |
+| [server-drill.md](server-drill.md), [chain](server-drill-chain.md), [rules](server-drill-rules.md) | Rug Drill flow, devnet operations, safeguards |
+| [server-live.md](server-live.md) | WebSocket streams |
+| [server-log.md](server-log.md) | log policy, account deletion |
 
-## X-Ray and Crowd Radar in the verdict (scry-9t0.40)
+Also: [drill.md](drill.md), [guard.md](guard.md), [infra.md](infra.md).
 
-- `radar` in X-Ray responses (fast and deep path) = `radarSummary(db, mint)` (a DB read, no CoinGecko calls). The fast path runs it alongside the CoinGecko calls under the same budget (SPEC 5.5.1: 2 s); radar does not wait for CoinGecko (it does not need the token-info creator), so the response ceiling stays. No DB (no `auth` in `buildApp`): `null`, R19 not evaluated, `partial` unset. DB present but the read failed or was late: `radar: null`, R19 skipped, `partial: true`.
-- R19 (SPEC 5.5.3): >= `R19_MIN_VOTES` = 10 votes and a `danger` share >= `R19_DANGER_SHARE` = 0.7 -> warn -10, group `crowd`, key `fact.crowd_danger` (`danger`, `total`, `pct`). Only real-SGT votes count; unweighted (`unweighted:`) and `dev:` votes stay out of the summary and cannot trigger the rule. Thresholds: `radar/config.ts`.
-- SPEC 9.2: one exclusion rule (`radar/exclude.ts`: `excludedVoters(db, mint)`) reads only the DB (no cache or CoinGecko), so all readers get the same numbers. It excludes keys of `insider_sets.addresses` (as `refreshInsiderSet` writes it: an object `{address: role}` with the creator as `dev`; an array of addresses is also read) and `insider_sets.meta.creator`; no set: nobody excluded. Used by `radarSummary` (X-Ray and `GET /v1/radar/token/:mint`, including `savingFlags` and `savingFlagIds`), `confirmFlags` (an excluded author's flag is not confirmed) and tips (`skr.ts`: such a flag answers `flag_not_found`, like an unknown id). Voting rule (`POST /v1/radar/votes`): the route reads token info via the CoinGecko client (priority 1, usually cached, at most `CREATOR_CHECK_MS` = 1.5 s); if `developer_address` equals the voter's wallet, the vote is stored as unweighted (key `unweighted:<wallet>`, `weighted: false`, no base price): not counted or confirmed, cannot receive tips. `weighted:false` tells the creator the server recognised them; the same wallet's earlier weighted vote for this token is deleted. The check runs after the vote limit, so a 429 costs no token info call. Known limit: if token info is not read in time, the vote is accepted as usual and only the insider set filters the creator (it exists for tokens under watch).
-- View recording (`src/xray/views.ts`): after the response, without `await` in the route; an error is logged at warn. RPC is never called: SGT comes from `sgt_claims`; a stale (> `SGT_RECHECK_MS`) record gives the key `unweighted:`. At most `MAX_PENDING_VIEWS` = 50 unfinished writes per process; beyond that a view is dropped (debug log); the response is never delayed. An `xray_views` row = one viewer-hour: key `(sgt_mint, mint, hour_bucket)`, `insert ... on conflict do nothing`, so card refreshes by one viewer do not inflate `checks1h`/`checks24h` (fast and deep routes share the row). Viewer key: SGT mint of wallet's fresh claim from the JWT (a `dev:` mint stays as is); otherwise `unweighted:<wallet>`; with only an install token, `unweighted:install:<first 32 hex of its sha256>` (token is not stored). The JWT is optional: X-Ray routes require only the install token, and `Authorization: Bearer` only names the wallet. Public counters count only keys without `:`.
-- `personal`: deep path, connected wallet only: needs a valid JWT whose wallet equals `?wallet=` (SPEC 4.6 item 3); otherwise `personal: null`, no error, no CoinGecko calls. Then `wallets/{w}/balances` and `wallets/{w}/pnl` (1 credit each, cache `CG_TTL.wallet`): `holdingAmount` from the token's balance (no row = 0), `portfolioValueUsd` = sum of `value_usd`; `avgEntryUsd` (`average_buy_price_usd`) and `pnlUsd` (`realized_pnl_usd` + `unrealized_pnl_usd`) come from wallet's `token_stats`; no balances: `personal: null`, no pnl: fields are `null`. `token_stats` field names are unconfirmed by a live response. The fast path skips `personal`.
-- `news` / `insights`: deep path only, when `coingecko_coin_id` is set: `/news?coin_id=`, `/insights?coin_id=` (1 credit each, 10 min cache). The newest entry of each type becomes an info fact `N01` (`fact.news`) / `N02` (`fact.insight`): `title`, `source`, `ago` (whole seconds), link in `detail` (`fact.news_link`). Third-party text enters the verdict hash and public page, so it is sanitised on input (`xray/extras.ts`): control and bidi characters (U+202A-202E, U+2066-2069, U+200E/F) and angle brackets are removed, whitespace is collapsed, length is counted in code points: title <= `NEWS_TITLE_MAX` = 140, source <= `NEWS_SOURCE_MAX` = 60. Link: only `https:`, parsed with `new URL`, no control characters, spaces, quotes, `<>`, `\`; else the link is dropped and the fact stays. Failure or lateness: no fact; `partial` and verdict unchanged. The facts are part of the verdict and so of the receipt `hash`.
-- Prefix constants `UNWEIGHTED_PREFIX`, `DEV_KEY_PREFIX`: `radar/config.ts`.
+## Guarantees and deliberate choices
 
-## Detector (scry-0ow.38)
+- **Auth.** `POST /v1/auth/install` mints an install token (30 per hour per IP). Routes with `install` auth need it (`x-install-token`). Wallet routes need a 15 min JWT from a SIWS sign-in (refresh token valid 30 days, stored hashed). The ack route uses the install token and checks the incident was addressed to that install's wallet.
+- **Rate limits.** X-Ray, resolve, Discover, radar summary, RPC, devices, ack and SIWS challenge are limited per install and fail open when Redis is down. Quote, vote, tip and install limits fail closed (500). Mints unknown to CoinGecko are cached 60 s.
+- **Funds.** The server never signs a user transaction: trade, guard, tip and receipt routes return unsigned v0 transactions. The keeper key signs only guard `execute`; the proceeds, less a fee of at most 1%, go to the owner ([guard.md](guard.md)).
+- **Secrets.** `KEEPER_KEYPAIR` and `DRILL_AUTHORITY_KEYPAIR` are file paths read by the worker only. Without them auto-exit answers `manual` and Drill answers 503. `RECEIPT_SIGNING_KEY` and `JWT_PRIVATE_KEY` are read by the api only; a broken key stops startup and the error never quotes it.
+- **Privacy.** Per install: token, platform, app version, FCM token, last signed-in wallet. Per wallet: watches, incidents, sessions, SGT claims, votes, tips, receipts, views, drills. `DELETE /v1/me` deletes or anonymises the wallet's rows and its installs' FCM tokens, and unlinks the installs (rows and tokens stay; [log](server-log.md)). The chain is not touched: an armed guard stays until the user cancels it.
+- **CoinGecko credits.** One daily budget (`CG_DAILY_CREDIT_BUDGET`, default 16000) is counted in Redis for api and worker. P3 work stops when spending runs ahead of the day; P0 to P2 are never refused, so the quote route caps credits per wallet, install and IP per day ([server-quote-budget.md](server-quote-budget.md), [server-cg.md](server-cg.md)).
+- **One push per outcome.** One open incident and at most one unresolved send per watch; each alarm update is one check-and-write statement.
 
-- `src/detector/`: `detector.config.ts` (all §7.3 thresholds, dedupe window, §7.4 matrix, `AUTO_EXIT_RING_BUDGET_MS`, worker intervals), `engine.ts` (pure S1–S8 engine), `escalation.ts` (matrix x watch mode, `AlarmBook`), `detector.ts` (incident, ring, `autoExit` hook), `replay.ts` (drill pack: `manifest.json` with sha256 + raw CoinGecko responses), `fixtures/synthetic-*` (SYNTHETIC test packs, not recordings; `synthetic-borderline` barely crosses S1/S3/S5).
-- The engine's clock is the newest event time it has seen; an event older than its signal's window (CoinGecko attribution carries old block times) is dropped on arrival, and `ago` is never negative.
-- Auto-exit: detector calls the injected `autoExit({incidentId, watchId})` and waits at most `AUTO_EXIT_RING_BUDGET_MS` (4 s). `executed` in time: `auto_executed` ring; `manual` or a reject (`internal_error`): `manual_needed` with the reason; too late: ring is `manual_needed` with the text 'Auto-exit in progress. You can also exit manually', and a later `executed` sends one more `AlarmPush` `auto_executed` for the incident (the `call` event's push is updated; no new ring); a later `manual` does nothing. No hook: `manual`.
-- Who writes what. The detector: `incidents` (row, level, signals, headline), events `signal` and `call` (`event.call.ring`), ring state (`call_status`, `last_ring_at`, `ring_count`), push. The keeper (scry-0ow.61) is the sole writer of `executions`, `incidents.execution_id`, `incidents.saved_usd_est`, the watch status and the `tx` event `event.auto_exit {sec}`. Hook result: `{status:'executed', stage, signature, executionId, amountOut: bigint|null, latencyMs, savedUsdEst: number|null} | {status:'manual', reason}`.
-- A ring push (`AlarmPush`) goes only for `call` and `call_autoexit` (`PUSH_ACTIONS`): the app's native service shows a full-screen ring for any `type=alarm`. `silent` and `headsup` send a `NoticePush` instead (`server-push.md`).
-- One open incident per watch: partial unique index `incidents_open_watch_uq` (migration 0004); an open incident with no execution (other than a failed one) whose last signal and ring are older than 6 h (`INCIDENT_QUIET_MS`) is closed (`resolved_at`) by the next signal. After a restart the open incident and deduplication are restored from the DB (`last_ring_at`, `signal` events), so the same (watch, signal) does not ring twice. Before a ring the watch row is re-read: a cancelled or executed watch is silent.
-- `chart` in `GET /v1/incidents/{id}` (scry-0ow.49; the list has none and never calls CoinGecko): read at request time from CoinGecko `/onchain/networks/solana/pools/{pool}/ohlcv/second?aggregate=15&limit=300&currency=usd&token=<mint watch>&before_timestamp=` (one call, priority 2 like live cards, SPEC 5.3; `token=<mint>` gives the watched token's price from either pool side), points `[candle time ms, close in USD]` in the window `[start - 5 min, min(start + 60 min, now)]`. Via the `cg` cache: TTL 15 s while the window is open (`CHART_OPEN_TTL_SEC`, one candle; key moves in 15 s steps, so one call per step serves all viewers, about 4 per minute per pool; its own TTL, not `CG_TTL.ohlcvSecond`), 24 h once closed (`CHART_CLOSED_TTL_SEC`). The window is closed only 2 min after `start + 60 min` (`CHART_SETTLE_MS`, for indexing of the last candles); before that the open path asks up to `start + 60 min` (an old incident costs one credit). The read is capped at `CHART_DEADLINE_MS` = 1.5 s; a timeout, CoinGecko error or governor refusal gives `chart: []` and a debug line; the detail still answers. Empty chart, no CoinGecko call: no pool on the watch or a non-mainnet cluster. A drill incident (`drill`) charts its drill pack (`createDrillChart` in `src/drill/view.ts`; empty without one). Assumed, no live response: `token` parameter name (values `base`/`quote`/address) and the field `ohlcv_list` of rows `[sec, o, h, l, c, v]` (as in the detector).
-- `insider_sets.meta` (migration 0004): `{creator, creatorBalance, topHolders, supply, snapshotAt}` for restart recovery. Migration 0004 also closes all open incidents of each watch but the newest before creating the unique index.
-- Trades: `trade` event carries `sig` (transaction signature; on-chain and CoinGecko). The engine ignores a signature it already holds while the record is within its window (24 h for the creator); `Seen` in the worker is only a cheap first filter, entered after a successful `ingest`; an empty `getTransaction` response is retried once (`TX_RETRY_MS`).
-- Creator rule (S3): sales in the window / position at window start = snapshot balance + the creator's window sales made before `snapshotAt`. The snapshot (refreshed every 60 min) already includes earlier sales.
-- Reserves: both vaults of one slot are emitted together or `PAIR_DELAY_MS` after the first notification; a later slot does not reset an earlier one. Vaults are re-read at every WebSocket open. Event time is never in the future: block time is capped at the local clock.
-- Incidents: a signal joins an open incident (database decides; row is read `FOR UPDATE`). A single SQL statement claims the ring (`claimRing`: not resolved, no execution, and not rung yet / a higher action rank / the previous ring older than `DEDUPE_MS`); only the winner calls the push and the hook. `silent`/`headsup` send `NoticePush` (`server-push.md`).
-- The alarm belongs to the signal that fired now: action comes from that signal's level (`decideAction(s.level, ...)`), and the push has its level and texts; incident row's level is the maximum, for display only, and there is no process memory of past signals. `claimRing` stores the rank and level of the last claimed ring (`signals.ring`, `signals.ringLevel`, overwritten) and resets `signals.repeats`: after every claimed level 3 ring, `sweepRepeats` gives up to `MAX_REPEATS` repeats.
-- CoinGecko trades without `tx_hash` are skipped (one debug line per batch): a composite key would not match the on-chain signature. Engine signatures are purged at most once per 30 s of event time (or above `SIG_MAX`) and live 24 h for the creator and insider set, the S3 window for the rest.
-- Spec readings (`detector.config.ts` constants): S3 L3: at least 3 different insiders, each selling at least `S3_MIN_INSIDER_SALE_SHARE` (0.5%) of the quote reserve (no volume threshold; without a USD reserve, the same share of supply); creator: a running total over `S3_CREATOR_WINDOW_MS` (24 h) against the insider set snapshot position; S5, S8 and the price part of S4 are measured from the window-start price, not the peak; S7 L3: more than 3% on `S7_L3_CONFIRM_SAMPLES` (2) consecutive samples, L2: more than 1% on every sample over 5 min; decision A-4: auto-exit only at L3 (`COMBAT_EXECUTES_AT_L2 = false`). Texts are English for now (device locale is a separate task).
-- `src/worker/`: `leader.ts` (Redis leader lock: detector, streams, jobs and ring sweeps run only on the leader), `stream-hub.ts`, `pool-feed.ts`, `cgjobs.ts` (P0 attribution, P3 insider set every 60 min, P2 price polling every 30 s), `watchlist.ts`. The WebSocket address comes from the RPC config (`clusterWsUrl`).
+## Known limitations
 
-## Data deletion: `DELETE /v1/me` (scry-9t0.48, SPEC §11.3)
+- Guard, exit and Drill are devnet only; mainnet supports quotes and buys through Jupiter (501 `mainnet_unsupported` otherwise). PumpSwap is not supported by the keeper.
+- The credit budget is not a hard stop for P0 to P2. Credit caps on the quote route do not bound many addresses, and `exit/prepare` and `tx/confirm` still call CoinGecko when the budget is exhausted ([server-quote-budget.md](server-quote-budget.md)).
+- While Redis is down, a deleted wallet's access token works for up to 15 minutes. A request that passed the check just before a deletion can write a row after it.
+- Receipt signatures are recomputed on every response: a new signing key re-signs all receipts, and there is no key id. A receipt can be anchored twice if the app offers it again.
+- When token info is late, Crowd Radar excludes the creator only via the insider set (tokens under watch). Flag confirmation is approximate for pools whose value moves linearly with price.
+- SKR `paid` and staking are not built. `token_stats` and chart field names are not confirmed by live responses.
 
-Response `200 {"ok":true}` (contract `Ok`). Code: `src/auth/delete-me.ts`, route in `src/auth/index.ts`. Order: Redis marker, one DB transaction in FK order, Redis key cleanup. No Redis for the marker: 503 `unavailable`, nothing deleted. Transaction failure: rollback, marker removed, 500 `internal`. **The server does not touch the chain: an armed Guard stays on-chain; only the user can cancel it.**
+## Run and test
 
-- Deleted: `executions`, `incident_events`, `incidents`, `watches` (by wallet's `watch_id`); `devices` (FCM tokens; by wallet's `installs`); `sessions` (refresh tokens); `sgt_claims`; `xray_views` by wallet's SGT mints and by `unweighted:<wallet>`; `votes` (real and `unweighted:<wallet>`); `receipts`; `skr_payments`; `entitlements`; `users`.
-- Detached: `installs.wallet` -> null (row and install token stay: the app registers an install once, and a new SIWS sign-in on the same token works).
-- Anonymised: wallet's `tips.from_wallet` and `tips.to_wallet` -> `deleted` (the row is also another user's record, so it stays; tips between two deleted wallets are deleted); `audit_log`: `wallet` and `data` -> null (`data` holds Guard ids derived from the wallet). Rows without a wallet, `keeper.saved` (`incidentId`) and `keeper.backfill` (`signature`), are found by wallet's incident ids and execution signatures, and their `data` -> null; `keeper.send` has a `wallet`; `drills.wallet` -> `deleted:<sha256(wallet)>` (rows stay for setup limits, faucet drip and the 24 h pool cleanup; `requested`/`setting_up` become `failed`).
-- Kept, not linked to the wallet: `token_index`, `rwa_mints`, `xray_verdicts`, `insider_sets`, `credits_usage`. `tips.vote_ref` may point to a deleted flag (an id, not a wallet).
-- Tokens: refresh tokens are `sessions` rows, deleted. The access JWT is stateless: Redis `<prefix>deleted:<sha256(wallet)>` = deletion time (TTL 16 min); `jwtAuth` rejects a token whose `iat` is not later than this time (a token without `iat` too). A Redis read error or junk value: the request passes (fail open, one warn line, no wallet), not 401. After deletion, `DELETE /v1/me` with an old token answers 200 and does nothing, even after a new sign-in. `issue()` sets `iat = max(now, marker + 1)`, so a sign-in in the same second works.
-- Redis: `<prefix>rl:vote:unweighted:<wallet>`, `<prefix>rl:vote:<sgt_mint>` for wallet's SGT and `<prefix>rl:tip:<wallet>` and quote limiter keys `rl:quote:<cluster>:<wallet>`, `rl:quote-min:…`, `rl:quote-cg:…` (`quoteLimitKeys`) are deleted; `siws:<nonce>` and `rl:install:<ip>` hold no wallet and expire on their own.
-- The marker precedes the transaction. `DELETE /v1/me` with a token not newer than the marker answers 200 without deleting only if the account is gone or `users.created_at` is not before the marker's second (the user returned); otherwise the earlier deletion did not finish and reruns. The marker is never ahead of the clock or older than caller's `iat`: if `iat` is in the current second, the call waits up to 2 s.
-- Fail-open cost: while Redis is down, a deleted wallet's old access token works up to 15 minutes and can create rows.
-- Known limit: a request of the same wallet that passed the check before the deletion committed can write a row after it; a deletion meeting a parallel write to the same rows can answer 500 with no changes, and a retry passes.
-
-## Flag confirmation and SKR (scry-9t0.4)
-
-- `confirmFlags` (`src/radar/confirm.ts`, interval `CONFIRM_INTERVAL_MS` = 15 min; run by `composeWorker`): an open flag = a `danger` vote of a real SGT, not confirmed, younger than 24 h. A pass takes unique tokens of open flags, new flags first, at most `CONFIRM_MAX_MINTS` = 120 (logged once if cut); all open flags of the chosen tokens are evaluated. `POST /v1/radar/votes` writes the vote's baseline (`votes.price_at_vote`, `votes.liquidity_at_vote`) from a fresh uncached read; on failure it is empty and the job's first read becomes the baseline; every repeated vote resets the baseline and the 24 h window.
-- Rules (deviating from SPEC 9.4: no `liquidity_events` table, token pool unknown): price fell >= 70% from the vote price; or >= 30% of liquidity was withdrawn, counting only the part the price does not explain: `10000*r1^2*p0 <= (100-30)^2*r0^2*p1` (r = token's USD reserve from `tokens/multi`, p = price; in a constant-product pool, without withdrawal, a reserve moves as sqrt(price)). The liquidity rule is skipped when the price is zero or unknown. Known inaccuracies: pools whose value moves linearly with price (the withdrawal is under- or overestimated); movement of the quote asset's USD price. CoinGecko cost of a pass (P3): `ceil(tokens/50)` `tokens/multi` calls (100 tokens = 2).
-- `votes.id` is the public flag id (`flagId`, ADR-0011); `savingFlagIds` in the radar summary: up to the 5 latest confirmed.
-- `POST /v1/skr/tip/prepare` is an unsigned v0: author's ATA (idempotent), `transfer_checked` of the SKR mint, memo `scry:tip:<flagId>`; 10/50/100 SKR. Refusals: `flag_not_found` 404, `flag_not_confirmed` 409, `own_flag` 403, `author_unknown` 409, `skr_unavailable` 503.
-- Tips are verified by `POST /v1/tx/confirm` with `purpose: 'tip'`, `refId` = flagId: after the signature is confirmed, the server reads the transaction (`getTransaction`, jsonParsed) and writes `tips` only if the flag exists, is not caller's (only prepare checks confirmation), and the transaction has exactly one `transferChecked` of the SKR mint from caller's wallet to the author's ATA for 10/50/100 SKR and exactly one memo `scry:tip:<flagId>`; otherwise 409 `tip_mismatch`, nothing written. Repeating a signature: 200, no new row.
-- `GET /v1/skr/status`: balance by ATA, `staked` = null, premium by SGT (`sgt`) or balance >= `SKR_PREMIUM_MIN` (`skr`); `paid` needs the purchase flow, which is not built yet. Limits: SPEC 9.5.
-- Env: `SKR_MINT` (defaults to the address from SPEC 9.5), `SKR_CLUSTER` (defaults to `mainnet`), `SKR_PREMIUM_MIN` (whole SKR; empty = no premium by balance).
-
-## Receipts (scry-9t0.3)
-`src/receipts/`: `POST /v1/receipts {verdictId}` (jwt), `GET /r/{hash}` (public page, no auth), memo check in `POST /v1/tx/confirm` (`purpose: 'receipt_memo'`, `refId` = receipt hash).
-- Signed bytes: UTF-8 of the canonical JSON payload `{v, mint, level, score, headlineKey, factsDigest, verdictHash, dataAsOf, issuedAt}` (keys sorted at all levels, no spaces), ed25519, signature in base58. `factsDigest` = first 16 hex of the sha256 of the canonical JSON of `facts` exactly as stored in `xray_verdicts.payload` (not schema-parsed, so a `Fact` schema change leaves old receipts intact); `verdictHash` = `xray_verdicts.hash`; `issuedAt` = `receipts.created_at`. Display fields (headline, facts) are read tolerantly: a broken one is skipped, never a 500.
-- The signature is not stored (no column); it is computed from the stored data on every response and page view. When `RECEIPT_SIGNING_KEY` changes, all receipts show the new key's signature; there is no key identifier (assumption A-96).
-- Receipt hash: `rc_` + 16 hex of HMAC-SHA256(`verdictHash\nwallet`) with a secret derived from the signing key (sha256 with a fixed label over the PKCS8 DER); public values cannot reproduce it. It is stored; `/r/<hash>` looks up the stored value, and a repeated POST finds the receipt by (verdict id, wallet), so old rows survive a key change. Verdicts are not personal (`xray_verdicts` has no wallet): another user's verdict is an unknown `verdictId` (404 `verdict_not_found`).
-- Memo: an unsigned v0 (payer = wallet), one Memo Program instruction `scry:receipt:v1:<verdictHash>` (`memoIx` in `skr/skr.ts`, shared with tips). Verification: after a confirmed signature the server reads the transaction (all RPC calls use the shared `timed` and the `tx/confirm` deadline) and writes `receipts.memo_signature` only if the receipt is caller's, the payer is the caller, and there is exactly one memo with the expected text; otherwise 409 `memo_mismatch`; an unknown receipt is 404 `unknown_ref`. Known limit: the contract requires a memo transaction in every response, so a repeated POST after anchoring returns the memo again and a user could pay twice; the app must not offer anchoring once the receipt has a confirmed signature.
-- Env: `RECEIPT_SIGNING_KEY` (Ed25519 PKCS8 PEM, `\n` allowed; read like `JWT_PRIVATE_KEY`; a broken PEM or non-Ed25519 key stops the process from starting; the message names only the variable). Without the key, POST and the page answer 503 (`receipts_unavailable`); the rest works. `RECEIPT_CLUSTER` (default `mainnet`; cluster of the memo, explorer links and `tx/confirm`), `RECEIPT_BASE_URL` (optional; else the origin of `SIWS_URI`). The page shows the public key (the API has no field for it).
-- Page: all text is escaped (`esc`), control and bidi characters are removed, lengths are limited (`MAX_VALUE`, `MAX_PARAMS`, `MAX_FACTS`), the headline is English text from the key table (`HEADLINES`), an unknown key gives "SCRY verdict". No inline scripts or `style` attributes; one `<style>` is allowed by hash in CSP (`default-src 'none'`, styles and fonts only Google Fonts); links only to explorer.solana.com and coingecko.com. Cache: `immutable` for a year once the memo is written, else 60 s; 404/503 `no-store`.
-- Deviation from SPEC: contract's `ReceiptResponse` always has `memo` (SPEC: "optional").
-
-## Keeper (scry-0ow.61)
-`src/keeper/`: `createKeeper(deps).autoExit({ incidentId, watchId })` (SPEC 7.5): simulates `execute(A)`; on refusal, with Stage B enabled, `execute(B)` with `min_out_b` = estimate x 0.85; otherwise `manual` with a reason. One send per watch: an `executions` row (`sent`) is written before sending, under an advisory lock; an unconfirmed send is resolved by signature, never resent. The worker loop calls `refreshSaved` (§7.6) about once a minute. PumpSwap is unsupported: no rule derives accounts #22/#23 (S5).
-Caller contract: do not await `autoExit` inside a transaction that touched the incident row (the keeper updates it; lock wait is bounded).
-On `execution_in_progress` or `execution_pending`, call `autoExit` again: a repeated send is impossible.
-
-## Worker composition (scry-0ow.64)
-- `src/worker/compose.ts` (`composeWorker`) builds the `Detector` with the keeper behind it (`withRetry(keeper.autoExit)` from `src/keeper/retry.ts`: on `execution_in_progress` / `execution_pending` it retries every 500 ms for at most `KEEPER_CONFIRM_WAIT_MS` + 5 s, never throws) and the leader's periodic jobs: `refreshSaved` every minute, `confirmFlags` every `CONFIRM_INTERVAL_MS`, the heartbeat, `sweepSent` (below), and the drill job (`DRILL_JOB_MS`). `worker/main.ts` creates connections and the key and calls `composeWorker`; `startJobs` runs in `lead()`, `stopJobs` in `lose()`. Keeper metrics (`keeper_decision_to_confirm_ms`) go to the detector's `Metrics`. A failed job logs a warn; the others continue.
-- Keeper key: the file whose path is in `KEEPER_KEYPAIR` (listed in `.env.example`), read once at worker start by `loadKeeperSigner`, only by the worker. Variable missing or file unreadable (only the variable name is logged): detector works, every auto-exit answers `manual` / `keeper_not_configured`.
-- Heartbeat: Redis key `scry:worker:heartbeat` = ISO time, written only by the leader every 30 s and at start, TTL 90 s ("detector running"). `GET /v1/guards` returns it as `heartbeatAt`; `null` if the key is missing, the value is not the contract's `IsoTime` (`2026-12-13`, `Sun Dec 13 2026`) or Redis is down.
-- keeper: `finalize` updates `watches` before `incidents` (`settleExit` order); code 40P01 (deadlock) is answered like a lock: `manual` / `execution_in_progress`; the caller retries. An `executions` row deleted during execution (account deletion) gives `manual` / `execution_removed`, no error logged.
-- Unfinished `sent` rows (`src/keeper/sweep.ts`, a leader job, `guarded`, stopped by `stopJobs`): every `KEEPER_SENT_SWEEP_MS` (15 s) it takes up to `KEEPER_SENT_SWEEP_BATCH` (20) `sent` `executions` rows, oldest first, and calls the **bare** `keeper.autoExit` on each (no `withRetry`: "not landed yet" means "next pass"; it resolves the earlier send by signature, so no second send). A tick is skipped while the previous pass runs (flag in `compose.ts`); a pass costs at most rows x the keeper's call bounds. Only rows older than `KEEPER_SENT_SWEEP_AFTER_MS` = `KEEPER_CONFIRM_WAIT_MS` + `KEEPER_FINALIZE_BOUND_MS` + 30 s are taken (about a minute; age from the `keeper.send` audit record): by then a live call has finished both waiting and finalizing. Rows older than `KEEPER_SENT_RECONCILE_ONLY_MS` (10 min) are only reconciled (`keeper.reconcile`: landed = finalize, expired blockhash = `failed`, no exit policy, answer `execution_not_landed`). Landed: watch EXECUTED, incident linked, one `tx` event, ring push rewritten to `auto_executed`. Not landed, blockhash alive: row stays `sent` (`execution_pending`), watch ARMED, incident open with its manual ring. Execution `failed` with no new send: ring updated to "Auto-exit did not run: <reason, plain words, never a raw code>. Exit manually", so a repeated ring no longer says "in progress".
-- Exactly one push per outcome: `finalize` takes the `executions` row `FOR UPDATE` (lock order: watch's advisory lock, the `executions` row, `watches`, `incidents`, the event) and, if the row is already `confirmed`, returns its response without events; `updateAlarm` is a single check-and-write SQL statement: `auto_executed` does not replace `auto_executed`, `manual_needed` does not replace the same text, and the loser sends no push (detector update too).
-- `refreshSaved`: a missing (or non-finite) checkpoint price is retried at most every `SAVED_NO_PRICE_RETRY_MS` (15 min) per incident+checkpoint pair (records of rows past the 25 h window are deleted each pass); it is process memory, so a leader change costs one extra attempt.
+Run: root `README.md` ("Run the server") and `infra/README.md`. Tests: `pnpm exec vitest run --project @scry/server`. Integration tests and migrations: same README section.
