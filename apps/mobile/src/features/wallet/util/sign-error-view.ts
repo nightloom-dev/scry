@@ -6,32 +6,32 @@ import { classifyWalletError } from './wallet-error';
 
 export type SignErrorView = { tone: 'muted' | 'error'; key: string; params?: { msg: string } };
 
-// SolanaError из @solana/errors: codecs (8078xxx) и transactions (5663xxx) — не удалось декодировать/собрать транзакцию.
+// SolanaError from @solana/errors: codecs (8078xxx) and transactions (5663xxx) mean the transaction could not be decoded/built.
 const isPrepareError = (e: unknown) => isSolanaError(e) && [8078, 5663].includes(Math.floor(Number(e.context.__code ?? 0) / 1000));
 
-/** Ключ i18n текста ошибки подписи без сырого message: сборка транзакции -> `sign.prepare_failed`, иначе `sign.failed_generic`. */
+/** i18n key for a signing error text without the raw message: transaction build -> `sign.prepare_failed`, otherwise `sign.failed_generic`. */
 export const signErrorKey = (e: unknown) => (isPrepareError(e) ? 'sign.prepare_failed' : 'sign.failed_generic');
 
-/** Текст сбоя серверной подготовки (до подписи): текст API, иначе `sign.prepare_failed` — транзакции ещё не было. */
+/** Text for a failed server-side preparation (before signing): the API text, otherwise `sign.prepare_failed`, since there was no transaction yet. */
 export const prepErrorText = (e: unknown) => t(apiErrorKey(e) ?? 'sign.prepare_failed');
 
-/** Только код ошибки в лог (без message: адреса/токены), как в keep-signatures. */
+/** Log only the error code (no message: it may carry addresses/tokens), as in keep-signatures. */
 export function logSignError(e: unknown) {
   const x = e as { name?: unknown; code?: unknown; context?: { __code?: unknown } } | null;
   console.warn('sign failed', x?.name, x?.code, x?.context?.__code);
 }
 
-/** Текст ошибки подготовки/подписи без сырого message: ошибка API — её локализованный текст, иначе `signErrorKey`. */
+/** Prepare/sign error text without the raw message: an API error gives its localized text, otherwise `signErrorKey`. */
 export const signErrorText = (e: unknown) => { const k = apiErrorKey(e); return t(k ?? signErrorKey(e)); };
 
-/** Что показать после неудачной подписи: null — нет ошибки или отмена, muted — отказ и «статус неизвестен» (pending),
- * error — прочее: без `failedKey` — готовый ключ (`signErrorKey` или текст API), с `failedKey` (receipt) — `failedKey` с понятным `msg`. Сырой message в UI не попадает. */
+/** What to show after a failed signing: null means no error or a cancel, muted means a decline or "status unknown" (pending),
+ * error means anything else: without `failedKey` a ready key (`signErrorKey` or the API text), with `failedKey` (receipt) the `failedKey` with a readable `msg`. The raw message never reaches the UI. */
 export function signErrorView(error: unknown, failedKey?: string, msg?: string, path: WalletPath = 'mwa'): SignErrorView | null {
   if (error == null) return null;
   const kind = classifyWalletError(error, path);
   if (kind === 'cancelled') return null;
   if (kind === 'declined') return { tone: 'muted', key: 'trade.declined' };
-  if (kind === 'status-unknown') return { tone: 'muted', key: 'sign.pending' }; // A-60/A-63: отправлено, исход неизвестен — не «не удалось»
+  if (kind === 'status-unknown') return { tone: 'muted', key: 'sign.pending' }; // sent, outcome unknown: not "failed"
   if (failedKey) return { tone: 'error', key: failedKey, params: { msg: msg ?? signErrorText(error) } };
   const api = apiErrorKey(error);
   return { tone: 'error', key: api ?? signErrorKey(error) };

@@ -3,7 +3,7 @@ import type { SeekerConnectErrorCode } from '@solana-mobile/seeker-connect-react
 import { classifyWalletError, isWalletCanceled, withSent, type WalletErrorKind } from './wallet-error';
 
 describe('isWalletCanceled', () => {
-  it('по code ошибки MWA, не по тексту', () => {
+  it('by the MWA error code, not by text', () => {
     expect(isWalletCanceled({ code: 'ERROR_ASSOCIATION_CANCELLED' })).toBe(true);
     expect(isWalletCanceled({ code: 'Session not established: Local association cancelled by user', message: 'x' })).toBe(true);
     expect(isWalletCanceled(Object.assign(new Error('Local association cancelled by user'), { code: 'ERROR_X' }))).toBe(false);
@@ -15,7 +15,7 @@ describe('isWalletCanceled', () => {
 });
 
 describe('classifyWalletError', () => {
-  it('MWA: числовые и строковые коды', () => {
+  it('MWA: numeric and string codes', () => {
     const k = (code: unknown) => classifyWalletError({ code });
     expect(k('ERROR_ASSOCIATION_CANCELLED')).toBe('cancelled');
     for (const c of [-1, -3]) expect(k(c)).toBe('declined');
@@ -27,18 +27,18 @@ describe('classifyWalletError', () => {
     expect(classifyWalletError(new Error('x'))).toBe('error');
     expect(classifyWalletError(null)).toBe('error');
   });
-  it('MWA после invoke (A-63): таймаут ответа, обрыв сессии, сбой endSession — статус неизвестен', () => {
+  it('MWA after invoke: response timeout, session drop, endSession failure — status unknown', () => {
     // kt = node_modules/@solana-mobile/mobile-wallet-adapter-protocol/android/.../SolanaMobileWalletAdapterModule.kt
     for (const code of ['Timed out waiting for response' /* kt:190 */, 'EUNSPECIFIED' /* kt:196 */, 'Failed to end session' /* kt:216,220 */]) {
       expect(classifyWalletError({ code })).toBe('status-unknown');
     }
-    // до отправки — не unknown
+    // before sending — not unknown
     for (const code of ['Timed out waiting for local association to be ready' /* kt:154 */, 'ERROR_WALLET_NOT_FOUND' /* kt:149 */]) {
       expect(classifyWalletError({ code })).toBe('error');
     }
   });
-  it('Seeker Connect (A-60): всё, кроме отмены/отказа, — статус неизвестен', () => {
-    // Каждый код SDK перечислен явно: новый код ломает typecheck.
+  it('Seeker Connect: everything except cancel/decline — status unknown', () => {
+    // Every SDK code is listed explicitly: a new code breaks typecheck.
     const SEEKER = {
       cancelled: 'cancelled',
       'authorization-declined': 'cancelled',
@@ -54,6 +54,6 @@ describe('classifyWalletError', () => {
     for (const [code, kind] of Object.entries(SEEKER)) expect(classifyWalletError({ code }, 'seeker')).toBe(kind);
     for (const code of [-4, -5]) expect(classifyWalletError({ code }, 'seeker')).toBe('status-unknown');
     expect(classifyWalletError(new Error('boom'), 'seeker')).toBe('status-unknown');
-    expect(classifyWalletError(withSent(new Error('boom'), false), 'seeker')).toBe('error'); // ошибка до кошелька
+    expect(classifyWalletError(withSent(new Error('boom'), false), 'seeker')).toBe('error'); // error before the wallet
   });
 });
