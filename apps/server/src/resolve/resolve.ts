@@ -20,6 +20,7 @@ import type { RwaStore } from '../xray/rwa.store.js';
 import { rwaIdOf } from '../xray/ticker.js';
 import { parseBalances } from '../xray/wallet.parse.js';
 import { buildXray, fastRequests, num, type Src } from '../xray/token.js';
+import { readLpFlag } from '../xray/lpflag.js';
 import type { CrowdVotes } from '../xray/crowd.js';
 import { crowdSlots } from '../xray/crowd.db.js';
 import type { Slot } from '../xray/sink.js';
@@ -382,11 +383,12 @@ export async function resolveRoutes(app: FastifyInstance, opts: ResolveOpts) {
     const [info, market] = await Promise.allSettled([i!, m!]);
     if (info.status === 'rejected') return null;
     const mk = market.status === 'fulfilled' ? market.value : undefined;
-    const base = buildXray(mint, info.value, mk, opts.dexIds).verdict;
+    const lp = await readLpFlag(opts.cg, mint); // the feed's card, as in the X-ray route
+    const base = buildXray(mint, info.value, mk, opts.dexIds, { lp }).verdict;
     const slotP = crowd.get(mint);
     if (!slotP || base.level === 'DANGER' || (base.level === 'CAUTION' && base.score >= LEVEL_DANGER_BELOW + R19_PTS)) return base.level;
     const radar = await within(slotP, Math.max(0, until - Date.now())).catch(() => 'failed' as const);
-    const v = buildXray(mint, info.value, mk, opts.dexIds, { crowd: radar }).verdict;
+    const v = buildXray(mint, info.value, mk, opts.dexIds, { crowd: radar, lp }).verdict;
     return radar === 'failed' && v.level === 'CLEAN' ? null : v.level;
   }
 

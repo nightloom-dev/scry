@@ -4,7 +4,9 @@ import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../api/app.js';
-import { CgClient, CreditGovernor, type CgFetch } from '../cg/client.js';
+import { CgClient, CreditGovernor, type CgCache, type CgFetch } from '../cg/client.js';
+import { writeLpFlag, type LpFlag } from '../xray/lpflag.js';
+import { fake as xfake, infoDoc, marketDoc } from '../xray/testkit.js';
 import { WSOL } from '../dex/damm-v2.js';
 import { loadIdl } from '../guard/ix.js';
 import { hasMainnetRpc, type Rpc } from '../rpc/client.js';
@@ -863,6 +865,27 @@ describe.skipIf(!DB || !REDIS)('quote limit per wallet (Postgres + Redis)', () =
     await redis.set(creditKey, '599', 'EX', 80_000);
     const far = routes.tradeQuote.response.parse((await qa(cgApp(countingCg({ prices: { [WSOL]: '150', [MINT]: '0.0131' } }).cg), B())).json());
     expect(far.check).toBe('BLOCK');
+  });
+  it('the buy check reads the feed record like the X-ray (scry-9t0.98): verdictLevel and its reason follow the card, CAUTION only changes the level', async () => {
+    const level = async (flag?: LpFlag) => {
+      const store = new Map<string, string>();
+      const cache: CgCache = { get: async (k) => store.get(k) ?? null, set: async (k, v) => { store.set(k, v); } };
+      const f = xfake([
+        [/token_price/, { data: { attributes: { token_prices: { [WSOL]: '100', [MINT]: '65.78947368' } } } }],
+        [/\/info(\?|$)/, infoDoc()],
+        [/./, marketDoc()],
+      ]);
+      const cg = new CgClient({ apiKey: 'k', cache, governor: new CreditGovernor(1000), fetch: f.fetch, sleep: async () => {} });
+      if (flag) await writeLpFlag(cg, MINT, flag);
+      const r = routes.tradeQuote.response.parse((await qa(cgApp(cg), B())).json());
+      return [r.verdictLevel, r.checkReasons.map((x) => x.key)] as const;
+    };
+    const rec = { at: '2026-12-12T12:00:00.000Z', usd: 50_000, lastMs: Date.parse('2026-12-12T11:50:00Z') };
+    expect((await level())[0]).toBe('CLEAN');
+    const danger = await level({ ...rec, pct: 50, level: 'DANGER' });
+    expect(danger[0]).toBe('DANGER');
+    expect(danger[1]).toContain('check.verdict_danger'); // a critical R07 makes the verdict DANGER: the buy check is WARN with that reason, never BLOCK
+    expect((await level({ ...rec, pct: 20, level: 'CAUTION' }))[0]).toBe('CAUTION');
   });
   it('a Redis failure at a verdict-step charge is 500 (not a 200 without verdict); by then Jupiter /build and the price lookup have run, only that one lookup reached CoinGecko', async () => {
     const c = countingCg();
