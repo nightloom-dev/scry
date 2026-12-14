@@ -43,7 +43,8 @@ object ScryUi {
     val r = c.contentResolver
     val g = android.provider.Settings.Global.getFloat(r, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
     val t = android.provider.Settings.Global.getFloat(r, android.provider.Settings.Global.TRANSITION_ANIMATION_SCALE, 1f)
-    return motionAllowed(g, t)
+    // areAnimatorsEnabled: OEM-энергосбережение обнуляет шкалу только для процесса
+    return motionAllowed(g, t) && (android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled())
   }
 
   fun font(c: Context, file: String, fallback: Typeface): Typeface =

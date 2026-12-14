@@ -33,8 +33,9 @@
   <string name="scry_rp_drill">DRILL · devnet</string>
   <string name="scry_rp_test_tts">This is a test call from SCRY. Your Red Phone works.</string>
   <string name="scry_rp_test_reason">Test alarm</string>
-  <string name="scry_rp_test_status">Test call · nothing was sold</string>
-  <string name="scry_bubble_incident">active incident</string>
+  <string name="scry_rp_test_status">Test call · positions untouched</string>
+  <string name="scry_bubble_incident_caution">active incident, caution</string>
+  <string name="scry_bubble_incident_danger">active incident, danger</string>
   <string name="scry_done">Done</string>
   <string name="scry_exit_pct">Exit %d%%</string>
   <string name="scry_channel_bubble">Token bubble</string>

@@ -19,6 +19,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -135,7 +136,11 @@ class BubbleService : Service() {
     val frame = FrameLayout(this).apply {
       layoutParams = LinearLayout.LayoutParams(dp(CIRCLE + 4), dp(CIRCLE + 4)).apply { bottomMargin = dp(PITCH - CIRCLE - 4) }
       contentDescription = "${BubbleLogic.tokenName(p)} · ${getString(levelTone(p.level).labelRes())}" +
-        if (BubbleLogic.pulses(p)) " · ${getString(R.string.scry_bubble_incident)}" else ""
+        when (BubbleLogic.incidentTone(p)) {
+          LevelTone.DANGER -> " · ${getString(R.string.scry_bubble_incident_danger)}"
+          LevelTone.CAUTION -> " · ${getString(R.string.scry_bubble_incident_caution)}"
+          else -> ""
+        }
     }
     val fill = color(R.color.scry_bg_100)
     val stroke = color(if (open) R.color.scry_ink else R.color.scry_line_strong)
@@ -171,7 +176,8 @@ class BubbleService : Service() {
           setStroke(dp(2), color(tone.colorRes()))
         }
       }
-      frame.addView(ring, FrameLayout.LayoutParams(dp(CIRCLE), dp(CIRCLE)).apply { setMargins(dp(2), dp(2), 0, 0) })
+      // Ореол 60dp: полоса 28–30dp от центра, снаружи бордера кружка (27–28dp); под значком статуса (индекс 1).
+      frame.addView(ring, 1, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
       if (ScryUi.motionOk(this)) {
         pulses += ObjectAnimator.ofFloat(ring, View.ALPHA, 1f, 0.25f).apply {
           duration = BLINK_PERIOD_MS

@@ -408,12 +408,14 @@ class IncomingAlarmActivity : Activity() {
 
   /** Бесконечные аниматоры — на паузу вне экрана (API 19+ pause; на API 34+ платформа делает это сама). */
   override fun onStop() {
+    tick?.let { v<TextView>(R.id.rp_timer).removeCallbacks(it) } // тик читает часы — в onStart догонит
     if (Build.VERSION.SDK_INT < 34) (animators + voiceAnims).forEach { if (it.isStarted) it.pause() }
     super.onStop()
   }
 
   override fun onStart() {
     super.onStart()
+    tick?.let { val t = v<TextView>(R.id.rp_timer); t.removeCallbacks(it); t.post(it) } // без дубля цикла после onCreate
     if (Build.VERSION.SDK_INT < 34) (animators + voiceAnims).forEach { if (it.isPaused) it.resume() }
   }
 

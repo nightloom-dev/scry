@@ -103,12 +103,12 @@ class RedPhoneLogicTest {
   }
 
   @Test fun testCardDefaultsFromStrings() {
-    val d = mapOf("statusText" to "Test call · nothing was sold", "reason" to "Test alarm")
+    val d = mapOf("statusText" to "Test call · positions untouched", "reason" to "Test alarm")
     val out = withTestDefaults(mapOf("statusText" to "", "reason" to "Custom", "level" to "2"), d)
-    assertEquals("Test call · nothing was sold", out["statusText"])
+    assertEquals("Test call · positions untouched", out["statusText"])
     assertEquals("Custom", out["reason"])
     assertEquals("2", out["level"])
-    assertEquals("Test call · nothing was sold", withTestDefaults(null, d)["statusText"])
+    assertEquals("Test call · positions untouched", withTestDefaults(null, d)["statusText"])
     assertEquals("Test call", splitStatus(AlarmPayload.fromMap(out).statusText).first)
   }
 }
