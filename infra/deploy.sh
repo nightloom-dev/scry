@@ -9,6 +9,8 @@ COMPOSE="$ROOT/infra/docker-compose.yml"
 ENVF="$ROOT/infra/.env"
 LOCK="$ROOT/.git/scry-deploy.lock"
 REJECTED="$ROOT/.git/scry-deploy-rejected"
+# a local, untracked file (git-ignored) with site-specific compose settings, e.g. an external network for an outer reverse proxy
+OVERRIDE="$ROOT/infra/docker-compose.override.yml"
 UNIT_DIR=${SCRY_UNIT_DIR:-/etc/systemd/system}
 TRIES=${DEPLOY_HEALTH_TRIES:-36} # x 5 s = 3 min
 
@@ -65,7 +67,30 @@ exec 9>"$LOCK"
 flock -n 9 || exit 0
 
 cd "$ROOT"
-dc() { docker compose -f "$COMPOSE" "$@"; }
+dc() {
+  local f=(-f "$COMPOSE")
+  [ ! -f "$OVERRIDE" ] || f+=(-f "$OVERRIDE")
+  docker compose "${f[@]}" "$@"
+}
+
+# one stderr line per boot of the machine, not one per minute (marker next to the lock)
+note_once() { # KIND MESSAGE
+  local id=none seen=
+  read -r id </proc/sys/kernel/random/boot_id 2>/dev/null || id=none
+  read -r seen <"$LOCK.$1" 2>/dev/null || true
+  [ "$seen" = "$id" ] && return 0
+  echo "$2" >&2
+  printf '%s\n' "$id" >"$LOCK.$1"
+}
+
+# back to the remembered commit without touching local edits; if git refuses, the checkout needs a person and the bad commit is not rebuilt
+rollback() { # PREV BAD
+  if ! git reset --keep "$1"; then
+    echo "$2" >"$REJECTED"
+    echo "rollback to $(git rev-parse --short "$1") failed: the checkout is still on the rejected commit $(git rev-parse --short "$2") and needs a person (local changes in the way?)" >&2
+    exit 1
+  fi
+}
 
 # every api replica is healthy (and there is at least one)
 api_healthy() {
@@ -155,11 +180,20 @@ remote=$(git rev-parse origin/main)
 rejected=$(cat "$REJECTED" 2>/dev/null || true)
 # a commit that already failed is not tried again; a newer origin/main is
 # nor is a checkout that origin/main cannot fast-forward (ahead or diverged): it is left alone
+ff=1
+git merge-base --is-ancestor "$head" "$remote" || ff=0
 target=$remote
-if [ "$remote" = "$rejected" ] || ! git merge-base --is-ancestor "$head" "$remote"; then target=$head; fi
+if [ "$remote" = "$rejected" ] || [ "$ff" = 0 ]; then target=$head; fi
 
 if [ "$head" = "$target" ]; then
-  api_healthy && exit 0
+  if api_healthy; then
+    [ "$ff" = 1 ] || note_once diverged "origin/main is not a fast-forward of this checkout: deploys are paused until it is"
+    exit 0
+  fi
+  if [ "$head" = "$rejected" ]; then # a rollback that git refused left us here
+    note_once stuck "the checkout is on the rejected commit $(git rev-parse --short HEAD) and the stack is down: needs a person"
+    exit 1
+  fi
   [ "$remote" = "$head" ] || echo "origin/main is not a fast-forward of this checkout (or was rejected): starting the current commit" >&2
   check_env
   bring_up || { echo "stack on $(git rev-parse --short HEAD) is not healthy" >&2; exit 1; }
@@ -171,7 +205,7 @@ prev=$head
 check_env
 git merge --ff-only origin/main
 if ! check_env; then # the new commit may need a variable the old one did not
-  git reset --keep "$prev"
+  rollback "$prev" "$remote"
   exit 1
 fi
 if bring_up; then
@@ -180,6 +214,6 @@ if bring_up; then
 fi
 echo "$remote" >"$REJECTED"
 echo "deploy of $(git rev-parse --short "$remote") failed: rolling back to $(git rev-parse --short "$prev")" >&2
-git reset --keep "$prev"
+rollback "$prev" "$remote"
 bring_up || echo "rollback to $(git rev-parse --short "$prev") is not healthy either" >&2
 exit 1

@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -12,7 +12,7 @@ const A = 'a'.repeat(40);
 const B = 'b'.repeat(40);
 const C = 'c'.repeat(40);
 const HEX = 'deadbeef'.repeat(6);
-const TOOLS = ['bash', 'cat', 'grep', 'sed', 'awk', 'cmp', 'install', 'mktemp', 'tr', 'sort', 'dirname', 'cut', 'cp', 'rm', 'chmod', 'mv', 'tail', 'head', 'rmdir'];
+const TOOLS = ['bash', 'cat', 'grep', 'sed', 'awk', 'cmp', 'install', 'mktemp', 'tr', 'sort', 'dirname', 'basename', 'cut', 'cp', 'rm', 'chmod', 'tail', 'head', 'rmdir'];
 
 const FAKES: Record<string, string> = {
   git: `
@@ -20,14 +20,16 @@ echo "git $*" >> "$ST/calls"
 val() { case "$1" in HEAD) cat "$ST/HEAD";; origin/main) cat "$ST/ORIGIN";; *) echo "$1";; esac; }
 case "$1" in
   fetch) case "$*" in *" -q "*) ;; *) echo "fetch noise" >&2;; esac ;;
-  merge-base) [ ! -f "$ST/diverged" ] ;;
+  merge-base) [ ! -f "$ST/diverged" ] && [ "$3" = "$(cat "$ST/HEAD")" ] && [ "$4" = "$(cat "$ST/ORIGIN")" ] ;;
   rev-parse) if [ "$2" = --short ]; then val "$3" | cut -c1-7; else val "$2"; fi ;;
-  merge) cp "$ST/ORIGIN" "$ST/HEAD" ;;
-  reset) echo "$3" > "$ST/HEAD"; [ "$2" = --hard ] && rm -f "$ST/../checkout/local-edit"; true ;;
+  merge) cp "$ST/ORIGIN" "$ST/HEAD"; [ -f "$ST/merge_needs_var" ] && echo '  x: \${NEWVAR:?set}' >> "$ST/../checkout/infra/docker-compose.yml"; true ;;
+  reset) [ -f "$ST/reset_fail" ] && { echo "error: would lose local changes" >&2; exit 128; }
+         echo "$3" > "$ST/HEAD"; [ "$2" = --hard ] && rm -f "$ST/../checkout/local-edit"; true ;;
   *) echo "unexpected git $*" >&2; exit 99 ;;
 esac`,
   docker: `
-shift 3
+shift; fs=; while [ "$1" = -f ]; do fs="$fs,$(basename "$2")"; shift 2; done
+echo "docker$fs $1" >> "$ST/calls"
 h=$(cat "$ST/HEAD")
 case "$1" in
   up) echo "up@$h $*" >> "$ST/calls"
@@ -79,6 +81,8 @@ const setup = (envText: string | null = ENV_OK) => {
   if (envText !== null) writeFileSync(join(root, 'infra/.env'), envText);
   // the script sees only this directory: stand-ins plus symlinks to harmless real tools, never a real docker or systemctl
   for (const tool of TOOLS) symlinkSync(which(tool), join(bin, tool));
+  writeFileSync(join(bin, 'mv'), `#!/bin/bash\necho "mv $*" >> "${st}/calls"\nexec ${which('mv')} "$@"\n`);
+  chmodSync(join(bin, 'mv'), 0o755);
   for (const [name, body] of Object.entries(FAKES)) {
     writeFileSync(join(bin, name), `#!/bin/bash\nST="${st}"\n${body}\n`);
     chmodSync(join(bin, name), 0o755);
@@ -211,7 +215,11 @@ describe('infra/deploy.sh', () => {
     t.w('health', 'healthy\nhealthy\n');
     const quiet = t.run();
     expect(quiet.code).toBe(0);
-    expect(quiet.all).toBe('');
+    expect(quiet.out).toBe('');
+    expect(quiet.err).toContain('not a fast-forward');
+    expect(t.run().all).toBe(''); // once per boot, not per minute
+    writeFileSync(join(t.root, '.git/scry-deploy.lock.diverged'), 'an-older-boot\n');
+    expect(t.run().err).toContain('not a fast-forward');
     expect(t.calls()).not.toMatch(/git merge --ff-only|git reset|up@/);
     rmSync(join(t.st, 'health'));
     const down = t.run();
@@ -220,6 +228,52 @@ describe('infra/deploy.sh', () => {
     expect(down.err).toContain('not a fast-forward');
     expect(t.calls()).not.toMatch(/git merge --ff-only|git reset/);
     expect(t.head()).toBe(A);
+  });
+
+  it('passes the local override file as a second -f in every compose call, and only when it exists', () => {
+    const t = setup();
+    writeFileSync(join(t.root, 'infra/docker-compose.override.yml'), 'services: {}\n');
+    expect(t.run().code).toBe(0);
+    const withIt = t.calls().split('\n').filter((l) => l.startsWith('docker'));
+    expect(withIt.length).toBeGreaterThanOrEqual(2);
+    for (const l of withIt) expect(l).toMatch(/^docker,docker-compose\.yml,docker-compose\.override\.yml /);
+    const u = setup();
+    expect(u.run().code).toBe(0);
+    const without = u.calls().split('\n').filter((l) => l.startsWith('docker'));
+    expect(without.length).toBeGreaterThanOrEqual(2);
+    for (const l of without) expect(l).toMatch(/^docker,docker-compose\.yml /);
+  });
+
+  it('says so and does not rebuild the rejected commit every minute when git refuses the rollback', () => {
+    const t = setup();
+    t.w('health', 'healthy\nhealthy\n');
+    t.w('ORIGIN', B + '\n');
+    t.w('build_fail', B + '\n');
+    t.w('reset_fail', '');
+    const r = t.run();
+    expect(r.code).not.toBe(0);
+    expect(r.err).toContain('needs a person');
+    expect(r.err).toContain('still on the rejected commit');
+    expect(readFileSync(join(t.root, '.git/scry-deploy-rejected'), 'utf8').trim()).toBe(B);
+    rmSync(join(t.st, 'health')); // the stack is down, the checkout is on the bad commit
+    const built = ups(t.calls()).length;
+    for (let i = 0; i < 2; i++) expect(t.run().code).not.toBe(0);
+    expect(ups(t.calls()).length).toBe(built);
+  });
+
+  it('rolls back with --keep when the new commit needs a variable that is not set', () => {
+    const t = setup();
+    t.w('health', 'healthy\nhealthy\n');
+    t.w('ORIGIN', B + '\n');
+    t.w('merge_needs_var', '');
+    writeFileSync(join(t.root, 'local-edit'), 'by hand\n');
+    const r = t.run();
+    expect(r.code).not.toBe(0);
+    expect(r.err).toContain('NEWVAR');
+    expect(t.calls()).toContain(`git reset --keep ${A}`);
+    expect(t.calls()).not.toContain('--hard');
+    expect(readFileSync(join(t.root, 'local-edit'), 'utf8')).toBe('by hand\n');
+    expect(ups(t.calls())).toEqual([]);
   });
 
   it('is not healthy while one api replica is unhealthy', () => {
@@ -333,6 +387,18 @@ describe('infra/deploy.sh', () => {
       expect(t.run().code).not.toBe(0);
       expect(readFileSync(t.envFile, 'utf8')).toBe(text);
       expect(readdirSync(join(t.root, 'infra')).filter((f) => f.startsWith('.env.'))).toEqual([]);
+    });
+
+    it('replaces .env by renaming a temp file from the same directory', () => {
+      const t = setup('DOMAIN=d\nPOSTGRES_USER=u\nPOSTGRES_PASSWORD=\nPOSTGRES_DB=b\nDATABASE_URL=\nREDIS_URL=r\nJWT_PRIVATE_KEY=k\n');
+      expect(t.run().code).toBe(0);
+      const mvs = t.calls().split('\n').filter((l) => l.startsWith('mv '));
+      expect(mvs.length).toBeGreaterThan(0);
+      for (const l of mvs) {
+        const [, from, to] = l.split(' ');
+        expect(to).toBe(t.envFile);
+        expect(dirname(from!)).toBe(dirname(t.envFile));
+      }
     });
 
     it('also checks before a new commit is merged', () => {
