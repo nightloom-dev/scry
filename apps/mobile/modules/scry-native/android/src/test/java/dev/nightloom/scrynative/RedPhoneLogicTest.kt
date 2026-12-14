@@ -71,8 +71,14 @@ class RedPhoneLogicTest {
     assertEquals(40, VOICE_BAR_COUNT)
   }
 
-  @Test fun testCallHasNoLiveExit() {
-    assertTrue(isTestCall(AlarmPayload.fromMap(mapOf("drill" to "1"))))
-    assertFalse(isTestCall(AlarmPayload.fromMap(mapOf("drill" to "0"))))
+  @Test fun onlyLocalTestIsTest() {
+    assertEquals(AnsweredLayout.TEST, answeredLayout(AlarmPayload.fromMap(mapOf("incidentId" to "test-1", "drill" to "1"))))
+    // Drill с серверным id — боевой поток
+    assertEquals(AnsweredLayout.EXIT_PRIMARY, answeredLayout(AlarmPayload.fromMap(mapOf("incidentId" to "inc_7", "drill" to "1", "status" to "manual_needed"))))
+    assertFalse(isTestCall(AlarmPayload.fromMap(mapOf("incidentId" to "inc_7", "drill" to "0"))))
+  }
+
+  @Test fun autoExecutedMakesExitSecondary() {
+    assertEquals(AnsweredLayout.EXIT_SECONDARY, answeredLayout(AlarmPayload.fromMap(mapOf("incidentId" to "inc_8", "status" to "auto_executed"))))
   }
 }

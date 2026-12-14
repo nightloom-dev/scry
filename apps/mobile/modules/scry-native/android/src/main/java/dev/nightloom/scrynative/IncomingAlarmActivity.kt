@@ -81,6 +81,12 @@ class IncomingAlarmActivity : Activity() {
   /** Заливка кнопок: (id, filled). */
   private val buttons = listOf(R.id.rp_decline to false, R.id.rp_answer to true, R.id.rp_exit100 to true, R.id.rp_exit50 to false)
 
+  private fun fillButton(id: Int, filled: Boolean) = v<TextView>(id).apply {
+    val ripple = if (filled) bg else fg
+    setTextColor(ripple)
+    background = RippleDrawable(ColorStateList.valueOf((ripple and 0x00FFFFFF) or 0x33000000), box(if (filled) fg else Color.TRANSPARENT, fg, 8f), box(Color.WHITE, radius = 8f))
+  }
+
   /** Тон экрана (RED при level 3, иначе DARK) из текущего [p]: все цвета; вызывается при каждом bindStatus (рост level 2→3). */
   private fun applyTone() {
     red = redPhoneTone(p) == RedPhoneTone.RED
@@ -92,18 +98,14 @@ class IncomingAlarmActivity : Activity() {
     v<View>(R.id.rp_root).setBackgroundColor(bg)
     for (id in listOf(R.id.rp_label, R.id.rp_timer, R.id.rp_headline)) v<TextView>(id).setTextColor(accent)
     for (id in listOf(R.id.rp_avatar_letter, R.id.rp_ticker, R.id.rp_mint, R.id.rp_status_label, R.id.rp_status_title,
-      R.id.rp_status_sub, R.id.rp_says, R.id.rp_tts, R.id.rp_test_note, R.id.rp_powered, R.id.rp_computed, R.id.rp_dismiss)) v<TextView>(id).setTextColor(fg)
+      R.id.rp_status_sub, R.id.rp_says, R.id.rp_tts, R.id.rp_test_note, R.id.rp_ans_status, R.id.rp_ans_status_sub, R.id.rp_powered, R.id.rp_computed, R.id.rp_dismiss)) v<TextView>(id).setTextColor(fg)
     v<View>(R.id.rp_powered).background = box(Color.TRANSPARENT, fg, 4f)
     v<View>(R.id.rp_dismiss).background = RippleDrawable(ColorStateList.valueOf((fg and 0x00FFFFFF) or 0x33000000), null, box(Color.WHITE, radius = 8f))
     v<View>(R.id.rp_card).background = box(Color.TRANSPARENT, fg, 8f)
     v<View>(R.id.rp_blink).setBackgroundColor(accent)
     v<View>(R.id.rp_ring).setBackgroundColor(accent)
     v<View>(R.id.rp_avatar).background = box(Color.TRANSPARENT, fg, oval = true)
-    for ((id, filled) in buttons) v<TextView>(id).apply {
-      val ripple = if (filled) bg else fg
-      setTextColor(ripple)
-      background = RippleDrawable(ColorStateList.valueOf((ripple and 0x00FFFFFF) or 0x33000000), box(if (filled) fg else Color.TRANSPARENT, fg, 8f), box(Color.WHITE, radius = 8f))
-    }
+    for ((id, filled) in buttons) fillButton(id, filled)
     val bars = v<LinearLayout>(R.id.rp_voice)
     for (i in 0 until bars.childCount) bars.getChildAt(i).setBackgroundColor(fg)
   }
@@ -133,6 +135,8 @@ class IncomingAlarmActivity : Activity() {
     style(R.id.rp_status_sub, mono, tabular = true)
     style(R.id.rp_says, mono)
     style(R.id.rp_test_note, semi)
+    style(R.id.rp_ans_status, semi)
+    style(R.id.rp_ans_status_sub, mono)
     style(R.id.rp_tts, semi)
     style(R.id.rp_powered, mono)
     style(R.id.rp_computed, mono)
@@ -256,11 +260,33 @@ class IncomingAlarmActivity : Activity() {
     v<View>(R.id.rp_incoming_buttons).visibility = View.GONE
     v<View>(R.id.rp_answered_group).visibility = View.VISIBLE
     v<View>(R.id.rp_answered_buttons).visibility = View.VISIBLE
-    if (isTestCall(p)) {
+    val layout = answeredLayout(p)
+    if (layout == AnsweredLayout.TEST) {
       v<View>(R.id.rp_exit100).visibility = View.GONE
       v<View>(R.id.rp_exit50).visibility = View.GONE
       v<View>(R.id.rp_test_note).visibility = View.VISIBLE
       v<TextView>(R.id.rp_dismiss).text = getString(R.string.scry_done)
+    } else {
+      val sold = layout == AnsweredLayout.EXIT_SECONDARY
+      val title = v<TextView>(R.id.rp_ans_status)
+      title.text = getString(if (sold) R.string.scry_rp_ans_sold else R.string.scry_rp_ans_manual)
+      title.contentDescription = title.text
+      v<TextView>(R.id.rp_ans_status_sub).apply {
+        text = p.statusText; visibility = if (p.statusText.isBlank()) View.GONE else View.VISIBLE
+      }
+      if (sold) { // позиция уже продана: Done главная и первая, Exit — вторичные
+        fillButton(R.id.rp_exit100, false)
+        val dismiss = v<TextView>(R.id.rp_dismiss)
+        val btns = v<ViewGroup>(R.id.rp_answered_buttons)
+        btns.removeView(dismiss); btns.addView(dismiss, 0)
+        dismiss.text = getString(R.string.scry_done)
+        dismiss.textSize = 16f
+        dismiss.setTypeface(ScryUi.semi(this), Typeface.NORMAL)
+        dismiss.layoutParams = dismiss.layoutParams.apply { height = dp(56f).toInt() }
+        (dismiss.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin = dp(8f).toInt()
+        dismiss.isAllCaps = false; dismiss.letterSpacing = 0f
+        fillButton(R.id.rp_dismiss, true)
+      }
     }
     startTimer(call = true)
   }

@@ -208,6 +208,23 @@
           android:textSize="24sp" />
 
       <TextView
+          android:id="@+id/rp_ans_status"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="24dp"
+          android:accessibilityLiveRegion="polite"
+          android:lineHeight="24sp"
+          android:textSize="18sp" />
+
+      <TextView
+          android:id="@+id/rp_ans_status_sub"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="4dp"
+          android:textSize="13sp"
+          android:visibility="gone" />
+
+      <TextView
           android:id="@+id/rp_test_note"
           android:layout_width="match_parent"
           android:layout_height="wrap_content"

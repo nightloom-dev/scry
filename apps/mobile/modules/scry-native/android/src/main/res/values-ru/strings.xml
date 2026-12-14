@@ -28,6 +28,8 @@
   <string name="scry_chip_unknown">SCRY: вердикта пока нет</string>
   <string name="scry_dismiss">Отклонить</string>
   <string name="scry_rp_test_note">Это был тестовый звонок. Реальная позиция не затронута. Нажмите «Готово», чтобы закрыть.</string>
+  <string name="scry_rp_ans_sold">Escape Hatch продал вашу позицию ✓</string>
+  <string name="scry_rp_ans_manual">Не защищено — выйдите вручную</string>
   <string name="scry_done">Готово</string>
   <string name="scry_exit_pct">Выйти из %d%%</string>
   <string name="scry_channel_bubble">Пузырь токенов</string>

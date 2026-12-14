@@ -64,5 +64,14 @@ const val RING_PERIOD_MS = 1600L
 const val BLINK_PERIOD_MS = 1000L
 const val VOICE_BAR_COUNT = 40
 
-/** Тестовый звонок (drill=1, в т.ч. alarm.test): боевых Exit нет, только «Готово» (scry-9t0.132). */
-fun isTestCall(p: AlarmPayload) = p.drill
+/** Тестовый звонок — только локальный `alarm.test` (incidentId `test-…`); Drill с серверным id — боевой поток. */
+fun isTestCall(p: AlarmPayload) = isLocalTest(p.incidentId)
+
+/** Раскладка после ответа: тест (только «Готово»), Escape Hatch продал (Exit вторичны), нужен ручной выход (Exit главные). */
+enum class AnsweredLayout { TEST, EXIT_SECONDARY, EXIT_PRIMARY }
+
+fun answeredLayout(p: AlarmPayload) = when {
+  isTestCall(p) -> AnsweredLayout.TEST
+  p.autoExecuted -> AnsweredLayout.EXIT_SECONDARY
+  else -> AnsweredLayout.EXIT_PRIMARY
+}
