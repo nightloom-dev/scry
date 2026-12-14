@@ -4,7 +4,7 @@ import type { FastifyInstance, preHandlerAsyncHookHandler } from 'fastify';
 import { fail, within } from '../api/errors.js';
 import { CACHE_READ_TIMEOUT_MS, CgError, type CgCache, type CgClient } from '../cg/client.js';
 import type { DexIds } from '../xray/rules.config.js';
-import { DISCOVER_CACHE_PREFIX, FEED_TTL_SEC, INCOMPLETE_FEED_TTL_SEC } from './discover.config.js';
+import { DISCOVER_CACHE_PREFIX, DISCOVER_DEADLINE_MS, FEED_TTL_SEC, INCOMPLETE_FEED_TTL_SEC } from './discover.config.js';
 import { prefetchTopTraders } from '../xray/prefetch.js';
 import { DISCOVER_PREFETCH_MAX } from '../xray/rules.config.js';
 import { cleanGainers, fresh, lpDumps, radar, stocks, type Ctx, type Feed } from './filters.js';
@@ -17,6 +17,8 @@ const itemSchema = r.response.shape.items.element;
 
 export interface DiscoverOpts {
   cg?: CgClient; auth: preHandlerAsyncHookHandler; cache?: CgCache; store?: DiscoverStore; dexIds?: DexIds; now?: () => number;
+  /** How long one request waits for a feed being built (default DISCOVER_DEADLINE_MS). */
+  deadlineMs?: number;
 }
 
 export async function discoverRoutes(app: FastifyInstance, opts: DiscoverOpts) {
@@ -55,7 +57,8 @@ export async function discoverRoutes(app: FastifyInstance, opts: DiscoverOpts) {
     let p = flights.get(f);
     if (!p) { p = build(f).finally(() => flights.delete(f)); flights.set(f, p); }
     try {
-      return reply.send(await p);
+      // the flight is shared and keeps building after the deadline: this request stops waiting, the next one finds the cache
+      return reply.send(await within(p, opts.deadlineMs ?? DISCOVER_DEADLINE_MS, () => new CgError('timeout', 'discover deadline')));
     } catch (e) {
       if (e instanceof StoreError) {
         req.log.warn({ filter: f }, 'discover: database unavailable');
