@@ -38,7 +38,8 @@ export function ScoreBlock({ verdict, refined = false, refining = false }: { ver
         <View style={{ flex: 1, justifyContent: 'space-between', minWidth: 0 }}>
           {/* Два узла, чтобы «Computed by SCRY…» был отдельным элементом (e2e AC-9 ищет его по тексту). */}
           <View>
-            <Text tone="inkFaint" variant="label">{t('score.safety_scale')}</Text>
+            {/* Шкалу TalkBack уже читает в подписи числа («safety N of 100»). */}
+            <Text accessibilityElementsHidden importantForAccessibility="no" tone="inkFaint" variant="label">{t('score.safety_scale')}</Text>
             <Text tone="inkFaint" variant="label">{t('attribution.computed_by_scry')}</Text>
           </View>
           <TickStrip level={verdict.level} score={verdict.score} />

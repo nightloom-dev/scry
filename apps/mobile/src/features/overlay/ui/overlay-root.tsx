@@ -51,7 +51,7 @@ function FrameView({ frame, push, back, close, onReady }: { frame: Frame; push: 
 }
 
 /** Результат под скелетом: проявление стартует, когда карточка сообщила о готовности данных (или ошибке); trade/armguard готовы сразу. */
-function ResultSheet({ frame, label, canPop, back, push }: { frame: Frame; label: string | null; canPop: boolean; back: () => void; push: (f: Frame) => void }) {
+function ResultSheet({ frame, label, canPop, back, close, push }: { frame: Frame; label: string | null; canPop: boolean; back: () => void; close: () => void; push: (f: Frame) => void }) {
   const [ready, setReady] = useState(frame.name !== 'xray')
   const onReady = useCallback(() => setReady(true), [])
   return (
@@ -120,7 +120,7 @@ export function OverlayRoot() {
       body = <OcrBody onCancel={close} />
       break
     case 'result':
-      body = top ? <ResultSheet back={back} canPop={canPop} frame={top} label={label} push={push} /> : null
+      body = top ? <ResultSheet back={back} canPop={canPop} close={close} frame={top} label={label} push={push} /> : null
       break
     case 'choose':
     case 'tx': {
