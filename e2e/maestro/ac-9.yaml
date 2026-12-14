@@ -1,7 +1,7 @@
-# AC-9: поверхность с данными (X-Ray токена) → бейджи «Powered by CoinGecko API» и «Computed by SCRY» видны.
-# Перед прогоном: APK с EXPO_PUBLIC_API_MOCK=1 (фикстура xrayToken.danger.json, GIGA).
-# Остальные поверхности AC-9 (Shields, incident, звонок, share-карточка) — отдельными шагами по мере готовности.
-# Запуск: maestro test e2e/maestro/ac-9.yaml
+# A data surface (token X-Ray) -> the "Powered by CoinGecko API" and "Computed by SCRY" badges are visible.
+# Before running: an APK with EXPO_PUBLIC_API_MOCK=1 (fixture xrayToken.danger.json, GIGA).
+# The other surfaces (Shields, incident, call, share card) get their own steps as they become ready.
+# Run: maestro test e2e/maestro/ac-9.yaml
 appId: dev.nightloom.scry
 name: AC-9 attribution on X-Ray
 ---
@@ -10,7 +10,7 @@ name: AC-9 attribution on X-Ray
 - tapOn:
     id: "onboarding-entity"
 - inputText: "3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F"
-# Enter = onSubmitEditing → X-Ray: кнопку под полем может закрыть клавиатура (edge-to-edge, экран CI 320×640).
+# Enter triggers onSubmitEditing and opens X-Ray; the keyboard can cover the button below the field (edge-to-edge, CI screen 320x640).
 - pressKey: Enter
 - extendedWaitUntil:
     visible:

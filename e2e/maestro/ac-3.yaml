@@ -1,8 +1,8 @@
-# AC-3 / AC-7: картинка из песочницы → «Поделиться» → SCRY → OCR → шторка X-Ray.
-# Перед прогоном: APK с EXPO_PUBLIC_API_MOCK=1. После прогона (AC-3, файл удалён):
-#   adb shell run-as dev.nightloom.scry ls cache | grep scry-share   → пусто
-# Время OCR (§11.1 ≤ 800 мс) — вручную по logcat, не в этом сценарии.
-# Запуск: maestro test e2e/maestro/ac-3.yaml
+# Image from the sandbox -> "Share" -> SCRY -> OCR -> X-Ray sheet.
+# Before running: an APK with EXPO_PUBLIC_API_MOCK=1. After the run (the file must be deleted):
+#   adb shell run-as dev.nightloom.scry ls cache | grep scry-share   -> empty
+# OCR time (<= 800 ms) is checked by hand in logcat, not in this flow.
+# Run: maestro test e2e/maestro/ac-3.yaml
 appId: dev.nightloom.scry
 name: AC-3 share image OCR X-Ray
 ---
@@ -10,14 +10,14 @@ name: AC-3 share image OCR X-Ray
     clearState: true
 - tapOn:
     id: "onboarding-sandbox"
-# Пост с картинкой ниже сгиба (после подсказки и Share 48 dp); к подписи RN дописывает accessibilityHint — совпадение по префиксу.
+# The post with the image is below the fold (after the hint and the 48 dp Share); RN appends accessibilityHint to the label, so match by prefix.
 - scrollUntilVisible:
     element:
       text: "Screenshot post, long-press to share.*"
     direction: DOWN
 - longPressOn: "Screenshot post, long-press to share.*"
-# Системный лист «Поделиться»: цель SCRY (интент-фильтр SEND image/*).
-# Цель может быть ниже первого ряда приложений листа — прокрутить до неё.
+# System share sheet: the target is SCRY (intent filter SEND image/*).
+# The target may be below the first row of apps in the sheet, so scroll to it.
 - scrollUntilVisible:
     element:
       text: "(?i)(scan with scry|scry)"

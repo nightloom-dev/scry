@@ -1,6 +1,6 @@
-# AC-30: скриншоты README (docs/screenshots: xray, discover, red-phone) с мок-сборки.
-# takeScreenshot пишет PNG в debug-вывод: артефакт maestro, debug/.maestro/tests/*/README screenshots (mock)/takeScreenshot/.
-# Red Phone — тестовый звонок из Settings (A-100: не из онбординга); на эмуляторе может не открыться — шаги optional.
+# README screenshots (docs/screenshots: xray, discover, red-phone) from the mock build.
+# takeScreenshot writes PNGs to the debug output: maestro artifact debug/.maestro/tests/*/README screenshots (mock)/takeScreenshot/.
+# Red Phone is a test call from Settings, not from onboarding; it may not open on the emulator, so those steps are optional.
 appId: dev.nightloom.scry
 name: README screenshots (mock)
 ---
@@ -48,12 +48,12 @@ name: README screenshots (mock)
       id: "discover-item"
     timeout: 15000
 - takeScreenshot: discover
-# X-Ray: песочница → «Поделиться» → SCRY → шторка (как AC-3).
+# X-Ray: sandbox -> "Share" -> SCRY -> sheet (same as in ac-3.yaml).
 - launchApp:
     clearState: true
 - tapOn:
     id: "onboarding-sandbox"
-# Пост с картинкой ниже сгиба (после подсказки и Share 48 dp); к подписи RN дописывает accessibilityHint — совпадение по префиксу.
+# The post with the image is below the fold (after the hint and the 48 dp Share); RN appends accessibilityHint to the label, so match by prefix.
 - scrollUntilVisible:
     element:
       text: "Screenshot post, long-press to share.*"
