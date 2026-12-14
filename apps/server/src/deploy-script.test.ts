@@ -111,7 +111,7 @@ const setup = (envText: string | null = ENV_OK) => {
 
 const ups = (calls: string) => calls.split('\n').filter((l) => l.startsWith('up@'));
 
-describe('infra/deploy.sh', () => {
+describe('infra/deploy.sh', { timeout: 30_000 }, () => { // spawns bash and real git: slow on a loaded machine
   it('does nothing when HEAD equals origin/main and the stack is healthy', () => {
     const t = setup();
     t.w('health', 'healthy\n');
@@ -119,6 +119,48 @@ describe('infra/deploy.sh', () => {
     expect(r.code).toBe(0);
     expect(r.all).toBe('');
     expect(ups(t.calls())).toEqual([]);
+    expect(readFileSync(join(t.root, '.git/scry-deploy-good'), 'utf8').trim()).toBe(A); // first run: a healthy stack records its HEAD once
+  });
+
+  it('builds a HEAD that was never verified (an interrupted deploy), then records it as good', () => {
+    const t = setup();
+    t.w('HEAD', C + '\n');
+    t.w('ORIGIN', C + '\n');
+    t.w('health', 'healthy\nhealthy\n');
+    writeFileSync(join(t.root, '.git/scry-deploy-good'), A + '\n');
+    const r = t.run();
+    expect(r.code).toBe(0);
+    expect(r.out).toBe('scry up on ccccccc\n');
+    expect(ups(t.calls())).toEqual([`up@${C} up -d --build --remove-orphans`]);
+    expect(t.calls()).not.toContain('git merge --ff-only');
+    expect(readFileSync(join(t.root, '.git/scry-deploy-good'), 'utf8').trim()).toBe(C);
+  });
+
+  it('rejects an unverified HEAD that fails its health check and goes back to the good commit', () => {
+    const t = setup();
+    t.w('HEAD', C + '\n');
+    t.w('ORIGIN', C + '\n');
+    t.w('health', 'healthy\nhealthy\n');
+    t.w('health_fail', C + '\n');
+    writeFileSync(join(t.root, '.git/scry-deploy-good'), A + '\n');
+    expect(t.run().code).not.toBe(0);
+    expect(t.head()).toBe(A);
+    expect(readFileSync(join(t.root, '.git/scry-deploy-rejected'), 'utf8').trim()).toBe(C);
+    expect(readFileSync(join(t.root, '.git/scry-deploy-good'), 'utf8').trim()).toBe(A);
+    expect(ups(t.calls()).map((l) => l.split(' ')[0])).toEqual([`up@${C}`, `up@${A}`]);
+  });
+
+  it('rolls back a failed new commit to the good sha, not to an unverified HEAD', () => {
+    const t = setup();
+    const D = 'd'.repeat(40);
+    t.w('HEAD', C + '\n');
+    t.w('ORIGIN', D + '\n');
+    t.w('health', 'healthy\nhealthy\n');
+    t.w('build_fail', D + '\n');
+    writeFileSync(join(t.root, '.git/scry-deploy-good'), A + '\n');
+    expect(t.run().code).not.toBe(0);
+    expect(t.calls()).toContain(`git reset --keep ${A}`);
+    expect(t.head()).toBe(A);
   });
 
   it('brings the stack up when HEAD equals origin/main but nothing runs', () => {
@@ -264,7 +306,7 @@ describe('infra/deploy.sh', () => {
     expect(readFileSync(join(t.root, '.git/scry-deploy-rejected'), 'utf8').trim()).toBe(B);
     rmSync(join(t.st, 'health')); // the stack is down, the checkout is on the bad commit
     const built = ups(t.calls()).length;
-    for (let i = 0; i < 2; i++) expect(t.run().code).toBe(0); // reported once, then quiet and not a unit failure
+    for (let i = 0; i < 2; i++) expect(t.run().code).toBe(1); // stack down: the unit shows as failed, reminders are rate-limited
     expect(ups(t.calls()).length).toBe(built);
   });
 
@@ -354,7 +396,8 @@ describe('infra/deploy.sh', () => {
     t.run();
     rmSync(join(t.st, 'health'));
     const first = t.run();
-    expect(first.code).toBe(0);
+    expect(first.code).toBe(1); // stuck with the stack down: the unit shows as failed
+    expect(first.err).toContain('(stack down)');
     expect(first.err).toContain('needs a person');
     for (let i = 2; i < 10; i++) expect(t.run().all).toBe('');
     expect(t.run().err).toMatch(/needs a person \[10 runs in a row/);
@@ -371,7 +414,8 @@ describe('infra/deploy.sh', () => {
     writeFileSync(join(t.root, '.git/scry-deploy-rejected'), B + '\n');
     t.w('health', 'healthy\nhealthy\n');
     const r = t.run();
-    expect(r.code).toBe(0);
+    expect(r.code).toBe(0); // stuck with the stack up: only a reminder
+    expect(r.err).toContain('(stack up)');
     expect(r.err).toContain('needs a person');
     expect(existsSync(join(t.root, '.git/scry-deploy-good'))).toBe(false);
   });
