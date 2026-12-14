@@ -1,5 +1,5 @@
 import { Stack, useRouter } from 'expo-router'
-import { useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { Alert, Image, Modal, Pressable, ScrollView, Share, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -35,7 +35,15 @@ function Post({ post, onScan }: { post: SandboxPost; onScan: () => void }) {
   return (
     <View style={{ alignSelf: 'flex-start', maxWidth: 300 }}>
       <Text style={{ paddingBottom: space[1], paddingLeft: space[1] }} tone="inkFaint" variant="bodySm">{post.author}</Text>
-      <Pressable accessibilityHint={t('sandbox.tap_hint')} onPress={onScan} style={{ backgroundColor: color.bg200, borderBottomLeftRadius: 4, borderBottomRightRadius: 16, borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingHorizontal: 14, paddingVertical: 10 }} testID={`sandbox-post-${post.id}`}>
+      <Pressable
+        accessibilityHint={t('sandbox.tap_hint')}
+        accessibilityRole="button"
+        android_ripple={{ color: `${color.ink}33` }}
+        // Долгое нажатие — системное выделение текста, не тап: без onLongPress Pressability не отменяет onPress, и шторка открылась бы поверх тулбара выделения.
+        onLongPress={() => {}}
+        onPress={onScan}
+        style={({ pressed }) => ({ backgroundColor: pressed ? color.line : color.bg200, borderBottomLeftRadius: 4, borderBottomRightRadius: 16, borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingHorizontal: 14, paddingVertical: 10 })}
+        testID={`sandbox-post-${post.id}`}>
         <Text selectable style={{ fontSize: 15 }}>{post.text}</Text>
         {image ? (
           <Pressable accessibilityLabel={t('sandbox.image.share')} onLongPress={() => shareImage(image)} style={{ marginTop: space[2] }}>
@@ -53,7 +61,16 @@ function Post({ post, onScan }: { post: SandboxPost; onScan: () => void }) {
 export function SandboxChat() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
+  // Последний payload живёт до конца fade-out Modal: `open` гасит окно, `scan` держит содержимое.
   const [scan, setScan] = useState<LaunchPayload | null>(null)
+  const [open, setOpen] = useState(false)
+  const closeSheet = useCallback(() => setOpen(false), [])
+  // «Назад» как в OverlayActivity (ADR-0009): шторка подписывается, системный back снимает один кадр стека.
+  const backCb = useRef<(() => void) | null>(null)
+  const onBack = useCallback((cb: () => void) => {
+    backCb.current = cb
+    return { remove: () => { backCb.current = null } }
+  }, [])
   return (
     <View style={{ backgroundColor: color.bg000, flex: 1, paddingTop: insets.top }}>
       <Stack.Screen options={{ headerShown: false }} />
@@ -67,7 +84,7 @@ export function SandboxChat() {
       <ScrollView contentContainerStyle={{ alignItems: 'flex-start', gap: space[3], padding: space[4] }} style={{ flex: 1 }}>
         <Text tone="inkMuted" variant="bodySm">{t('sandbox.hint')}</Text>
         {sandboxPosts.map((p) => (
-          <Post key={p.id} onScan={() => setScan({ source: 'process_text', text: scanText(p) })} post={p} />
+          <Post key={p.id} onScan={() => { setScan({ source: 'process_text', text: scanText(p) }); setOpen(true) }} post={p} />
         ))}
       </ScrollView>
       <View style={{ backgroundColor: color.bg100, borderTopColor: color.line, borderTopWidth: 1, paddingBottom: insets.bottom + space[4], paddingHorizontal: space[6], paddingTop: space[4] }}>
@@ -77,8 +94,8 @@ export function SandboxChat() {
         </View>
         <Text style={{ marginTop: space[2] }} tone="inkMuted" variant="bodySm">{t('screen.sandbox.desc')}</Text>
       </View>
-      <Modal animationType="fade" onRequestClose={() => setScan(null)} statusBarTranslucent transparent visible={scan !== null}>
-        {scan ? <OverlaySheet close={() => setScan(null)} launch={scan} /> : null}
+      <Modal animationType="fade" onRequestClose={() => (backCb.current ? backCb.current() : closeSheet())} statusBarTranslucent transparent visible={open}>
+        {scan ? <OverlaySheet close={closeSheet} launch={scan} onBack={onBack} /> : null}
       </Modal>
     </View>
   )
