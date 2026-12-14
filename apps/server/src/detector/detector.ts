@@ -99,7 +99,7 @@ export class Detector {
   }
 
   private enqueue(key: string, fn: () => Promise<void>): Promise<void> {
-    const p = (this.queue.get(key) ?? Promise.resolve()).then(fn).catch((e: Error) => this.d.log?.warn({ errName: e.name }, 'detector effect failed'));
+    const p = (this.queue.get(key) ?? Promise.resolve()).then(fn).catch((e: Error | null) => this.d.log?.warn({ errName: e?.name }, 'detector effect failed'));
     this.queue.set(key, p);
     return p;
   }
@@ -168,7 +168,7 @@ export class Detector {
         if (late.status !== 'executed') return; // manual after the ring: nothing more to say
         w.status = 'EXECUTED';
         await updateAlarm(nd, st.id, executed(late));
-      }).catch((e: Error) => this.d.log?.warn({ errName: e.name }, 'auto-exit follow-up failed')).finally(() => this.pending.delete(follow));
+      }).catch((e: Error | null) => this.d.log?.warn({ errName: e?.name }, 'auto-exit follow-up failed')).finally(() => this.pending.delete(follow));
       this.pending.add(follow);
       return;
     }

@@ -95,6 +95,36 @@ describe('PoolFeed', () => {
     expect(t.signals.find((s) => s.id === 'S1')!.level).toBe(3);
   });
 
+  it('a reserve ingest that rejects is logged, never an unhandled rejection', async () => {
+    const t = setup();
+    (t.detector as unknown as { ingest: () => Promise<never> }).ingest = async () => { throw new Error('boom'); };
+    const seen: unknown[] = [];
+    const on = (e: unknown) => { seen.push(e); };
+    process.on('unhandledRejection', on);
+    try {
+      await t.feed.sync([watch()]);
+      await t.flush();
+      await t.flush();
+    } finally { process.off('unhandledRejection', on); }
+    expect(seen).toEqual([]);
+    expect(t.warn).toHaveBeenCalledWith({ errName: 'Error' }, 'reserve ingest failed');
+  });
+
+  it('a null rejection reason of the ingest does not throw inside the handler (no new unhandled rejection)', async () => {
+    const t = setup();
+    (t.detector as unknown as { ingest: () => Promise<never> }).ingest = () => Promise.reject(null);
+    const seen: unknown[] = [];
+    const on = (e: unknown) => { seen.push(e); };
+    process.on('unhandledRejection', on);
+    try {
+      await t.feed.sync([watch()]);
+      await t.flush();
+      await t.flush();
+    } finally { process.off('unhandledRejection', on); }
+    expect(seen).toEqual([]);
+    expect(t.warn).toHaveBeenCalledWith({ errName: undefined }, 'reserve ingest failed');
+  });
+
   it('re-reads the vaults after a reconnect: a removal during the gap is seen, then the next removal too', async () => {
     const t = setup();
     await t.feed.sync([watch()]);

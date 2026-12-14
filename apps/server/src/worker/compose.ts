@@ -20,7 +20,7 @@ import { createRwaJob } from './rwa-job.js';
 export const SAVED_INTERVAL_MS = 60_000;
 
 /** A periodic job that never throws out of its timer: a failure is a log line with the error name only. */
-export const makeGuarded = (log: { warn(o: object, msg: string): void }) => (name: string, fn: () => Promise<unknown>) => () => void fn().catch((e: Error) => log.warn({ errName: e.name }, `${name} failed`));
+export const makeGuarded = (log: { warn(o: object, msg: string): void }) => (name: string, fn: () => Promise<unknown>) => () => void fn().catch((e: Error | null) => log.warn({ errName: e?.name }, `${name} failed`));
 
 export type WorkerDeps = {
   db: PostgresJsDatabase; redis: Pick<Redis, 'set'>; cg: CgClient; rpc: (c: Cluster) => Rpc; idl: Idl; programId?: string;

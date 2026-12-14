@@ -66,9 +66,12 @@ export async function xrayDeepRoutes(app: FastifyInstance, opts: DeepOpts) {
     const [fi, fm] = fastRequests(a);
     const fetchDoc = (q: typeof fi | typeof fm) => within(cg.get<Src['data']>(q.path, q.query, { ttlSec: q.ttlSec, priority: 1 }), left(), late)
       .then((v) => { if (!attrsOf(v.data)) throw new CgError('http', 'unexpected document shape'); return v; });
-    const infoP = fetchDoc(fi);
-    const marketP = fetchDoc(fm);
-    const rwaP = opts.rwa ? within(opts.rwa.byMint(a), left(), late) : Promise.resolve(null);
+    /** A started promise gets its handler here, at creation: the session check below awaits before the results are read, and a fast
+     *  rejection in that gap would be an unhandled rejection (a crash under Node 24). The rejection still reaches whoever reads the promise later. */
+    const started = <T>(p: Promise<T>): Promise<T> => { p.catch(() => {}); return p; };
+    const infoP = started(fetchDoc(fi));
+    const marketP = started(fetchDoc(fm));
+    const rwaP = started(opts.rwa ? within(opts.rwa.byMint(a), left(), late) : Promise.resolve(null));
     const independent = Promise.all([
       slot(() => get(`/onchain/simple/networks/solana/token_price/${a}`, { include_24hr_price_change: true, include_total_reserve_in_usd: true }, CG_TTL.tokenPrice), (d) => parsePrice(d, a)),
       slot(() => get(`${base}/top_holders`, { holders: TOP_HOLDERS_MAX, include_pnl_details: true }, CG_TTL.topHolders), parseHolders),
@@ -98,7 +101,7 @@ export async function xrayDeepRoutes(app: FastifyInstance, opts: DeepOpts) {
       const coin = str(attrsOf(i.data)?.coingecko_coin_id);
       return coin ? Promise.all([headline('/news', coin, CG_TTL.news), headline('/insights', coin, CG_TTL.insights)]) : undefined;
     }, () => undefined);
-    // the radar is a database read started at once, so a slow CoinGecko call cannot eat its time
+    // the radar is a database read started at once, so a slow CoinGecko call cannot eat its time; nothing awaits between here and the Promise.all that reads it
     const radarP = opts.radar?.(a, left(), now());
     // sources that need the token documents: the top pool, the creator, the symbol
     const dependent = Promise.all([infoP.catch(() => null), marketP.catch(() => null)]).then(async ([info, market]) => {

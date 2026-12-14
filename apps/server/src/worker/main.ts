@@ -109,5 +109,7 @@ await leader.start();
 // open connections keep the process alive
 // Shutdown order: leader.stop() stops the jobs; drain waits for in-flight CoinGecko calls (they charge per attempt); only then the last push.
 const stop = async () => { await leader.stop(); await cg.drain(5 * CG_TIMEOUT_MS); await governor.stop(); redis.disconnect(); await pg.end(); };
-process.once('SIGTERM', () => void stop());
-process.once('SIGINT', () => void stop());
+process.on('unhandledRejection', (e) => log.error({ errName: (e as Error | null)?.name }, 'unhandled rejection')); // last resort only
+const shutdown = () => void stop().catch((e: Error | null) => { log.error({ errName: e?.name }, 'shutdown failed'); process.exit(1); }); // a failed stop must not leave open connections holding the process
+process.once('SIGTERM', shutdown);
+process.once('SIGINT', shutdown);

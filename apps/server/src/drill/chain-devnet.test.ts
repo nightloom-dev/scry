@@ -295,6 +295,20 @@ describe('DevnetDrillChain on LiteSVM with the real DAMM v2 binary', () => {
     expect((await new DevnetDrillChain(await generateKeyPairSigner(), w.port).nftSigner(mint)).address).not.toBe(one);
   });
 
+  it('a position read that rejects fast leaves nothing unhandled (both addresses are derived before any read starts)', async () => {
+    const w = await world();
+    const mint = (await generateKeyPairSigner()).address;
+    const seen: unknown[] = [];
+    const on = (e: unknown) => { seen.push(e); };
+    process.on('unhandledRejection', on);
+    try {
+      const io = { account: () => Promise.reject(new Error('rpc down')), balance: () => Promise.reject(new Error('rpc down')) };
+      await expect((w.chain as unknown as { position(c: unknown, io: unknown): Promise<unknown> }).position({ pool: mint, mint, state: {} }, io)).rejects.toThrow('rpc down');
+      for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r));
+    } finally { process.off('unhandledRejection', on); }
+    expect(seen).toEqual([]);
+  });
+
   it('cleanup stays a no-op when the position is absent or not the authority\'s, and an outsider squatting the NFT address changes nothing', async () => {
     const w = await world();
     const r = await w.chain.setup({ wallet: w.judge.address, fund: false });
