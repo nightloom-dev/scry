@@ -8,4 +8,4 @@ The source of truth is code in `packages/shared`:
 
 The `scry_guard` program interface is the internal contract between `server` and `guard`: `programs/scry-guard/idl/scry_guard.json`.
 
-A contract change needs an ADR and tasks for the owners of every affected module. Until a neighbouring module is ready, work against a mock of its contract.
+A contract change needs an ADR, accepted by both leads, and tasks for the owners of every affected module. Until a neighbouring module is ready, work against a mock of its contract.
