@@ -12,7 +12,7 @@ import { space } from '@/lib/ui/tokens'
 import { Section, ValueRow } from './rows'
 import { FactList } from '@/lib/ui/fact-row'
 
-/** Данные: удаление (необратимо — раскрывает HoldButton, удержание 1.5 с) и отключение кошелька. Удаление и отключение — только с подключённым кошельком (нужен JWT); «Очистить недавние сканы» — всегда (локальный список адресов). */
+/** Data: delete (irreversible; reveals a HoldButton, hold for 1.5 s) and disconnect the wallet. Both need a connected wallet (a JWT); "Clear recent scans" is always available (a local list of addresses). */
 export function DataSection() {
   const { account, busy, disconnect } = useWalletSession()
   const scans = useRecentScans()

@@ -50,7 +50,7 @@ function Total({ label, value }: { label: string; value: string }) {
   )
 }
 
-/** Вкладка «Щиты» §4.9 (макет Shields): статусы Guard, отмена и re-sign одной подписью, «Выйти из всех защищённых». */
+/** Shields tab: Guard statuses, cancel and re-sign with one signature, and "Sell N protected". */
 export function ShieldsScreen() {
   const { account, busy: connecting, connect } = useWalletSession()
   const net = useNet()
@@ -60,7 +60,7 @@ export function ShieldsScreen() {
   const heldMints = [...positions.pending, ...positions.rated, ...positions.spam].map((p) => p.mint)
   const { sign, prep, prepared, locked, lockedMints, mintLock, outcomeMints, cancel, resign, exitAll, sell, confirm, dismiss } = useGuardActions(list, heldMints)
   const [arming, setArming] = useState<string | null>(null)
-  // Пока идёт prepare/подпись или открыт предпросмотр, новые действия закрыты.
+  // While prepare or signing is in flight or the preview is open, new actions are disabled.
   const idle = !prep.isPending && !sign.isPending && !prepared
   const protectedNow = hasProtected(list)
   const exitLocked = list.some((g) => locked.has(g.id))
@@ -69,13 +69,13 @@ export function ShieldsScreen() {
   const monitoring = monitoringOn(guards.data?.heartbeatAt, Date.now())
   const saved = savedTotal(list)
   const armed = armedCount(list)
-  // Нет спасённого — «Saved $0» не показываем, вместо него статус мониторинга.
+  // With nothing saved, show the monitoring status instead of "Saved $0".
   const monitoringLine = !saved && monitoring && armed > 0
   const nProtected = list.filter(canCancel).length
   const protectedUsd = protectedTotal(rows)
-  // Сумма 0 или неизвестна — не показываем «$0».
+  // If the amount is 0 or unknown, do not show "$0".
   const exitLabel = protectedUsd > 0 ? t('shields.sell_protected', { n: nProtected, usd: formatUsd(protectedUsd, 0) }) : t('shields.sell_protected_n', { n: nProtected })
-  // exit/guard prepare на mainnet отвечают 501 mainnet_unsupported: действия скрываем.
+  // exit/guard prepare answer 501 mainnet_unsupported on mainnet, so the actions are hidden (devnet only).
   const canAct = net !== 'mainnet'
 
   const body = !account ? (

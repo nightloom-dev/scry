@@ -34,10 +34,10 @@ import { buttonMode, CHECK_TONE, deviationText, doneView, initialAmount, lastUsd
 
 type Unit = 'SOL' | 'USD'
 type Sign = ReturnType<typeof useSignBundle>
-/** Снимок котировки в момент подтверждения: итог показываем по ней, а не по обновляемой котировке. */
+/** Quote snapshot at confirmation time: the result is shown from it, not from the quote that keeps refreshing. */
 type Filled = { q: TradeQuoteResponse; unit: Unit; value: number }
 
-/** Переключатель единицы суммы (BuyReview): сегмент 28 dp в рамке 1 px. */
+/** Amount unit switch (BuyReview): a 28 dp segment inside a 1 px frame. */
 function UnitToggle({ unit, onChange }: { unit: Unit; onChange: (u: Unit) => void }) {
   return (
     <View accessibilityLabel={t('trade.unit_label')} accessibilityRole="radiogroup" style={{ borderColor: color.line, borderRadius: radius.sm, borderWidth: 1, flexDirection: 'row', padding: 1 }}>
@@ -50,7 +50,7 @@ function UnitToggle({ unit, onChange }: { unit: Unit; onChange: (u: Unit) => voi
   )
 }
 
-/** Предпросмотр транзакций (§4.7): подписывается именно этот список. */
+/** Transaction preview: exactly this list gets signed. */
 function TxPreview({ txs, feeUsd }: { txs: NonNullable<TradeQuoteResponse['bundle']>['transactions']; feeUsd?: number | null }) {
   const line = { ...typography.data, fontFamily: font.monoRegular, fontSize: 12, lineHeight: 18 }
   return (
@@ -71,7 +71,7 @@ function TxPreview({ txs, feeUsd }: { txs: NonNullable<TradeQuoteResponse['bundl
   )
 }
 
-/** Итог подписи (BuyDone и состояния подписи): снимок котировки, подпись из итога, SignStatus для «статус неизвестен». */
+/** Signing result (BuyDone and signing states): the quote snapshot, the signature from the result, SignStatus for "status unknown". */
 function TradeResult({ exec, filled, symbol, address, onArm, onDone, locked, guardSupported }: { exec: Sign; filled: Filled | null; symbol?: string; address?: string; onArm?: () => void; onDone?: () => void; locked: boolean; guardSupported: boolean }) {
   const r = exec.data!
   const rp = useRedPhoneGate()
@@ -80,7 +80,7 @@ function TradeResult({ exec, filled, symbol, address, onArm, onDone, locked, gua
   const q = filled?.q
   const arm = !!q?.bundle?.transactions.some((x) => x.purpose === 'arm')
   const armed = done && arm
-  // Первый взвод идёт одной подписью с покупкой (Buy + Arm): набор Red Phone просим после успеха, чтобы котировка не протухла.
+  // The first arm is signed together with the buy (Buy + Arm): ask for Red Phone setup after success so the quote does not expire.
   const { gate } = rp
   useEffect(() => {
     if (armed) gate(() => {}, true)
@@ -90,9 +90,9 @@ function TradeResult({ exec, filled, symbol, address, onArm, onDone, locked, gua
   const cluster = exec.variables?.cluster
   const view = q && filled ? doneView(q.quotedOutUi, paidPriceUsd(filled.unit, filled.value, q.quotedOutUi), r.fill) : null
   const canArm = r.partial && !r.confirms.includes('failed') && !!onArm && !locked
-  // После покупки без защиты на токене с Escape Hatch — предложение включить её вторичной кнопкой под «Готово».
+  // After a buy with no protection on a token that supports Escape Hatch, offer to enable it with a secondary button under "Done".
   const offerHatch = done && !arm && guardSupported && !!onArm && !locked && !r.partial
-  // «Готово» — основная, если это единственное действие; рядом с «Arm now» и «Check again» — вторичная (на экране денег одна основная).
+  // "Done" is primary when it is the only action; next to "Arm now" and "Check again" it is secondary (a money screen has one primary action).
   const closeBtn = onDone ? <Button label={t(key === 'trade.failed' || isPendingOutcome(r) ? 'trade.back' : 'trade.close')} onPress={onDone} variant={canArm || needsRetry(r) ? 'secondary' : 'primary'} /> : null
   if (isPendingOutcome(r) && !r.confirms.includes('failed')) {
     return (
@@ -132,10 +132,10 @@ function TradeResult({ exec, filled, symbol, address, onArm, onDone, locked, gua
   )
 }
 
-/** `fixed` — единица и пресеты заданы вызывающим (Drill: дрип 0.05 SOL), переключателя единицы нет, Arm включён и не выключается. */
+/** `fixed`: the caller sets the unit and presets (Drill: the 0.05 SOL drip); there is no unit switch, and Arm is on and cannot be turned off. */
 type FixedAmount = { unit: Unit; presets: readonly number[]; value: number }
 
-/** Кадр Trade §4.8: сумма -> котировка + проверка цены (OK/WARN/BLOCK) -> Buy (+ Arm одной подписью). */
+/** Trade frame: amount -> quote + price check (OK/WARN/BLOCK) -> Buy (+ Arm with one signature). */
 export function TradeCard({ mint, guardSupported, onArm, onDone, onQuote, fixed }: { onQuote?: () => void; mint: string; guardSupported: boolean; onArm?: () => void; onDone?: () => void; fixed?: FixedAmount }) {
   const { account, busy: connecting, connect } = useWalletSession()
   const net = useNet()
@@ -149,11 +149,11 @@ export function TradeCard({ mint, guardSupported, onArm, onDone, onQuote, fixed 
   const symbol = useQuery({ ...xrayTokenQuery(mint, account?.address), retry: false, staleTime: 5 * 60_000 }).data?.token.symbol
   const exec = useSignBundle()
   const qc = useQueryClient()
-  const refresh = () => refreshGuards(qc) // Buy(+Arm) меняет позиции и список Guard; зовётся из mutationFn — переживает закрытие шторки
-  const { lock, begin } = useSignLock(mint, exec) // после «закрыть → открыть» итога нет, а подпись той же покупки ещё может пройти (A-60)
+  const refresh = () => refreshGuards(qc) // Buy(+Arm) changes positions and the Guard list; called from mutationFn, so it survives the sheet closing
+  const { lock, begin } = useSignLock(mint, exec) // after close and reopen there is no outcome, but the signature of the same buy may still go through
   const held = lock && !exec.isPending && !exec.data
   const q = quote.data
-  // Котировка годна только свежая, по текущей сумме и после завершённого запроса (§4.8: цена подписи = цена проверки).
+  // A quote is usable only when fresh, for the current amount and after the request has finished: the signed price is the checked price.
   const fresh = quote.isSuccess && !quote.isFetching && settled
   const reset = () => { if (!exec.isPending && canResetOutcome(exec.data)) exec.reset() }
   const edit = (f: () => void) => () => { f(); reset() }
@@ -162,8 +162,8 @@ export function TradeCard({ mint, guardSupported, onArm, onDone, onQuote, fixed 
   }
   const txs = q?.bundle?.transactions ?? []
   const shown = q && settled ? q : undefined
-  // Сбой обновления при показанной котировке: она устарела — приглушаем, помечаем возрастом, подпись по ней закрыта (fresh=false).
-  const [, tick] = useReducer((n: number) => n + 1, 0) // только перерисовка: время берём в рендере, как в buttonMode
+  // A refresh failure while a quote is shown: it is stale, so dim it, mark its age and block signing from it (fresh=false).
+  const [, tick] = useReducer((n: number) => n + 1, 0) // re-render only: time is read during render, as in buttonMode
   const stale = shown ? staleQuote({ isError: quote.isError, dataUpdatedAt: quote.dataUpdatedAt }, Date.now()) : null
   const waitSec = quote.isError ? retryWaitSec(quote.error, quote.errorUpdatedAt, Date.now()) : 0
   useEffect(() => {
@@ -201,7 +201,7 @@ export function TradeCard({ mint, guardSupported, onArm, onDone, onQuote, fixed 
             placeholder="0"
             placeholderTextColor={color.inkFaint}
             ref={input}
-            // ponytail: ширина по числу знаков (моноширинный 56 dp ≈ 0.6 em); авто-ширины у TextInput нет
+            // Limitation: width follows the character count (monospace 56 dp is about 0.6 em); TextInput has no auto width.
             style={[typography.score, { color: color.ink, minWidth: 34, padding: 0, width: Math.max(text.length, 1) * 34 }]}
             value={text}
           />
@@ -291,12 +291,12 @@ export function TradeCard({ mint, guardSupported, onArm, onDone, onQuote, fixed 
   )
 }
 
-/** Кнопки: сбой котировки — «Refresh price» и под ней неактивная Buy; OK — Buy, WARN — удержание 1.5 с (§4.8 п.3), BLOCK — «Refresh price» + неактивная «Buy blocked»; ниже — состояния подписи. */
+/** Buttons: on a quote failure, "Refresh price" with a disabled Buy under it; OK: Buy; WARN: hold for 1.5 s; BLOCK: "Refresh price" plus a disabled "Buy blocked"; signing states below. */
 function ActionArea({ training, blocked, buyLabel, hasQuote, mode, off, onConfirm, onRefresh, refreshOnly, refreshLabel, refreshOff, children }: { training: boolean; refreshOnly: boolean; refreshLabel: string; refreshOff: boolean; blocked: boolean; buyLabel: string; hasQuote: boolean; mode: ReturnType<typeof buttonMode>; off: boolean; onConfirm: () => void; onRefresh: () => void; children: ReactNode }) {
   return (
     <View style={{ gap: space[3], marginTop: space[4] }}>
       {refreshOnly && !off ? (
-        // Refresh сверху, неактивная Buy снизу — на её месте: после успеха под пальцем, нажимавшим Refresh, не окажется активной Buy (шторка прижата к низу).
+        // Refresh on top, the disabled Buy below, in its old place: after a success the thumb that pressed Refresh does not land on an active Buy (the sheet is pinned to the bottom).
         <View style={{ gap: space[2] }}>
           <Button disabled={refreshOff} label={refreshLabel} onPress={onRefresh} />
           <Button disabled label={t(blocked ? 'trade.blocked' : 'trade.refresh_to_buy')} />

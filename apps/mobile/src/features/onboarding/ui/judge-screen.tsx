@@ -22,8 +22,8 @@ const Underlined = ({ label, onPress, testID }: { label: string; onPress: () => 
 )
 
 /**
- * Judge mode (макет Judge): Sandbox и Drill, чек-лист перед дриллом, под ним — подключение кошелька.
- * На низком экране (эмулятор e2e 320x640) чек-лист идёт выше карточек, карточки без описаний: цели помещаются без прокрутки.
+ * Judge mode: Sandbox and Drill, a checklist before the drill, and wallet connection below it.
+ * On a short screen (e2e emulator, 320x640) the checklist goes above the cards and the cards drop their descriptions, so the targets fit without scrolling.
  */
 export function JudgeScreen() {
   const { account, connect } = useWalletSession()

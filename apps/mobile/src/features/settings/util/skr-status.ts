@@ -1,7 +1,7 @@
-// Статус SKR в настройках (§9.5): ликвидный баланс и ссылка на стейк.
+// SKR status in Settings: the liquid balance and a link to staking.
 export const STAKE_URL = 'https://stake.solanamobile.com';
 
-/** Атомы -> «1234.5» (до 4 знаков, без хвостовых нулей; округление вниз). */
+/** Atoms -> "1234.5" (up to 4 decimals, no trailing zeros, rounded down). */
 export function formatSkr(atoms: string, decimals: number): string {
   const n = BigInt(atoms);
   const base = 10n ** BigInt(decimals);

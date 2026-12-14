@@ -1,6 +1,6 @@
 import type { Target } from '@/features/overlay/util/overlay-flow'
 
-/** Цель → параметры маршрута X-Ray (те же экраны, что открывают Shields и Discover). */
+/** Target -> X-Ray route params (the same screens that Shields and Discover open). */
 export function targetRoute(x: Target) {
   switch (x.kind) {
     case 'token': return { pathname: '/xray/token/[mint]', params: { mint: x.mint } } as const

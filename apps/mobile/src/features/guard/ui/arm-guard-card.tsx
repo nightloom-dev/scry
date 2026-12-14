@@ -26,7 +26,7 @@ import { useGuardActions } from '../data-access/use-guards'
 import { BundlePreview } from './bundle-preview'
 import { clampFloor, DEFAULT_FLOOR, FLOOR_MAX, FLOOR_MIN, SENSITIVITIES } from '../util/guard'
 
-/** Блок «Модель доверия» (§4.9): что SCRY может, чего не может, что вы можете. */
+/** "Trust model" block: what SCRY can do, what it cannot, and what you can do. */
 export function GuardPermits({ address }: { address?: string }) {
   const rows = [
     ['can', 'ink', t('guard.trust_can', { addr: address ? ellipsify(address) : t('guard.trust_wallet') })],
@@ -46,15 +46,15 @@ export function GuardPermits({ address }: { address?: string }) {
   )
 }
 
-/** Кадр ArmGuard §4.9: порог 15–60%, Ступень B, чувствительность, модель доверия -> одна подпись. */
+/** ArmGuard frame: threshold 15-60%, Stage B, sensitivity, trust model -> one signature. */
 export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => void }) {
   const { account, busy: connecting, connect } = useWalletSession()
   const [params, setParams] = useState<ArmRequest>(() => armDefaults(getSensitivity()))
   const { sign, prep, prepared, arm, confirm, dismiss } = useGuardActions()
   const rp = useRedPhoneGate()
-  const { lock, begin } = useSignLock(mint, sign) // после «закрыть → открыть» итога нет, а подпись прошлого Arm ещё может пройти (A-60)
+  const { lock, begin } = useSignLock(mint, sign) // after close and reopen there is no outcome, but the signature of a previous Arm may still go through
   const off = prep.isPending || !!sign.data || !!lock
-  const frozen = prep.isPending || sign.isPending || rp.open // параметры не меняем, пока prepare/подпись в пути: подписывается ровно то, что на экране
+  const frozen = prep.isPending || sign.isPending || rp.open // parameters stay frozen while prepare or signing is in flight: exactly what is on screen gets signed
   const shown = floorView(params.floorPct, prepared?.floorPct)
   const set = (p: Partial<ArmRequest>) => {
     if (frozen) return

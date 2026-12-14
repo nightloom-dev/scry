@@ -19,11 +19,11 @@ import { canArm, canSell, type ShieldRow } from '../util/shield-rows'
 type Names = (row: ShieldRow) => string | null
 type Actions = {
   dead: (g: Guard) => boolean
-  /** Продажа/взвод позиции без Guard закрыты, пока идёт другое действие или подпись. */
+  /** Selling or arming a position without a Guard is disabled while another action or signature is in flight. */
   deadMint: (mint: string) => boolean
-  /** Сеть умеет exit/guard prepare (на mainnet сервер отвечает 501): без неё Sell/Arm не показываем. */
+  /** The network supports exit/guard prepare (mainnet answers 501), so Sell/Arm are hidden without it. */
   canAct: boolean
-  /** Токен поддерживает Guard (X-Ray token.guardSupported). */
+  /** The token supports Guard (X-Ray token.guardSupported). */
   armable: (mint: string) => boolean | undefined
   /** Signature for this mint is sent and its outcome is not on screen. */
   lockOf: (mint: string) => { signatures: string[]; cluster: 'devnet' | 'mainnet' } | undefined
@@ -56,7 +56,7 @@ function Row({ row, symbol, actions, scan }: { row: ShieldRow; symbol: string | 
   const router = useRouter()
   const short = ellipsify(row.mint)
   const known = !!symbol
-  // Пока вердикт грузится, символа ещё может не быть: «Unknown» не мигаем.
+  // While the verdict loads the symbol may be missing; do not flash "Unknown".
   const name = known ? `$${symbol}` : row.pending ? short : t('shields.unknown', { mint: short })
   const open = () => router.push({ pathname: '/xray/token/[mint]', params: { mint: row.mint } })
   const g = row.guard
@@ -68,7 +68,7 @@ function Row({ row, symbol, actions, scan }: { row: ShieldRow; symbol: string | 
   const arm = sell && canArm(row, actions?.armable(row.mint))
   const sellBtn = actions ? <Button accessibilityLabel={t('shields.sell_a11y', { name })} danger={row.level === 'DANGER'} disabled={actions.deadMint(row.mint)} key="sell" label={t('shields.sell')} onPress={() => actions.onSell(row.mint)} testID={`shields-sell-${row.mint}`} variant="secondary" /> : null
   const armBtn = actions && arm ? <Button accessibilityLabel={t('shields.arm_a11y', { name })} disabled={actions.deadMint(row.mint)} key="arm" label={t('shields.arm')} onPress={() => actions.onArm(row.mint)} testID={`shields-arm-${row.mint}`} variant="secondary" /> : null
-  // DANGER: сначала Sell (красный). CAUTION: сначала Arm, Sell нейтральный.
+  // DANGER: Sell first (red). CAUTION: Arm first, Sell neutral.
   const chips = (
     <View style={{ alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
       {sell ? (row.level === 'CAUTION' ? [armBtn, sellBtn] : [sellBtn, armBtn]) : null}
@@ -118,11 +118,11 @@ type Props = {
   hidden: ShieldRow[]
   symbolOf: Names
   actions: Actions
-  /** Под списком позиций: «Sell N protected» и далее (карточка Red Phone, scry-9t0.145). */
+  /** Below the positions list: "Sell N protected" and the rest (the Red Phone card). */
   footer?: ReactNode
 }
 
-/** Позиции кошелька: Guard-строки с вердиктом и суммой, «Not rated» со Scan и свёрнутый «Spam» (макет Shields, §4.5). */
+/** Wallet positions: Guard rows with verdict and amount, "Not rated" with Scan, and a collapsed "Spam". */
 export function PositionsSection({ rows, notRated, hidden, symbolOf, actions, footer }: Props) {
   const [open, setOpen] = useState(false)
   return (

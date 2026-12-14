@@ -1,4 +1,4 @@
-// Чистая логика Guarded Trade §4.8: вердикт цены -> кнопка, батчи подписи, разбор bundle.
+// Pure Guarded Trade logic: price verdict -> button, signing batches, bundle parsing.
 import type { ArmRequest, TradeQuoteResponse } from '@scry/shared';
 import type { Fill } from '../../wallet/util/sign-bundle';
 import { ApiClientError } from '../../../lib/api/client';
@@ -7,13 +7,13 @@ import { t } from '../../../lib/i18n';
 
 type Check = TradeQuoteResponse['check'];
 
-/** Дефолты взвода: floorPct null — «Auto», порог считает сервер (ADR-0008). */
+/** Arm defaults: floorPct null means "Auto"; the server computes the threshold (ADR-0008). */
 export const DEFAULT_ARM: ArmRequest = { floorPct: null, stageB: false, sensitivity: 'normal' };
 
-/** Параметры взвода по умолчанию: порог Auto, чувствительность — из настройки (Настройки). */
+/** Default arm parameters: Auto threshold, sensitivity from Settings. */
 export const armDefaults = (sensitivity: ArmRequest['sensitivity']): ArmRequest => ({ ...DEFAULT_ARM, sensitivity });
 
-/** Показ порога: число (ручной, либо итог сервера при Auto) + признак авто; null — числа ещё нет. */
+/** Threshold display: a number (manual, or the server result under Auto) plus an auto flag; null while there is no number yet. */
 export const floorView = (requested: number | null, resolved?: number | null) =>
   ({ pct: requested ?? resolved ?? null, auto: requested === null });
 
@@ -21,7 +21,7 @@ export const PRESETS = { SOL: [0.1, 0.5, 1], USD: [10, 25, 50] } as const;
 
 export type ButtonMode = 'disabled' | 'hold' | 'press';
 
-/** BLOCK, нет транзакций или котировка протухла — неактивна; WARN — удержание; OK — тап. */
+/** BLOCK, no transactions or an expired quote: disabled; WARN: hold; OK: tap. */
 export function buttonMode(q: Pick<TradeQuoteResponse, 'check' | 'bundle' | 'expiresAt'> | undefined, now: number): ButtonMode {
   if (!q || q.check === 'BLOCK' || !q.bundle || !(Date.parse(q.expiresAt) > now)) return 'disabled';
   return q.check === 'WARN' ? 'hold' : 'press';
@@ -35,15 +35,15 @@ export const isNoReferenceOnly = (q: Pick<TradeQuoteResponse, 'check' | 'checkRe
 export const isTrainingBuy = (q: Pick<TradeQuoteResponse, 'check' | 'checkReasons'>, fixed: boolean, net: 'devnet' | 'mainnet') =>
   fixed && net === 'devnet' && isNoReferenceOnly(q);
 
-/** Тон значений проверки цены (§11.5: цвет дублируется бейджем и текстом). */
+/** Tone of the price check values (color is duplicated by a badge and text). */
 export const CHECK_TONE: Record<Check, 'ink' | 'caution' | 'danger'> = { OK: 'ink', WARN: 'caution', BLOCK: 'danger' };
 
-/** Знаковый процент отклонения: `+3.8%`, `+0.07%`; null — нет референсной цены. */
+/** Signed deviation percent: `+3.8%`, `+0.07%`; null when there is no reference price. */
 export const deviationText = (bps: number | null) => (bps === null ? null : formatPct(Number((bps / 100).toFixed(2))));
 
-/** Пояснение под проверкой цены (BuyWarn/BuyBlocked): ключ i18n и параметры; OK и WARN без референса — null (причины даёт сервер). */
+/** Note under the price check (BuyWarn/BuyBlocked): i18n key and params; null for OK and for WARN without a reference (the server gives those reasons). */
 export function priceNote(q: Pick<TradeQuoteResponse, 'check' | 'deviationBps' | 'lossUsd' | 'checkReasons'>): { key: string; params?: Record<string, string> } | null {
-  if (q.check === 'OK' || !q.checkReasons.some((r) => r.key === 'check.deviation')) return null; // пояснение — только если причина в отклонении
+  if (q.check === 'OK' || !q.checkReasons.some((r) => r.key === 'check.deviation')) return null; // a note only when the reason is the deviation
   if (q.check === 'BLOCK') return q.lossUsd === null ? { key: 'trade.block' } : { key: 'trade.block_loss', params: { usd: formatUsd(q.lossUsd) } };
   if (q.deviationBps === null) return null;
   const pct = String(Math.abs(Number((q.deviationBps / 100).toFixed(2))));
@@ -51,43 +51,43 @@ export function priceNote(q: Pick<TradeQuoteResponse, 'check' | 'deviationBps' |
   return q.lossUsd === null ? { key: 'trade.warn_over_pct', params: { pct } } : { key: 'trade.warn_over', params: { pct, usd: formatUsd(q.lossUsd) } };
 }
 
-/** Цена за токен по сумме в USD и полученному количеству; в SOL курса нет — null. */
+/** Price per token from the USD amount and the received quantity; there is no SOL rate, so null. */
 export const paidPriceUsd = (unit: 'USD' | 'SOL', value: number, out: number) => (unit === 'USD' && out > 0 ? value / out : null);
 
 /**
- * Итог покупки (BuyDone): при `fill` из txConfirm (ADR-0024) — фактически получено и цена исполнения;
- * иначе (нет поля или цены) — как раньше, из котировки.
+ * Buy result (BuyDone): with `fill` from txConfirm (ADR-0024), the actually received amount and execution price;
+ * otherwise (no field or no price), taken from the quote.
  */
 export function doneView(quotedOut: number, quotePrice: number | null, fill?: Fill | null) {
   return { out: fill ? fill.outUi : quotedOut, price: fill?.priceUsd ?? quotePrice, executed: fill?.priceUsd != null };
 }
 
-/** `1,000`: тысячи или дробь — не гадаем, просим ввести точкой. */
+/** `1,000` could be thousands or a fraction: do not guess, ask for a dot. */
 export const isAmbiguousAmount = (s: string) => /^[1-9]\d{0,2},\d{3}$/.test(s);
 
-/** Сумма из поля ввода: положительное десятичное число или null (без hex/экспоненты/разделителей тысяч). */
+/** Amount from the input field: a positive decimal number or null (no hex, exponent or thousands separators). */
 export function parseAmount(s: string): number | null {
-  if (!/^\d*[.,]?\d+$/.test(s) || isAmbiguousAmount(s)) return null; // '1,000' — тысячи или дробь? не гадаем
+  if (!/^\d*[.,]?\d+$/.test(s) || isAmbiguousAmount(s)) return null; // '1,000' may be thousands or a fraction: do not guess
   const n = Number(s.replace(',', '.'));
   return n > 0 ? n : null;
 }
 
-/** Сумма в USD при первом открытии Trade; дальше — последняя подтверждённая. */
+/** USD amount on the first open of Trade; after that, the last confirmed one. */
 export const DEFAULT_USD = 25;
-/** Ключ последней суммы: по сети, чтобы сумма Drill на devnet не подставлялась в mainnet. */
+/** Key of the last amount, per network, so a Drill amount on devnet is not carried over to mainnet. */
 export const lastUsdKey = (net: 'devnet' | 'mainnet') => `trade.lastUsd.${net}`;
-/** Начальный текст поля: последняя подтверждённая сумма из хранилища, иначе пресет по умолчанию. */
+/** Initial field text: the last confirmed amount from storage, otherwise the default preset. */
 export const initialAmount = (last: string | null | undefined) => (parseAmount(last ?? '') !== null ? (last as string) : String(DEFAULT_USD));
 
-/** Пауза перед повтором после сбоя обновления котировки, если Retry-After нет (запас от лимита 240/ч, ≈120/ч). */
+/** Pause before a retry after a quote refresh failure when there is no Retry-After (headroom under the 240/h limit, about 120/h). */
 export const QUOTE_ERROR_RETRY_MS = 30_000;
 
-/** Retry-After 429 в мс; нет заголовка или не 429 — null. */
+/** Retry-After of a 429 in ms; null when there is no header or the error is not a 429. */
 const rateLimitMs = (e: unknown) => (e instanceof ApiClientError && e.status === 429 && e.retryAfterSec ? e.retryAfterSec * 1000 : null);
 
 /**
- * `refetchInterval` котировки: до протухания (не чаще 5 с); после сбоя — Retry-After при 429, иначе 30 с, не 5 с подряд.
- * Без данных: 429 с Retry-After — один перезапрос по его истечении, прочие сбои — вручную («Refresh»).
+ * Quote `refetchInterval`: until it expires (not more often than every 5 s); after a failure, Retry-After on a 429, otherwise 30 s, never 5 s in a row.
+ * With no data: a 429 with Retry-After gets one refetch when it elapses; other failures wait for a manual "Refresh price".
  */
 export function quoteRefetchMs(state: { data?: { expiresAt: string }; error: unknown }, now = Date.now()): number | false {
   if (!state.data) return rateLimitMs(state.error) ?? false;
@@ -95,20 +95,20 @@ export function quoteRefetchMs(state: { data?: { expiresAt: string }; error: unk
   return Math.max(5000, Date.parse(state.data.expiresAt) - now);
 }
 
-/** Сбой обновления (вызывать, когда котировка уже показана): она устарела, возраст — секунды с последнего успеха; иначе null. */
+/** Refresh failure (call it once a quote is already shown): the quote is stale, age is seconds since the last success; otherwise null. */
 export const staleQuote = (s: { isError: boolean; dataUpdatedAt: number }, now: number): { ageSec: number } | null =>
   s.isError ? { ageSec: Math.max(0, Math.floor((now - s.dataUpdatedAt) / 1000)) } : null;
 
-/** Сколько секунд до конца Retry-After после 429 (с момента ошибки); 0 — можно обновлять. */
+/** Seconds left of Retry-After after a 429 (counted from the error); 0 means a refresh is allowed. */
 export const retryWaitSec = (error: unknown, errorUpdatedAt: number, now: number) => {
   const ms = rateLimitMs(error);
   return ms === null ? 0 : Math.max(0, Math.ceil((errorUpdatedAt + ms - now) / 1000));
 };
 
-/** Причина сбоя для UI: только лимит (с Retry-After); общий «не удалось» не дублируем. */
+/** Failure reason for the UI: only the rate limit (with Retry-After); the generic "failed" text is not duplicated. */
 export const rateLimitText = (e: unknown) => (apiErrorKey(e) === 'error.rate_limited' ? t('error.rate_limited') : null);
 
-/** Текст сбоя котировки: на 429 — про лимит (срок — отсчётом на кнопке Refresh), для пула/сети без поддержки — своя причина, иначе общий. */
+/** Quote failure text: on a 429, the rate limit (the wait is a countdown on the "Refresh price" button); a specific reason for an unsupported pool or network; otherwise the generic one. */
 export const quoteErrorText = (e: unknown) => {
   const key = apiErrorKey(e);
   return key === 'error.rate_limited' || key === 'error.pool_unsupported' || key === 'error.mainnet_unsupported' ? t(key) : t('trade.quote_error');

@@ -25,7 +25,7 @@ function Status({ ui }: { ui: PermissionUiState }) {
   )
 }
 
-/** Права §4.12: строка = название + статус; нажатие на выключенное просит право (как «Выдать» в онбординге). Test call — тестовый звонок Red Phone. */
+/** Permissions: a row is a name + a status; tapping a disabled one requests the permission (like "Grant" in onboarding). Test call rings a test Red Phone call. */
 export function PermissionsSection() {
   const { status, request, open, gate, close, proceed } = useRedPhoneGate()
   const [failed, setFailed] = useState(false)

@@ -1,12 +1,12 @@
 import { Asset } from 'expo-asset'
 
 /**
- * file:// в кэше приложения для ассета из require(). ScryNative.shareImage принимает только file:// внутри cacheDir (ShareImage.resolve).
+ * A file:// URI in the app cache for an asset from require(). ScryNative.shareImage accepts only file:// inside cacheDir (ShareImage.resolve).
  *
- * В release `Asset.fromModule` отдаёт ассет APK как «скачанный»: localUri = имя drawable без схемы
- * (expo-asset Asset.js, ветка `!uri.includes(':')`), а `downloadAsync()` на нём — no-op (`this.downloaded`).
- * Поэтому берём свежий `Asset` по тем же полям: его downloadAsync идёт в нативный ExpoAsset
- * (AssetModule.kt: `openAssetResourceStream`) и копирует ресурс в cacheDir. В dev (http от Metro) путь тот же.
+ * In release, `Asset.fromModule` returns an APK asset as already "downloaded": localUri is the drawable name with no scheme
+ * (expo-asset Asset.js, the `!uri.includes(':')` branch), and `downloadAsync()` on it is a no-op (`this.downloaded`).
+ * So build a fresh `Asset` from the same fields: its downloadAsync goes to the native ExpoAsset
+ * (AssetModule.kt: `openAssetResourceStream`) and copies the resource to cacheDir. In dev (http from Metro) the path is the same.
  */
 export async function assetCacheFileUri(moduleId: number): Promise<string> {
   const { localUri } = await new Asset(Asset.fromModule(moduleId)).downloadAsync()
