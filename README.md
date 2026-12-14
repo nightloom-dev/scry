@@ -49,11 +49,12 @@ Other checks from the repo root: `pnpm test`, `pnpm lint`, `pnpm build` (typeche
 **Configuration.** `cp infra/.env.example infra/.env`, then fill it in (the file is git-ignored; the repository holds names only).
 Required, or compose refuses to start: `DOMAIN`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `DATABASE_URL`
 (host `postgres`, same credentials), `REDIS_URL` (host `redis`), `JWT_PRIVATE_KEY` (Ed25519 PKCS8 PEM, `\n` escapes allowed; the api exits without it).
+Generate a key value with `openssl genpkey -algorithm ed25519 | awk '{printf "%s\\n", $0}'`; `RECEIPT_SIGNING_KEY` takes the same format (generate a separate key). For a local run set `DOMAIN=localhost` (Caddy uses its internal CA): `curl -k -X POST https://localhost/v1/auth/install -H 'content-type: application/json' -d '{"platform":"android","appVersion":"0.1.0"}'` answers an `installToken`.
 An empty optional value counts as unset. Optional keys (full list with defaults: `apps/server/src/config.ts`):
 
 | Variable | Enables | Without it |
 |---|---|---|
-| `COINGECKO_API_KEY`, `CG_DAILY_CREDIT_BUDGET` | CoinGecko data and its daily credit budget (default 16000) | see `apps/server/src/config.ts` |
+| `COINGECKO_API_KEY`, `CG_DAILY_CREDIT_BUDGET` | CoinGecko data and its daily credit budget (default 16000) | X-Ray (token, deep, ticker, wallet, RWA) and Discover answer 503 `upstream_not_configured` (the Discover `radar` filter answers an empty list while no token has checks or votes); resolve answers without market data |
 | `HELIUS_API_KEY`, `HELIUS_*_URL` | Helius RPC | public endpoints / URL defaults |
 | `SOLANA_RPC_URL` | mainnet RPC for every mainnet call, HTTP and WebSocket (api and worker) | Helius if keyed, else the public endpoint |
 | `JUPITER_API_KEY` | mainnet buy quotes | mainnet buy answers 501 `mainnet_unsupported` |
@@ -130,7 +131,7 @@ attribution.
 - **SGT**: Seeker Genesis Token holders are detected server-side (trust comes from the chain, not the device model).
 - **SKR**: SKR balance and tier, tips through prepared transactions.
 - **Memo receipts**: verdict receipts are signed by the server (ed25519) and optionally anchored with a Memo transaction;
-  public signing key: TBD (published here before submission).
+  public signing key (base58): `H1MPgrkct32K2UFsfHTYBVmhhYACMUgEamKSWpAMYdfW`. It is the "Public key" row of every `/r/<hash>` page; the "Signature" row is an ed25519 signature by it over the canonical JSON of the receipt payload. To check a receipt, take the `payload` and `signature` that `POST /v1/receipts` returns (the page does not show `v` and `headlineKey`, and shows times without milliseconds), serialise the payload as canonical JSON (keys sorted at every level, no whitespace, UTF-8; `apps/server/src/receipts/canonical.ts`) and verify the base58 signature (64 bytes) against this key with any ed25519 library.
 - **Drill packs**: [`drill-packs/ice-20261205`](drill-packs/ice-20261205), a real rug captured from mainnet and replayed on devnet.
 
 ## Screenshots
