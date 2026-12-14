@@ -772,10 +772,10 @@ describe.skipIf(!DB || !REDIS)('quote limit per wallet (Postgres + Redis)', () =
     expect((await q(B(), WALLET, withInstall)).statusCode).toBe(429);
   });
   const extra: FastifyInstance[] = [];
-  const cgApp = (cg: CgClient) => {
+  const cgApp = (cg: CgClient, findPool: () => Promise<string | null> = async () => null) => {
     const a = buildApp({
       pingDb: async () => 1, pingRedis: async () => 1, auth: { ...authDeps, redis, prefix },
-      trade: { db: drizzle(tdb.pg), rpc: () => mintRpc(), cg, idl: loadIdl(), findPool: async () => null, jupiter: createJupiter({ apiKey: KEY, fetch: okFetch(build(), calls) }), mainnetRpc: true, rpcBudgetMs: 50 },
+      trade: { db: drizzle(tdb.pg), rpc: () => mintRpc(), cg, idl: loadIdl(), findPool, jupiter: createJupiter({ apiKey: KEY, fetch: okFetch(build(), calls) }), mainnetRpc: true, rpcBudgetMs: 50 },
     });
     extra.push(a);
     return a;
@@ -835,6 +835,53 @@ describe.skipIf(!DB || !REDIS)('quote limit per wallet (Postgres + Redis)', () =
     for (let i = 0; i < 8; i++) { const w = rnd(); await qa(a, B({ wallet: w }), w); } // 8 x 3 lookups against 10 credits left
     expect(c.urls).toHaveLength(10);
     expect(Number(await redis.get(creditIp))).toBeGreaterThanOrEqual(2400);
+  });
+  // fails the credit charge (rl:quote-cg incr) from the `from`-th one on; everything else in Redis works
+  const failCharges = (from: number) => {
+    const real = redis.multi.bind(redis);
+    let n = 0;
+    vi.spyOn(redis, 'multi').mockImplementation((() => {
+      let bad = false;
+      const r = real();
+      const m = {
+        incr: (k: string) => { bad = k.includes('rl:quote-cg') && ++n >= from; r.incr(k); return m; },
+        expire: (...x: [string, number, 'NX']) => { r.expire(...x); return m; },
+        exec: async () => (bad ? null : r.exec()),
+      };
+      return m;
+    }) as never);
+  };
+  it('a verdict that was not obtained is not OK: price known, verdict lookups refused by the cap, check is WARN with check.no_reference; a BLOCK stays BLOCK', async () => {
+    await redis.set(creditKey, '599', 'EX', 80_000); // only the price lookup is charged
+    const c = countingCg();
+    const r = routes.tradeQuote.response.parse((await qa(cgApp(c.cg), B())).json());
+    expect(c.urls).toHaveLength(1);
+    expect(r.refPriceUsd).not.toBeNull();
+    expect(r.verdictLevel).toBeNull();
+    expect(r.check).toBe('WARN');
+    expect(r.checkReasons).toEqual([{ key: 'check.no_reference', params: {} }]);
+    await redis.set(creditKey, '599', 'EX', 80_000);
+    const far = routes.tradeQuote.response.parse((await qa(cgApp(countingCg({ prices: { [WSOL]: '150', [MINT]: '0.0131' } }).cg), B())).json());
+    expect(far.check).toBe('BLOCK');
+  });
+  it('a Redis failure at a verdict-step charge is 500 (not a 200 without verdict); by then Jupiter /build and the price lookup have run, only that one lookup reached CoinGecko', async () => {
+    const c = countingCg();
+    const a = cgApp(c.cg);
+    failCharges(4); // the price lookup charges 3 scopes (wallet, install, address); the next charge is the verdict step's
+    const before = calls.length;
+    expect((await qa(a, B(), WALLET, withInstall)).statusCode).toBe(500);
+    expect(c.urls).toHaveLength(1);
+    expect(calls.length).toBe(before + 1);
+  });
+  it('the devnet price lookup is metered too: it charges the credit key, and a failed charge is 500 with no CoinGecko call', async () => {
+    const c = countingCg();
+    const a = cgApp(c.cg, async () => rnd());
+    await qa(a, B({ cluster: 'devnet' }));
+    expect(Number(await redis.get(`${prefix}rl:quote-cg:devnet:${WALLET}`))).toBeGreaterThanOrEqual(1);
+    const urls = c.urls.length;
+    failCharges(1);
+    expect((await qa(a, B({ cluster: 'devnet' }))).statusCode).toBe(500);
+    expect(c.urls).toHaveLength(urls);
   });
   it('fails closed at the credit step: a Redis failure there is 500, no CoinGecko call, no Jupiter call', async () => {
     const c = countingCg();

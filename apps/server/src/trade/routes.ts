@@ -230,7 +230,12 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
       const expectedOutUi = prices.sol && prices.token ? (Number(lamports) / 1e9 * prices.sol) / prices.token : null;
       const deviationBps = expectedOutUi ? ((expectedOutUi - quotedOutUi) / expectedOutUi) * 10_000 : null;
       // no pool to measure against: Jupiter's price impact stands in for the pool-share limit
-      const { check, reasons } = priceCheck({ deviationBps, impactPct, poolSharePct: 0, verdictLevel });
+      let { check, reasons } = priceCheck({ deviationBps, impactPct, poolSharePct: 0, verdictLevel });
+      // a swap never reads as checked when the verdict was not obtained (refused by a cap or exhausted, upstream error, no client): at least WARN, same reason as a missing reference price
+      if (verdictLevel === null) {
+        if (check === 'OK') check = 'WARN';
+        if (!reasons.some((r) => r.key === 'check.no_reference')) reasons = [...reasons, { key: 'check.no_reference', params: {} }];
+      }
       const quoteId = `q_${randomUUID()}`;
       let txs: UnsignedTx[] | null = null;
       let feeLamports: bigint | null = null; // network fee + priority fee at the real limit + a readable System-transfer tip; /build states no route fee, so none is added
