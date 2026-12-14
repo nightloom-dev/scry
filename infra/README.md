@@ -27,3 +27,44 @@ Journal of the timer: `journalctl -u scry-deploy.service -f` (`systemctl list-ti
 
 Roll forward by hand (after fixing a rejected commit, or to deploy now): push the fix to `main` and wait a minute, or run `infra/deploy.sh` directly.
 To retry the same rejected commit: `rm .git/scry-deploy-rejected`. Pause auto-deploy: `systemctl disable --now scry-deploy.timer`.
+
+A server that once ran this stack under the old project name `infra`: stop it first with `docker compose -p infra down` (no `-v`). The project `scry` starts with empty volumes.
+
+## Behind an existing reverse proxy
+
+When ports 80 and 443 belong to another reverse proxy that reaches its neighbours over a shared docker network, keep a local, git-ignored `infra/docker-compose.override.yml`.
+`infra/deploy.sh` passes it as a second `-f` to every compose call when it exists (required variables still come from the main file).
+
+```yaml
+# infra/docker-compose.override.yml (on the server only)
+services:
+  caddy:
+    profiles: ["off"]        # our own Caddy does not start
+  api:
+    networks:
+      default: {}
+      edge:
+        aliases: [scry-api]  # the outer proxy reaches both replicas by this name
+networks:
+  edge:
+    external: true           # the network the outer proxy is attached to (name made up here)
+```
+
+Site block for the outer Caddy, same rules as `infra/Caddyfile`:
+
+```
+scry.example.com {
+	encode zstd gzip
+	@api path /v1/* /r/*
+	handle @api {
+		reverse_proxy scry-api:8787 {
+			dynamic a scry-api 8787
+		}
+	}
+	handle {
+		respond 404
+	}
+}
+```
+
+Only `/v1/*` and `/r/*` reach the api; `/health`, `/metrics` and everything else answer 404. `DOMAIN` in `infra/.env` stays required by compose; set it to the same name.
