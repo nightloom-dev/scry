@@ -1,5 +1,6 @@
 name: e2e
 # Maestro flows from e2e/maestro on an API 35 emulator (runner KVM): an x86_64 release APK with the mock API, plus Fake Wallet.
+# It runs on the GitHub runner, not locally: the React Native build ran into swap on a 15 GB RAM machine.
 # Run it with: gh workflow run e2e.yml [--ref <branch>]; the results are in the maestro artifact.
 on:
   workflow_dispatch:
