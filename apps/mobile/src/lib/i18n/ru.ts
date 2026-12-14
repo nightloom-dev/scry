@@ -609,6 +609,7 @@ export const ru: Record<keyof typeof en, string> = {
   'sign.sign_in': 'Войти',
   'trade.pending': 'Отправлено, ждём подтверждения.',
   'trade.quote_error': 'Не удалось получить котировку',
+  'trade.quote_stale': 'Котировка {ago} назад · не обновилась',
   'trade.quoting': 'Получаем котировку...',
   'trade.signing': 'Подтвердите в кошельке...',
   'tx.arm': 'Включить защиту',

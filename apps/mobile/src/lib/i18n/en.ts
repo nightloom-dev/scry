@@ -605,6 +605,7 @@ export const en = {
   'sign.sign_in': 'Sign in',
   'trade.pending': 'Sent, waiting for confirmation.',
   'trade.quote_error': 'Could not get a quote',
+  'trade.quote_stale': 'Quote from {ago} ago · refresh failed',
   'trade.quoting': 'Getting a quote...',
   'trade.signing': 'Confirm in your wallet...',
   'tx.arm': 'Arm the guard',
