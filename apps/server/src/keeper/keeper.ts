@@ -112,7 +112,7 @@ export function createKeeper(d: KeeperDeps) {
       await tx.update(incidents).set({ executionId: row.id, resolvedAt: sql`coalesce(${incidents.resolvedAt}, now())` }).where(inArray(incidents.id, [...new Set([home, incidentId])]));
       await tx.execute(sql`
         insert into incident_events (incident_id, kind, data)
-        select ${home}::uuid, 'tx', ${JSON.stringify({ text: { key: 'event.auto_exit', params: { sec: Math.round(latencyMs / 1000) } }, tx: row.signature })}::jsonb
+        select ${home}::uuid, 'tx', ${JSON.stringify({ text: { key: 'event.auto_exit', params: { sec: Math.round(latencyMs / 100) / 10 } }, tx: row.signature })}::jsonb
         where not exists (select 1 from incident_events where incident_id = ${home}::uuid and kind = 'tx' and data->>'tx' = ${row.signature})`);
       return 'ok' as const;
     });

@@ -108,7 +108,8 @@ describe.skipIf(!DB)('keeper autoExit (Postgres, fake RPC)', () => {
     expect(await watchStatus(watchId)).toBe('EXECUTED');
     const ev = await tdb.pg`select kind, data from incident_events where incident_id = ${incidentId}`;
     expect(ev).toHaveLength(1);
-    expect(ev[0]).toMatchObject({ kind: 'tx', data: { tx: f.sends[0], text: { key: 'event.auto_exit', params: { sec: expect.any(Number) } } } }); // seconds from decision to confirm: wall clock, not asserted exactly
+    // seconds from decision to confirm with one decimal, the same number the alarm shows ("executed in 1.4 s")
+    expect(ev[0]).toMatchObject({ kind: 'tx', data: { tx: f.sends[0], text: { key: 'event.auto_exit', params: { sec: Math.round(ex!.latencyMs! / 100) / 10 } } } });
     expect(metrics.some(([k]) => k === 'keeper_decision_to_confirm_ms')).toBe(true);
   });
 
@@ -218,11 +219,13 @@ describe.skipIf(!DB)('keeper autoExit (Postgres, fake RPC)', () => {
     expect(await k.autoExit({ incidentId: i2, watchId })).toEqual({ status: 'manual', reason: 'execution_pending' });
     expect(f.sends).toHaveLength(1);
     f.confirmFrom = 0;
-    await tdb.pg`update audit_log set ts = now() - interval '5 seconds' where action = 'keeper.send' and data->>'signature' = ${f.sends[0]!}`;
+    await tdb.pg`update audit_log set ts = now() - interval '5.4 seconds' where action = 'keeper.send' and data->>'signature' = ${f.sends[0]!}`;
     const done = await k.autoExit({ incidentId: i2, watchId });
     expect(done).toMatchObject({ status: 'executed', stage: 'A', amountOut: OUT });
-    expect(done.status === 'executed' && done.latencyMs).toBeGreaterThanOrEqual(5000); // measured from the send, not from this call
-    expect((await tdb.pg`select data from incident_events where incident_id = ${i1} and kind = 'tx'`)[0]!.data).toMatchObject({ text: { params: { sec: 5 } } });
+    const ms = done.status === 'executed' ? done.latencyMs : -1;
+    expect(ms).toBeGreaterThanOrEqual(5400); // measured from the send, not from this call
+    // one decimal (5.4, not 5): the incident screen shows the same number as the alarm
+    expect((await tdb.pg`select data from incident_events where incident_id = ${i1} and kind = 'tx'`)[0]!.data).toMatchObject({ text: { params: { sec: Math.round(ms / 100) / 10 } } });
     expect(f.sends).toHaveLength(1);
     expect(await watchStatus(watchId)).toBe('EXECUTED');
     const [ex] = await rowsOf(watchId);
