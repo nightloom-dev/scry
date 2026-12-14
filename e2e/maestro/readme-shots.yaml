@@ -44,7 +44,12 @@ name: README screenshots (mock)
     clearState: true
 - tapOn:
     id: "onboarding-sandbox"
-- longPressOn: "Screenshot post, long-press to share"
+# Пост с картинкой ниже сгиба (после подсказки и Share 48 dp); к подписи RN дописывает accessibilityHint — совпадение по префиксу.
+- scrollUntilVisible:
+    element:
+      text: "Screenshot post, long-press to share.*"
+    direction: DOWN
+- longPressOn: "Screenshot post, long-press to share.*"
 - scrollUntilVisible:
     element:
       text: "(?i)(scan with scry|scry)"
