@@ -32,6 +32,14 @@
     {
       "endpoint": "rwas/{id}",
       "fetchedAt": "2026-12-11T19:30:00.000Z"
+    },
+    {
+      "endpoint": "onchain/networks/solana/pools/{pool}/trades",
+      "fetchedAt": "2026-12-11T19:30:00.000Z"
+    },
+    {
+      "endpoint": "onchain/wallets/{w}/balances",
+      "fetchedAt": "2026-12-11T19:30:00.000Z"
     }
   ],
   "verdict": {
@@ -43,7 +51,7 @@
     },
     "computedBy": "SCRY"
   },
-  "change24hPct": 0.95,
+  "change24hPct": 0.61,
   "backing": null,
   "redeemable": null,
   "liveFlow": {
