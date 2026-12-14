@@ -9,7 +9,7 @@ import java.io.File
 import java.lang.ref.WeakReference
 import java.util.UUID
 
-// Последний payload входа + канал событий к модулю (шторка может открыться до старта JS).
+// Last entry payload + event channel to the module (the sheet can open before JS starts).
 object LaunchStore {
   const val MAX_IMAGE_BYTES = 10 * 1024 * 1024
   private const val STALE_MS = 60 * 60 * 1000L
@@ -17,19 +17,19 @@ object LaunchStore {
   const val ACTION_ASSIST = "dev.nightloom.scrynative.action.ASSIST"
 
   @Volatile var payload: Map<String, Any?>? = null
-  /** Передача из сессии ассистента (тот же процесс) в OverlayActivity: только в памяти, забирается один раз. */
+  /** Handoff from the assistant session (same process) to OverlayActivity: in memory only, taken once. */
   @Volatile var pendingAssist: Map<String, Any?>? = null
   @Volatile var emit: ((Map<String, Any?>) -> Unit)? = null
-  /** Activity, чей payload лежит в [payload]: шторка гасит в onDestroy только свой ([release]). Слабая ссылка: без утечки. */
+  /** Activity whose payload is in [payload]: the sheet clears only its own in onDestroy ([release]). Weak reference: no leak. */
   @Volatile private var owner: WeakReference<Activity>? = null
   @Volatile private var pending: Thread? = null
   private var pendingFor: WeakReference<Activity>? = null
-  private var gen = 0 // под монитором объекта: устаревшая копия не публикуется
+  private var gen = 0 // guarded by the object monitor: a stale copy is not published
 
   /**
-   * Разбирает вход. Текст/deeplink — сразу; картинка (content://) копируется в фоне: грант на URI живёт, пока жива
-   * Activity, а openInputStream облачного фото ходит в сеть — в главном потоке это задержка скелета и ANR.
-   * Готовый payload уходит в [emit] (addLaunchListener); [awaitPending] ждёт копию для getLaunchPayload.
+   * Parses an entry. Text/deeplink immediately; an image (content://) is copied in the background: the URI grant lives as long as
+   * the Activity, and openInputStream of a cloud photo hits the network, which on the main thread delays the skeleton and risks an ANR.
+   * The ready payload goes to [emit] (addLaunchListener); [awaitPending] waits for the copy for getLaunchPayload.
    */
   @Synchronized
   fun set(activity: Activity, intent: Intent) {
@@ -46,30 +46,29 @@ object LaunchStore {
     val ref = WeakReference(activity)
     if (data.streams.any { it.startsWith("content://") }) {
       val g = ++gen
-      val ctx = activity.applicationContext // не Activity: поток не держит её; грант по UID приложения
+      val ctx = activity.applicationContext // not the Activity: the thread does not hold it; the grant is by the app UID
       pendingFor = ref
       pending = Thread {
         LaunchParser.parse(data) { uri, type -> copyToCache(ctx, uri, type) }?.let { publish(ref, it, g) }
       }.also { it.start() }
     } else {
       LaunchParser.parse(data) { _, _ -> null }?.let {
-        gen++ // новый вход обесценивает копию, что ещё идёт
-        pending = null // getLaunchPayload не должен ждать заведомо устаревшую копию
+        gen++ // a new entry invalidates a copy still in flight
+        pending = null // getLaunchPayload must not wait for a copy that is already stale
         publish(ref, it, gen)
       }
     }
   }
 
   /**
-   * Ждёт фоновую копию (вызывать не из главного потока; join вне монитора).
-   * ponytail: блокирует очередь AsyncFunction всего рантайма (в т.ч. SecureStore) до 15 с; апгрейд — AsyncFunction с Promise, resolve из publish.
+   * Waits for the background copy (call off the main thread; join outside the monitor).
    */
   fun awaitPending() { pending?.join(15_000) }
 
   @Synchronized
   private fun publish(ref: WeakReference<Activity>, p: Map<String, Any?>, g: Int) {
     val a = ref.get()
-    if (g != gen || a == null || a.isDestroyed) { // шторку закрыли или пришёл новый вход, пока копировали
+    if (g != gen || a == null || a.isDestroyed) { // the sheet was closed or a new entry arrived while copying
       deleteCopy(p)
       return
     }
@@ -78,18 +77,18 @@ object LaunchStore {
     emit?.invoke(p)
   }
 
-  /** onDestroy шторки: гасит payload, только если он её (быстрый повторный Scan не трёт свежий), и отменяет её копию. */
+  /** Sheet onDestroy: clears the payload only if it is its own (a quick repeated Scan does not wipe a fresh one) and cancels its copy. */
   @Synchronized
   fun release(activity: Activity) {
     if (pendingFor?.get() === activity) gen++
     if (ownsPayload(owner?.get()?.takeUnless { it.isDestroyed }, activity)) {
-      payload?.let(::deleteCopy) // OCR уже удалил файл, если успел; иначе чистим сами
+      payload?.let(::deleteCopy) // OCR already deleted the file if it got to it; otherwise we clean up
       payload = null
       owner = null
     }
   }
 
-  /** Владелец уничтожен (isDestroyed) или собран GC (пересоздание по конфигу, копия не удалась) = владельца нет: payload устарел, release его чистит. */
+  /** Owner destroyed (isDestroyed) or GC-collected (config recreation, copy failed) = no owner: the payload is stale and release clears it. */
   internal fun ownsPayload(owner: Any?, who: Any): Boolean = owner == null || owner === who
 
   private fun deleteCopy(p: Map<String, Any?>) {
@@ -117,11 +116,11 @@ object LaunchStore {
     )
   }
 
-  /** content:// → file://cacheDir/scry-share-<uuid>.jpg; не-картинка и >10 МБ отбрасываются. Файл удаляет OCR (AC-3). */
+  /** content:// → file://cacheDir/scry-share-<uuid>.jpg; non-images and files over 10 MB are dropped. OCR deletes the file. */
   private fun copyToCache(context: Context, uri: String, declaredType: String?): String? {
     val u = Uri.parse(uri)
     val cr = context.contentResolver
-    // getType бывает null у части провайдеров — тогда верим типу из интента.
+    // getType is null for some providers: then trust the type from the intent.
     if ((cr.getType(u) ?: declaredType)?.startsWith("image/") != true) {
       android.util.Log.w("ScryLaunch", "share skipped: not an image")
       return null
@@ -145,8 +144,8 @@ object LaunchStore {
         }
         "file://${out.absolutePath}"
       }
-    } catch (e: Exception) { // SecurityException (нет доступа), IOException
-      android.util.Log.w("ScryLaunch", "share copy failed: ${e.javaClass.simpleName}") // без URI и содержимого (§11.3)
+    } catch (e: Exception) { // SecurityException (no access), IOException
+      android.util.Log.w("ScryLaunch", "share copy failed: ${e.javaClass.simpleName}") // no URI or content
       out.delete()
       null
     }

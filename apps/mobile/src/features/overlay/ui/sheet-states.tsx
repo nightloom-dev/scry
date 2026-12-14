@@ -10,15 +10,16 @@ import { Icon } from '@/lib/ui/icons'
 import { ScanLine } from '@/lib/ui/motion'
 import { Text } from '@/lib/ui/text'
 import { color, font, radius, space } from '@/lib/ui/tokens'
+import { tokenTitle } from '@/features/xray/util/xray-views'
 import { targetKey, type Target } from '../util/overlay-flow'
 
-/** Тело состояния без результата: отступы макета 20/24/24. */
+/** Body of a state without a result. */
 export const Body = ({ children }: { children: ReactNode }) => <View style={{ paddingBottom: space[6], paddingHorizontal: space[6], paddingTop: 20 }}>{children}</View>
 
 const Bar = ({ w }: { w: number }) => <View style={{ backgroundColor: color.bg200, borderRadius: radius.sm, height: 16, width: w }} />
 const line = { backgroundColor: color.line, borderRadius: radius.sm, height: 8 } as const
 
-/** Угол рамки найденного текста (SheetOcr): две стороны по 1 px, 8x8. */
+/** Corner of the frame around the found text (SheetOcr). */
 const Corner = ({ at }: { at: 'tl' | 'tr' | 'bl' | 'br' }) => (
   <View
     pointerEvents="none"
@@ -33,7 +34,7 @@ const Corner = ({ at }: { at: 'tl' | 'tr' | 'bl' | 'br' }) => (
   />
 )
 
-/** SheetOcr: картинка читается — линия скана 1.8 с, рамка найденного текста, строки Address/Ticker (значения ещё нет). */
+/** SheetOcr: the image is being read. A 1.8 s scan line, a frame around the found text, Address/Ticker rows (no value yet). */
 export function OcrBody({ onCancel }: { onCancel: () => void }) {
   return (
     <Body>
@@ -64,7 +65,7 @@ export function OcrBody({ onCancel }: { onCancel: () => void }) {
   )
 }
 
-/** SheetNotFound / SheetOffline: заголовок, пояснение, одна кнопка. */
+/** SheetNotFound / SheetOffline: title, explanation, one button. */
 export function MessageBody({ title, body, action }: { title: string; body: string; action: { label: string; onPress: () => void; testID?: string } }) {
   return (
     <Body>
@@ -77,10 +78,10 @@ export function MessageBody({ title, body, action }: { title: string; body: stri
   )
 }
 
-/** Примеры того, что читает SCRY (форматы, не данные). */
+/** Examples of what SCRY reads (formats, not data). */
 const EXAMPLES = ['7xKp…9fQa', '$QUILL', 'pump.fun/coin/…', 'solscan.io/tx/…']
 
-/** SheetEmpty: что читает SCRY, примеры форматов, ручной ввод адреса или тикера. */
+/** SheetEmpty: what SCRY reads, format examples, manual entry of an address or ticker. */
 export function EmptyBody({ assist, hint, onSubmit }: { assist: boolean; hint?: string; onSubmit: (text: string) => void }) {
   const [text, setText] = useState('')
   const value = text.trim()
@@ -119,17 +120,17 @@ export function EmptyBody({ assist, hint, onSubmit }: { assist: boolean; hint?: 
 
 const initial = (s: string) => (s.replace(/^\$/, '').charAt(0) || '–').toUpperCase()
 
-/** Строка выбора цели: подпись и бейдж вида берём из Target; адрес/символ — поля resolve. */
+/** Target pick row: the caption and the kind badge come from Target; address/symbol are resolve fields. */
 function targetRow(x: Target) {
   switch (x.kind) {
-    case 'token': return { title: x.symbol ? `$${x.symbol}` : (x.name ?? ellipsify(x.mint)), sub: ellipsify(x.mint) }
+    case 'token': return { title: tokenTitle({ symbol: x.symbol ?? '', name: x.name ?? '', mint: x.mint }), sub: ellipsify(x.mint) }
     case 'wallet': return { title: t('overlay.target.wallet'), sub: ellipsify(x.address) }
     case 'ticker': return { title: `$${x.symbol}`, sub: undefined }
     case 'rwa': return { title: x.query, sub: undefined }
   }
 }
 
-/** SheetFound / SheetTx: заголовок и список целей — аватар, название, бейдж вида, подпись, шеврон. */
+/** SheetFound / SheetTx: title and a list of targets, each with avatar, name, kind badge, caption, chevron. */
 export function ChooseBody({ title, body, targets, onPick }: { title: string; body?: string; targets: Target[]; onPick: (x: Target) => void }) {
   return (
     <Body>

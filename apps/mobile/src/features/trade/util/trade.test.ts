@@ -4,7 +4,7 @@ import block from '@scry/shared/fixtures/tradeQuote.block.json';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClientError } from '../../../lib/api/client';
 import { t } from '../../../lib/i18n';
-import { buttonMode, quoteErrorText, quoteRefetchMs, QUOTE_ERROR_RETRY_MS, staleQuote, retryWaitSec, rateLimitText, CHECK_TONE, DEFAULT_ARM, deviationText, doneView, floorView, paidPriceUsd, parseAmount, initialAmount, lastUsdKey, isAmbiguousAmount, priceNote } from './trade';
+import { buttonMode, quoteErrorText, quoteRefetchMs, QUOTE_ERROR_RETRY_MS, staleQuote, retryWaitSec, rateLimitText, CHECK_TONE, DEFAULT_ARM, deviationText, doneView, floorView, paidPriceUsd, parseAmount, initialAmount, lastUsdKey, isAmbiguousAmount, isNoReferenceOnly, isTrainingBuy, priceNote } from './trade';
 
 const okQ = TradeQuoteResponse.parse(ok);
 const blockQ = TradeQuoteResponse.parse(block);
@@ -125,6 +125,9 @@ describe('quoteRefetchMs / quoteErrorText', () => {
   it('текст: 429 — про лимит, иначе trade.quote_error', () => {
     expect(quoteErrorText(new ApiClientError('rate_limited', 'x', 429, 600))).toBe(t('error.rate_limited'));
     expect(quoteErrorText(new ApiClientError('rate_limited', 'x', 429))).toBe(t('error.rate_limited'));
+    expect(quoteErrorText(new ApiClientError('pool_unsupported', 'x', 409))).toBe(t('error.pool_unsupported'));
+    expect(quoteErrorText(new ApiClientError('mainnet_unsupported', 'x', 501))).toBe(t('error.mainnet_unsupported'));
+    expect(quoteErrorText(new ApiClientError('weird', 'x', 500))).toBe(t('trade.quote_error'));
     expect(quoteErrorText(new Error('boom'))).toBe(t('trade.quote_error'));
   });
 });
@@ -153,5 +156,24 @@ describe('staleQuote / retryWaitSec / rateLimitText', () => {
   it('rateLimitText: только лимит, общий сбой — null', () => {
     expect(rateLimitText(new ApiClientError('rate_limited', 'x', 429, 600))).toBe(t('error.rate_limited'));
     expect(rateLimitText(new Error('boom'))).toBeNull();
+  });
+});
+
+describe('isNoReferenceOnly', () => {
+  const noRef = { key: 'check.no_reference', params: {} };
+  it('is true only for WARN caused solely by a missing reference price', () => {
+    expect(isNoReferenceOnly({ check: 'WARN', checkReasons: [noRef] })).toBe(true);
+    expect(isNoReferenceOnly({ check: 'WARN', checkReasons: [noRef, { key: 'check.deviation', params: { bps: 1 } }] })).toBe(false);
+    expect(isNoReferenceOnly({ check: 'WARN', checkReasons: [] })).toBe(false);
+    expect(isNoReferenceOnly({ check: 'BLOCK', checkReasons: [noRef] })).toBe(false);
+    expect(isNoReferenceOnly({ check: 'OK', checkReasons: [noRef] })).toBe(false);
+  });
+  it('keeps the hold, and the warn look outside the devnet Drill', () => {
+    const q = { check: 'WARN' as const, checkReasons: [noRef] };
+    expect(isTrainingBuy(q, true, 'devnet')).toBe(true);
+    expect(isTrainingBuy(q, false, 'devnet')).toBe(false);
+    expect(isTrainingBuy(q, true, 'mainnet')).toBe(false);
+    expect(isTrainingBuy({ check: 'BLOCK', checkReasons: [noRef] }, true, 'devnet')).toBe(false);
+    expect(buttonMode(TradeQuoteResponse.parse({ ...ok, ...q }), 0)).toBe('hold');
   });
 });

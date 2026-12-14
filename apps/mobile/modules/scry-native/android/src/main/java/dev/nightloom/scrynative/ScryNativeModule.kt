@@ -5,15 +5,14 @@ import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
-// §4.2: реализованы getLaunchPayload, finishOverlay, recognizeText, alarmTest, permissions, setSession, pushGetToken, bubble; остальное — заглушки.
 class ScryNativeModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("ScryNative")
 
-    // Тело события Expo — всегда объект: onLaunch = LaunchPayload, onPushToken = { token: String }.
+    // The Expo event body is always an object: onLaunch = LaunchPayload, onPushToken = { token: String }.
     Events("onLaunch", "onOverlayBack", "onPushToken", "onBubble")
 
-    // Подписчик JS включает перехват «назад» в OverlayActivity (ADR-0009); без него шторка закрывается сама.
+    // A JS subscriber enables back interception in OverlayActivity (ADR-0009); without one the sheet closes itself.
     OnStartObserving("onOverlayBack") { OverlayBack.emit = { sendEvent("onOverlayBack", mapOf<String, Any?>()) } }
     OnStopObserving("onOverlayBack") { OverlayBack.emit = null }
 
@@ -29,16 +28,16 @@ class ScryNativeModule : Module() {
       BubbleStore.emit = null
     }
 
-    // ponytail: awaitPending блокирует очередь AsyncFunction рантайма (в т.ч. SecureStore) до 15 с; апгрейд — AsyncFunction с Promise, resolve из publish.
+    // Limitation: awaitPending blocks the runtime's AsyncFunction queue (including SecureStore) for up to 15 s; upgrade: an AsyncFunction with a Promise, resolved from publish.
     AsyncFunction("getLaunchPayload") { LaunchStore.awaitPending(); LaunchStore.payload }
-    // Закрывает шторку; фокус возвращается в исходное приложение (возврат в вызывающее приложение).
+    // Closes the sheet; focus returns to the original app.
     Function("finishOverlay") { (appContext.currentActivity as? OverlayActivity)?.finish() }
     AsyncFunction("recognizeText") { uri: String -> Ocr.recognize(appContext.reactContext ?: error("no context"), uri) }
     AsyncFunction("shareImage") { fileUri: String, opts: Map<String, Any?>? ->
       ShareImage.share(appContext.reactContext ?: error("no context"), appContext.currentActivity, fileUri, opts?.get("title") as? String, opts?.get("text") as? String)
     }
     AsyncFunction("permissionsStatus") { Permissions.statusAll(appContext.reactContext ?: error("no context")) }
-    // tile: промис резолвится из колбэка requestAddTileService (после записи флага), иначе JS перечитает статус раньше.
+    // tile: the promise resolves from the requestAddTileService callback (after the flag is written), otherwise JS would re-read the status too early.
     AsyncFunction("permissionsRequest") { kind: String, promise: Promise ->
       val a = appContext.currentActivity ?: throw IllegalStateException("no activity")
       if (kind == "tile") Permissions.requestTile(a) { promise.resolve(null) } else {
@@ -46,7 +45,7 @@ class ScryNativeModule : Module() {
         promise.resolve(null)
       }
     }
-    // Пузырь (§4.3.4). show без права overlay отклоняет промис; update на скрытом пузыре молчит.
+    // Bubble. show without the overlay permission rejects the promise; update on a hidden bubble is silent.
     AsyncFunction("bubbleShow") { pins: List<Map<String, Any?>> ->
       val c = appContext.reactContext ?: error("no context")
       check(Build.VERSION.SDK_INT >= 26) { "bubble requires API 26" }
@@ -61,7 +60,7 @@ class ScryNativeModule : Module() {
     AsyncFunction("bubbleHide") { BubbleService.hide(appContext.reactContext ?: error("no context")) }
     AsyncFunction("alarmTest") { payload: Map<String, Any?>? ->
       val ctx = appContext.reactContext ?: error("no context")
-      // Тексты тестовой тревоги — из ресурсов (en/ru), если JS их не передал.
+      // Test alarm texts come from resources (en/ru) if JS did not pass them.
       val withText = withTestDefaults(payload, mapOf(
         "tts" to ctx.getString(R.string.scry_rp_test_tts),
         "reason" to ctx.getString(R.string.scry_rp_test_reason),

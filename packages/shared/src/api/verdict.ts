@@ -1,4 +1,4 @@
-// Verdict и Fact — SPEC §5.5.5 (566-581). Вычисляет SCRY, не поле CoinGecko.
+// Verdict and Fact. Computed by SCRY, not a CoinGecko field.
 import { z } from 'zod';
 import { Address, I18n, IsoTime, Level, Source } from './common';
 
@@ -8,7 +8,7 @@ export const FactGroup = z.enum(['creator', 'liquidity', 'smart_money', 'crowd',
 export const ActorRole = z.enum(['creator', 'top_holder', 'top_trader', 'lp', 'unknown']);
 
 export const Fact = z.object({
-  rule: z.string(), // R01…R21 или ключ позитивного факта
+  rule: z.string(), // R01…R21 or the key of a positive fact
   severity: FactSeverity,
   group: FactGroup,
   title: I18n,

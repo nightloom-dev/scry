@@ -1,8 +1,8 @@
 package dev.nightloom.scrynative
 
-// Чистый выбор действия по буферу обмена (§4.3.4, ADR-0023). Без android-классов: гоняется в JUnit.
+// Pure choice of action from the clipboard (ADR-0023). No android classes: runs in JUnit.
 object ClipboardLogic {
-  /** Потолок текста в Intent (транзакция Binder ~1 МБ): сущности ищутся в начале. */
+  /** Text cap in an Intent (Binder transaction ~1 MB): entities are searched at the start. */
   const val MAX_TEXT = 20_000
 
   sealed class Action {
@@ -13,8 +13,8 @@ object ClipboardLogic {
   }
 
   /**
-   * [clip] — текст буфера (null/пусто — нечего проверять), [fallbackMint] — токен тапнутого пузыря.
-   * Сущность есть → шторка с текстом; иначе токен пузыря, если он есть; иначе сообщение.
+   * [clip] is the clipboard text (null/empty: nothing to check), [fallbackMint] is the tapped bubble's token.
+   * Entity found: sheet with the text; otherwise the bubble token if there is one; otherwise a message.
    */
   fun decide(clip: String?, fallbackMint: String?): Action {
     val text = clip?.takeIf { it.isNotBlank() }?.take(MAX_TEXT)
@@ -27,6 +27,6 @@ object ClipboardLogic {
     }
   }
 
-  /** Источник payload'а: только известные точки входа (LaunchSource), иначе обычный process_text. */
+  /** Payload source: only known entry points (LaunchSource), otherwise plain process_text. */
   fun source(origin: String?): String = if (origin == "tile" || origin == "clipboard") origin else "process_text"
 }

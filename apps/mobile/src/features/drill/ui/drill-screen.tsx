@@ -29,10 +29,10 @@ import { useDrillSetup, useDrillStart, useDrillStatus } from '../data-access/use
 import { DRILL_AMOUNT, DRILL_CLUSTER, isArmed, isDone, isPollTimeout, pullSeconds, runSteps, withoutHatchUsd, type StepState } from '../util/drill'
 
 /** Каркас экрана по макетам Drill: шапка с DEVNET, полоса «Drill: …» с Leave, прокручиваемое тело, закреплённый низ. */
-function Frame({ children, footer, date }: { children: ReactNode; footer?: ReactNode; date?: string }) {
+function Frame({ children, footer, date, scrollEndKey }: { children: ReactNode; footer?: ReactNode; date?: string; scrollEndKey?: string | null }) {
   const router = useRouter()
   return (
-    <Screen back={t('screen.drill.title')} footer={footer} right={<DevnetBadge />} testID="drill">
+    <Screen back={t('screen.drill.title')} footer={footer} right={<DevnetBadge />} scrollEndKey={scrollEndKey} testID="drill">
       <View accessibilityRole="summary" style={{ alignItems: 'center', backgroundColor: color.infoDim, flexDirection: 'row', gap: space[3], marginHorizontal: -space[6], marginTop: space[3], minHeight: 44, paddingHorizontal: space[6] }}>
         <Glyph shape="diamond" tone="info" />
         <Text style={{ flex: 1 }} tone="info" variant="label">{t('drill.banner_short')}</Text>
@@ -48,10 +48,11 @@ function Frame({ children, footer, date }: { children: ReactNode; footer?: React
 const Title = ({ children }: { children: string }) => <Text accessibilityLiveRegion="polite" accessibilityRole="header" variant="title">{children}</Text>
 
 /** Шаг списка: номер mono, заголовок и описание, справа — состояние (галочка, мигающая точка, подпись) или действие. */
-function Step({ n, title, desc, state, right, todoLabel }: { n: string; title: string; desc: string; state: StepState; right?: ReactNode; todoLabel?: string }) {
+function Step({ n, total, title, desc, state, right, todoLabel }: { n: string; total: number; title: string; desc: string; state: StepState; right?: ReactNode; todoLabel?: string }) {
   const faint = state === 'todo'
+  const stateText = state === 'todo' ? (todoLabel ?? t('drill.state.waiting')) : t(`drill.state.${state}`)
   return (
-    <View style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[4], minHeight: 68, overflow: 'hidden', paddingVertical: space[2] }}>
+    <View accessibilityLabel={`${t('drill.step.a11y', { n: Number(n), total, title, state: stateText })}. ${desc}`} accessible style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[4], minHeight: 68, overflow: 'hidden', paddingVertical: space[2] }}>
       {state === 'active' ? <ScanLine /> : null}
       <Text style={{ width: 20 }} tone="inkFaint" variant="label">{n}</Text>
       <View style={{ flex: 1 }}>
@@ -122,8 +123,8 @@ function Running({ setup, onAgain }: { setup: DrillSetupResponse; onAgain: () =>
       <Frame
         footer={
           <View style={{ flexDirection: 'row', gap: space[2] }}>
-            <View style={{ flex: 1 }}><Button label={t('drill.again')} onPress={onAgain} variant="secondary" /></View>
-            <View style={{ flex: 1 }}><Button label={t('drill.done')} onPress={() => router.replace('/(tabs)/shields' as Href)} /></View>
+            <View style={{ flex: 1 }}><Button fill label={t('drill.again')} onPress={onAgain} variant="secondary" /></View>
+            <View style={{ flex: 1 }}><Button fill label={t('drill.done')} onPress={() => router.replace('/(tabs)/shields' as Href)} /></View>
           </View>
         }
       >
@@ -141,10 +142,10 @@ function Running({ setup, onAgain }: { setup: DrillSetupResponse; onAgain: () =>
     <Frame date={date} footer={status === 'failed' ? <Button label={t('drill.again')} onPress={onAgain} variant="secondary" /> : undefined}>
       <Title>{t(status === 'failed' ? 'drill.title.failed' : 'drill.title.running')}</Title>
       <Steps>
-        <Step desc={line('start', 'drill.run.running_desc')} n="01" state={s1} title={t('drill.run.running')} />
-        <Step desc={line('lp_removed', 'drill.run.triggered_desc')} n="02" state={s2} title={t('drill.run.triggered')} />
-        <Step desc={t('drill.run.executed_desc')} n="03" state={s3} title={t('drill.run.executed')} />
-        <Step desc={t('drill.run.phone_desc')} n="04" state={s4} title={t('drill.run.phone')} todoLabel={t('drill.state.waiting')} />
+        <Step desc={line('start', 'drill.run.running_desc')} n="01" state={s1} total={4} title={t('drill.run.running')} />
+        <Step desc={line('lp_removed', 'drill.run.triggered_desc')} n="02" state={s2} total={4} title={t('drill.run.triggered')} />
+        <Step desc={t('drill.run.executed_desc')} n="03" state={s3} total={4} title={t('drill.run.executed')} />
+        <Step desc={t('drill.run.phone_desc')} n="04" state={s4} total={4} title={t('drill.run.phone')} todoLabel={t('drill.state.waiting')} />
       </Steps>
       <Note>{t('drill.run.note')}</Note>
     </Frame>
@@ -164,6 +165,7 @@ export function DrillScreen() {
   // «Close» после неудачной покупки монтирует TradeCard заново (новая котировка), иначе тупик до Leave.
   const [tradeKey, setTradeKey] = useState(0)
   const { setCluster } = useAppCluster()
+  const [quotedId, setQuotedId] = useState<string | null>(null) // scroll to Buy once per drill, after the first quote has laid out
   const rp = useRedPhoneGate() // дрилл звонит через Red Phone: набор просим перед настройкой (один раз на заход, Start не гейтим), как у Test call
 
   if (s && start.isSuccess) {
@@ -182,7 +184,7 @@ export function DrillScreen() {
   // Действие шага 01 — внизу на всю ширину (нативная кнопка Seeker 56 dp, длинный «Switch to Devnet»); Start — когда setup готов.
   const action =
     net !== 'devnet' ? (
-      <Button label={t('drill.switch_devnet')} onPress={() => setCluster('solana:devnet')} testID="drill-switch-devnet" variant="secondary" />
+      <Button label={t('drill.switch_devnet')} onPress={() => setCluster('solana:devnet')} testID="drill-switch-devnet" />
     ) : !account ? (
       <WalletConnectButton button={<Button disabled={busy} label={t('wallet.connect')} onPress={() => void connect()} testID="wallet-connect" />} />
     ) : !s ? (
@@ -192,13 +194,13 @@ export function DrillScreen() {
     )
 
   return (
-    <Frame date={s?.pack.incidentDate.slice(0, 10)} footer={rp.open ? undefined : action}>
+    <Frame date={s?.pack.incidentDate.slice(0, 10)} footer={rp.open ? undefined : action} scrollEndKey={quotedId}>
       <Title>{t('drill.title.setup')}</Title>
       {rp.open ? <View style={{ marginTop: space[4] }}><RedPhoneSheet onClose={rp.close} onProceed={rp.proceed} request={rp.request} status={rp.status} /></View> : null}
       <Steps>
-        <Step desc={t(s ? 'drill.step.setup_done' : setup.isPending ? 'drill.step.setup_busy' : 'drill.step.setup_todo')} n="01" state={s ? 'done' : setup.isError ? 'failed' : 'active'} title={t('drill.step.setup')} />
-        <Step desc={s ? t('drill.step.buy_desc', { symbol: `$${s.symbol}` }) : t('drill.step.buy_desc_pre')} n="02" state={armed ? 'done' : s ? 'active' : 'todo'} title={t('drill.step.buy')} todoLabel={t('drill.state.locked')} />
-        <Step desc={t(armed ? 'drill.step.start_desc' : 'drill.step.start_locked')} n="03" state={armed ? 'open' : 'todo'} title={t('drill.step.start')} todoLabel={t('drill.state.locked')} />
+        <Step desc={t(s ? 'drill.step.setup_done' : setup.isPending ? 'drill.step.setup_busy' : 'drill.step.setup_todo')} n="01" total={3} state={s ? 'done' : setup.isError ? 'failed' : 'active'} title={t('drill.step.setup')} />
+        <Step desc={s ? t('drill.step.buy_desc', { symbol: `$${s.symbol}` }) : t('drill.step.buy_desc_pre')} n="02" total={3} state={armed ? 'done' : s ? 'active' : 'todo'} title={t('drill.step.buy')} todoLabel={t('drill.state.locked')} />
+        <Step desc={t(armed ? 'drill.step.start_desc' : 'drill.step.start_locked')} n="03" total={3} state={armed ? 'open' : 'todo'} title={t('drill.step.start')} todoLabel={t('drill.state.locked')} />
       </Steps>
       {s ? (
         <>
@@ -209,7 +211,7 @@ export function DrillScreen() {
                 <Icon name="check" />
                 <Text style={{ flex: 1 }}>{t('drill.armed_summary', { symbol: `$${s.symbol}` })}</Text>
               </View>
-            ) : arming ? <ArmGuardCard mint={s.mint} onDone={() => setArming(false)} /> : <TradeCard fixed={DRILL_AMOUNT} guardSupported key={tradeKey} mint={s.mint} onArm={() => setArming(true)} onDone={() => setTradeKey((k) => k + 1)} />}
+            ) : arming ? <ArmGuardCard mint={s.mint} onDone={() => setArming(false)} /> : <TradeCard fixed={DRILL_AMOUNT} guardSupported key={tradeKey} mint={s.mint} onQuote={() => setQuotedId(s.drillId)} onArm={() => setArming(true)} onDone={() => setTradeKey((k) => k + 1)} />}
           </View>
         </>
       ) : (

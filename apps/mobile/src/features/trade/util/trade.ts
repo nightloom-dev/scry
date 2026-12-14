@@ -27,6 +27,14 @@ export function buttonMode(q: Pick<TradeQuoteResponse, 'check' | 'bundle' | 'exp
   return q.check === 'WARN' ? 'hold' : 'press';
 }
 
+/** WARN only because there is no reference price. */
+export const isNoReferenceOnly = (q: Pick<TradeQuoteResponse, 'check' | 'checkReasons'>) =>
+  q.check === 'WARN' && q.checkReasons.length > 0 && q.checkReasons.every((r) => r.key === 'check.no_reference');
+
+/** Drill buys a devnet training token that has no market price: there the missing reference is expected, so the WARN gets a neutral look (the hold stays). */
+export const isTrainingBuy = (q: Pick<TradeQuoteResponse, 'check' | 'checkReasons'>, fixed: boolean, net: 'devnet' | 'mainnet') =>
+  fixed && net === 'devnet' && isNoReferenceOnly(q);
+
 /** Тон значений проверки цены (§11.5: цвет дублируется бейджем и текстом). */
 export const CHECK_TONE: Record<Check, 'ink' | 'caution' | 'danger'> = { OK: 'ink', WARN: 'caution', BLOCK: 'danger' };
 
@@ -100,5 +108,8 @@ export const retryWaitSec = (error: unknown, errorUpdatedAt: number, now: number
 /** Причина сбоя для UI: только лимит (с Retry-After); общий «не удалось» не дублируем. */
 export const rateLimitText = (e: unknown) => (apiErrorKey(e) === 'error.rate_limited' ? t('error.rate_limited') : null);
 
-/** Текст сбоя котировки: на 429 — про лимит (срок — отсчётом на кнопке Refresh), иначе общий. */
-export const quoteErrorText = (e: unknown) => (apiErrorKey(e) === 'error.rate_limited' ? t('error.rate_limited') : t('trade.quote_error'));
+/** Текст сбоя котировки: на 429 — про лимит (срок — отсчётом на кнопке Refresh), для пула/сети без поддержки — своя причина, иначе общий. */
+export const quoteErrorText = (e: unknown) => {
+  const key = apiErrorKey(e);
+  return key === 'error.rate_limited' || key === 'error.pool_unsupported' || key === 'error.mainnet_unsupported' ? t(key) : t('trade.quote_error');
+};

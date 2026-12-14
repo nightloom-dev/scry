@@ -1,4 +1,4 @@
-// Вид бейджей Components.dc.html: вердикт, Guard, проверка цены, звонок, статус токена. Чистые данные, без React.
+// Badge look: verdict, Guard, price check, call, token status. Pure data, no React.
 import type { GuardStatus, Incident, Level, TokenStatus } from '@scry/shared';
 
 import { color } from './tokens';
@@ -6,9 +6,9 @@ import { color } from './tokens';
 export type Shape = 'circle' | 'triangle' | 'square' | 'diamond' | 'ring' | 'cross';
 type Tone = keyof typeof color;
 
-/** Заливка с иконкой: фон `bg`, текст и иконка `fg`. */
+/** Filled with an icon: background `bg`, text and icon `fg`. */
 export type BadgeView = { labelKey: string; shape: Shape; bg: Tone; fg: Tone };
-/** Бейдж статуса токена: рамка line-strong, без иконки. */
+/** Token status badge: line-strong border, no icon. */
 export type TokenBadgeView = { labelKey: string; fg: Tone };
 
 export const VERDICT_BADGE: Record<Level, BadgeView> = {
@@ -16,7 +16,9 @@ export const VERDICT_BADGE: Record<Level, BadgeView> = {
   CAUTION: { labelKey: 'xray.level.CAUTION', shape: 'triangle', bg: 'cautionDim', fg: 'caution' },
   DANGER: { labelKey: 'xray.level.DANGER', shape: 'square', bg: 'dangerDim', fg: 'danger' },
 };
-/** Без уровня — «Unrated», нейтральный. */
+/** Neutral stand-in for the verdict while the deep check is still running. */
+export const CHECKING_BADGE: BadgeView = { labelKey: 'level.checking', shape: 'ring', bg: 'bg200', fg: 'inkMuted' };
+/** No level: a neutral "Unrated". */
 export const UNRATED_BADGE: BadgeView = { labelKey: 'level.unrated', shape: 'ring', bg: 'bg200', fg: 'inkMuted' };
 
 export const GUARD_BADGE: Record<GuardStatus, BadgeView> = {
@@ -27,7 +29,7 @@ export const GUARD_BADGE: Record<GuardStatus, BadgeView> = {
   CANCELLED: { labelKey: 'guard.status.CANCELLED', shape: 'cross', bg: 'bg200', fg: 'inkFaint' },
 };
 
-/** Статус инцидента (экран Incident): автовыход — тот же «Executed», что у Guard. */
+/** Incident status (Incident screen): an auto exit is the same "Executed" as for Guard. */
 export const INCIDENT_BADGE: Record<Incident['status'], BadgeView> = {
   auto_executed: GUARD_BADGE.EXECUTED,
   manual_needed: { labelKey: 'incident.status.manual_needed', shape: 'triangle', bg: 'cautionDim', fg: 'caution' },
@@ -50,7 +52,7 @@ export const CALL_BADGE: Record<CallStatus, BadgeView> = {
   MISSED: { labelKey: 'badge.call.MISSED', shape: 'triangle', bg: 'cautionDim', fg: 'caution' },
 };
 
-/** UNKNOWN бейджа не имеет. */
+/** UNKNOWN has no badge. */
 export const TOKEN_BADGE: Record<Exclude<TokenStatus, 'UNKNOWN'>, TokenBadgeView> = {
   ORIGINAL: { labelKey: 'badge.token.ORIGINAL', fg: 'ink' },
   CLONE: { labelKey: 'badge.token.CLONE', fg: 'danger' },
@@ -59,9 +61,9 @@ export const TOKEN_BADGE: Record<Exclude<TokenStatus, 'UNKNOWN'>, TokenBadgeView
   GRADUATED: { labelKey: 'badge.token.GRADUATED', fg: 'ink' },
 };
 
-/** Тяжесть факта не только цветом (§11.5): глиф как в бейджах вердикта — danger ■, caution ▲, clean ●; прочие тона без глифа. */
+/** Severity is not conveyed by color alone: a glyph as in the verdict badges, danger ■, caution ▲, clean ●; other tones have no glyph. */
 export const toneShape = (tone: Tone): Shape | null => (tone === 'danger' ? 'square' : tone === 'caution' ? 'triangle' : tone === 'clean' ? 'circle' : null);
 
-/** Вид бейджа вердикта по уровню (null/undefined — «Unrated»). */
+/** Verdict badge look by level (null/undefined: "Unrated"). */
 export const verdictBadge = (level: Level | null | undefined): BadgeView => (level ? VERDICT_BADGE[level] : UNRATED_BADGE);
 export const tokenBadge = (s: TokenStatus | null | undefined): TokenBadgeView | null => (s && s !== 'UNKNOWN' ? TOKEN_BADGE[s] : null);

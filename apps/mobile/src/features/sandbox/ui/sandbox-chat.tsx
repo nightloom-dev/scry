@@ -15,7 +15,7 @@ import { type IMAGE_KEYS, sandboxPosts, type SandboxPost, scanText } from '../ut
 
 // Ключи IMAGE_KEYS -> ассеты (Metro: статический require).
 const IMAGES: Record<(typeof IMAGE_KEYS)[number], number> = {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- Metro needs a static require for bundled images
   'jup-post': require('@/assets/sandbox/jup-post.png') as number,
 }
 

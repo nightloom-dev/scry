@@ -9,7 +9,7 @@ import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Логотип токена для экрана звонка: фон, лимиты байт/размера/времени; при любом сбое колбэк не вызывается (остаётся символ). */
+/** Token logo for the call screen: background, byte/size/time limits; on any failure the callback is not called (the symbol stays). */
 object LogoLoader {
   private const val TIMEOUT_MS = 4_000
   private const val DEADLINE_MS = 8_000L
@@ -18,11 +18,11 @@ object LogoLoader {
   fun load(url: String?, targetPx: Int, onLoaded: (Bitmap) -> Unit) {
     if (!isLogoUrlAllowed(url)) return
     Thread {
-      // Throwable: OOM — Error, иначе он убил бы процесс вместе с Red Phone (как IncidentAck.post).
+      // Throwable: OOM is an Error, which would otherwise kill the process together with Red Phone (as in IncidentAck.post).
       runCatching {
         val bmp = fetch(url!!, targetPx) ?: return@runCatching
         Handler(Looper.getMainLooper()).post { onLoaded(bmp) }
-      }.onFailure { android.util.Log.w("ScryLogo", it.javaClass.simpleName) } // только класс (§11.3)
+      }.onFailure { android.util.Log.w("ScryLogo", it.javaClass.simpleName) } // class name only, no details
     }.start()
   }
 

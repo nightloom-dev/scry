@@ -29,17 +29,17 @@ import { SkrTip } from './skr-tip'
 import { TokenActions } from './token-actions'
 import { TokenHeader } from './token-header'
 
-/** Карточка X-Ray токена §4.6: общая для маршрута xray/token/[mint] и шторки overlay. `compact` — вид шторки (SheetClean/Caution): шапка, вердикт, две строки фактов, «У тебя», действия. */
+/** X-Ray card for a token, shared by the xray/token/[mint] route and the overlay sheet. `compact` is the sheet layout (SheetClean/Caution): header, verdict, two fact rows, holdings, actions. */
 export function XrayTokenCard({ mint, armed = false, compact = false, onFull, onClose, onArm, onOpenToken, onTrade, onReady }: { onClose?: () => void; mint: string; armed?: boolean; compact?: boolean; onFull?: () => void; onReady?: () => void; onArm?: () => void; onOpenToken?: (mint: string) => void; onTrade?: (arm: boolean) => void }) {
   const wallet = useWallet().account?.address
   const { data, verdict, refined, refining, isLoading } = useXrayToken(mint, wallet)
-  // Подпись для «Недавних сканов»: символ и имя известны только после загрузки.
+  // Label for recent scans: symbol and name are known only after the load.
   useRecordScan(data ? { kind: 'token', id: mint, symbol: data.token.symbol, name: data.token.name } : null)
-  // §4.6 п.4: у клона ищем оригинал по тикеру; для остальных запрос не уходит.
+  // For a clone, look up the original by ticker; other tokens send no request.
   const isClone = verdict?.status === 'CLONE'
   const ticker = useXrayTicker(data?.token.symbol ?? '', isClone && !!data)
   const live = useLiveStream(compact ? undefined : data?.token.topPool?.address, mint)
-  // Ссылка на квитанцию — из локального списка (MMKV): есть только после «Save receipt» (§4.11).
+  // The receipt link comes from the local list (MMKV) and exists only after "Save receipt".
   const receiptUrl = useReceipts().data?.find((r) => r.verdictId === verdict?.id)?.url
   const original = isClone && ticker.data ? originalFor(ticker.data, mint) : null
 
@@ -57,13 +57,13 @@ export function XrayTokenCard({ mint, armed = false, compact = false, onFull, on
       <View style={{ gap: space[4] }}>
         <TokenHeader status={verdict.status} token={token} />
         <View style={{ backgroundColor: color.line, height: 1, marginHorizontal: -space[6] }} />
-        <ScoreBlock refined={refined} refining={refining} verdict={verdict} />
+        <ScoreBlock phase={{ refined, refining }} verdict={verdict} />
         <Text variant="heading">{t(verdict.headline)}</Text>
         {chart}
         {rows.length || hold ? (
           <FactList>
             {rows.map((f) => <FactRow key={f.rule} label={t(f.title)} source={sourceText(f.sources)} severity={f.severity} tone={factTone(f.severity)} />)}
-            {hold ? <FactRow indent label={t('overlay.sk.hold')} tone="ink" value={`${formatNum(hold.amount)} ${token.symbol}${hold.usd === null ? '' : ` · ${formatUsd(hold.usd)}`}`} /> : null}
+            {hold ? <FactRow indent label={t('overlay.sk.hold')} tone="ink" value={`${[formatNum(hold.amount), token.symbol].filter(Boolean).join(' ')}${hold.usd === null ? '' : ` · ${formatUsd(hold.usd)}`}`} /> : null}
           </FactList>
         ) : null}
         <TokenActions key={verdict.id} armed={armed} compact mint={mint} onArm={onArm} onClose={onClose} onFull={onFull} onOpenToken={onOpenToken} onTrade={onTrade} original={original} receiptUrl={receiptUrl} token={token} verdict={verdict} />
@@ -75,7 +75,7 @@ export function XrayTokenCard({ mint, armed = false, compact = false, onFull, on
     <View onTouchStart={live.touch} style={{ gap: space[6] }}>
       <TokenHeader status={verdict.status} token={token} />
       <View style={{ gap: space[4] }}>
-        <ScoreBlock refined={refined} refining={refining} verdict={verdict} />
+        <ScoreBlock phase={{ refined, refining }} verdict={verdict} />
         <Text variant="heading">{t(verdict.headline)}</Text>
       </View>
       {chart}
@@ -85,7 +85,7 @@ export function XrayTokenCard({ mint, armed = false, compact = false, onFull, on
       {data.radar ? <RadarBlock mint={mint} radar={data.radar} /> : null}
       {data.radar ? <SkrTip radar={data.radar} /> : null}
       <CoinGeckoAttribution variant="footer" />
-      <TokenActions key={verdict.id} armed={armed} mint={mint} onArm={onArm} onOpenToken={onOpenToken} onTrade={onTrade} original={original} receiptUrl={receiptUrl} token={token} verdict={verdict} />
+      <TokenActions key={verdict.id} armed={armed} mint={mint} onClose={onClose} onArm={onArm} onOpenToken={onOpenToken} onTrade={onTrade} original={original} receiptUrl={receiptUrl} token={token} verdict={verdict} />
     </View>
   )
 }

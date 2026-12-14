@@ -5,12 +5,12 @@ import type { WalletSignInResult } from '@/lib/api/session'
 
 const b64 = getBase64Decoder()
 
-/** Seeker Connect отдаёт сырые байты; единая поверхность хука — base64-строки (как после fromWalletUi). */
+/** Seeker Connect returns raw bytes; the hook exposes base64 strings throughout (same as after fromWalletUi). */
 export const seekerSignInToWallet = (r: SeekerSignInResult): WalletSignInResult => ({
   account: { address: r.address, addressBase64: b64.decode(r.publicKey) },
   signature: b64.decode(r.signature),
   signedMessage: b64.decode(r.signedMessage),
 })
 
-/** wallet-ui принимает Transaction, Seeker Connect — wire-байты. */
+/** wallet-ui takes a Transaction, Seeker Connect takes wire bytes. */
 export const encodeTransactions = (txs: readonly Transaction[]) => txs.map((t) => new Uint8Array(getTransactionEncoder().encode(t)))

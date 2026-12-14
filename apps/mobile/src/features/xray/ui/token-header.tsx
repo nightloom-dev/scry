@@ -1,12 +1,13 @@
 import type { TokenStatus, XrayTokenResponse } from '@scry/shared'
 import { Image, View } from 'react-native'
 
-import { ellipsify, formatPct, formatPrice } from '@/lib/format'
+import { formatPct, formatPrice } from '@/lib/format'
 import { TokenStatusBadge } from '@/lib/ui/badge'
 import { Text } from '@/lib/ui/text'
 import { color, space } from '@/lib/ui/tokens'
+import { tokenSubtitle, tokenTitle } from '../util/xray-views'
 
-/** Аватар токена: логотип или круг с первой буквой тикера. */
+/** Token avatar: the logo, or a circle with the first letter of the ticker. */
 export function TokenAvatar({ logoUrl, symbol, size = 44 }: { logoUrl: string | null; symbol: string; size?: number }) {
   const box = { borderRadius: size / 2, height: size, width: size } as const
   return logoUrl ? (
@@ -18,18 +19,19 @@ export function TokenAvatar({ logoUrl, symbol, size = 44 }: { logoUrl: string | 
   )
 }
 
-/** Шапка токена (TokenCard): аватар 44, $SYMBOL + бейдж статуса, «имя · mint», справа цена и 24h. */
+/** Token header (TokenCard): avatar, $SYMBOL plus status badge, "name · mint", price and 24h change on the right. */
 export function TokenHeader({ token, status }: { token: XrayTokenResponse['token']; status: TokenStatus }) {
   const change = token.change24hPct
+  const sub = tokenSubtitle(token)
   return (
     <View style={{ alignItems: 'center', flexDirection: 'row', gap: space[3] }}>
-      <TokenAvatar logoUrl={token.logoUrl} symbol={token.symbol} />
+      <TokenAvatar logoUrl={token.logoUrl} symbol={token.symbol || token.name || '?'} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={{ alignItems: 'center', flexDirection: 'row', gap: space[2] }}>
-          <Text numberOfLines={1} style={{ flexShrink: 1 }} variant="heading">{`$${token.symbol}`}</Text>
+          <Text numberOfLines={1} style={{ flexShrink: 1 }} variant="heading">{tokenTitle(token)}</Text>
           <TokenStatusBadge status={status} />
         </View>
-        <Text numberOfLines={1} tone="inkMuted" variant="data">{`${token.name} · ${ellipsify(token.mint)}`}</Text>
+        {sub ? <Text numberOfLines={1} tone="inkMuted" variant="data">{sub}</Text> : null}
       </View>
       <View style={{ alignItems: 'flex-end' }}>
         <Text variant="data">{formatPrice(token.priceUsd)}</Text>

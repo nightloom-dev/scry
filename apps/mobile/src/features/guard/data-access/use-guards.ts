@@ -37,6 +37,8 @@ export function useGuardActions(list: Guard[] = [], mints: string[] = []) {
   const qc = useQueryClient()
   const sign = useSignBundle()
   const [prepared, setPrepared] = useState<Prepared | null>(null)
+  // Mints of the last signed bundle: the outcome text covers exactly these rows.
+  const [outcomeMints, setOutcomeMints] = useState<string[]>([])
   const { locks, begin } = useSignLocks([...list.map((g) => guardLockId(g.id)), ...mints], sign) // переживает уход с экрана (A-60)
   const preparing = useRef(false)
   const prep = useMutation({
@@ -71,6 +73,7 @@ export function useGuardActions(list: Guard[] = [], mints: string[] = []) {
     confirm: () => {
       if (!prepared) return
       const { bundle, snapshot: snap, mint } = prepared
+      setOutcomeMints(mint ? [mint] : list.filter((g) => g.id in snap).map((g) => g.mint))
       begin([...Object.keys(snap).map(guardLockId), ...(mint ? [mint] : [])], Object.fromEntries(Object.entries(snap).map(([id, status]) => [guardLockId(id), status])))
       sign.mutate(bundle, {
         onSuccess: () => setPrepared(null),
@@ -80,6 +83,7 @@ export function useGuardActions(list: Guard[] = [], mints: string[] = []) {
     },
     /** Id Guard с уже отправленной подписью и неизменившимся статусом в списке. */
     locked: lockedIds(locks, list, Date.now()),
+    outcomeMints,
     /** mint с отправленной продажей и неясным итогом. */
     lockedMints: new Set(mints.filter((m) => locks[m])),
     /** Замок mint для PendingExplorerLink. */

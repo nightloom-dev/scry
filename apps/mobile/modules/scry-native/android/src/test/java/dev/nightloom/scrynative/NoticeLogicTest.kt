@@ -49,7 +49,7 @@ class NoticeLogicTest {
     assertEquals("scry_headsup", NoticeStyle.HEADSUP.channel)
     assertEquals(listOf(NoticeAction.EXIT_100, NoticeAction.OPEN), noticeActions(NoticePayload.fromPush(d)!!))
     assertEquals(listOf(NoticeAction.OPEN), noticeActions(NoticePayload.fromPush(d + ("exit" to "0"))!!))
-    // Exit 100% только у heads-up, даже если сервер прислал exit=1 у quiet
+    // Exit 100% only on a heads-up, even if the server sent exit=1 for quiet
     assertTrue(noticeActions(NoticePayload.fromPush(d + ("style" to "quiet"))!!).isEmpty())
   }
 
@@ -85,7 +85,7 @@ class NoticeLogicTest {
   @Test fun remainingRing() {
     assertEquals(45_000L, remainingRingMs(1_000, 1_000, 45_000))
     assertEquals(30_000L, remainingRingMs(1_000, 16_000, 45_000))
-    assertEquals(1L, remainingRingMs(1_000, 99_000, 45_000)) // просрочено — минимум, не 0 (0 = «без тайм-аута»)
-    assertEquals(45_000L, remainingRingMs(5_000, 1_000, 45_000)) // часы назад — не больше полного
+    assertEquals(1L, remainingRingMs(1_000, 99_000, 45_000)) // overdue: at least 1, not 0 (0 means "no timeout")
+    assertEquals(45_000L, remainingRingMs(5_000, 1_000, 45_000)) // clock went backwards: not more than the full timeout
   }
 }

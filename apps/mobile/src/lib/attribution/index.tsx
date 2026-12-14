@@ -8,10 +8,10 @@ import { color, radius, space } from '../ui/tokens';
 
 const open = () => void Linking.openURL(COINGECKO_ATTRIBUTION_URL);
 
-// §4.13: обязателен на каждой поверхности с рыночными данными. Вид — Components.dc.html.
-// Логотип — CG-Lockup из Brand Kit (белая надпись, приложение только тёмное), ассет не менять.
+// Required on every surface that shows market data.
+// The logo is the CG-Lockup from the Brand Kit (white lettering; the app is dark only). Do not change the asset.
 const LOGO_ASPECT = 2000 / 438;
-/** Явные width/height: aspectRatio в строке с flexWrap не сработал (картинка рисовалась 2000×438). */
+/** Explicit width/height: aspectRatio did not work in a flexWrap row (the image rendered at 2000x438). */
 export const logoSize = (height: number) => ({ height, width: Math.round(height * LOGO_ASPECT) });
 export function CoinGeckoLogo({ height = space[4] }: { height?: number }) {
   return (
@@ -19,7 +19,7 @@ export function CoinGeckoLogo({ height = space[4] }: { height?: number }) {
       accessible={false}
       importantForAccessibility="no"
       resizeMode="contain"
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- Metro needs a static require for bundled images
       source={require('@/assets/coingecko/CG-Lockup.png') as number}
       style={logoSize(height)}
     />
@@ -39,7 +39,7 @@ export function CoinGeckoAttribution({ variant = 'inline' }: { variant?: 'inline
       </Pressable>
     );
   }
-  // footer: два узла в строке — «Powered by CoinGecko API» отдельным текстом (e2e ищет его целиком, как «Computed by SCRY» у ScoreBlock).
+  // footer: two nodes in a row, with "Powered by CoinGecko API" as a separate text (e2e looks for it whole, like "Computed by SCRY" in ScoreBlock).
   return (
     <Pressable accessibilityRole="link" hitSlop={space[3]} onPress={open}>
       {variant === 'footer' ? (
@@ -58,7 +58,7 @@ export function CoinGeckoAttribution({ variant = 'inline' }: { variant?: 'inline
   );
 }
 
-// §4.13: рядом с вердиктом, скором, «коэффициентом выхода», «спасено $X», метками Crowd Radar.
+// Placed next to the verdict, score, exit ratio, "Saved {usd}" and Crowd Radar labels.
 export function ComputedBySCRY() {
   return (
     <View style={{ alignSelf: 'flex-start', backgroundColor: color.bg200, borderRadius: radius.sm, paddingHorizontal: space[2], paddingVertical: space[1] }}>

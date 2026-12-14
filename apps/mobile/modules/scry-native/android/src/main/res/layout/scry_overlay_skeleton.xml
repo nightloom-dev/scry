@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Нативный скелет шторки (SheetLoading): лист bg_100, радиус 20, верхняя линия, ручка 36×4 line_strong.
-     Въезжает снизу в OverlayActivity.showSkeleton(); JS-лист после него стоит на месте. -->
+<!-- Native sheet skeleton (SheetLoading): bg_100 sheet, radius 20, top line, 36×4 line_strong handle.
+     Slides in from the bottom in OverlayActivity.showSkeleton(); the JS sheet then stays put. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent">

@@ -1,34 +1,36 @@
-// Чистая логика экранов тикера (§5.4.2), кошелька (§5.6) и RWA (§5.8).
-import type { XrayRwaResponse, XrayTickerResponse } from '@scry/shared';
+// Pure logic for the ticker, wallet and RWA screens.
+import type { XrayRwaResponse, XrayTickerResponse, XrayTokenResponse } from '@scry/shared';
+
+import { ellipsify } from '../../../lib/format';
 
 type Clone = XrayTickerResponse['clones'][number];
 
-/** Клоны по ликвидности (§5.4.2 п.5), без ликвидности — в конец; исходный массив не меняем. */
+/** Clones by liquidity, those without liquidity last; the source array is not mutated. */
 export const sortClones = (clones: Clone[]): Clone[] =>
   [...clones].sort((a, b) => (b.reserveUsd ?? -1) - (a.reserveUsd ?? -1));
 
-/** Кандидаты тикера: канонический токен, затем клоны по ликвидности. */
+/** Ticker candidates: the canonical token, then clones by liquidity. */
 export const candidatesOf = (r: Pick<XrayTickerResponse, 'canonical' | 'clones'>): Clone[] => [...(r.canonical ? [r.canonical] : []), ...sortClones(r.clones)];
 
-/** Оригинал для «Switch to original»: канонический токен; при неоднозначности (§5.4.2 п.4) переключать нечего. */
+/** Original for "Switch to original": the canonical token; if ambiguous, there is nothing to switch to. */
 export const originalOf = (r: Pick<XrayTickerResponse, 'canonical' | 'ambiguous'>): string | null =>
   r.ambiguous ? null : (r.canonical?.address ?? null);
 
-// ponytail: дублирует конфиг сервера §5.7 (в DTO флага нет); заменить серверным полем, когда оно появится.
-/** §5.7: вне часов биржи премия > 2% к агрегированной цене — предупреждение. */
+// Limitation: duplicates the server config (the DTO has no flag); replace with a server field when one appears.
+/** Outside exchange hours, a premium over 2% against the aggregated price is a warning. */
 export const PREMIUM_WARN_PCT = 2;
 export const premiumWarn = (premiumPct: number | null, marketClosed: boolean) =>
   marketClosed && premiumPct !== null && Math.abs(premiumPct) > PREMIUM_WARN_PCT;
 
-/** Токены RWA по ликвидности топ-пула. */
+/** RWA tokens by liquidity of the top pool. */
 export const sortRwaTokens = (tokens: XrayRwaResponse['tokens']) =>
   [...tokens].sort((a, b) => (b.topPoolReserveUsd ?? -1) - (a.topPoolReserveUsd ?? -1));
 
-/** Возраст пула для t(): < 48 ч — часы, иначе дни. */
+/** Pool age for t(): under 48 h in hours, otherwise in days. */
 export const ageOf = (hours: number | null) =>
   hours === null ? null : hours < 48 ? { key: 'time.h', n: Math.round(hours) } : { key: 'time.d', n: Math.round(hours / 24) };
 
-/** §4.6 п.4: оригинал для клона; null, если оригинала нет, он неоднозначен или это сам этот токен. */
+/** Original for a clone; null if there is none, it is ambiguous, or this token is the original itself. */
 export const originalFor = (ticker: Pick<XrayTickerResponse, 'canonical' | 'ambiguous'>, mint: string): string | null => {
   const o = originalOf(ticker);
   return o && o !== mint ? o : null;
@@ -36,7 +38,7 @@ export const originalFor = (ticker: Pick<XrayTickerResponse, 'canonical' | 'ambi
 
 type RwaExtra = Pick<XrayRwaResponse, 'verdict' | 'change24hPct' | 'backing' | 'redeemable' | 'personal' | 'tokens'>;
 
-/** Блоки RWA по ADR-0024 только из пришедших полей: вердикт, 24h, Backing/Redeemable, «You» (по токенам актива), цель Pin/Buy (токен с лучшей ликвидностью). */
+/** RWA blocks only from fields that arrived (ADR-0024: all optional): verdict, 24h, Backing/Redeemable, "You" (by the asset's tokens), Pin/Buy target (the token with the best liquidity). */
 export function rwaView(r: RwaExtra) {
   const top = sortRwaTokens(r.tokens)[0];
   const symbolOf = (mint: string) => r.tokens.find((x) => x.mint === mint)?.symbol ?? null;
@@ -51,3 +53,12 @@ export function rwaView(r: RwaExtra) {
     target: top ? { mint: top.mint, symbol: top.symbol } : null,
   };
 }
+
+type TokenIdent = Pick<XrayTokenResponse['token'], 'symbol' | 'name' | 'mint'>;
+
+/** Title of the token header: `$SYMBOL`, else the name, else the short mint. The server sends an empty symbol for unknown tokens. */
+export const tokenTitle = (t: TokenIdent): string => (t.symbol ? `$${t.symbol}` : t.name || ellipsify(t.mint));
+
+/** Subtitle under the title: `name · mint`; just the mint when the name is the title or empty; none when the title is already the mint. */
+export const tokenSubtitle = (t: TokenIdent): string | null =>
+  t.symbol ? (t.name ? `${t.name} · ${ellipsify(t.mint)}` : ellipsify(t.mint)) : t.name ? ellipsify(t.mint) : null;

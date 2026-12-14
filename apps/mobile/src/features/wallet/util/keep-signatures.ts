@@ -1,10 +1,10 @@
 import { withSent } from './wallet-error';
 /**
- * MWA `transact` закрывает сессию в `finally` (protocol/lib/esm/index.native.js:303-305): сбой endSession ('Failed to end session',
- * SolanaMobileWalletAdapterModule.kt:216/220) затирает уже успешный return — подписи терялись, итог «не удалось» (A-63).
- * `run` отдаёт подписи в `capture` сразу после ответа кошелька; ошибка после этого — только закрытие сессии: подписи возвращаем, ошибку логируем.
- * Без полученных подписей ошибка пробрасывается как есть, но помеченной `sent` (A-63): `run` зовёт `markSent` прямо перед
- * запросом подписи в кошелёк; `sent=false` — ошибка до запроса (startSession, authorize) — не «статус неизвестен», `classifyWalletError` читает метку.
+ * MWA `transact` closes the session in a `finally` (protocol/lib/esm/index.native.js:303-305): an endSession failure ('Failed to end session',
+ * SolanaMobileWalletAdapterModule.kt:216/220) overwrites an already successful return, so signatures were lost and the outcome read "failed".
+ * `run` hands the signatures to `capture` right after the wallet answers; an error after that is only the session closing: return the signatures, log the error.
+ * Without captured signatures the error is rethrown as is, but tagged with `sent`: `run` calls `markSent` right before
+ * the signing request goes to the wallet; `sent=false` means the error came before the request (startSession, authorize), so it is not "status unknown". `classifyWalletError` reads the tag.
  */
 export async function keepSignatures<T>(run: (capture: (sigs: T) => void, markSent: () => void) => Promise<unknown>): Promise<T> {
   let got: { sigs: T } | undefined;
@@ -15,7 +15,7 @@ export async function keepSignatures<T>(run: (capture: (sigs: T) => void, markSe
     if (!got) {
       throw withSent(e, sent);
     }
-    console.warn('wallet: session close failed after signing', (e as { code?: unknown } | null)?.code); // без текста: адреса/токены
+    console.warn('wallet: session close failed after signing', (e as { code?: unknown } | null)?.code); // code only, no message: it may carry addresses/tokens
   }
   if (!got) throw new Error('wallet: no signatures');
   return got.sigs;

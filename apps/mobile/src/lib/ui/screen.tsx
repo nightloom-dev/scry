@@ -8,37 +8,43 @@ import { BackHeader } from './page-header';
 import { color, space } from './tokens';
 
 /**
- * Страница экрана макета v2: фон bg-000, поля 24, контент растягивается на высоту (низ с `marginTop: 'auto'` прижимается к краю).
- * `back` — подпись: сверху BackHeader со сдвигом макета (−12 по бокам, −10 сверху) и переходом «назад» (нет истории — на главную).
- * `topGap` — отступ под статус-баром (вкладки — 16), `bottomInset: false` — без нижней зоны жестов (под таб-баром).
- * `scrollKey` — при смене прокрутка уходит наверх.
- * `footer` — закреплён внизу вне прокрутки (с нижней зоной жестов).
- * Системную шапку маршрут скрывает.
+ * Screen page: bg-000 background, content stretches to full height (a bottom block with `marginTop: 'auto'` sticks to the edge).
+ * `back` is the label: a BackHeader on top, going "back" (with no history, to home).
+ * `onBack` replaces the default "back" (for in-screen steps that are not routes).
+ * `topGap` is the gap under the status bar (tabs use 16), `bottomInset: false` drops the bottom gesture area (under the tab bar).
+ * `scrollKey`: when it changes, scrolling returns to the top.
+ * `scrollEndKey`: when it changes to a non-null value, scrolls to the end once (for example to the buy button below a long list).
+ * `footer` is pinned to the bottom outside the scroll (with the bottom gesture area).
+ * The route hides the system header.
  */
-export function Screen({ children, back, right, footer, testID, topGap = space[2], bottomInset = true, scrollKey }: { children: ReactNode; back?: string; right?: ReactNode; footer?: ReactNode; testID?: string; topGap?: number; bottomInset?: boolean; scrollKey?: string }) {
+export function Screen({ children, back, onBack, right, footer, testID, topGap = space[2], bottomInset = true, scrollKey, scrollEndKey }: { scrollEndKey?: string | null; children: ReactNode; back?: string; onBack?: () => void; right?: ReactNode; footer?: ReactNode; testID?: string; topGap?: number; bottomInset?: boolean; scrollKey?: string }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const reduced = useReducedMotion();
   const ref = useRef<ComponentRef<typeof ScrollView>>(null);
-  // Смена scrollKey (появился предпросмотр или итог подписи) возвращает к началу: иначе блок над списком остаётся за кадром.
+  // A scrollKey change (a preview or a sign result appeared) scrolls back to the start, otherwise the block above the list stays off-screen.
   useEffect(() => { if (scrollKey) ref.current?.scrollTo({ y: 0, animated: !reduced }); }, [scrollKey]);
+  // The content grows after the key changes (the quote lays out), so scroll again on the next size change as well.
+  const pendingEnd = useRef(false);
+  useEffect(() => { if (scrollEndKey) { pendingEnd.current = true; ref.current?.scrollToEnd({ animated: !reduced }); } }, [scrollEndKey]);
   const scroll = (
     <ScrollView
       contentContainerStyle={{ flexGrow: 1, paddingBottom: (bottomInset && !footer ? Math.max(insets.bottom, space[2]) : 0) + space[6], paddingHorizontal: space[6], paddingTop: insets.top + topGap }}
       keyboardShouldPersistTaps="handled"
+      onContentSizeChange={() => { if (pendingEnd.current) { pendingEnd.current = false; ref.current?.scrollToEnd({ animated: !reduced }); } }}
       ref={ref}
       style={{ backgroundColor: color.bg000, flex: 1 }}
       testID={footer ? undefined : testID}
     >
       {back ? (
         <View style={{ marginHorizontal: -space[3], marginTop: -10 }}>
-          <BackHeader label={back} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} right={right} testID={testID ? `${testID}-header` : undefined} />
+          <BackHeader label={back} onBack={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))} right={right} testID={testID ? `${testID}-header` : undefined} />
         </View>
       ) : null}
       {children}
     </ScrollView>
   );
-  // Подложка bg-000 высотой inset-top: при прокрутке контент не лезет под прозрачный статус-бар.
+  // bg-000 backing of inset-top height: when scrolling, content does not slide under the transparent status bar.
   const statusBackdrop = <View pointerEvents="none" style={{ backgroundColor: color.bg000, height: insets.top, left: 0, position: 'absolute', right: 0, top: 0 }} />;
   if (!footer) {
     return (

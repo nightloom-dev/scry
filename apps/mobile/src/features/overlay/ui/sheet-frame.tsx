@@ -2,16 +2,17 @@ import { type ReactNode, useEffect, useMemo, useRef } from 'react'
 import { PanResponder, Pressable, ScrollView, View } from 'react-native'
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
 
+import { t } from '@/lib/i18n'
 import { Text } from '@/lib/ui/text'
 import { color, font, radius, space } from '@/lib/ui/tokens'
 
 const SWIPE_CLOSE_DY = 80
-/** s-scrim макета: 4% цикла 9 с = 0.36 с. Въезд листа (s-sheet) делает нативный скелет OverlayActivity, здесь лист стоит с первого кадра. */
+/** Scrim fade-in, 0.36 s. The sheet slide-in is done by the native OverlayActivity skeleton, so the sheet here is in place from the first frame. */
 const ENTER_MS = 360
 const SCRIM = `${color.bg000}a3` // rgba(7,9,11,0.64)
 
 /**
- * Рамка шторки: скрим (fade) + лист bg-100 со скруглением 20, ручка 36x4. Без задержки до первого кадра; при reduced motion скрим сразу. Свайп вниз от верха прокрутки закрывает шторку.
+ * Sheet frame: scrim (fade) + sheet. No delay before the first frame; with reduced motion the scrim is instant. A swipe down from the top of the scroll closes the sheet.
  */
 export function SheetFrame({ onClose, header, children }: { onClose: () => void; header?: ReactNode; children: ReactNode }) {
   const reduced = useReducedMotion()
@@ -33,7 +34,7 @@ export function SheetFrame({ onClose, header, children }: { onClose: () => void;
 
   return (
     <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-      {/* Фон закрывает касанием; для TalkBack скрыт: «Закрыть» там даёт кнопка карточки и жест «назад» (ADR-0009), иначе два Close подряд. */}
+      {/* Scrim closes by tap; hidden from TalkBack, which gets the handle's Close and the back gesture (ADR-0009). */}
       <Pressable accessible={false} importantForAccessibility="no" onPress={onClose} style={{ bottom: 0, left: 0, position: 'absolute', right: 0, top: 0 }}>
         <Animated.View style={[{ flex: 1, backgroundColor: SCRIM }, scrimStyle]} />
       </Pressable>
@@ -41,7 +42,10 @@ export function SheetFrame({ onClose, header, children }: { onClose: () => void;
         {...swipe.panHandlers}
         style={{ backgroundColor: color.bg100, borderColor: color.line, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, borderTopWidth: 1, maxHeight: '85%', overflow: 'hidden' }}
       >
-        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ alignSelf: 'center', backgroundColor: color.lineStrong, borderRadius: 2, height: 4, marginBottom: space[1], marginTop: space[2], width: 36 }} />
+        {/* The handle is the sheet's own Close for TalkBack (the scrim is hidden from it): a 48 dp node whose negative margin keeps the old 16 dp footprint. */}
+        <Pressable accessibilityLabel={t('overlay.close')} accessibilityRole="button" onPress={onClose} style={{ alignItems: 'center', height: 48, marginBottom: -32, paddingTop: space[2] }}>
+          <View style={{ backgroundColor: color.lineStrong, borderRadius: 2, height: 4, width: 36 }} />
+        </Pressable>
         {header}
         <ScrollView keyboardShouldPersistTaps="handled" onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y }} scrollEventThrottle={16}>
           {children}
@@ -51,7 +55,7 @@ export function SheetFrame({ onClose, header, children }: { onClose: () => void;
   )
 }
 
-/** Шапка шторки 68 dp: круг 40 с глифом, заголовок, подпись mono, справа статус (label). Ниже линия 1 px. */
+/** Sheet header: glyph, title, mono caption, status label on the right. Its height (68 dp + a 1 px line below) is mirrored by HEADER_H in sheet-reveal.tsx; change both together. */
 export function SheetHeader({ glyph, title, sub, status }: { glyph: string; title: string; sub?: string; status?: ReactNode }) {
   return (
     <>
@@ -70,7 +74,7 @@ export function SheetHeader({ glyph, title, sub, status }: { glyph: string; titl
   )
 }
 
-/** Подпись статуса справа в шапке (SCANNING, READING, OFFLINE…). */
+/** Status label on the right of the header (SCANNING, READING, OFFLINE...). */
 export const SheetStatus = ({ children }: { children: string }) => (
   <Text numberOfLines={1} tone="inkFaint" variant="label">{children}</Text>
 )

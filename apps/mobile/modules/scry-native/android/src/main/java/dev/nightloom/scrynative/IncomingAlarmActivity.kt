@@ -33,8 +33,8 @@ import android.widget.TextView
 import java.util.Locale
 
 /**
- * Экран входящего звонка Red Phone (§4.10.3–5): поверх блокировки, без RN.
- * Вид — дизайн v2 (RedPhoneFull/Manual/Answered/Dark, ADR-0021); вариант выбирает [redPhoneTone].
+ * Incoming Red Phone call screen: shown over the lock screen, no RN.
+ * Look is design v2 (RedPhoneFull/Manual/Answered/Dark, ADR-0021); [redPhoneTone] picks the variant.
  */
 class IncomingAlarmActivity : Activity() {
   private lateinit var p: AlarmPayload
@@ -59,7 +59,7 @@ class IncomingAlarmActivity : Activity() {
     super.onCreate(savedInstanceState)
     val ex = intent.extras
     p = AlarmPayload.fromMap(ex?.keySet()?.associateWith { ex.get(it) })
-    animate = ScryUi.motionOk(this) // reduced motion → конечное состояние
+    animate = ScryUi.motionOk(this) // reduced motion → final state
     setContentView(R.layout.scry_red_phone)
     bindView()
     handler.postDelayed({ AlarmController.miss(this, p); finish() }, AlarmController.TIMEOUT_MS)
@@ -78,7 +78,6 @@ class IncomingAlarmActivity : Activity() {
     typeface = face; if (tabular) fontFeatureSettings = "tnum"
   }
 
-  /** Заливка кнопок: (id, filled). */
   private val buttons = listOf(R.id.rp_decline to false, R.id.rp_answer to true, R.id.rp_exit100 to true, R.id.rp_exit50 to false)
 
   private fun fillButton(id: Int, filled: Boolean) = v<TextView>(id).apply {
@@ -87,12 +86,12 @@ class IncomingAlarmActivity : Activity() {
     background = RippleDrawable(ColorStateList.valueOf((ripple and 0x00FFFFFF) or 0x33000000), box(if (filled) fg else Color.TRANSPARENT, fg, 8f), box(Color.WHITE, radius = 8f))
   }
 
-  /** Тон экрана (RED при level 3, иначе DARK) из текущего [p]: все цвета; вызывается при каждом bindStatus (рост level 2→3). */
+  /** Screen tone (RED at level 3, otherwise DARK) from the current [p]: all colors; called on every bindStatus (level can grow 2→3). */
   private fun applyTone() {
     red = redPhoneTone(p) == RedPhoneTone.RED
     bg = color(if (red) R.color.scry_danger else R.color.scry_bg_000)
     fg = color(if (red) R.color.scry_ink_inverse else R.color.scry_ink)
-    accent = if (red) fg else color(R.color.scry_danger) // метка, счётчик, мигающий квадрат, линия
+    accent = if (red) fg else color(R.color.scry_danger) // label, counter, blinking square, line
     window.statusBarColor = bg
     window.navigationBarColor = bg
     v<View>(R.id.rp_root).setBackgroundColor(bg)
@@ -106,7 +105,7 @@ class IncomingAlarmActivity : Activity() {
     v<View>(R.id.rp_drill).background = box(Color.TRANSPARENT, fg, 4f)
     v<View>(R.id.rp_ring).setBackgroundColor(accent)
     v<View>(R.id.rp_avatar).background = box(Color.TRANSPARENT, fg, oval = true)
-    if (!answeredOnce) for ((id, filled) in buttons) fillButton(id, filled) // после ответа кнопки стилит bindAnswered
+    if (!answeredOnce) for ((id, filled) in buttons) fillButton(id, filled) // after the answer, bindAnswered styles the buttons
     val bars = v<LinearLayout>(R.id.rp_voice)
     for (i in 0 until bars.childCount) bars.getChildAt(i).setBackgroundColor(fg)
   }
@@ -170,7 +169,7 @@ class IncomingAlarmActivity : Activity() {
     startTimer(call = false)
   }
 
-  /** Тон, причина, статус и значок — из текущего [p]; вызывается и при повторном alarm по тому же инциденту (на месте). */
+  /** Tone, reason, status and icon from the current [p]; also called in place on a repeated alarm for the same incident. */
   private fun bindStatus() {
     applyTone()
     v<TextView>(R.id.rp_headline).text = p.reason
@@ -184,16 +183,16 @@ class IncomingAlarmActivity : Activity() {
     }
   }
 
-  /** Повторный alarm по тому же incidentId (ADR-0022): без recreate, TTS и таймеры не трогаем; после ответа новый tts не читается. */
+  /** Repeated alarm for the same incidentId (ADR-0022): no recreate, TTS and timers untouched; after the answer the new tts is not read. */
   private fun onUpdate(np: AlarmPayload) {
     if (isDestroyed || np.incidentId != p.incidentId) return
     p = np
     bindStatus()
-    v<TextView>(R.id.rp_tts).text = p.tts // после ответа — тихо, без новой речи (ADR-0022)
+    v<TextView>(R.id.rp_tts).text = p.tts // silent after the answer, no new speech (ADR-0022)
     if (answeredOnce) bindAnswered()
   }
 
-  /** k-blink (1 s, ступенька) и r-ring (линия сверху вниз, 1.6 s linear, бесконечно). Без анимаций — квадрат и линия на месте. */
+  /** k-blink (1 s, step) and r-ring (line top to bottom, 1.6 s linear, infinite). Without animations the square and line stay put. */
   private fun startChrome() {
     if (!animate) return
     animators.add(ObjectAnimator.ofFloat(v<View>(R.id.rp_blink), View.ALPHA, 1f, 0.25f).apply {
@@ -210,7 +209,7 @@ class IncomingAlarmActivity : Activity() {
     })
   }
 
-  /** r-t: счётчик `T+MM:SS` от начала звонка; после ответа — `MM:SS` от нуля. Тикает раз в секунду по часам, независимо от reduced motion. */
+  /** r-t: counter `T+MM:SS` from the start of the call; after the answer `MM:SS` from zero. Ticks once a second on the wall clock, independent of reduced motion. */
   private fun startTimer(call: Boolean) {
     val t = v<TextView>(R.id.rp_timer)
     tick?.let { t.removeCallbacks(it) }
@@ -227,7 +226,7 @@ class IncomingAlarmActivity : Activity() {
     t.postDelayed(r, nextTickDelayMs(t0, t0))
   }
 
-  /** r-v: полосы голоса scaleY 0.3↔1 (ease-in-out), длительности и задержки как в макете; только пока идёт TTS. */
+  /** r-v: voice bars scaleY 0.3↔1 (ease-in-out), durations and delays from RedPhoneLogic; only while TTS is playing. */
   private fun setVoice(on: Boolean) {
     if (isDestroyed) return
     val bars = v<LinearLayout>(R.id.rp_voice)
@@ -245,7 +244,7 @@ class IncomingAlarmActivity : Activity() {
     if (!animate) return
     for (i in 0 until bars.childCount) {
       voiceAnims.add(ObjectAnimator.ofFloat(bars.getChildAt(i), View.SCALE_Y, 0.3f, 1f).apply {
-        duration = voiceBarDurationMs(i) / 2 // цикл макета 0.3 → 1 → 0.3 = туда-обратно
+        duration = voiceBarDurationMs(i) / 2 // the 0.3 → 1 → 0.3 cycle is one forward plus one reverse leg, so each leg is half
         startDelay = voiceBarDelayMs(i)
         interpolator = PathInterpolator(0.42f, 0f, 0.58f, 1f) // CSS ease-in-out
         repeatMode = ValueAnimator.REVERSE; repeatCount = ValueAnimator.INFINITE
@@ -254,7 +253,7 @@ class IncomingAlarmActivity : Activity() {
     }
   }
 
-  /** Блок статуса и кнопки после ответа из текущего [p]; повторяемый: зовётся и при обновлении тревоги на месте (ADR-0022). */
+  /** Status block and buttons after the answer, from the current [p]; repeatable: also called when the alarm updates in place (ADR-0022). */
   private fun bindAnswered() {
     val layout = answeredLayout(p)
     val test = layout == AnsweredLayout.TEST
@@ -270,12 +269,12 @@ class IncomingAlarmActivity : Activity() {
     v<View>(R.id.rp_exit50).visibility = exitVis
     fillButton(R.id.rp_exit100, layout == AnsweredLayout.EXIT_PRIMARY)
     fillButton(R.id.rp_exit50, false)
-    // Done главная (56 dp, первая), если Exit не нужен или вторичен; иначе Dismiss — тихая кнопка внизу (≥48 dp).
+    // Done is primary (56 dp, first) when Exit is not needed or is secondary; otherwise Dismiss is a quiet button at the bottom (≥48 dp).
     val primary = layout != AnsweredLayout.EXIT_PRIMARY
     val dismiss = v<TextView>(R.id.rp_dismiss)
     val btns = v<ViewGroup>(R.id.rp_answered_buttons)
     val at = if (primary) 0 else btns.childCount - 1
-    if (btns.indexOfChild(dismiss) != at) { btns.removeView(dismiss); btns.addView(dismiss, at) } // без лишних пересборок — не теряем фокус TalkBack
+    if (btns.indexOfChild(dismiss) != at) { btns.removeView(dismiss); btns.addView(dismiss, at) } // no needless rebuilds, so TalkBack focus is not lost
     dismiss.text = getString(if (primary) R.string.scry_done else R.string.scry_dismiss)
     dismiss.textSize = if (primary) 16f else 11f
     dismiss.setTypeface(if (primary) ScryUi.semi(this) else ScryUi.mono(this), Typeface.NORMAL)
@@ -290,7 +289,7 @@ class IncomingAlarmActivity : Activity() {
     }
   }
 
-  /** Состояние RedPhoneAnswered: «SCRY says» + текст TTS (без движка TTS текст — единственный канал, §4.10.4), выход 100/50/Dismiss. */
+  /** RedPhoneAnswered state: "SCRY says" + TTS text (without a TTS engine the text is the only channel), exit 100/50/Dismiss. */
   private fun showAnswered() {
     v<TextView>(R.id.rp_label).text = getString(R.string.scry_rp_on_call)
     v<TextView>(R.id.rp_tts).text = p.tts
@@ -302,7 +301,7 @@ class IncomingAlarmActivity : Activity() {
     startTimer(call = true)
   }
 
-  /** Как кнопка «Отклонить» в уведомлении (AlarmActionReceiver): ack decline. */
+  /** Same as the "Decline" notification button (AlarmActionReceiver): ack decline. */
   private fun decline() {
     ack("decline")
     done()
@@ -331,7 +330,7 @@ class IncomingAlarmActivity : Activity() {
       if (status != TextToSpeech.SUCCESS) return@TextToSpeech
       t.setAudioAttributes(routeAudio())
       t.setLanguage(Locale.getDefault())
-      // Гарнитуру (SCO) освобождаем сразу после речи, не ждём onDestroy.
+      // Release the headset (SCO) right after speech instead of waiting for onDestroy.
       t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
         override fun onStart(id: String?) { runOnUiThread { setVoice(true) } }
         override fun onDone(id: String?) { releaseAudioRoute(); runOnUiThread { setVoice(false) } }
@@ -342,9 +341,8 @@ class IncomingAlarmActivity : Activity() {
   }
 
   /**
-   * §4.10.4: с гарнитурой — VOICE_COMMUNICATION + setCommunicationDevice (API 31+);
-   * иначе USAGE_ALARM (громкий динамик, слышно у лежащего телефона). До API 31 — всегда ALARM.
-   * Проверить на Seeker с гарнитурой.
+   * With a headset: VOICE_COMMUNICATION + setCommunicationDevice (API 31+);
+   * otherwise USAGE_ALARM (loud speaker, audible from a phone lying on a table). Before API 31 it is always ALARM.
    */
   private fun routeAudio(): AudioAttributes {
     val usage = if (Build.VERSION.SDK_INT >= 31 && routeToHeadset()) AudioAttributes.USAGE_VOICE_COMMUNICATION
@@ -374,11 +372,11 @@ class IncomingAlarmActivity : Activity() {
     AlarmController.resolve(this, p.incidentId)
   }
 
-  /** Требует разблокировки, затем deep link в MainActivity (§4.10.5). */
+  /** Requires unlock, then deep-links into MainActivity. */
   private fun exit(pct: Int) {
     done()
     val open = {
-      ack(if (pct == 100) "exit_100" else "exit_50") // после разблокировки
+      ack(if (pct == 100) "exit_100" else "exit_50") // after unlock
       startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(exitDeepLink(p.incidentId, pct))).setPackage(packageName))
       finish()
     }
@@ -388,7 +386,7 @@ class IncomingAlarmActivity : Activity() {
     })
   }
 
-  /** Новая тревога при открытом экране (singleTask): тот же инцидент — обновляем на месте, другой — показываем свежую. */
+  /** New alarm while the screen is open (singleTask): same incident is updated in place, a different one recreates the screen. */
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
@@ -402,20 +400,20 @@ class IncomingAlarmActivity : Activity() {
     if (intent.getBooleanExtra(AlarmController.EXTRA_ANSWER, false)) answer()
   }
 
-  /** «Назад» = Dismiss: звонок снят, рингтон остановлен. */
+  /** "Back" = Dismiss: call cleared, ringtone stopped. */
   @Deprecated("Deprecated in Java")
   override fun onBackPressed() = dismiss()
 
-  /** Бесконечные аниматоры — на паузу вне экрана (API 19+ pause; на API 34+ платформа делает это сама). */
+  /** Infinite animators pause off-screen (API 19+ pause; on API 34+ the platform does it itself). */
   override fun onStop() {
-    tick?.let { v<TextView>(R.id.rp_timer).removeCallbacks(it) } // тик читает часы — в onStart догонит
+    tick?.let { v<TextView>(R.id.rp_timer).removeCallbacks(it) } // the tick reads the clock, so onStart catches up
     if (Build.VERSION.SDK_INT < 34) (animators + voiceAnims).forEach { if (it.isStarted) it.pause() }
     super.onStop()
   }
 
   override fun onStart() {
     super.onStart()
-    tick?.let { val t = v<TextView>(R.id.rp_timer); t.removeCallbacks(it); t.post(it) } // без дубля цикла после onCreate
+    tick?.let { val t = v<TextView>(R.id.rp_timer); t.removeCallbacks(it); t.post(it) } // avoids a duplicate loop after onCreate
     if (Build.VERSION.SDK_INT < 34) (animators + voiceAnims).forEach { if (it.isPaused) it.resume() }
   }
 

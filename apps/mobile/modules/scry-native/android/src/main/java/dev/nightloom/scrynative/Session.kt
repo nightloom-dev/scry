@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 
-/** setSession (§4.2): данные для нативных HTTP-вызовов без JS (§4.10 п.7). Хранится зашифрованно. */
+/** setSession: credentials for native HTTP calls without JS. Stored encrypted. */
 data class Session(val apiBase: String, val installToken: String, val jwt: String?, val locale: String)
 
 object SessionStore {
@@ -29,8 +29,8 @@ object SessionStore {
     EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
   )
 
-  // Файл мог прийти из бэкапа на другое устройство (ключ Keystore не переносится): пересоздаём.
-  @Synchronized // answer + exit одновременно: catch не должен удалять живую сессию
+  // The file may come from a backup restored on another device (the Keystore key does not transfer): recreate it.
+  @Synchronized // answer + exit run at once: the catch must not delete a live session
   private fun prefs(c: Context) = try {
     create(c)
   } catch (e: Exception) {

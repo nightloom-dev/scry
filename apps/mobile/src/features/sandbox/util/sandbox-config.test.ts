@@ -6,7 +6,7 @@ import raw from '../sandbox.config.json'
 import { buildResolveRequest } from '../../overlay/util/overlay-flow'
 import { sandboxPosts, SandboxConfig, type SandboxPost, scanText } from './sandbox-config'
 
-const kinds: Record<string, string> = { truncated: 'truncated', wallet: 'address', screenshot: 'address', rwa: 'ticker' }
+const kinds: Record<string, string> = { rug: 'address', truncated: 'truncated', wallet: 'address', screenshot: 'address', rwa: 'ticker' }
 describe('sandbox.config.json (AC-6/AC-7)', () => {
   it('валиден по схеме', () => {
     expect(SandboxConfig.safeParse(raw).success).toBe(true)

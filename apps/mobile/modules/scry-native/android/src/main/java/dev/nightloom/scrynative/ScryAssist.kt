@@ -17,28 +17,28 @@ import android.speech.RecognitionService
 import android.speech.SpeechRecognizer
 import android.view.View
 
-// §4.1: роль цифрового ассистента. Сам сервис пуст — система требует его для роли.
+// Digital assistant role. The service itself is empty: the system requires it for the role.
 class ScryVoiceInteractionService : VoiceInteractionService()
 
 class ScrySessionService : VoiceInteractionSessionService() {
   override fun onNewSession(args: Bundle?): VoiceInteractionSession = ScrySession(this)
 }
 
-// Платформа требует RecognitionService в xml роли; голосом SCRY не пользуется.
+// The platform requires a RecognitionService in the role xml; SCRY does not use voice.
 class ScryRecognitionService : RecognitionService() {
   override fun onStartListening(recognizerIntent: Intent?, listener: Callback?) { listener?.error(SpeechRecognizer.ERROR_CLIENT) }
   override fun onCancel(listener: Callback?) {}
   override fun onStopListening(listener: Callback?) {}
 }
 
-// Порядок прихода structure/screenshot не гарантирован; всё на главном потоке (колбэки + Handler), без блокировок.
-// Решаем один раз: как только в структуре есть сущности, либо пришли оба, либо вышел таймаут (WAIT_MS от структуры, потолок MAX_WAIT_MS от onShow).
+// The order in which structure and screenshot arrive is not guaranteed; everything runs on the main thread (callbacks + Handler), no locks.
+// Decide once: as soon as the structure has entities, or both arrived, or the timeout hit (WAIT_MS from the structure, MAX_WAIT_MS ceiling from onShow).
 class ScrySession(private val service: ScrySessionService) : VoiceInteractionSession(service) {
   private val main = Handler(Looper.getMainLooper())
   private val layer by lazy { ChipLayer(context) { hide() } }
-  private var gen = 0 // отсекает поздние ответы потоков после hide/нового показа
+  private var gen = 0 // drops late thread answers after hide/a new show
   private var done = false
-  private var texts: List<Map<String, Any?>>? = null // null — структура ещё не пришла
+  private var texts: List<Map<String, Any?>>? = null // null: structure has not arrived yet
   private var pkg: String? = null
   private var shot: Bitmap? = null
   private var shotSeen = false
@@ -49,7 +49,7 @@ class ScrySession(private val service: ScrySessionService) : VoiceInteractionSes
 
   override fun onShow(args: Bundle?, showFlags: Int) {
     gen++
-    layer.setChips(emptyList()) {} // чипы прошлого жеста не живут
+    layer.setChips(emptyList()) {} // chips from the previous gesture do not live on
     done = false; texts = null; pkg = null; shot = null; shotSeen = false
     main.removeCallbacks(timeout)
     showAt = SystemClock.uptimeMillis()
@@ -64,8 +64,8 @@ class ScrySession(private val service: ScrySessionService) : VoiceInteractionSes
     main.removeCallbacks(timeout)
   }
 
-  // API 29+: AssistState; 24–28: старая трёхаргументная сигнатура. Обе → onStructure.
-  // structure == null или пустая (FLAG_SECURE) → пустые texts → OCR/подсказка.
+  // API 29+: AssistState; 24-28: the old three-argument signature. Both lead to onStructure.
+  // structure == null or empty (FLAG_SECURE) gives empty texts, so OCR/hint.
   @RequiresApi(29)
   override fun onHandleAssist(state: AssistState) {
     if (state.isFocused) onStructure(state.assistStructure)
@@ -91,9 +91,9 @@ class ScrySession(private val service: ScrySessionService) : VoiceInteractionSes
   }
 
   private fun advance() {
-    // Сущности из структуры — сразу; иначе ждём скриншот для OCR (до таймаута).
+    // Entities from the structure go straight away; otherwise wait for the screenshot for OCR (until the timeout).
     if (AssistScreen.located(texts ?: return).isNotEmpty() || shotSeen) return decide()
-    // скриншот ждём WAIT_MS от прихода структуры, но не позже MAX_WAIT_MS от onShow (система ждёт assist data ~2 с)
+    // wait for the screenshot WAIT_MS from the structure, but no later than MAX_WAIT_MS from onShow (the system waits for assist data ~2 s)
     main.removeCallbacks(timeout)
     main.postDelayed(timeout, minOf(WAIT_MS, showAt + MAX_WAIT_MS - SystemClock.uptimeMillis()).coerceAtLeast(0))
   }
@@ -109,7 +109,7 @@ class ScrySession(private val service: ScrySessionService) : VoiceInteractionSes
     if (loc.isNotEmpty() || bmp == null) return present(t, loc)
     val g = gen
     Thread {
-      // Скриншот только в память: Ocr.recognizeBitmap, файла на диске нет (§4.3.1 п.7); текст не логируем (§11.3).
+      // Screenshot stays in memory only: Ocr.recognizeBitmap, no file on disk; the text is not logged.
       val ocr = try {
         Ocr.recognizeBitmap(bmp)
       } catch (e: Exception) {
@@ -132,15 +132,15 @@ class ScrySession(private val service: ScrySessionService) : VoiceInteractionSes
     }.start()
   }
 
-  // Один X-Ray: entity == null — подсказка/выбор в шторке (JS).
+  // One X-Ray: entity == null means hint/picker in the sheet (JS).
   private fun open(texts: List<Map<String, Any?>>, entity: Map<String, Any?>?) {
     LaunchStore.pendingAssist = AssistScreen.payloadOf(texts, pkg, System.currentTimeMillis(), entity)
     val i = Intent(LaunchStore.ACTION_ASSIST).setClassName(service, OverlayActivity::class.java.name)
     try {
-      // startAssistantActivity — API 26; NoSuchMethodError это Error, catch(Exception) его не ловит.
+      // startAssistantActivity is API 26; NoSuchMethodError is an Error, catch(Exception) does not catch it.
       if (Build.VERSION.SDK_INT >= 26) startAssistantActivity(i) else service.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (e: Exception) {
-      android.util.Log.w("ScryAssist", "start failed: ${e.javaClass.simpleName}") // без содержимого экрана (§11.3)
+      android.util.Log.w("ScryAssist", "start failed: ${e.javaClass.simpleName}") // no screen content
       LaunchStore.pendingAssist = null
     } finally {
       finish()
@@ -155,7 +155,7 @@ class ScrySession(private val service: ScrySessionService) : VoiceInteractionSes
   private fun roots(s: AssistStructure?): List<AssistNode> =
     if (s == null) emptyList() else (0 until s.windowNodeCount).map {
       val w = s.getWindowNodeAt(it)
-      AssistNode(left = w.left, top = w.top, children = listOf(node(w.rootViewNode))) // отступ окна — в корень обхода
+      AssistNode(left = w.left, top = w.top, children = listOf(node(w.rootViewNode))) // window inset goes into the traversal root
     }
 
   private fun node(v: AssistStructure.ViewNode): AssistNode = AssistNode(

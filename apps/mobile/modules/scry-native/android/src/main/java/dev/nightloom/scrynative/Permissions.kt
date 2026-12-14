@@ -16,14 +16,14 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 
-/** §4.2 PermissionStatus / PermissionKind. */
+/** PermissionStatus / PermissionKind. */
 object Permissions {
   const val GRANTED = "granted"
   const val DENIED = "denied"
   const val UNAVAILABLE = "unavailable"
   val KINDS = listOf("notifications", "overlay", "fullScreenIntent", "dnd", "batteryOptimization", "assistant", "tile")
 
-  /** null = на этой версии Android проверка невозможна. Чистая функция для JUnit. */
+  /** null = the check is impossible on this Android version. Pure function for JUnit. */
   fun status(granted: Boolean?): String = when (granted) {
     null -> UNAVAILABLE
     true -> GRANTED
@@ -35,7 +35,7 @@ object Permissions {
   fun isGranted(c: Context, kind: String): Boolean? = when (kind) {
     "notifications" -> NotificationManagerCompat.from(c).areNotificationsEnabled()
     "overlay" -> Settings.canDrawOverlays(c)
-    // До API 34 право выдаётся манифестом при установке.
+    // Before API 34 the permission is granted by the manifest at install.
     "fullScreenIntent" ->
       if (Build.VERSION.SDK_INT >= 34) c.getSystemService(NotificationManager::class.java).canUseFullScreenIntent() else true
     "dnd" -> c.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted
@@ -44,7 +44,7 @@ object Permissions {
       if (Build.VERSION.SDK_INT >= 29) c.getSystemService(RoleManager::class.java).let {
         if (!it.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) null else it.isRoleHeld(RoleManager.ROLE_ASSISTANT)
       } else null
-    // Системного запроса «плитка добавлена» нет: помним onTileAdded/onTileRemoved и ответ requestAddTileService.
+    // There is no system "tile added" query: remember onTileAdded/onTileRemoved and the requestAddTileService answer.
     "tile" -> c.getSharedPreferences("scry_perm", Context.MODE_PRIVATE).getBoolean("tileAdded", false)
     else -> null
   }
@@ -53,14 +53,14 @@ object Permissions {
     c.getSharedPreferences("scry_perm", Context.MODE_PRIVATE).edit().putBoolean("tileAdded", added).apply()
   }
 
-  /** Системный экран/диалог запроса. */
+  /** System request screen/dialog. */
   fun request(a: Activity, kind: String) {
     val pkg = Uri.parse("package:${a.packageName}")
     val i: Intent = when (kind) {
       "notifications" -> {
         val asked = a.getSharedPreferences("scry_perm", Context.MODE_PRIVATE)
         if (Build.VERSION.SDK_INT >= 33 && a.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
-          // после отказов диалог больше не покажется — ведём в настройки приложения
+          // after denials the dialog will not show again, so send the user to app settings
           !(asked.getBoolean("notifAsked", false) && !a.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS))
         ) {
           asked.edit().putBoolean("notifAsked", true).apply()
@@ -74,7 +74,7 @@ object Permissions {
         if (Build.VERSION.SDK_INT >= 34) Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg) else return
       "dnd" -> Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
       "batteryOptimization" -> Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg)
-      // Роль ASSISTANT не requestable через RoleManager — выбор ассистента только в системных настройках.
+      // The ASSISTANT role is not requestable via RoleManager: the assistant is chosen only in system settings.
       "assistant" -> Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)
       "tile" -> {
         requestTile(a) {}
@@ -85,11 +85,11 @@ object Permissions {
     a.startActivity(i)
   }
 
-  /** Ответ requestAddTileService → плитка в панели (добавлена сейчас или уже была). Чистая функция для JUnit. */
+  /** requestAddTileService answer: the tile is in the panel (added now or already was). Pure function for JUnit. */
   fun tileAdded(result: Int): Boolean =
     result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED || result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED
 
-  /** API 33+: системный диалог «добавить плитку»; `done` — после записи флага (из колбэка). Ниже — сразу, плитка только вручную. */
+  /** API 33+: system "add tile" dialog; `done` runs after the flag is written (from the callback). Below that, immediately; the tile can only be added by hand. */
   fun requestTile(a: Activity, done: () -> Unit) {
     if (Build.VERSION.SDK_INT < 33) return done()
     a.getSystemService(StatusBarManager::class.java).requestAddTileService(

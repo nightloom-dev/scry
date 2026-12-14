@@ -1,3 +1,4 @@
+import { useRouter, type Href } from 'expo-router'
 import { Pressable, View } from 'react-native'
 
 import { t } from '@/lib/i18n'
@@ -21,5 +22,16 @@ export function ModeCard({ n, onPress, testID, compact }: { n: 'sandbox' | 'dril
         </>
       )}
     </Pressable>
+  )
+}
+
+/** Sandbox and Drill cards, testIDs `<prefix>-sandbox` / `<prefix>-drill`. */
+export function ModeCards({ compact, prefix }: { compact: boolean; prefix: string }) {
+  const router = useRouter()
+  return (
+    <View style={{ gap: space[3] }}>
+      <ModeCard compact={compact} n="sandbox" onPress={() => router.push('/sandbox' as Href)} testID={`${prefix}-sandbox`} />
+      <ModeCard compact={compact} n="drill" onPress={() => router.push('/drill' as Href)} testID={`${prefix}-drill`} />
+    </View>
   )
 }
