@@ -121,7 +121,24 @@ name: UX screens (mock)
     optional: true
 - tapOn:
     id: "onboarding-next"
-# Вкладки
+# Вкладки: после онбординга открыт Scan (первая вкладка)
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: Scan-1
+- scroll
+- takeScreenshot: Scan-2
+- tapOn:
+    id: "scan-input"
+    optional: true
+- inputText: "$NVDA"
+- pressKey: Enter
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ScanResult-1
+- hideKeyboard
+- tapOn:
+    id: "tab-shields"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: Shields-1
@@ -214,6 +231,36 @@ name: UX screens (mock)
 - takeScreenshot: Settings-5
 - scroll
 - takeScreenshot: Settings-6
+- scrollUntilVisible:
+    element:
+      id: "settings-test-call"
+    direction: UP
+    optional: true
+- tapOn:
+    id: "settings-test-call"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: RedPhoneSheet-1
+- tapOn:
+    id: "red-phone-sheet-continue"
+    optional: true
+- extendedWaitUntil:
+    visible: "Answer"
+    timeout: 15000
+    optional: true
+- takeScreenshot: RedPhoneTest-1
+- tapOn:
+    text: "Answer"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: RedPhoneTestAnswered-1
+- scroll
+- takeScreenshot: RedPhoneTestAnswered-2
+- tapOn:
+    text: "(?i)done"
+    optional: true
 # Витрина компонентов
 - launchApp:
     stopApp: true
