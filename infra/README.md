@@ -47,7 +47,7 @@ services:
         aliases: [scry-api]  # the outer proxy reaches both replicas by this name
 networks:
   edge:
-    external: true           # the network the outer proxy is attached to (name made up here)
+    external: true           # the network the outer proxy is attached to (an example name: use the network your proxy is attached to)
 ```
 
 Site block for the outer Caddy, same rules as `infra/Caddyfile`:
@@ -68,3 +68,5 @@ scry.example.com {
 ```
 
 Only `/v1/*` and `/r/*` reach the api; `/health`, `/metrics` and everything else answer 404. `DOMAIN` in `infra/.env` stays required by compose; set it to the same name.
+
+Two limits of the auto-deploy: a healthy stack whose HEAD was pulled by hand is recorded as the last good commit although the script never built it; and a local override that parses but breaks `up` makes the script reject a good commit until the override is fixed and `.git/scry-deploy-rejected` is removed.
