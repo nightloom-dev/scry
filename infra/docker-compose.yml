@@ -1,3 +1,4 @@
+name: scry # fixed project name: --remove-orphans only ever touches this stack
 # Run from the repo root:  docker compose -f infra/docker-compose.yml up -d --build
 # Secrets: infra/.env (not in git, see .env.example) is read by compose for ${...} below.
 # Only what both api and worker read. Empty = unset: defaults live in apps/server/src/config.ts.
