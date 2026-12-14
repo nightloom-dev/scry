@@ -33,7 +33,7 @@
 | AC-11 | 5 эталонных тикеров → граф клонов → канонический токен совпадает с ручной разметкой | vitest | M1 |
 | AC-12 | эталонный кошелёк → Shiller X-Ray → PnL = ответ CoinGecko; кошелёк с входящим переводом → флаг «получил бесплатно» | vitest | M1 |
 | AC-13 | котировка с отклонением > 500 bps → `POST /v1/trade/quote` → `BLOCK`, кнопка неактивна | vitest | M1 |
-| AC-14 | X-Ray учебного токена → `Buy + Arm` → одна подпись в Fake Wallet (devnet) → покупка и Guard подтверждены | maestro | M1 |
+| AC-14 | Rug Drill: учебный токен → `Buy + Arm` → одна подпись в Fake Wallet (devnet) → покупка и Guard подтверждены | maestro | M1 |
 | AC-15 | инварианты I1–I10 `scry_guard` → тесты LiteSVM | anchor | M1 |
 | AC-16 | devnet: взвод → вывод LP → `execute` → SOL на кошельке владельца; `cancel` возвращает ренту | vitest (devnet) | M1 |
 | AC-17 | все drill packs с выводом LP → `drill-capture replay` → срабатывание; контрольный набор → нет ложных L3 | vitest | M1 |
