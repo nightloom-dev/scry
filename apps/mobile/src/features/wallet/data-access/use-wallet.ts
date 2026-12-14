@@ -47,7 +47,7 @@ export function useWallet() {
           keepSignatures<Uint8Array[]>((capture, markSent) =>
             mwa.connectAnd(async (wallet) => {
               await authorizeSession(wallet)
-              markSent() // the request reached the wallet: any later error means status unknown
+              markSent() // from here the request goes to the wallet: any later error means status unknown
               capture(await (wallet as KitMobileWallet).signAndSendTransactions({ minContextSlot: Number(minContextSlot), transactions: txs }))
             }),
           ),

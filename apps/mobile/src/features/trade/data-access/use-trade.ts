@@ -9,7 +9,7 @@ import { armDefaults, quoteRefetchMs } from '../util/trade'
 
 type Amount = { value: number; unit: 'USD' | 'SOL' }
 
-/** Quote with input debounce; `settled` means the quote belongs to the current amount (not the previous one). */
+/** Quote for the debounced input; `settled` means the quote belongs to the current amount (not the previous one). */
 export function useTradeQuote(mint: string, amount: Amount | null, arm: boolean) {
   const wallet = useWallet().account?.address
   const net = useNet()
@@ -23,7 +23,7 @@ export function useTradeQuote(mint: string, amount: Amount | null, arm: boolean)
     queryKey: ['trade-quote', mint, wallet, net, debounced?.value, debounced?.unit, arm],
     queryFn: () => api('tradeQuote', { body: { mint, cluster: net, wallet: wallet!, amount: debounced!, arm: arm ? armDefaults(getSensitivity()) : null } }),
     retry: false,
-    // Refetch when the quote goes stale (the price in the signature must equal the checked price).
+    // Refetch when the quote goes stale (the price signed must equal the price checked).
     refetchInterval: (query) => quoteRefetchMs(query.state),
   })
   const settled = debounced?.value === amount?.value && debounced?.unit === amount?.unit

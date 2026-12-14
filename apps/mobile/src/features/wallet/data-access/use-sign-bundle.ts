@@ -35,7 +35,7 @@ export function useSignBundle() {
       const toB58 = (bytes: Uint8Array) => b58.decode(bytes)
       const send = (batches: (typeof txs)[]) =>
         sendBatches(batches, async (b) => (await signAndSendTransactions(b, 0n)).map(toB58))
-      // Batch: first try everything in one call; a wallet with a limit of 1 answers TOO_MANY_PAYLOADS (-5) before signing, then go one by one.
+      // Batch: first try everything in one call; a wallet with a limit of 1 answers TOO_MANY_PAYLOADS (-5) before signing; in that case send them one at a time.
       // Limitation: getCapabilities in a separate wallet session means an extra screen; add it if wallet-ui exposes it.
       // Seeker: there are no -5 codes, so split up front using the authorization capabilities.
       let r = await send(path === 'seeker' ? planBatches(txs, maxTransactionsPerRequest ?? txs.length) : [txs])
@@ -46,7 +46,7 @@ export function useSignBundle() {
       return res
     },
   })
-  // Confirmation retry: manual, txConfirm only for the known signatures; the result replaces the sign result.
+  // Confirmation retry: manual; runs only txConfirm for the known signatures (no resend); the result replaces the sign result.
   const retry = useMutation({
     mutationFn: async (): Promise<NonNullable<typeof m.data>> => {
       setSessionLost(false)
@@ -56,7 +56,7 @@ export function useSignBundle() {
     onSettled: () => { retrying.current = false },
   })
   const retrying = useRef(false)
-  // `onSigned` is the first sign result, `onRetried` the result of a successful manual retry; both are called inside mutationFn.
+  // `onSigned` receives the first sign result, `onRetried` the result of a successful manual retry; both are called inside mutationFn.
   type Res = NonNullable<typeof m.data>
   const onRetried = useRef<(res: Res) => void>(undefined)
   const onSigned = useRef<(res: Res) => void>(undefined)

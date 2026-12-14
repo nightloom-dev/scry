@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
 
 /**
- * On Seeker without an account: the native "Sign in with Seeker" (ADR-0012); otherwise the regular button passed in.
+ * On Seeker without an account: the native "Sign in with Seeker" button (ADR-0012); otherwise the regular button passed in.
  * RN does not measure the native view, so the explicit height of 56 is required.
  */
 export function WalletConnectButton({ button }: { button: ReactNode }) {

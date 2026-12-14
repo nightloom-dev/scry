@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-/** Per-JS-runtime flag: the last sign-in attempt ended with a cancellation or a signature decline ("Sign-in was cancelled" screen).
+/** Flag shared across the JS runtime: the last sign-in attempt was cancelled or the user declined to sign ("Sign-in was cancelled" screen).
  * Kept in a store, not useState: on Seeker the native button unmounts during sign-in, so local state would be lost. */
 let declined = false
 const listeners = new Set<() => void>()

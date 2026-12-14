@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-/** Per-JS-runtime counter of active connect/reauth calls: busy while count > 0. */
+/** Counter, shared across the JS runtime, of active connect/reauth calls: busy while count > 0. */
 let count = 0
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((l) => l())
