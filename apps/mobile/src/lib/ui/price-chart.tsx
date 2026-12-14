@@ -12,7 +12,6 @@ import { color, space } from './tokens';
 /** The line is drawn below the caption row: label row (16) + gap. */
 const top = space[4] + space[1];
 
-/** Price chart: ink line 1.5, caption and period change top left, bottom line in `line`. */
 export function PriceChart({ chart, label, height = 120, value, valueTone }: { chart: [number, number][]; label: string; height?: number; value?: string; valueTone?: keyof typeof color }) {
   const [w, setW] = useState(0);
   const { points, changePct } = chartView(chart);

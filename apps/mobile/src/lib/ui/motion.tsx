@@ -32,7 +32,7 @@ export function useLoop(durationMs: number, reduced: boolean) {
   return p;
 }
 
-/** 1 s blink: opacity 1 for 0-49%, 0.25 for 50-100%, stepped. No blinking under reduced motion. */
+/** 1 s stepped blink; none under reduced motion. */
 export function Blink({ children }: { children: ReactNode }) {
   const reduced = useReducedMotion();
   const p = useLoop(1000, reduced);
@@ -40,7 +40,7 @@ export function Blink({ children }: { children: ReactNode }) {
   return <Animated.View style={style}>{children}</Animated.View>;
 }
 
-/** 1px line sweeping top to bottom over the parent, linear, `seconds` per pass. No line under reduced motion. */
+/** 1 px line sweeping top to bottom over the parent, linear, `seconds` per pass. No line under reduced motion. */
 export function ScanLine({ seconds = 1.6, tone = 'ink', opacity = 0.6 }: { seconds?: number; tone?: keyof typeof color; opacity?: number }) {
   const reduced = useReducedMotion();
   const p = useLoop(seconds * 1000, reduced);
@@ -53,7 +53,7 @@ export function ScanLine({ seconds = 1.6, tone = 'ink', opacity = 0.6 }: { secon
   );
 }
 
-/** Blinking 6x6 ink square: the live-status dot (header, onboarding steps, permissions). */
+/** Blinking 6x6 ink square: the live-status dot (header, onboarding steps). */
 export function BlinkDot() {
   return (
     <Blink>

@@ -32,7 +32,7 @@ export function Segmented<T extends string | number>({ label, options, value, on
 
 const TICK_STEP = 6;
 
-/** Slider: 4 dp track, 16 dp thumb, tick scale of 1 px every 6 dp, min/max labels. Gesture via gesture-handler. */
+/** Slider with min/max labels; the drag gesture comes from gesture-handler. */
 export function Slider({ label, min, max, value, onChange, format = (v) => `${v}%`, testID }: { label: string; min: number; max: number; value: number; onChange: (v: number) => void; format?: (v: number) => string; testID?: string }) {
   const [width, setWidth] = useState(0);
   const pan = usePanGesture({
@@ -73,7 +73,6 @@ export function Slider({ label, min, max, value, onChange, format = (v) => `${v}
   );
 }
 
-/** 48x28 switch: when on, ink fill and an ink-inverse thumb on the right. */
 export function Switch({ label, value, onChange, testID }: { label: string; value: boolean; onChange: (v: boolean) => void; testID?: string }) {
   return (
     <Pressable
@@ -90,7 +89,7 @@ export function Switch({ label, value, onChange, testID }: { label: string; valu
   );
 }
 
-/** Filter chip: 48 hit zone, 32 visible height, radius-sm, mono label. */
+/** Filter chip: 48 dp touch target around a 32 dp chip. */
 export function Chip({ label, a11yLabel, on, onPress, testID }: { label: string; a11yLabel?: string; on: boolean; onPress: () => void; testID?: string }) {
   return (
     <Pressable accessibilityLabel={a11yLabel ?? label} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} style={{ height: 48, justifyContent: 'center' }} testID={testID}>
@@ -102,8 +101,8 @@ export function Chip({ label, a11yLabel, on, onPress, testID }: { label: string;
 }
 
 /**
- * Row of filter chips (Discover, History): scrolls horizontally to the screen edges;
- * `inset` is the parent's horizontal padding (24); the row extends over it.
+ * Row of filter chips (Discover, History): scrolls horizontally;
+ * `inset` is the parent's horizontal padding (24); the row bleeds into that padding so it scrolls edge to edge.
  */
 export function FilterChips<T extends string>({ options, value, onChange, label, inset = space[6], testID }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; label: string; inset?: number; testID?: string }) {
   return (

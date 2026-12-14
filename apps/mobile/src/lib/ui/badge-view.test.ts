@@ -15,7 +15,7 @@ const lum = (hex: string) => {
 const contrast = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
 
 describe('GUARD_BADGE accessibility', () => {
-  it('status icon and text have contrast >=3:1 against the plate', () => {
+  it('status icon and text have contrast >=3:1 against the badge background', () => {
     for (const v of Object.values(GUARD_BADGE)) expect(contrast(color[v.fg], color[v.bg])).toBeGreaterThanOrEqual(3);
   });
 });
@@ -28,7 +28,7 @@ describe('badges v2', () => {
     expect(Object.keys(TOKEN_BADGE).sort()).toEqual(TokenStatus.options.filter((s) => s !== 'UNKNOWN').sort());
   });
 
-  it('verdict color is duplicated by shape: the three levels have different shapes', () => {
+  it('verdict color is backed by shape: the three levels use different shapes', () => {
     expect(new Set(Object.values(VERDICT_BADGE).map((v) => v.shape)).size).toBe(3);
   });
 

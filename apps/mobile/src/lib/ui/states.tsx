@@ -10,7 +10,7 @@ import { color, font, radius, space } from './tokens';
 
 type Action = { label: string; onPress: () => void; testID?: string };
 
-/** Permission banner: caution triangle, body-sm, small button on the right. */
+/** Banner for a missing permission with one fix action. */
 export function NoticeBanner({ text, action, testID }: { text: string; action: Action; testID?: string }) {
   return (
     <View
@@ -25,7 +25,6 @@ export function NoticeBanner({ text, action, testID }: { text: string; action: A
   );
 }
 
-/** Empty state: scan icon, title, body-sm, optional button. */
 export function EmptyState({ title, body, action, testID }: { title: string; body: string; action?: Action; testID?: string }) {
   return (
     <View style={{ alignItems: 'flex-start', paddingVertical: space[6] }} testID={testID}>
@@ -41,7 +40,6 @@ export function EmptyState({ title, body, action, testID }: { title: string; bod
   );
 }
 
-/** Load error: danger square + label, heading, explanation, "Try again". */
 export function ErrorState({ title, body, onRetry, label, retryLabel, testID }: { title: string; body: string; onRetry?: () => void; label?: string; retryLabel?: string; testID?: string }) {
   return (
     <View testID={testID}>

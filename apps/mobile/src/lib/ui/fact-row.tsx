@@ -73,7 +73,6 @@ export function FactList({ children }: { children: ReactNode }) {
   return <View style={{ borderBottomColor: color.line, borderBottomWidth: 1 }}>{children}</View>;
 }
 
-/** 44 dp row: label on the left, value (children) on the right; rows are joined by 1 px lines. */
 export function LabelRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <View style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[4], justifyContent: 'space-between', minHeight: 44 }}>

@@ -34,7 +34,7 @@ export const font = {
   monoMedium: 'GeistMono-Medium',
 } as const;
 
-/** letterSpacing in em -> px of the font size. */
+/** Converts letterSpacing from em to px for a font size. */
 const em = (size: number, k: number) => Math.round(size * k * 100) / 100;
 
 export type TextVariant = 'hero' | 'title' | 'heading' | 'body' | 'bodySm' | 'score' | 'data' | 'label';

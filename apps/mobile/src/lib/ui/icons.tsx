@@ -4,7 +4,7 @@ import { color } from './tokens';
 
 export type IconName = 'shields' | 'discover' | 'history' | 'settings' | 'info' | 'back' | 'scan' | 'search' | 'check' | 'close' | 'chevron' | 'phone' | 'pin' | 'share' | 'receipt';
 
-/** Icons: 20x20 viewBox, 1.5 stroke, round caps. Color comes from a token. */
+/** New icons are drawn on the 20x20 viewBox with a 1.5 stroke and round caps and joins; color comes from a token. */
 export function Icon({ name, size = 20, tone = 'ink' }: { name: IconName; size?: number; tone?: keyof typeof color }) {
   const c = color[tone];
   return (

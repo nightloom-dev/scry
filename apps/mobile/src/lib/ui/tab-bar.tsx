@@ -9,7 +9,6 @@ import { color, space } from './tokens';
 
 const ICON: Record<string, IconName> = { discover: 'discover', history: 'history', scan: 'scan', settings: 'settings', shields: 'shields' };
 
-/** Tab bar: 72 dp (+ bottom inset), top line, 20 icon + label; active is ink, others ink-faint. */
 export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarProps) {
   const { bottom } = insets;
   return (

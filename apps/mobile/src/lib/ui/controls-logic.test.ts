@@ -19,7 +19,7 @@ describe('controls v2 logic', () => {
     expect(sliderValue(292, 300, 15, 60)).toBe(60);
   });
 
-  it('slider 15-60: edges, middle, off the track; thumb inverts the value', () => {
+  it('slider 15-60: edges, middle, off the track; thumbLeft round-trips through sliderValue', () => {
     expect(sliderValue(0, 300, 15, 60)).toBe(15);
     expect(sliderValue(300, 300, 15, 60)).toBe(60);
     expect(sliderValue(150, 300, 15, 60)).toBe(38);
@@ -63,7 +63,7 @@ describe('controls v2 logic', () => {
       expect(done).toHaveBeenCalledOnce();
     });
 
-    it('not reduced: no steps, confirm at 1.5 s; cancel clears everything', () => {
+    it('not reduced: no fill steps; cancel before 1.5 s prevents confirm', () => {
       const set = vi.fn();
       const done = vi.fn();
       const cancel = startHold(false, set, done);

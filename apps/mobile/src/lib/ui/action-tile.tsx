@@ -4,7 +4,7 @@ import { Icon, type IconName } from './icons'
 import { Text } from './text'
 import { space } from './tokens'
 
-/** Bottom-row action tile (TokenCard; in the sheet it is text-only, `shortLabel`): 20 icon + mono label, height 56, hit zone spans the full third. */
+/** Action tile; in the sheet it renders text only, using `shortLabel`. */
 export function ActionTile({ icon, label, onPress, disabled = false, hint, testID, shortLabel }: { hint?: string; icon: IconName; label: string; onPress: () => void; disabled?: boolean; testID?: string; /** Sheet: label-only, no icon, single line; the text is `shortLabel`. */ shortLabel?: string }) {
   if (shortLabel) {
     return (
