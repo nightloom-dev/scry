@@ -1,28 +1,27 @@
 import { readFileSync } from 'node:fs';
 import { routes } from '@scry/shared';
 import { describe, expect, it } from 'vitest';
-import { RWA_MINT, appWith, getJson, iso, memRwa, NOW, type Table } from './testkit.js';
+import { TOKEN, PT, POOL, RWA_MINT, WALLET, bearer, expectKeys, flowDoc, trade, appWith, getJson, iso, memRwa, NOW, type Table } from './testkit.js';
 import { marketClosed } from './rwa.js';
 
-// ADR-0024: fields the server fills before the shared fixture has them. The list shrinks to nothing when the fixture gets the fields; any other extra key still fails.
-const ADR_0024_KEYS = ['verdict', 'change24hPct', 'backing', 'redeemable']; // liveFlow and personal: see adr0024.test.ts
+const ADR_0024_KEYS = ['verdict', 'change24hPct', 'backing', 'redeemable', 'liveFlow', 'personal']; // ADR-0024: the shape test feeds all of them (trades of the top pool, a connected wallet)
 const re = (s: string) => new RegExp(s);
 const row = { mint: RWA_MINT, rwaId: 'nvidia', issuerId: 'xstocks', symbol: 'nvdax', updatedAt: '2026-12-12T03:00:00.000Z' };
 // live flat shape of rwas/{id}: no data.attributes wrapper, numeric price, lowercase symbols
 const asset = { name: 'NVIDIA', symbol: 'nvda', tokenized_market_data: { current_price: 181.2 }, tokens: [{ platforms: { solana: RWA_MINT, ethereum: '0xabc' }, issuer_details: { id: 'xstocks-ecosys', name: 'xStocks' }, name: 'NVIDIA xStock', symbol: 'nvdax' }] };
-const multi = { data: [{ attributes: { address: RWA_MINT, price_usd: '181.9' }, relationships: { top_pools: { data: [{ id: 'solana_pool1' }] } } }], included: [{ id: 'solana_pool1', type: 'pool', attributes: { reserve_in_usd: '1200000' } }] };
+const multi = { data: [{ attributes: { address: RWA_MINT, price_usd: '181.9' }, relationships: { top_pools: { data: [{ id: `solana_${POOL}` }] } } }], included: [{ id: `solana_${POOL}`, type: 'pool', attributes: { reserve_in_usd: '1200000' } }] };
 const chart = { tokenized_prices: [[1765400000000, 180.1], [1765486400000, 181.2]], tokenized_market_caps: [[1765400000000, 1]], tokenized_total_volumes: [[1765400000000, 1]] };
-const table = (over: Table = []): Table => [...over, [re('rwas/list'), [{ id: 'nvidia', symbol: 'NVDA' }, { id: 'tesla', symbol: 'TSLA' }]], [re('rwas/nvidia/market_chart'), chart], [re('rwas/nvidia\\?'), asset], [re('tokens/multi'), multi]];
+const table = (over: Table = []): Table => [...over, [PT, flowDoc([trade('buy', 100, 60, { mint: RWA_MINT })])], [re('/wallets/.+/balances'), { data: { attributes: { balances: [{ address: RWA_MINT, symbol: 'X', balance: '2', value_usd: '360' }] } } }], [re('rwas/list'), [{ id: 'nvidia', symbol: 'NVDA' }, { id: 'tesla', symbol: 'TSLA' }]], [re('rwas/nvidia/market_chart'), chart], [re('rwas/nvidia\\?'), asset], [re('tokens/multi'), multi]];
 const get = (t: Table, q = 'NVDA', x: Parameters<typeof appWith>[1] = { rwa: memRwa([row]) }) => getJson(appWith(t, x).app, `/v1/xray/rwa/${q}`);
 
 describe('GET /v1/xray/rwa/:query', () => {
   it('asset, Solana tokens with issuer, price, premium to the aggregated price and pool reserve; chart; attribution', async () => {
     const fx = JSON.parse(readFileSync(new URL('../../../../packages/shared/fixtures/xrayRwa.json', import.meta.url), 'utf8')) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-    const r = await get(table(), '%24nvda');
+    const r = await getJson(appWith(table(), { rwa: memRwa([row]) }).app, `/v1/xray/rwa/%24nvda?wallet=${WALLET}`, TOKEN, { authorization: await bearer(WALLET) });
     expect(r.status).toBe(200);
     const b = routes.xrayRwa.response.parse(r.body);
-    expect(Object.keys(b).filter((k) => !ADR_0024_KEYS.includes(k)).sort()).toEqual(Object.keys(fx).sort());
-    expect(Object.keys(b.tokens[0]!).sort()).toEqual(Object.keys(fx.tokens[0]).sort());
+    expectKeys(b, fx, ADR_0024_KEYS, 'body');
+    expectKeys(b.tokens[0]!, fx.tokens[0], [], 'token');
     expect(b).toMatchObject({ asset: { id: 'nvidia', name: 'NVIDIA', symbol: 'NVDA' }, aggregatedPriceUsd: 181.2, chart: [[1765400000000, 180.1], [1765486400000, 181.2]] });
     expect(b.tokens).toEqual([{ mint: RWA_MINT, issuer: 'xStocks', symbol: 'NVDAX', priceUsd: 181.9, premiumPct: 0.39, topPoolReserveUsd: 1_200_000 }]);
     expect(b.sources.map((s) => s.endpoint)).toEqual(expect.arrayContaining(['rwas/list', 'rwas/{id}', 'rwas/{id}/market_chart']));
