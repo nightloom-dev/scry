@@ -33,7 +33,6 @@ export const CG_TTL = {
   dexes: 86_400,
   publicTreasury: 3600,
 } as const;
-export type CgTtlKind = keyof typeof CG_TTL;
 
 /**
  * Minimum Redis lifetime of every cached entry, whatever TTL its writer asked for. It equals the longest TTL any reader uses on a key that a

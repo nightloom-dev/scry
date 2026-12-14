@@ -15,6 +15,7 @@ import {
 } from './feed.config.js';
 import { Seen } from './seen.js';
 import type { Notify, StreamHub, Sub } from './stream-hub.js';
+import { errName } from '../api/log.js';
 
 const addr = getAddressDecoder();
 const key32 = (d: Uint8Array, o: number) => addr.decode(d.subarray(o, o + 32)) as string;
@@ -82,7 +83,7 @@ export class PoolFeed {
       } catch (e) {
         if (e instanceof PermanentError) this.bad.add(k);
         else { const attempt = (r?.attempt ?? 0) + 1; this.retry.set(k, { attempt, next: this.now() + backoff(RESOLVE_BACKOFF, attempt) }); }
-        this.d.log?.warn({ errName: (e as Error | null)?.name, pool: w.pool, permanent: e instanceof PermanentError }, 'pool not streamable');
+        this.d.log?.warn({ errName: errName(e), pool: w.pool, permanent: e instanceof PermanentError }, 'pool not streamable');
       }
     }
     for (const c of ['mainnet', 'devnet'] as const) this.d.hub.sync(c, this.subs(c));
@@ -149,7 +150,7 @@ export class PoolFeed {
       p.base = v.base; p.quote = v.quote; p.lastSlot = v.slot;
       if (changed) this.publish(p, v.slot, this.now(), prevQuote);
     } catch (e) {
-      if (attempt >= RESEED_BACKOFF.attempts) { this.d.log?.warn({ errName: (e as Error | null)?.name, pool: p.pool }, 'reserve re-read failed'); return; }
+      if (attempt >= RESEED_BACKOFF.attempts) { this.d.log?.warn({ errName: errName(e), pool: p.pool }, 'reserve re-read failed'); return; }
       p.reseedTimer = setTimeout(() => void this.reseed(p, attempt + 1), backoff(RESEED_BACKOFF, attempt));
     }
   }
@@ -232,7 +233,7 @@ export class PoolFeed {
           }
         }
         this.seen.add(l.sig); // only after a successful ingest
-      } catch (e) { this.d.log?.warn({ errName: (e as Error | null)?.name }, 'getTransaction failed'); }
+      } catch (e) { this.d.log?.warn({ errName: errName(e) }, 'getTransaction failed'); }
       finally { this.inflight.delete(l.sig); }
     }
   }

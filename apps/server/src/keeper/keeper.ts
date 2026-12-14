@@ -13,6 +13,8 @@ import { bytesOf } from '../trade/market.js';
 import { compileV0, TOKEN_PROGRAM } from '../trade/tx.js';
 import { isLockTimeout, keeperTx } from './db.js';
 import { computeSaved, recordSaved, SAVED_EXIT_PRIORITY } from './saved.js';
+import { errName } from '../api/log.js';
+import type { AutoExitResult } from '../detector/detector.js';
 
 // SPEC 7.7: simulate + send <= 300 ms on a healthy RPC. These budgets only bound an unhealthy one; each call is raced separately.
 export const KEEPER_RPC_BUDGET_MS = 1_500;
@@ -26,12 +28,6 @@ export const MAX_SENDS_PER_CALL = 2; // SPEC 7.5 policy rounds in one autoExit: 
 export const KEEPER_SAVED_BUDGET_MS = 2_500; // the one attempt at the checkpoint-0 estimate after confirmation
 /** Longest `finalize`: four event reads (one RPC budget and a 200 ms pause each), then the one checkpoint-0 attempt. The database writes are bounded by the keeper's own timeouts. */
 export const KEEPER_FINALIZE_BOUND_MS = 4 * (KEEPER_RPC_BUDGET_MS + 200) + KEEPER_SAVED_BUDGET_MS;
-
-export type AutoExitResult =
-  | { status: 'executed'; stage: 'A' | 'B'; signature: string; executionId: string; amountOut: bigint | null; latencyMs: number; savedUsdEst: number | null;
-      /** Alarm text only, read from the transaction `finalize` already fetched; absent or null = unknown, the text stays plain. */
-      amountIn?: bigint | null; tokenDecimals?: number | null; quoteIsWsol?: boolean }
-  | { status: 'manual'; reason: string };
 
 export type KeeperDeps = {
   db: PostgresJsDatabase;
@@ -83,7 +79,7 @@ type Watch = typeof watches.$inferSelect;
 /** Only a timeout or a transport/RPC failure is an RPC problem; anything else is a bug and surfaces as `internal_error`. */
 const rpcFail = (e: unknown): AutoExitResult => {
   if (e instanceof Error && e.message === 'keeper rpc timeout') return manual('rpc_timeout');
-  const n = (e as { name?: string } | null)?.name;
+  const n = errName(e);
   if (isSolanaError(e) || (e instanceof TypeError && e.message === 'fetch failed') || n === 'AbortError' || n === 'TimeoutError') return manual('rpc_unavailable'); // a bare TypeError is a bug, not a transport error
   throw e;
 };
@@ -314,7 +310,7 @@ export function createKeeper(d: KeeperDeps) {
       return await run(a, reconcileOnly);
     } catch (e) {
       if (isLockTimeout(e)) return manual('execution_in_progress'); // another keeper holds the per-watch lock
-      d.log?.warn({ errName: (e as { name?: string } | null)?.name }, 'keeper internal error');
+      d.log?.warn({ errName: errName(e) }, 'keeper internal error');
       return manual('internal_error');
     }
   }

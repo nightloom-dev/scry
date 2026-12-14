@@ -1,5 +1,11 @@
+import { createPrivateKey } from 'node:crypto';
 import { isIP } from 'node:net';
 import { z } from 'zod';
+
+/** A variable holding JSON: parsed here, then checked by the schema piped after it. Not JSON = one `not JSON` issue. */
+const jsonEnv = z.string().transform((v, ctx) => {
+  try { return JSON.parse(v) as unknown; } catch { ctx.addIssue({ code: 'custom', message: 'not JSON' }); return z.NEVER; }
+});
 
 const schema = z.object({
   DATABASE_URL: z.string().min(1),
@@ -17,15 +23,11 @@ const schema = z.object({
   CG_DAILY_CREDIT_BUDGET: z.coerce.number().int().positive().default(16000),
   FCM_SERVICE_ACCOUNT: z.string().optional(), // Firebase service-account JSON as a string; unset = pushes are skipped
   // JSON object {"pumpswap":"<id>","damm_v2":"<id>"} overriding the default CoinGecko DEX ids (SPEC 5.3)
-  CG_DEX_IDS: z.string().transform((v, ctx) => {
-    try { return JSON.parse(v) as unknown; } catch { ctx.addIssue({ code: 'custom', message: 'not JSON' }); return z.NEVER; }
-  }).pipe(z.object({ pumpswap: z.string().min(1).optional(), damm_v2: z.string().min(1).optional() }).strict()).optional(),
+  CG_DEX_IDS: jsonEnv.pipe(z.object({ pumpswap: z.string().min(1).optional(), damm_v2: z.string().min(1).optional() }).strict()).optional(),
   KEEPER_KEYPAIR: z.string().min(1).optional(), // a FILE PATH to the keeper's Solana keypair JSON (SPEC 5.9.2 name); read only by the worker; unset = auto-exit answers manual
   SCRY_GUARD_PROGRAM_ID: z.string().min(32).optional(), // default: the address in the committed IDL
   // JSON object {"<mint>":"<DAMM v2 pool>"}: devnet training pools not (yet) recorded in `drills`
-  DEVNET_DAMM_POOLS: z.string().transform((v, ctx) => {
-    try { return JSON.parse(v) as unknown; } catch { ctx.addIssue({ code: 'custom', message: 'not JSON' }); return z.NEVER; }
-  }).pipe(z.record(z.string(), z.string())).optional(),
+  DEVNET_DAMM_POOLS: jsonEnv.pipe(z.record(z.string(), z.string())).optional(),
   // Rug Drill (SPEC 8): packs directory (unset = <repo root>/drill-packs), the pack slug to use (unset = first by slug), synthetic packs (tests and local development only),
   // and a FILE PATH to the drill authority's keypair (worker only; read by the devnet chain in drill/chain-devnet.ts, never in this file)
   DRILL_PACKS_DIR: z.string().min(1).optional(),
@@ -57,6 +59,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   return r.data;
 }
+
+/** An Ed25519 PKCS8 PEM key ("\n" escapes allowed). The error names the variable only: the parser's text may quote the key. */
+export const ed25519Key = (name: string, pem: string) => {
+  try {
+    const k = createPrivateKey(pem.replaceAll('\\n', '\n'));
+    if (k.asymmetricKeyType === 'ed25519') return k;
+  } catch { /* see the doc comment */ }
+  throw new Error(`invalid config: ${name} must be an Ed25519 PKCS8 PEM key`);
+};
 
 const RANGE_NAMES = new Set(['loopback', 'linklocal', 'uniquelocal']);
 const validTrustToken = (t: string): boolean => {
