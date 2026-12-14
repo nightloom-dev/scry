@@ -19,7 +19,7 @@ export function CoinGeckoLogo({ height = space[4] }: { height?: number }) {
       accessible={false}
       importantForAccessibility="no"
       resizeMode="contain"
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- Metro needs a static require for bundled images
       source={require('@/assets/coingecko/CG-Lockup.png') as number}
       style={logoSize(height)}
     />

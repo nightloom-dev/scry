@@ -11,7 +11,6 @@ import { Segmented } from '@/lib/ui/controls'
 import { TabPage } from '@/lib/ui/tab-page'
 import { Text } from '@/lib/ui/text'
 import { space } from '@/lib/ui/tokens'
-import packageJson from '../../../package.json'
 import { DataSection } from './ui/data-section'
 import { PermissionsSection } from './ui/permissions-section'
 import { Section } from './ui/rows'
@@ -23,7 +22,6 @@ const SENSITIVITIES = ['quiet', 'normal', 'combat'] as const
 
 /** Настройки по макету Settings.dc.html (ADR-0021): сеть, чувствительность, права, пузырь, общие, профиль, данные. Темы нет (A-78). */
 export function SettingsFeatureEntry() {
-  const appName = Constants.expoConfig?.name ?? 'Mobile'
   const { cluster, clusters, setCluster } = useAppCluster()
   const sensitivity = useSensitivity()
 
@@ -62,7 +60,7 @@ export function SettingsFeatureEntry() {
       <SkrStatus />
       <DataSection />
 
-      <Text style={{ marginTop: space[6], textAlign: 'center' }} tone="inkFaint" variant="bodySm">{`${appName} v${packageJson.version}`}</Text>
+      <Text style={{ marginTop: space[6], textAlign: 'center' }} tone="inkFaint" variant="bodySm">{`SCRY v${Constants.expoConfig?.version}`}</Text>
     </TabPage>
   )
 }
