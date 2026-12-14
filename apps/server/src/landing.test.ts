@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const read = (p: string) => readFileSync(root + p, 'utf8');
 
-const HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'github.com', 'www.w3.org'];
+const HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'github.com', 'www.coingecko.com', 'www.w3.org'];
 
 const problems = (html: string, shotExists: (f: string) => boolean = (f) => existsSync(root + 'docs/screenshots/' + f)): string[] => {
   const out: string[] = [];

@@ -700,10 +700,6 @@ body{margin:0; background:var(--table); color:var(--ink); font-family:var(--sans
 .frame{min-width:0}
 .frame figure{margin:0}
 .frame img{display:block; width:100%; height:auto; border:1px solid var(--ghost-line); border-radius:10px}
-.frame-slot{aspect-ratio:9 / 19.5; display:grid; align-content:end; justify-items:center; gap:8px; padding-bottom:22px; border:1px solid var(--ghost-line); border-radius:10px; background:
-  linear-gradient(var(--ghost-line),var(--ghost-line)) 50% 46%/1px 28px no-repeat,linear-gradient(var(--ghost-line),var(--ghost-line)) 50% 46%/28px 1px no-repeat,var(--film-2)}
-.frame-slot span{font:600 10px/1 var(--engraved); letter-spacing:.11em; text-transform:uppercase; color:var(--film-faint)}
-.frame-slot code{font:400 12.5px/1 var(--mono); color:var(--film-muted)}
 .frame figcaption{display:flex; gap:10px; margin-top:12px; font:500 14.5px/1.3 var(--sans)}
 .frame figcaption b{font:500 13px/1.45 var(--mono); color:var(--film-faint)}
 .sheet-nav{display:none; gap:8px; margin-top:16px}
@@ -734,24 +730,72 @@ body{margin:0; background:var(--table); color:var(--ink); font-family:var(--sans
 </section>
 
 <style>
-/* Data: set as a datasheet. Picking a fact dims every endpoint it is not read from. */
-.dt-chips{display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 24px}
-.dt-chips span{margin-right:6px; font:600 10.5px/1.3 var(--engraved); letter-spacing:.11em; text-transform:uppercase; color:var(--ink-3)}
-.chip{height:36px; padding:0 14px; border:1px solid var(--ink); border-radius:4px; background:transparent; color:var(--ink); font:500 14px/1 var(--sans); cursor:pointer}
-.chip:hover{background:rgba(7,9,11,.06)}
-.chip[aria-pressed="true"]{background:var(--ink); color:var(--film-ink)}
-.dt{display:grid; grid-template-columns:minmax(0,1.75fr) minmax(0,1fr); gap:40px 64px; align-items:start}
-.dt-1 th[scope="row"]{width:47%; padding-left:12px}
-.dt-1 thead th:first-child{padding-left:12px}
-#data[data-fact] .dt-1 tbody tr{opacity:.28}
-#data[data-fact="org"] .dt-1 tr[data-f~="org"],#data[data-fact="liq"] .dt-1 tr[data-f~="liq"],#data[data-fact="ins"] .dt-1 tr[data-f~="ins"],
-#data[data-fact="shl"] .dt-1 tr[data-f~="shl"],#data[data-fact="price"] .dt-1 tr[data-f~="price"],#data[data-fact="sec"] .dt-1 tr[data-f~="sec"]{opacity:1}
-#data[data-fact="org"] .dt-1 tr[data-f~="org"] th,#data[data-fact="liq"] .dt-1 tr[data-f~="liq"] th,#data[data-fact="ins"] .dt-1 tr[data-f~="ins"] th,
-#data[data-fact="shl"] .dt-1 tr[data-f~="shl"] th,#data[data-fact="price"] .dt-1 tr[data-f~="price"] th,#data[data-fact="sec"] .dt-1 tr[data-f~="sec"] th{box-shadow:inset 3px 0 0 var(--ink)}
-.dt-notes{margin:14px 0 0; padding:0 0 0 18px; max-width:62em; font:400 13px/1.5 var(--sans); color:var(--ink-3)}
+/* Data: one verdict, slowed down. Each lane is a request, the fact it returns sits at the end of its line. --t is the time cursor, 0 to 1 across two seconds. */
+.scope{--t:1; --l:340px; --r:270px; margin:0 calc(var(--pad) * -1); padding:20px var(--pad) 22px; background:var(--film) var(--grain); color:var(--film-ink)}
+.sc-top{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 24px; margin-bottom:18px}
+.sc-id{margin:0; font:400 13px/1.3 var(--mono); color:var(--film-muted)}
+.sc-id b{font-weight:500; color:var(--film-ink)}
+.sc-run{display:flex; align-items:center; gap:16px}
+.sc-clock{font:500 15px/1 var(--mono); font-variant-numeric:tabular-nums}
+.sc-btn{height:36px; padding:0 14px; border:1px solid var(--ghost-line); border-radius:4px; background:transparent; color:var(--film-ink); font:500 14px/1 var(--sans); cursor:pointer}
+.sc-btn:hover{background:rgba(242,245,247,.08)}
+.sc-btn:focus-visible{outline-color:var(--film-ink)}
+.sc-body{position:relative; padding-top:26px}
+.sc-grid{position:absolute; left:var(--l); right:var(--r); top:0; bottom:0; pointer-events:none; border-right:1px solid var(--film-line);
+  background:linear-gradient(to right,var(--film-line) 1px,transparent 1px) 0 26px/10% 100% repeat-x}
+.sc-grid span{position:absolute; top:2px; transform:translateX(-50%); font:400 11px/1 var(--mono); color:var(--film-faint); white-space:nowrap}
+.sc-grid span:first-child{transform:none}
+.sc-grid span:nth-child(6){transform:translateX(-100%)}
+.sc-cur,.sc-hair{position:absolute; top:22px; bottom:0; width:2px; margin-left:-1px; background:var(--film-ink)}
+.sc-cur{left:calc(var(--t) * 100%)}
+.sc-hair{display:none; width:1px; margin-left:0; background:var(--film-muted)}
+.sc-hair::after{content:attr(data-t); position:absolute; left:6px; top:6px; padding:3px 6px; border-radius:2px; background:var(--film-ink); color:var(--ink); font:500 11px/1 var(--mono); white-space:nowrap}
+.sc-body.is-hover .sc-hair{display:block}
+.sc-lanes{position:relative; margin:0; padding:0; list-style:none}
+.sc-lane{display:grid; grid-template-columns:var(--l) minmax(0,1fr) var(--r); align-items:center; min-height:58px; border-top:1px solid var(--film-line)}
+.sc-lane:last-child{border-bottom:1px solid var(--film-line)}
+.sc-what{min-width:0; padding:9px 20px 9px 0}
+.sc-what b{display:block; font:500 15px/1.3 var(--sans)}
+.sc-what code,.sc-what span{font:400 11.5px/1.45 var(--mono); color:var(--film-faint); overflow-wrap:anywhere}
+.sc-what code+code::before{content:" "}
+.sc-track{position:relative; align-self:stretch; min-height:58px}
+.sc-bar{position:absolute; top:50%; left:calc(var(--s) * 100%); width:calc(var(--d) * 100%); height:8px; margin-top:-4px; border-radius:2px; background:var(--film-ink);
+  clip-path:inset(0 calc((1 - clamp(0,(var(--t) - var(--s)) / var(--d),1)) * 100%) 0 0)}
+.is-own .sc-bar{background:repeating-linear-gradient(-45deg,var(--film-ink) 0 2px,transparent 2px 5px); box-shadow:inset 0 0 0 1px var(--film-ink)}
+.sc-dur{position:absolute; left:calc(var(--s) * 100%); top:calc(50% - 22px); font:400 11px/1 var(--mono); font-style:normal; color:var(--film-faint); white-space:nowrap;
+  opacity:clamp(0,calc((var(--t) - var(--s)) * 1000 + 1),1)}
+.sc-lead{position:absolute; top:50%; left:calc((var(--s) + var(--d)) * 100% + 8px); right:0; border-top:1px dotted var(--ghost); opacity:clamp(0,calc((var(--t) - var(--s) - var(--d)) * 1000 + 1),.5)}
+.sc-res{min-width:0; padding-left:18px; opacity:clamp(0,calc((var(--t) - var(--s) - var(--d)) * 1000 + 1),1)}
+.sc-res .x-fact{font-size:17px}
+.sc-plain{font:500 15px/1.3 var(--sans); color:var(--film-muted)}
+.sc-verdict{display:inline-flex; align-items:center; gap:14px}
+.sc-verdict .verdict{align-self:auto; height:32px; padding:0 12px; border-radius:2px}
+.sc-key{display:flex; flex-wrap:wrap; gap:6px 24px; margin:14px 0 0; font:400 12.5px/1.4 var(--sans); color:var(--film-faint)}
+.sc-key i{display:inline-block; width:22px; height:8px; margin-right:8px; border-radius:2px; vertical-align:middle; background:var(--film-muted)}
+.sc-key i.own{background:repeating-linear-gradient(-45deg,var(--film-muted) 0 2px,transparent 2px 5px); box-shadow:inset 0 0 0 1px var(--film-muted)}
+.dt-notes{margin:18px 0 0; padding:0 0 0 18px; max-width:62em; font:400 13px/1.5 var(--sans); color:var(--ink-3)}
 .dt-notes li{padding-left:4px}
+.dt-notes a{color:var(--ink); text-underline-offset:3px}
+.dt-more{margin-top:28px; border-top:1px solid var(--rule); border-bottom:1px solid var(--rule)}
+.dt-more summary{display:flex; align-items:center; justify-content:space-between; gap:16px; padding:16px 0; font:500 16px/1.3 var(--sans); cursor:pointer; list-style:none}
+.dt-more summary::-webkit-details-marker{display:none}
+.dt-more summary::after{content:"+"; flex:none; font:400 22px/1 var(--mono)}
+.dt-more[open] summary::after{content:"−"}
+.dt{display:grid; grid-template-columns:minmax(0,1.75fr) minmax(0,1fr); gap:40px 64px; align-items:start; padding:10px 0 30px}
+.dt-1 th[scope="row"]{width:47%}
 .dt-2 th[scope="row"]{width:38%; font-weight:500}
-@media (max-width:1100px){.dt{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1100px){.dt{grid-template-columns:minmax(0,1fr)} .scope{--l:270px; --r:230px}}
+@media (max-width:900px){
+  .scope{--l:0px; --r:0px}
+  .sc-lane{display:block; padding:11px 0 12px}
+  .sc-what{padding:0}
+  .sc-track{min-height:38px; height:38px}
+  .sc-dur{top:2px}
+  .sc-bar{top:auto; bottom:8px; margin:0}
+  .sc-lead{display:none}
+  .sc-res{padding:0}
+  .sc-what b,.sc-what code,.sc-what span,.sc-res>*{position:relative}
+}
 @media (max-width:700px){
   .ds th,.ds td{padding-right:12px}
   .ds{font-size:13.5px}
@@ -761,57 +805,67 @@ body{margin:0; background:var(--table); color:var(--ink); font-family:var(--sans
   .dt-1 tbody{border-top:2px solid var(--ink); border-bottom:2px solid var(--ink)}
   .dt-1 tbody tr{display:block; padding:10px 0 11px; border-bottom:1px solid var(--rule-soft)}
   .dt-1 tbody tr:last-child{border-bottom:0}
-  .dt-1 tbody th[scope="row"],.dt-1 tbody td{display:block; width:auto; padding:0 0 0 12px; border:0!important}
+  .dt-1 tbody th[scope="row"],.dt-1 tbody td{display:block; width:auto; padding:0; border:0!important}
   .dt-1 tbody td{padding-top:4px; color:var(--ink-2)}
-  #data[data-fact] .dt-1 tbody tr{display:none}
-  #data[data-fact="org"] .dt-1 tr[data-f~="org"],#data[data-fact="liq"] .dt-1 tr[data-f~="liq"],#data[data-fact="ins"] .dt-1 tr[data-f~="ins"],#data[data-fact="shl"] .dt-1 tr[data-f~="shl"],#data[data-fact="price"] .dt-1 tr[data-f~="price"],#data[data-fact="sec"] .dt-1 tr[data-f~="sec"]{display:block}
 }
 </style>
 <section class="sec" id="data">
   <p class="rail"><b>Data</b><span>CoinGecko Pro, REST and one stream</span></p>
   <div class="sec-head">
-    <h2 class="h2">Every fact <br>has a source.</h2>
-    <p class="blurb">The facts on the film are read from CoinGecko’s on-chain API. Pick a fact to see which endpoints it comes from. The score is computed by SCRY, not a CoinGecko field.</p>
+    <h2 class="h2">Two seconds, <br>slowed down.</h2>
+    <p class="blurb">What SCRY asks CoinGecko between your selection and the verdict. Each line is a request, and the fact it returns sits at its end. The score is the one line CoinGecko does not answer.</p>
   </div>
-  <div class="dt-chips" role="group" aria-label="Show the endpoints behind a fact">
-    <span>Fact</span>
-    <button class="chip" type="button" aria-pressed="false" data-fact="org">Origin</button>
-    <button class="chip" type="button" aria-pressed="false" data-fact="liq">Liquidity</button>
-    <button class="chip" type="button" aria-pressed="false" data-fact="ins">Insiders</button>
-    <button class="chip" type="button" aria-pressed="false" data-fact="shl">Shiller</button>
-    <button class="chip" type="button" aria-pressed="false" data-fact="price">Price check</button>
-    <button class="chip" type="button" aria-pressed="false" data-fact="sec">Security</button>
+  <div class="scope" data-v="danger">
+    <div class="sc-top">
+      <p class="sc-id">Trace for <b>$QUILL 9hTw…kL3b</b>, a fictional token, sample timings</p>
+      <div class="sc-run"><span class="sc-clock" aria-hidden="true">2.0 s</span><button class="sc-btn" type="button">Run it again</button></div>
+    </div>
+    <div class="sc-body">
+      <div class="sc-grid" aria-hidden="true"><span style="left:0">0</span><span style="left:20%">0.4</span><span style="left:40%">0.8</span><span style="left:60%">1.2</span><span style="left:80%">1.6</span><span style="left:100%">2.0 s</span><i class="sc-cur"></i><i class="sc-hair"></i></div>
+      <ol class="sc-lanes">
+      <li class="sc-lane" style="--s:0; --d:0.125"><div class="sc-what"><b>Token and its top pool</b><code>/onchain/networks/solana/tokens/{a}?include=top_pools</code></div><div class="sc-track"><i class="sc-dur">0.25 s</i><i class="sc-bar"></i><i class="sc-lead"></i></div><div class="sc-res"><span class="sc-plain">Top pool found</span></div></li>
+      <li class="sc-lane" style="--s:0.125; --d:0.2"><div class="sc-what"><b>Origin</b><code>/onchain/search/pools</code> <code>/tokens/multi/{a,b,...}</code></div><div class="sc-track"><i class="sc-dur">0.40 s</i><i class="sc-bar"></i><i class="sc-lead"></i></div><div class="sc-res"><strong class="x-fact" data-s="danger">Clone of 7xKp…9fQa</strong></div></li>
+      <li class="sc-lane" style="--s:0.125; --d:0.375"><div class="sc-what"><b>Liquidity</b><code>/pools/{p}</code> <code>/pools/{p}/liquidity_events</code></div><div class="sc-track"><i class="sc-dur">0.75 s</i><i class="sc-bar"></i><i class="sc-lead"></i></div><div class="sc-res"><strong class="x-fact" data-s="danger">Pulled 4 min ago</strong></div></li>
+      <li class="sc-lane" style="--s:0.125; --d:0.55"><div class="sc-what"><b>Insiders</b><code>/tokens/{a}/trades</code> <code>/tokens/{a}/top_holders</code></div><div class="sc-track"><i class="sc-dur">1.10 s</i><i class="sc-bar"></i><i class="sc-lead"></i></div><div class="sc-res"><strong class="x-fact" data-s="danger">96% sold in 1 h</strong></div></li>
+      <li class="sc-lane" style="--s:0.125; --d:0.725"><div class="sc-what"><b>Shiller, a wallet in the post</b><code>/onchain/wallets/{w}/pnl</code> <code>/wallets/{w}/trades</code> <code>/wallets/{w}/transfers</code></div><div class="sc-track"><i class="sc-dur">1.45 s</i><i class="sc-bar"></i><i class="sc-lead"></i></div><div class="sc-res"><strong class="x-fact" data-s="danger">7 of 9 calls rugged</strong></div></li>
+      <li class="sc-lane is-own" style="--s:0.85; --d:0.15"><div class="sc-what"><b>Score</b><span>Computed by SCRY, not a CoinGecko field</span></div><div class="sc-track"><i class="sc-dur">0.30 s</i><i class="sc-bar"></i><i class="sc-lead"></i></div><div class="sc-res"><span class="sc-verdict"><strong class="verdict">DANGER</strong><span class="score"><span class="sc-score">8</span><small>/100</small></span></span></div></li>
+      </ol>
+    </div>
+    <p class="sc-key"><span><i></i>A request to CoinGecko through the SCRY server</span><span><i class="own"></i>Computed by SCRY</span></p>
   </div>
-  <div class="dt">
-    <div>
-      <table class="ds dt-1">
+  <ol class="dt-notes">
+    <li>Sample timings. The token’s first two calls, <code>/info</code> and <code>?include=top_pools</code>, run together; the requests that need the top pool, the creator, the ticker or the coin ID wait for those calls; the rest start at once. The Shiller line is a separate check, the wallet X-Ray of a wallet address in the post, lined up with the post’s time; it is drawn here beside the token’s lines.</li>
+    <li>Base URL <code>pro-api.coingecko.com/api/v3</code>.</li>
+    <li>Every REST call goes through one server-side wrapper: Redis cache, single-flight, retries with backoff on 429 and 5xx, a 4 s timeout and a credit governor. The one stream is the exception, charged to the same governor. The API key never reaches the APK.</li>
+    <li><a href="https://www.coingecko.com/en/api?utm_source=scry&amp;utm_medium=referral" rel="noopener">Powered by CoinGecko API</a>. The app shows the same attribution.</li>
+  </ol>
+  <details class="dt-more">
+    <summary>The full list: 15 rows of CoinGecko endpoints and the Solana Mobile stack</summary>
+    <div class="dt">
+      <div>
+        <table class="ds dt-1">
         <caption>Table 1. CoinGecko endpoints used by SCRY</caption>
         <thead><tr><th scope="col">Endpoint</th><th scope="col">Used for</th></tr></thead>
         <tbody>
-          <tr data-f="sec org"><th scope="row"><code>/onchain<wbr>/networks<wbr>/solana<wbr>/tokens<wbr>/{a}<wbr>/info</code></th><td>Security facts: mint and freeze authority, GT score, honeypot flag, developer holding, launchpad</td></tr>
-          <tr data-f="liq shl"><th scope="row"><code>/onchain<wbr>/networks<wbr>/solana<wbr>/tokens<wbr>/{a}?include=top_<wbr>pools</code></th><td>Market data and the top pool for the verdict card and X-Ray; the token supply, to work out the share of supply a wallet bought around a post (from 24 hours before it) in Shiller X-Ray</td></tr>
-          <tr data-f="org"><th scope="row"><code>/onchain<wbr>/networks<wbr>/solana<wbr>/tokens<wbr>/multi<wbr>/{a,b,...}</code></th><td>Resolving several tokens at once; look-alike check for Origin; Discover</td></tr>
-          <tr data-f="price"><th scope="row"><code>/onchain<wbr>/simple<wbr>/networks<wbr>/solana<wbr>/token_<wbr>price<wbr>/{...}</code></th><td>Prices, 24h change, reserve; the protected-buy price check</td></tr>
-          <tr data-f="liq"><th scope="row"><code>/onchain<wbr>/networks<wbr>/solana<wbr>/pools<wbr>/{p}</code></th><td>Pool reserve, locked liquidity, buy and sell volume breakdown</td></tr>
-          <tr data-f="org"><th scope="row"><code>/onchain<wbr>/search<wbr>/pools</code></th><td>Resolving a ticker or text to a token; finding look-alike tokens for Origin</td></tr>
+          <tr><th scope="row"><code>/onchain<wbr>/networks<wbr>/solana<wbr>/tokens<wbr>/{a}<wbr>/info</code></th><td>Security facts: mint and freeze authority, GT score, honeypot flag, developer holding, launchpad</td></tr>
+          <tr><th scope="row"><code>/onchain<wbr>/networks<wbr>/solana<wbr>/tokens<wbr>/{a}?include=top_<wbr>pools</code></th><td>Market data and the top pool for the verdict card and X-Ray; the token supply, to work out the share of supply a wallet bought around a post (from 24 hours before it) in Shiller X-Ray</td></tr>
+          <tr><th scope="row"><code>/onchain<wbr>/networks<wbr>/solana<wbr>/tokens<wbr>/multi<wbr>/{a,b,...}</code></th><td>Resolving several tokens at once; look-alike check for Origin; Discover</td></tr>
+          <tr><th scope="row"><code>/onchain<wbr>/simple<wbr>/networks<wbr>/solana<wbr>/token_<wbr>price<wbr>/{...}</code></th><td>Prices, 24h change, reserve; the protected-buy price check</td></tr>
+          <tr><th scope="row"><code>/onchain<wbr>/networks<wbr>/solana<wbr>/pools<wbr>/{p}</code></th><td>Pool reserve, locked liquidity, buy and sell volume breakdown</td></tr>
+          <tr><th scope="row"><code>/onchain<wbr>/search<wbr>/pools</code></th><td>Resolving a ticker or text to a token; finding look-alike tokens for Origin</td></tr>
           <tr><th scope="row"><code>/onchain<wbr>/pools<wbr>/megafilter</code></th><td>Discover tab: fresh graduates, clean gainers, LP dumps, tokenized stocks</td></tr>
-          <tr data-f="ins"><th scope="row"><code>/onchain<wbr>/networks<wbr>/solana<wbr>/tokens<wbr>/{a}<wbr>/trades</code> <code>/pools<wbr>/{p}<wbr>/trades</code> <code>/pools<wbr>/{p}<wbr>/trades<wbr>/range</code></th><td>Creator sells, early-buyer check on the first trades of a pool, live trade feed; the detector reads these trades as events for its insider and creator-sell signals</td></tr>
-          <tr data-f="liq"><th scope="row"><code>/onchain<wbr>/networks<wbr>/solana<wbr>/pools<wbr>/{p}<wbr>/liquidity_<wbr>events</code></th><td>Liquidity removals: the Liquidity fact and who pulled it in an incident</td></tr>
-          <tr><th scope="row"><code>/onchain<wbr>/networks<wbr>/solana<wbr>/pools<wbr>/{p}<wbr>/ohlcv<wbr>/second</code></th><td>One-second chart in the incident view</td></tr>
-          <tr data-f="ins"><th scope="row"><code>/tokens<wbr>/{a}<wbr>/top_<wbr>holders</code> <code>/holders_<wbr>chart</code> <code>/top_<wbr>traders</code></th><td>Insider set, holder concentration, trader PnL</td></tr>
-          <tr data-f="shl"><th scope="row"><code>/onchain<wbr>/wallets<wbr>/{w}<wbr>/balances</code> <code>/pnl</code> <code>/wallets<wbr>/{w}<wbr>/trades</code> <code>/transfers</code></th><td>Wallet X-Ray and Shiller X-Ray; the creator’s past launches</td></tr>
+          <tr><th scope="row"><code>/onchain<wbr>/networks<wbr>/solana<wbr>/tokens<wbr>/{a}<wbr>/trades</code> <code>/pools<wbr>/{p}<wbr>/trades</code> <code>/pools<wbr>/{p}<wbr>/trades<wbr>/range</code></th><td>Creator sells, early-buyer check on the first trades of a pool, live trade feed; the detector reads these trades as events for its insider and creator-sell signals</td></tr>
+          <tr><th scope="row"><code>/onchain<wbr>/networks<wbr>/solana<wbr>/pools<wbr>/{p}<wbr>/liquidity_<wbr>events</code></th><td>Liquidity removals: the Liquidity fact and who pulled it in an incident</td></tr>
+          <tr><th scope="row"><code>/onchain<wbr>/networks<wbr>/solana<wbr>/pools<wbr>/{p}<wbr>/ohlcv<wbr>/second</code> <code>/ohlcv<wbr>/minute</code></th><td>One-second chart in the incident view; minute candles for the card’s price over the last hour</td></tr>
+          <tr><th scope="row"><code>/tokens<wbr>/{a}<wbr>/top_<wbr>holders</code> <code>/holders_<wbr>chart</code> <code>/top_<wbr>traders</code></th><td>Insider set, holder concentration, trader PnL</td></tr>
+          <tr><th scope="row"><code>/onchain<wbr>/wallets<wbr>/{w}<wbr>/balances</code> <code>/pnl</code> <code>/wallets<wbr>/{w}<wbr>/trades</code> <code>/transfers</code></th><td>Wallet X-Ray and Shiller X-Ray; the creator’s past launches</td></tr>
           <tr><th scope="row"><code>/rwas<wbr>/list</code> <code>/rwas<wbr>/{id}</code> <code>/market_<wbr>chart</code></th><td>Tokenised real-world assets view</td></tr>
           <tr><th scope="row"><code>/news</code> <code>/insights</code></th><td>Headlines for tokens listed on CoinGecko</td></tr>
           <tr><th scope="row">One WebSocket</th><td>The server polls pool trades and prices over REST and pushes them to the app over its own socket; the worker holds one CoinGecko <code>OnchainPoolStats</code> connection while a card is open and closes it about a minute after the last card closes</td></tr>
         </tbody>
       </table>
-      <ol class="dt-notes">
-        <li>Base URL <code>pro-api.coingecko.com/api/v3</code>.</li>
-        <li>Every REST call goes through one server-side wrapper: Redis cache, single-flight, retries with backoff on 429 and 5xx, a 4 s timeout and a credit governor. The one stream is the exception, charged to the same governor. The API key never reaches the APK.</li>
-        <li>The app shows a “Powered by CoinGecko API” attribution.</li>
-      </ol>
-    </div>
-    <table class="ds dt-2">
+      </div>
+      <table class="ds dt-2">
       <caption>Table 2. Solana Mobile stack</caption>
       <thead><tr><th scope="col">Part</th><th scope="col">Role</th></tr></thead>
       <tbody>
@@ -824,7 +878,8 @@ body{margin:0; background:var(--table); color:var(--ink); font-family:var(--sans
         <tr><th scope="row">Memo receipts</th><td>Verdict receipts signed by the server (ed25519), optionally anchored with a Memo transaction</td></tr>
       </tbody>
     </table>
-  </div>
+    </div>
+  </details>
 </section>
 
 <style>
@@ -890,46 +945,75 @@ body{margin:0; background:var(--table); color:var(--ink); font-family:var(--sans
 </main>
 
 <style>
-/* Footer: a receipt. Each verdict given on this page is listed with the time it was given. */
-.ft{padding:0 var(--pad) 40px; background:var(--film) var(--grain); color:var(--film-ink)}
-.ft-top{display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:8px 32px; padding:28px 0 22px; border-bottom:1px solid var(--film-line)}
-.ft-mark{margin:0; font:700 22px/1 var(--sans); letter-spacing:.01em}
-.ft-tag{margin:0; font:400 15px/1.4 var(--sans); color:var(--film-muted)}
-.ft-grid{display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); gap:28px 64px; padding-top:24px}
-.ft-h{margin:0 0 10px; font:600 10.5px/1.3 var(--engraved); letter-spacing:.11em; text-transform:uppercase; color:var(--film-faint)}
+/* Footer: links and the receipt for this visit, then the wordmark across the full width. The scan line on it follows the scroll: solid above the line, outline below, all solid at the very end of the page. */
+.ft{container:ft/inline-size; padding:0 var(--pad) clamp(16px,2.2vw,32px); background:var(--film) var(--grain); color:var(--film-ink); overflow:hidden}
+.ft a:focus-visible{outline-color:var(--film-ink)}
+.ft-cols{display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,.7fr) minmax(0,.8fr) minmax(0,1.9fr); gap:36px 56px; padding-top:clamp(36px,4.5vw,64px)}
+.ft-tag{margin:0 0 22px; font:500 clamp(19px,1.7vw,24px)/1.25 var(--sans); letter-spacing:-.015em}
+.ft-cta{display:inline-flex; align-items:center; height:48px; padding:0 22px; border-radius:4px; background:var(--film-ink); color:var(--ink); font:600 15px/1 var(--sans); text-decoration:none}
+.ft-cta:hover{background:#fff}
+.ft-h{margin:0 0 12px; font:600 10.5px/1.3 var(--engraved); letter-spacing:.11em; text-transform:uppercase; color:var(--film-faint)}
+.ft-nav ul{display:grid; gap:9px; margin:0; padding:0; list-style:none}
+.ft-nav a{font:400 15px/1.3 var(--sans); color:var(--film-ink); text-decoration:none}
+.ft-nav a:hover{text-decoration:underline; text-underline-offset:5px}
 .rcpt{margin:0; padding:0; list-style:none; border-top:1px solid var(--film-line)}
-.rcpt li{display:grid; grid-template-columns:108px minmax(0,1.2fr) 100px 64px minmax(0,1fr); gap:14px; align-items:center; padding:9px 0; border-bottom:1px solid var(--film-line); font:400 13.5px/1.3 var(--sans); color:var(--film-muted)}
+.rcpt li{display:grid; grid-template-columns:auto minmax(0,1fr) auto auto; gap:14px; align-items:center; padding:9px 0; border-bottom:1px solid var(--film-line); font:400 13.5px/1.3 var(--sans); color:var(--film-muted)}
+.rcpt li>:nth-child(5){display:none}
 .rcpt .num{font-size:13px; color:var(--film-ink)}
 .rc-v{display:inline-flex; align-items:center; gap:7px; font:600 11px/1 var(--mono); letter-spacing:.12em; color:var(--v)}
 .rc-v::before{content:""; width:8px; height:8px; background:currentColor}
 .rc-v[data-v="clean"]::before{border-radius:50%}
 .rc-v[data-v="caution"]::before{clip-path:polygon(50% 2%,100% 98%,0 98%)}
-.ft-note,.ft-meta p{margin:12px 0 0; max-width:46em; font:400 13px/1.5 var(--sans); color:var(--film-faint)}
-.ft-meta p:first-child{margin-top:24px}
-.ft-meta a{color:var(--film-ink); text-underline-offset:4px}
-.ft a:focus-visible{outline-color:var(--film-ink)}
-@media (max-width:900px){.ft-grid{grid-template-columns:minmax(0,1fr)} .ft-meta p:first-child{margin-top:0}}
-@media (max-width:700px){.rcpt li{grid-template-columns:auto minmax(0,1fr) auto; gap:10px} .rcpt .num{font-size:12px} .rcpt li>:nth-child(n+4){display:none}}
+.ft-note{margin:12px 0 0; font:400 13px/1.5 var(--sans); color:var(--film-faint)}
+.ft-legal{display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px 40px; margin-top:clamp(28px,3.4vw,48px); padding-top:16px; border-top:1px solid var(--film-line)}
+.ft-legal p{margin:0; font:400 13px/1.5 var(--sans); color:var(--film-faint)}
+.ft-legal a{color:var(--film-ink); text-underline-offset:3px}
+.ft-big{position:relative; --f:.56; margin-top:clamp(28px,4vw,60px); font:700 calc(100cqw / 2.54)/.76 var(--sans); letter-spacing:-.045em; text-indent:-.05em; white-space:nowrap; -webkit-user-select:none; user-select:none}
+.ft-big span{display:block}
+.fb-fill{clip-path:inset(0 0 calc((1 - var(--f)) * 100%) 0)}
+.fb-line{position:absolute; inset:0; color:transparent; -webkit-text-stroke:max(1.5px,.007em) var(--film-ink); clip-path:inset(calc(var(--f) * 100%) 0 0 0)}
+.ft-big i{position:absolute; left:calc(var(--pad) * -1); right:calc(var(--pad) * -1); top:calc(var(--f) * 100%); height:2px; margin-top:-1px; background:var(--film-ink)}
+@media (max-width:1100px){.ft-cols{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr)} .ft-rc{grid-column:1 / -1}}
+@media (max-width:700px){.ft-cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:30px 24px} .ft-intro{grid-column:1 / -1} .rcpt li{gap:10px} .rcpt .num{font-size:12px} .rcpt li>:nth-child(4){display:none}}
 </style>
 <footer class="ft">
-  <div class="ft-top">
-    <p class="ft-mark">SCRY</p>
-    <p class="ft-tag">Circle to Search for Solana. Android and Seeker.</p>
-  </div>
-  <div class="ft-grid">
-    <div>
+  <div class="ft-cols">
+    <div class="ft-intro">
+      <p class="ft-tag">Circle to Search for Solana. <br>Android and Seeker.</p>
+      <a class="ft-cta" href="https://github.com/nightloom-dev/scry/releases/latest">Download APK</a>
+    </div>
+    <nav class="ft-nav" aria-label="On this page">
+      <p class="ft-h">On this page</p>
+      <ul>
+        <li><a href="#verdict">Verdict</a></li>
+        <li><a href="#protected-buy">Protected buy</a></li>
+        <li><a href="#escape-hatch">Escape Hatch</a></li>
+        <li><a href="#red-phone">Red Phone</a></li>
+        <li><a href="#data">Data</a></li>
+        <li><a href="#judge-mode">Judge mode</a></li>
+      </ul>
+    </nav>
+    <nav class="ft-nav" aria-label="Project">
+      <p class="ft-h">Project</p>
+      <ul>
+        <li><a href="https://github.com/nightloom-dev/scry">GitHub repository</a></li>
+        <li><a href="https://github.com/nightloom-dev/scry/releases/latest">Latest release</a></li>
+        <li><a href="https://github.com/nightloom-dev/scry#readme">README</a></li>
+      </ul>
+    </nav>
+    <div class="ft-rc">
       <p class="ft-h">Receipt for this visit</p>
       <ol class="rcpt">
         <li data-key="9hTw…kL3b"><span class="num">This visit</span><span class="num">$QUILL 9hTw…kL3b</span><span class="rc-v" data-v="danger">DANGER</span><span class="num">8/100</span><span>Hero</span></li>
       </ol>
       <p class="ft-note">Sample data, fictional tokens. In the app every verdict receipt is signed by the SCRY server (ed25519) and can be anchored with a Memo transaction.</p>
     </div>
-    <div class="ft-meta">
-      <p>Data: CoinGecko. Scores are computed by SCRY, not a CoinGecko field.</p>
-      <p>Built for the CoinGecko x Superteam Long Tail hackathon, Seeker Mobile Apps track.</p>
-      <p><a href="https://github.com/nightloom-dev/scry">github.com/nightloom-dev/scry</a></p>
-    </div>
   </div>
+  <div class="ft-legal">
+    <p><a href="https://www.coingecko.com/en/api?utm_source=scry&amp;utm_medium=referral" rel="noopener">Powered by CoinGecko API</a>. Scores are computed by SCRY, not a CoinGecko field.</p>
+    <p>Built for the CoinGecko x Superteam Long Tail hackathon, Seeker Mobile Apps track.</p>
+  </div>
+  <div class="ft-big" aria-hidden="true"><span class="fb-fill">SCRY</span><span class="fb-line">SCRY</span><i></i></div>
 </footer>
 
 <script>
@@ -1097,6 +1181,16 @@ body{margin:0; background:var(--table); color:var(--ink); font-family:var(--sans
   var WORD = { danger: 'DANGER', caution: 'CAUTION', clean: 'CLEAN' };
   function tell(d) { try { document.dispatchEvent(new CustomEvent('scry:verdict', { detail: d })); } catch (e) {} }
   function guard(fn) { try { fn(); } catch (e) {} } // one broken block must not take the others down
+  // Sample tokens, fictional. The Verdict section, the trace in Data and the receipt all read from here.
+  var TOK = {
+    a: { sym: '$QUILL', addr: '9hTw…kL3b', ent: '9hTw…kL3b', kind: 'Token address', v: 'danger', score: 8, diag: 'Clone of $QUILL. Liquidity was pulled 4 min ago.',
+      facts: [['Clone of 7xKp…9fQa', 'danger'], ['Pulled 4 min ago', 'danger'], ['96% sold in 1 h', 'danger'], ['7 of 9 calls rugged', 'danger']] },
+    b: { sym: '$MOSS', addr: 'Bq3v…7uNp', ent: '$MOSS', kind: 'Ticker', v: 'caution', score: 54, diag: 'Original, but most of the liquidity unlocks in 3 days.',
+      facts: [['Original', 'clean'], ['Unlocks in 3 days', 'caution'], ['11% sold in 24 h', 'caution'], ['4 of 9 calls held', 'caution']] },
+    c: { sym: '$QUILL', addr: '7xKp…9fQa', ent: '7xKp…9fQa', kind: 'Token address', v: 'clean', score: 92, diag: 'Original. Liquidity is locked and insiders are holding.',
+      facts: [['Original', 'clean'], ['87% locked', 'clean'], ['0.4% sold in 24 h', 'clean'], ['8 of 9 calls held', 'clean']] }
+  };
+  var byAddr = {}; Object.keys(TOK).forEach(function (k) { byAddr[TOK[k].addr] = TOK[k]; });
 
   /* Receipt in the footer: every verdict given on this page, stamped with the time it was given. */
   guard(function () {
@@ -1117,14 +1211,6 @@ body{margin:0; background:var(--table); color:var(--ink); font-family:var(--sans
   guard(function () {
     var sec = $('#verdict'); if (!sec) return;
     var ro = $('.ro', sec), slips = $$('.slip', sec);
-    var TOK = {
-      a: { sym: '$QUILL', addr: '9hTw…kL3b', ent: '9hTw…kL3b', kind: 'Token address', v: 'danger', score: 8, diag: 'Clone of $QUILL. Liquidity was pulled 4 min ago.',
-        facts: [['Clone of 7xKp…9fQa', 'danger'], ['Pulled 4 min ago', 'danger'], ['96% sold in 1 h', 'danger'], ['7 of 9 calls rugged', 'danger']] },
-      b: { sym: '$MOSS', addr: 'Bq3v…7uNp', ent: '$MOSS', kind: 'Ticker', v: 'caution', score: 54, diag: 'Original, but most of the liquidity unlocks in 3 days.',
-        facts: [['Original', 'clean'], ['Unlocks in 3 days', 'caution'], ['11% sold in 24 h', 'caution'], ['4 of 9 calls held', 'caution']] },
-      c: { sym: '$QUILL', addr: '7xKp…9fQa', ent: '7xKp…9fQa', kind: 'Token address', v: 'clean', score: 92, diag: 'Original. Liquidity is locked and insiders are holding.',
-        facts: [['Original', 'clean'], ['87% locked', 'clean'], ['0.4% sold in 24 h', 'clean'], ['8 of 9 calls held', 'clean']] }
-    };
     var el = { find: $('.ro-find .num', ro), timer: $('.ro-timer', ro), verdict: $('.verdict', ro), score: $('.ro-score', ro), diag: $('.diag', ro), id: $('.ro-id', ro), facts: $$('.x-fact', ro) };
     var busy = false;
 
@@ -1279,19 +1365,45 @@ body{margin:0; background:var(--table); color:var(--ink); font-family:var(--sans
     row.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') { step(1); e.preventDefault(); } else if (e.key === 'ArrowLeft') { step(-1); e.preventDefault(); } });
   });
 
-  /* Data: hovering or focusing a fact previews its endpoints, clicking pins them. */
+  /* Data: the trace of one verdict. --t is the time cursor; the button replays the two seconds in real time. */
   guard(function () {
-    var sec = $('#data'); if (!sec) return;
-    var chips = $$('.chip', sec), pinned = '';
-    function set(f) { if (f) sec.dataset.fact = f; else sec.removeAttribute('data-fact'); }
-    chips.forEach(function (c) {
-      var f = c.dataset.fact;
-      c.addEventListener('click', function () { pinned = pinned === f ? '' : f; chips.forEach(function (o) { o.setAttribute('aria-pressed', o.dataset.fact === pinned); }); set(pinned); });
-      c.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') set(f); });
-      c.addEventListener('pointerleave', function () { set(pinned); });
-      c.addEventListener('focus', function () { set(f); });
-      c.addEventListener('blur', function () { set(pinned); });
+    var sc = $('.scope'); if (!sc) return;
+    var clock = $('.sc-clock', sc), id = $('.sc-id b', sc), facts = $$('.sc-res .x-fact', sc), word = $('.sc-res .verdict', sc), score = $('.sc-score', sc);
+    var body = $('.sc-body', sc), grid = $('.sc-grid', sc), hair = $('.sc-hair', sc), raf = 0;
+    function load(t) { // show the token that was scanned last
+      sc.dataset.v = t.v; id.textContent = t.sym + ' ' + t.addr; word.textContent = WORD[t.v]; score.textContent = t.score;
+      facts.forEach(function (n, i) { n.textContent = t.facts[i][0]; n.dataset.s = t.facts[i][1]; });
+    }
+    document.addEventListener('scry:verdict', function (e) { var t = byAddr[e.detail.addr]; if (t) load(t); });
+    $('.sc-btn', sc).addEventListener('click', function () {
+      cancelAnimationFrame(raf);
+      if (reduce.matches) { sc.style.setProperty('--t', 1); clock.textContent = '2.0 s'; return; }
+      var t0 = performance.now();
+      (function step(now) {
+        var k = Math.min(1, Math.max(0, (now - t0) / 2000));
+        sc.style.setProperty('--t', k.toFixed(4)); clock.textContent = (k * 2).toFixed(1) + ' s';
+        if (k < 1) raf = requestAnimationFrame(step);
+      })(t0);
     });
+    body.addEventListener('pointermove', function (e) { // a hairline reads the time under the pointer
+      var r = grid.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
+      if (e.pointerType !== 'mouse' || x < 0 || x > 1) { body.classList.remove('is-hover'); return; }
+      hair.style.left = (x * 100) + '%'; hair.dataset.t = (x * 2).toFixed(2) + ' s'; body.classList.add('is-hover');
+    });
+    body.addEventListener('pointerleave', function () { body.classList.remove('is-hover'); });
+  });
+
+  /* Footer wordmark: the scan line follows the scroll and reaches the bottom of the letters at the very end of the page. */
+  guard(function () {
+    var big = $('.ft-big'); if (!big || reduce.matches) return;
+    var due = 0;
+    function set() {
+      due = 0;
+      var top = big.getBoundingClientRect().top + scrollY, p = (scrollY + innerHeight - top) / Math.max(1, document.documentElement.scrollHeight - top);
+      p = Math.max(0, Math.min(1, p)); big.style.setProperty('--f', (p * p).toFixed(4)); // slow at first, so the outline is seen before it fills
+    }
+    function ask() { if (!due) due = requestAnimationFrame(set); }
+    addEventListener('scroll', ask, { passive: true }); addEventListener('resize', ask); set();
   });
 
   /* Copy buttons */
