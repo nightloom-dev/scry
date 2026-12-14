@@ -10,6 +10,8 @@ export type PoolCtx = {
   /** Top pool of the market document (fallback for reserve and age when the pool call failed). */
   market?: { reserveUsd: number | null; createdAtMs: number | null; at: string };
   dev: string | null; devHoldPct: number | null; fdvUsd: number | null; infoAt: string; marketAt?: string;
+  /** The token is the quote side of this pool (`isQuoteSide`): the 5-minute buyers and sellers are the base token's, so R14 is not evaluated. */
+  quoteSide?: boolean;
 };
 const sec = (ms: number) => Math.max(0, Math.round(ms / 1000));
 
@@ -42,7 +44,7 @@ export function poolRules(s: Sink, c: PoolCtx): void {
   // R14 fires only with sellers >= 2.5x buyers AND a net outflow: skip only when what is missing could still make it fire
   const { buyers5: b, sellers5: sl, net5Usd: net } = pool?.v ?? { buyers5: null, sellers5: null, net5Usd: null };
   const tiny = b !== null && sl !== null && b + sl < RULE.R14.minTraders; // decided: too few traders to call it pressure
-  if (pool && sl !== 0 && !tiny) {
+  if (pool && sl !== 0 && !tiny && !c.quoteSide) {
     const unknownCounts = b === null || sl === null;
     if (net !== null && net >= 0) { /* no net outflow: decided */ }
     else if (unknownCounts || net === null) {
@@ -76,7 +78,11 @@ export function poolRules(s: Sink, c: PoolCtx): void {
       }
     }
   }
+}
 
+/** R06: the creator's sales in the token's own trades (`tokens/{mint}/trades`), not the pool's, so it runs on either side of the top pool. */
+export function creatorSellRule(s: Sink, c: Pick<PoolCtx, 'deep' | 'dev' | 'devHoldPct' | 'fdvUsd' | 'infoAt'>): void {
+  const now = c.deep.nowMs;
   const tr = s.take(c.deep.trades, 'R06');
   if (tr && c.dev) {
     const cut = now - RULE.R06.windowSec * 1000;

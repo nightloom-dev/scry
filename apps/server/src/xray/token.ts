@@ -11,12 +11,12 @@ import { cloneRule, type Cand } from './clones.js';
 import { crowdRule, type CrowdVotes, type RadarReader, type RadarSummary } from './crowd.js';
 import { EP } from './endpoints.js';
 import type { Headline, Personal } from './extras.js';
-import { addrOf, attrsOf, isObj, isoOrNull, logoOf, ms, num, poolOf, str, supplyOf, txt } from './parse.js';
+import { addrOf, attrsOf, isObj, isoOrNull, isQuoteSide, logoOf, ms, num, poolOf, str, supplyOf, txt } from './parse.js';
 import { chainRules, coreRules, type RwaState } from './rules.core.js';
 import { DEFAULT_DEX_IDS, ESTABLISHED, FAST_PATH_BUDGET_MS, PENALTY, RULE, RULES_VERSION, RULES_VERSION_DEEP, type DexIds } from './rules.config.js';
 import { prefetchTopTraders } from './prefetch.js';
 import { storeVerdict } from './store.js';
-import { poolRules } from './rules.pool.js';
+import { creatorSellRule, poolRules } from './rules.pool.js';
 import { smartRules } from './rules.smart.js';
 import type { RwaStore } from './rwa.store.js';
 import { ref, Sink, type Got, type Slot } from './sink.js';
@@ -95,10 +95,15 @@ export function buildXray(mint: string, info: Src, market0: Src | undefined, dex
     if (market && !poolAddr) s.skip('no_top_pool'); // no top pool in the market document: every pool rule is unevaluated
     const created = ms(pa.pool_created_at);
     chainRules(s, rwa, deep.mint22);
-    poolRules(s, {
-      deep, dex, dev, devHoldPct: num(ia.developer_holding_percentage), fdvUsd: num(ma.fdv_usd), infoAt: info.fetchedAt, marketAt: market?.fetchedAt,
+    const quoteSide = isQuoteSide(pool, mint);
+    // An established token on the quote side has thousands of pools and this one is another token's: its age, reserve, lock and
+    // liquidity events say nothing about the token, so no pool rule runs and a failed pool source is not a gap.
+    const pc = {
+      deep, dex, dev, devHoldPct: num(ia.developer_holding_percentage), fdvUsd: num(ma.fdv_usd), infoAt: info.fetchedAt, marketAt: market?.fetchedAt, quoteSide,
       market: market && poolAddr ? { reserveUsd: num(pa.reserve_in_usd), createdAtMs: created, at: market.fetchedAt } : undefined,
-    });
+    };
+    if (!(s.established && quoteSide)) poolRules(s, pc);
+    creatorSellRule(s, pc); // the token's own trades: counts on either side
     smartRules(s, { deep, dev, totalSupply: supplyOf(ma), poolCreatedMs: created, infoAt: info.fetchedAt });
     const symbol = txt(ia.symbol) ?? txt(ma.symbol);
     if (symbol) {

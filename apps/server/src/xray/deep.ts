@@ -12,7 +12,7 @@ import { parseBalances, parsePnl } from './wallet.parse.js';
 import { parseChart, parseDevPnl, parseHolders, parseLiq, parsePool, parsePrice, parseTrades, parseTraders } from './deep.parse.js';
 import { NET } from './endpoints.js';
 import { liveFlowOf, price1hOf } from './flow.js';
-import { addrOf, attrsOf, iso, ms, poolOf, str, txt } from './parse.js';
+import { addrOf, attrsOf, isQuoteSide, iso, ms, poolOf, str, txt } from './parse.js';
 import { CLONE_SCORE, FLOW, DEEP_PATH_BUDGET_MS, DEEP_CALL, RANGE_FROM_SLACK_SEC, RANGE_LAG_MARGIN_SEC, RANGE_MAX_PAGES, RANGE_WINDOW_SEC, RULE, TOP_HOLDERS_MAX, type DexIds } from './rules.config.js';
 import type { RwaState } from './rules.core.js';
 import type { RwaStore } from './rwa.store.js';
@@ -132,7 +132,7 @@ export async function xrayDeepRoutes(app: FastifyInstance, opts: DeepOpts) {
         poolAddr && dex !== 'other' ? slot('liquidity_events', () => get(`${NET}/pools/${poolAddr}/liquidity_events`, { per_page: RULE.R07.eventsPerPage }, CG_TTL.liquidityEvents), parseLiq) : undefined,
         info && dev ? rawTrades!.then((t): Slot<Trade[]> => { const v = t && t !== 'failed' ? parseTrades(t.v) : null; return t && t !== 'failed' && v ? { v, at: t.at } : 'failed'; }) : undefined,
         info && dev ? slot('dev_pnl', () => get(`/onchain/wallets/${dev}/pnl`, { networks: 'solana' }, CG_TTL.wallet), parseDevPnl) : undefined,
-        poolAddr && created !== null && toSec !== null
+        poolAddr && created !== null && toSec !== null && !isQuoteSide(pool, a) // R18 reads the first buys of the base token: not this token's on the quote side
           ? slot('trades_range', () => readRange(`${NET}/pools/${poolAddr}/trades/range`, Math.floor(created / 1000) - RANGE_FROM_SLACK_SEC, toSec, (toSec + RANGE_LAG_MARGIN_SEC) * 1000 < now() ? CG_TTL.poolTradesRange : 0), parseTrades) : undefined,
         info && symbol ? slot('clones', () => within(loadCandidates(cg, symbol, now(), CLONE_SCORE.searchPagesDeep, a, DEEP_CALL), left(), late).then((c) => ({ data: c, fetchedAt: c.at })), (c) => c as Awaited<ReturnType<typeof loadCandidates>>) : undefined,
         // ADR-0024 price1h: minute candles of the top pool, priced in USD for this token whichever side of the pool it is on
