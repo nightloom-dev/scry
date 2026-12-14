@@ -68,7 +68,7 @@ class LaunchParserTest {
   }
 
   @Test fun viewForeignOrBrokenIsNull() {
-    for (u in listOf("scry://incident/42", "scry://drill", "scry://xray/token/notamint", "scry://xray/ticker/1", "https://xray/token/$mint", "scry://xray/token/")) {
+    for (u in listOf("scry://xray/rwa/NVDA", "scry://xray/rwa/$mint", "scry://incident/42", "scry://drill", "scry://xray/token/notamint", "scry://xray/ticker/1", "https://xray/token/$mint", "scry://xray/token/")) {
       assertNull(u, LaunchParser.parse(IntentData("android.intent.action.VIEW", dataUri = u), noCopy))
     }
     assertNull(LaunchParser.parse(IntentData("android.intent.action.VIEW"), noCopy))
