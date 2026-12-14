@@ -11,10 +11,10 @@ const subscribe = (l: () => void) => {
   return () => void listeners.delete(l)
 }
 
-/** Невалидное или пустое значение из хранилища -> normal. */
+/** Invalid or empty value from storage -> normal. */
 export const parseSensitivity = (raw: string | undefined): Sens => Sensitivity.catch('normal').parse(raw)
 
-/** Чувствительность по умолчанию (Настройки): общая для устройства, уходит в POST /v1/devices. */
+/** Default sensitivity (Settings): per device, sent in POST /v1/devices. */
 export const getSensitivity = () => parseSensitivity(appStorage.getString(KEY))
 export const setSensitivity = (s: Sens) => {
   appStorage.set(KEY, s)

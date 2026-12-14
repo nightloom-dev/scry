@@ -11,42 +11,42 @@ import { pickLang, shortAgo, t } from './index';
 import { ru } from './ru';
 
 const ph = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
-/** Ключ с сервера есть в en, а его плейсхолдеры = params. */
+/** A server key exists in en, and its placeholders equal params. */
 const expectText = (k: string, params: object = {}) =>
   expect([k, k in en, ph((en as Record<string, string>)[k] ?? '')]).toEqual([k, true, Object.keys(params).sort()]);
 
 describe('i18n', () => {
-  it('множества ключей ru и en совпадают', () => {
+  it('ru and en key sets match', () => {
     expect(Object.keys(ru).sort()).toEqual(Object.keys(en).sort());
   });
-  it('плейсхолдеры {x} совпадают по каждому ключу', () => {
+  it('{x} placeholders match for every key', () => {
     for (const k of Object.keys(en) as (keyof typeof en)[]) expect([k, ph(ru[k])]).toEqual([k, ph(en[k])]);
   });
-  it('быстрый X-Ray: факты и headline сервера (headline.<суффикс главного факта>) есть в словаре', () => {
+  it('quick X-Ray: server facts and headline (headline.<main fact suffix>) are in the dictionary', () => {
     const keys = quick.verdict.facts.flatMap((f) => (f.severity === 'critical' || f.severity === 'warn' ? [f.title.key, f.title.key.replace(/^fact\./, 'headline.')] : [f.title.key]));
     expect(keys).toContain(quick.verdict.headline.key);
     for (const k of keys) expect([k, (en as Record<string, string>)[k]]).toEqual([k, expect.any(String)]);
   });
-  it('лента инцидента: ключи событий есть в en, плейсхолдеры = params', () => {
+  it('incident feed: event keys are in en, placeholders equal params', () => {
     for (const e of [...incident.events, ...incidentCalls.events]) {
       expectText(e.text.key, e.text.params);
     }
   });
-  it('проверка цены: ключи checkReasons из фикстур квоты есть в en', () => {
+  it('price check: checkReasons keys from the quote fixtures are in en', () => {
     for (const r of [...quoteBlock.checkReasons, ...quoteReasons.checkReasons]) expectText(r.key, r.params);
   });
-  it('проверка цены: причина check.no_verdict (сервер ставит её котировке без вердикта) есть в en и ru', () => {
+  it('price check: reason check.no_verdict (the server sets it on a quote without a verdict) is in en and ru', () => {
     expectText('check.no_verdict', {});
     expect((ru as Record<string, string>)['check.no_verdict']).toBe('Вердикт токена сейчас недоступен');
   });
-  it('подсказки resolve: ключи hint из фикстуры (собрана кодом сервера) есть в en', () => {
+  it('resolve hints: hint keys from the fixture (built by server code) are in en', () => {
     for (const { hint } of resolveHints.results) expectText(hint.key, hint.params);
   });
-  it('ack-действия контракта и сигналы S2…S8: ключи в en', () => {
+  it('contract ack actions and signals S2…S8: keys in en', () => {
     for (const k of [...IncidentAckRequest.shape.action.options.map((a) => `event.ack.${a}`), ...[2, 3, 4, 5, 6, 7, 8].map((n) => `event.signal.S${n}`)])
       expect([k, k in en]).toEqual([k, true]);
   });
-  it('серверные факты X-Ray и событие ручного выхода: ключи в en, плейсхолдеры = params сервера', () => {
+  it('server X-Ray facts and the manual exit event: keys in en, placeholders equal server params', () => {
     const p = (...k: string[]) => Object.fromEntries(k.map((x) => [x, 1]));
     const spec: Record<string, string[]> = {
       'event.tx.exit_manual': [], 'fact.top10_concentrated': ['pct'], 'fact.creator_holds': ['pct'], 'fact.creator_sold': ['pct', 'usd', 'ago'],
@@ -59,8 +59,8 @@ describe('i18n', () => {
     };
     for (const [k, v] of Object.entries(spec)) expectText(k, p(...v));
   });
-  it('headline главного факта: для каждого critical/warn факта сервера есть headline.<суффикс>, плейсхолдеры headline входят в params факта', () => {
-    // Суффиксы critical/warn из apps/server/src/xray: rules.core.ts, rules.pool.ts, rules.smart.ts, clones.ts (R12 + создатель = headline.insiders_exiting).
+  it('main-fact headline: every critical/warn server fact has headline.<suffix>, and headline placeholders are within the fact params', () => {
+    // critical/warn suffixes from apps/server/src/xray: rules.core.ts, rules.pool.ts, rules.smart.ts, clones.ts (R12 + creator = headline.insiders_exiting).
     const suffixes = [
       'mint_authority_active', 'freeze_authority_active', 'honeypot', 'creator_holds', 'gt_score_low', 'token_extension_risk',
       'liquidity_unlocked', 'pool_young', 'low_liquidity', 'sell_pressure', 'lp_removed', 'creator_sold',
@@ -76,13 +76,13 @@ describe('i18n', () => {
     expectText('alignment.bought_before_post', { pct: 1, min: 1 });
     expectText('alignment.no_buy');
   });
-  it('ago: секунды → короткий формат; строка как есть', () => {
+  it('ago: seconds -> short format; a string as is', () => {
     expect([shortAgo(30), shortAgo(240), shortAgo(7200), shortAgo(3 * 86400)]).toEqual(['30s', '4m', '2h', '3d']);
     expect(t('fact.lp_removed', { usd: 1, pct: 2, ago: 240 })).toBe('$1 liquidity (2%) removed 4m ago');
     expect(t('fact.lp_removed', { usd: 1, pct: 2, ago: '4m' })).toBe('$1 liquidity (2%) removed 4m ago');
     expect(t('fact.pool_young', { age: 1800 })).toBe('Pool is only 30m old');
   });
-  it('ago по-русски', async () => {
+  it('ago in Russian', async () => {
     const orig = Intl.DateTimeFormat.prototype.resolvedOptions;
     Intl.DateTimeFormat.prototype.resolvedOptions = function (this: Intl.DateTimeFormat) {
       return { ...orig.call(this), locale: 'ru-RU' };
@@ -95,7 +95,7 @@ describe('i18n', () => {
       Intl.DateTimeFormat.prototype.resolvedOptions = orig;
     }
   });
-  it('выбор локали', () => {
+  it('locale choice', () => {
     expect(pickLang('ru-RU')).toBe('ru');
     expect(pickLang('ru')).toBe('ru');
     expect(pickLang('ru_RU')).toBe('ru');
@@ -103,7 +103,7 @@ describe('i18n', () => {
     expect(pickLang('en-US')).toBe('en');
     expect(pickLang(undefined)).toBe('en');
   });
-  it('t() берёт язык из локали устройства', async () => {
+  it('t() takes the language from the device locale', async () => {
     const orig = Intl.DateTimeFormat.prototype.resolvedOptions;
     const load = async (locale: string) => {
       Intl.DateTimeFormat.prototype.resolvedOptions = function (this: Intl.DateTimeFormat) {

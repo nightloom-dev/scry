@@ -1,4 +1,4 @@
 import { createMMKV } from 'react-native-mmkv'
 
-/** Единственный экземпляр MMKV приложения (id `mobile`): кластер, онбординг, пины, квитанции. */
+/** The app's only MMKV instance (id `mobile`): cluster, onboarding, pins, receipts. */
 export const appStorage = createMMKV({ id: 'mobile' })

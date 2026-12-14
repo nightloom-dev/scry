@@ -9,11 +9,11 @@ import { memoryStore } from './storage';
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 const err = (code: string) => ({ error: { code, message: code } });
 const enc = (s: string) => new TextEncoder().encode(s);
-// Форма wallet-ui 4.4.2: байты = TextEncoder(base64-строка).
+// wallet-ui 4.4.2 shape: bytes = TextEncoder(base64 string).
 const signIn = async () => fromWalletUi({ account: { address: 'A', addressBase64: 'QQ==' }, signature: enc('AQI='), signedMessage: enc('Aw==') });
 
 describe('ensureInstall single-flight', () => {
-  it('два параллельных вызова → один authInstall; после ошибки можно повторить', async () => {
+  it('two parallel calls -> one authInstall; can retry after an error', async () => {
     const store = memoryStore();
     const f = vi.fn(async () => json(200, fixtures.authInstall));
     const api = createApi({ baseUrl: 'http://x', store, fetch: f as unknown as typeof fetch });
@@ -29,8 +29,8 @@ describe('ensureInstall single-flight', () => {
   });
 });
 
-describe('SIWS и хранение сессии (mock)', () => {
-  it('installToken при первом старте один раз; siws сохраняет JWT и refresh', async () => {
+describe('SIWS and session storage (mock)', () => {
+  it('installToken once on first start; siws stores JWT and refresh', async () => {
     const store = memoryStore();
     const api = createApi({ baseUrl: 'http://x', store, mock: true });
     await ensureInstall(api, store, '1');
@@ -48,7 +48,7 @@ describe('SIWS и хранение сессии (mock)', () => {
     expect(await store.get(REFRESH_TOKEN_KEY)).toBeNull();
   });
 
-  it('verify получает challenge и base64-вывод кошелька', async () => {
+  it('verify receives the challenge and the wallet base64 output', async () => {
     const f = vi.fn(async (url: string) => json(200, String(url).includes('challenge') ? fixtures.siwsChallenge : fixtures.siwsVerify));
     const api = createApi({ baseUrl: 'http://x', store: memoryStore(), fetch: f as unknown as typeof fetch });
     await siwsLogin(api, 'devnet', signIn);
@@ -58,7 +58,7 @@ describe('SIWS и хранение сессии (mock)', () => {
   });
 });
 
-describe('refresh по 401', () => {
+describe('refresh on 401', () => {
   const setup = async (handler: (url: string, init: RequestInit) => Response) => {
     const store = memoryStore();
     await store.set(INSTALL_TOKEN_KEY, 'install-token-1234');
@@ -69,7 +69,7 @@ describe('refresh по 401', () => {
   };
   const bearer = (init: RequestInit) => (init.headers as Record<string, string>).authorization;
 
-  it('401 → authRefresh → повтор с новым JWT, токены сохранены', async () => {
+  it('401 -> authRefresh -> retry with the new JWT, tokens saved', async () => {
     const { store, f, api } = await setup((url, init) =>
       url.endsWith('/auth/refresh') ? json(200, { ...(fixtures.siwsVerify as object), accessToken: 'new', refreshToken: 'r2' })
         : bearer(init) === 'Bearer new' ? json(200, fixtures.guards) : json(401, err('unauthorized')));
@@ -80,7 +80,7 @@ describe('refresh по 401', () => {
     expect(JSON.parse((f.mock.calls[1] as unknown as [string, RequestInit])[1].body as string)).toEqual({ refreshToken: 'r1' });
   });
 
-  it('параллельные 401 → один refresh', async () => {
+  it('parallel 401s -> one refresh', async () => {
     const { f, api } = await setup((url, init) =>
       url.endsWith('/auth/refresh') ? json(200, { ...(fixtures.siwsVerify as object), accessToken: 'new' })
         : bearer(init) === 'Bearer new' ? json(200, fixtures.guards) : json(401, err('unauthorized')));
@@ -88,7 +88,7 @@ describe('refresh по 401', () => {
     expect(f.mock.calls.filter(([u]) => String(u).endsWith('/auth/refresh'))).toHaveLength(1);
   });
 
-  it('refresh не удался → сессия сброшена, ошибка 401, без цикла', async () => {
+  it('refresh failed -> session cleared, 401 error, no loop', async () => {
     const { store, f, api } = await setup((url) => json(401, err(url.endsWith('/auth/refresh') ? 'refresh_invalid' : 'unauthorized')));
     await expect(api('guards', { query: { cluster: 'devnet' } as never })).rejects.toMatchObject({ status: 401 });
     expect(f).toHaveBeenCalledTimes(2);
@@ -96,7 +96,7 @@ describe('refresh по 401', () => {
     expect(await store.get(REFRESH_TOKEN_KEY)).toBeNull();
   });
 
-  it('refresh отвергнут 4xx → session_expired (распознаётся isSessionExpired), 5xx — нет', async () => {
+  it('refresh rejected with 4xx -> session_expired (recognized by isSessionExpired), 5xx is not', async () => {
     const { api } = await setup(() => json(401, err('x')));
     const e = await api('guards', { query: { cluster: 'devnet' } as never }).catch((x: unknown) => x);
     expect(isSessionExpired(e)).toBe(true);
@@ -106,13 +106,13 @@ describe('refresh по 401', () => {
     expect(isSessionExpired(await api5('guards', { query: { cluster: 'devnet' } as never }).catch((x: unknown) => x))).toBe(false);
   });
 
-  it('refresh упал на 5xx → сессия сохранена', async () => {
+  it('refresh failed with 5xx -> session kept', async () => {
     const { store, api } = await setup((url) => json(url.endsWith('/auth/refresh') ? 503 : 401, err('x')));
     await expect(api('guards', { query: { cluster: 'devnet' } as never })).rejects.toMatchObject({ status: 401 });
     expect(await store.get(REFRESH_TOKEN_KEY)).toBe('r1');
   });
 
-  it('повтор тоже 401 → второго refresh нет', async () => {
+  it('the retry is also 401 -> no second refresh', async () => {
     const { f, api } = await setup((url) =>
       url.endsWith('/auth/refresh') ? json(200, { ...(fixtures.siwsVerify as object), accessToken: 'new' }) : json(401, err('unauthorized')));
     await expect(api('guards', { query: { cluster: 'devnet' } as never })).rejects.toMatchObject({ status: 401 });
@@ -120,14 +120,14 @@ describe('refresh по 401', () => {
   });
 });
 
-describe('RPC через прокси', () => {
-  it('URL прокси только при заданном API и не в моке', () => {
+describe('RPC through the proxy', () => {
+  it('proxy URL only when the API is set and not in the mock', () => {
     expect(rpcProxyUrl('mainnet', { baseUrl: 'https://api.scry.app/', mock: false })).toBe('https://api.scry.app/v1/rpc/mainnet');
     expect(rpcProxyUrl('devnet', { baseUrl: undefined, mock: false })).toBeUndefined();
     expect(rpcProxyUrl('devnet', { baseUrl: 'https://api.scry.app', mock: true })).toBeUndefined();
   });
 
-  it('транспорт шлёт installToken и возвращает JSON-RPC ответ', async () => {
+  it('transport sends installToken and returns the JSON-RPC response', async () => {
     const store = memoryStore();
     await store.set(INSTALL_TOKEN_KEY, 'tok');
     const f = vi.fn(async () => json(200, { jsonrpc: '2.0', id: 1, result: 5 }));
@@ -153,7 +153,7 @@ describe('ensureDevice (POST /v1/devices)', () => {
     return { push, api, f, bodies, emit: (t: string) => listener(t) };
   };
 
-  it('шлёт devices с токеном, повторяет при новом токене и смене prefs; второй вызов — no-op', async () => {
+  it('sends devices with the token, repeats on a new token and prefs change; the second call is a no-op', async () => {
     const { push, api, f, bodies, emit } = setup('tok1');
     await ensureDevice(api, push, '1.2');
     await ensureDevice(api, push, '1.2');
@@ -168,7 +168,7 @@ describe('ensureDevice (POST /v1/devices)', () => {
     expect(bodies()[2]).toMatchObject({ fcmToken: 'tok2', sensitivity: 'combat' });
   });
 
-  it('пустой токен или отказ getToken (FCM выключен) — запрос не уходит; токен позже — уходит', async () => {
+  it('empty token or getToken failure (FCM off): no request; a later token: the request is sent', async () => {
     for (const token of ['', new Error('FCM disabled')]) {
       resetDevice();
       const { push, api, f } = setup(token);
@@ -182,7 +182,7 @@ describe('ensureDevice (POST /v1/devices)', () => {
     await vi.waitFor(() => expect(f).toHaveBeenCalledTimes(1));
   });
 
-  it('неудачная отправка: ensureDevice не бросает, следующий вызов повторяет, после успеха — no-op', async () => {
+  it('failed send: ensureDevice does not throw, the next call retries, after success it is a no-op', async () => {
     const { push, api, f } = setup('tok');
     f.mockImplementationOnce(async () => json(500, err('boom')));
     await ensureDevice(api, push, '1');

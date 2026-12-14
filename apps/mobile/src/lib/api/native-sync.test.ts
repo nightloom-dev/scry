@@ -7,7 +7,7 @@ import { memoryStore } from './storage';
 
 const env = { baseUrl: 'http://api' };
 
-describe('синхронизация сессии в натив', () => {
+describe('session sync to native', () => {
   it('authInstall → siwsVerify → authRefresh → clearSession', async () => {
     const setSession = vi.fn(async () => {});
     const store = syncNativeSession(memoryStore(), setSession, env);
@@ -32,20 +32,20 @@ describe('синхронизация сессии в натив', () => {
     expect(last().jwt).toBeUndefined();
   });
 
-  it('в моке setSession не вызывается', async () => {
+  it('setSession is not called in the mock', async () => {
     const setSession = vi.fn(async () => {});
     const store = syncNativeSession(memoryStore(), setSession, { mock: true });
     await store.set('installToken', 't');
     expect(setSession).not.toHaveBeenCalled();
   });
 
-  it('ошибка натива не ломает запись токена', async () => {
+  it('a native error does not break the token write', async () => {
     const store = syncNativeSession(memoryStore(), async () => { throw new Error('no native'); }, env);
     await store.set('installToken', 't');
     expect(await store.get('installToken')).toBe('t');
   });
 
-  it('старт с готовым installToken: ensureInstall один раз пушит текущую сессию', async () => {
+  it('start with a ready installToken: ensureInstall pushes the current session once', async () => {
     const setSession = vi.fn(async () => {});
     const inner = memoryStore();
     await inner.set('installToken', 'old');

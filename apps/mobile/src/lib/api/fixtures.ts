@@ -1,5 +1,5 @@
-// Мок-ответы по фикстурам @scry/shared (A-17). Статические импорты: Metro не умеет динамический require.
-// Вариант по умолчанию — файл без суффикса, иначе первый вариант (.clean / .danger).
+// Mock responses from the @scry/shared fixtures. Static imports: Metro cannot do dynamic require.
+// The default variant is the file without a suffix, otherwise the first variant (.clean / .danger).
 import type { RouteName } from '@scry/shared';
 import authInstall from '@scry/shared/fixtures/authInstall.json';
 import devices from '@scry/shared/fixtures/devices.json';
@@ -33,7 +33,7 @@ import xrayTokenDanger from '@scry/shared/fixtures/xrayToken.danger.json';
 import xrayTokenDeepDanger from '@scry/shared/fixtures/xrayTokenDeep.danger.json';
 import xrayWallet from '@scry/shared/fixtures/xrayWallet.json';
 
-// Поля ADR-0024 лежат в shared-фикстурах (deep, rwa, ticker, wallet). Здесь только то, чего там нет: price1h и liveFlow у быстрого X-Ray (в shared они только у deep; значения валидны по схеме), пропущенный звонок и варианты по mint.
+// ADR-0024 fields live in the shared fixtures (deep, rwa, ticker, wallet). Only what is missing there is added here: price1h and liveFlow on the quick X-Ray (in shared only deep has them; the values are schema-valid), the missed call and per-mint variants.
 const NOW = Date.parse('2026-12-12T12:00:00Z');
 const price1h = Array.from({ length: 13 }, (_, i): [number, number] => [NOW - (12 - i) * 300_000, +(xrayTokenClean.token.priceUsd * (1 + Math.sin(i / 2) * 0.05 + (i - 6) * 0.004)).toPrecision(4)]);
 const flowTrade = (i: number, side: 'buy' | 'sell', valueUsd: number) => ({ side, mint: xrayTokenClean.token.mint, symbol: xrayTokenClean.token.symbol, amountSol: +(valueUsd / 150).toFixed(3), valueUsd, trader: String(i + 1).repeat(32), txHash: `mockflow${i}`, at: new Date(NOW - i * 45_000).toISOString() });
@@ -46,15 +46,15 @@ export const fixtures: Partial<Record<RouteName, unknown>> = {
   tradeQuote, txConfirm,
   xrayRwa,
   xrayTicker,
-  // Мок: к shared-фикстуре добавлен пропущенный звонок (голосовая почта History, AC-25).
+  // Mock: a missed call (History voicemail) is added to the shared fixture.
   incidents: { incidents: [...incidents.incidents, { ...incidents.incidents[0], id: 'inc_2', call: 'missed', status: 'manual_needed', createdAt: '2026-12-12T08:00:00.000Z' }] },
   xrayToken: xrayTokenMock,
   xrayTokenDeep: xrayTokenDeepDanger,
   xrayWallet,
 };
 
-// Варианты по mint (демо в мок-режиме: чистый токен -> зелёный). Глубокий без своего варианта берёт быстрый с тем же mint.
-// Неизвестный минт (позиции «Щитов» -> спам/неоценённые): без своего варианта он откатился бы на clean.
+// Variants by mint (mock-mode demo: a clean token is green). A deep result without its own variant takes the quick one with the same mint.
+// Unknown mint (Shields positions -> spam/unrated): without its own variant it would fall back to clean.
 export const UNKNOWN_MINT = 'Unk1111111111111111111111111111111111111111';
 const xrayTokenUnknown = { ...xrayTokenClean, token: { ...xrayTokenClean.token, mint: UNKNOWN_MINT, symbol: '' }, verdict: { ...xrayTokenClean.verdict, status: 'UNKNOWN' } };
 const variants: Partial<Record<RouteName, unknown[]>> = {
@@ -63,7 +63,7 @@ const variants: Partial<Record<RouteName, unknown[]>> = {
 };
 const mintOf = (f: unknown) => (f as { token?: { mint?: string } }).token?.mint;
 
-// Деталь пропущенного звонка (inc_2 из списка incidents): как inc_1, но call=missed.
+// Missed-call detail (inc_2 from the incidents list): like inc_1, but call=missed.
 const ev = (at: string, kind: string, key: string, params = {}) => ({ at, kind, text: { key, params }, tx: null });
 const incidentMissed = {
   ...incident,
@@ -80,12 +80,12 @@ const incidentMissed = {
   ],
 };
 
-// Мок опроса учебной тревоги (§8.2): running -> triggered -> executed (последовательность живёт только в моке).
+// Drill alert poll mock: running -> triggered -> executed (the sequence exists only in the mock).
 let drillPolls = 0;
-let drillSetUp = false; // после setup мок-guards содержит взведённый guard токена drill
+let drillSetUp = false; // after setup the mock guards contain the armed guard of the drill token
 const drillMock = () => [drillStart, { ...drillStart, status: 'triggered' }][drillPolls++] ?? drill;
 
-// Discover по фильтрам (§5.10): базовая фикстура с подменой filter; stocks пуст (состояние «пусто»), radar без вердикта.
+// Discover by filters: the base fixture with filter swapped; stocks is empty (the empty state), radar has no verdict.
 const discoverBase = discover as { filter: string; items: { level: string | null }[]; updatedAt: string };
 const discoverMock = (filter = discoverBase.filter) => ({
   ...discoverBase,
@@ -98,7 +98,7 @@ export function pickFixture(name: RouteName, params?: Record<string, string>): u
   if (name === 'drillSetup') drillSetUp = true;
   if (name === 'discover') return discoverMock(params?.filter);
   if (name === 'drill') return drillMock();
-  // Мок Buy + Arm в Drill не проходит (AC-14 на devnet): у токена учебной тревоги guard уже взведён, иначе Start заперт.
+  // Buy + Arm does not work in the Drill mock (devnet): the drill token's guard is already armed, otherwise Start is locked.
   if (name === 'guards' && drillSetUp) {
     const g = fixtures.guards as { guards: object[] };
     return { ...g, guards: [...g.guards, { ...g.guards[0], id: 'drill-guard', mint: drillSetup.mint, symbol: drillSetup.symbol, pool: drillSetup.pool }] };
@@ -112,16 +112,16 @@ export function pickFixture(name: RouteName, params?: Record<string, string>): u
   return fixtures[name];
 }
 
-// Мок RPC getTokenAccountsByOwner (§4.5 «Щиты»): clean + danger из фикстур X-Ray, один неизвестный минт (-> спам/неоценённые);
-// Token-2022 отдаёт danger и аккаунт с нулём, который фильтруется.
-// Форма ответа kit-RPC (`{value}`).
+// getTokenAccountsByOwner RPC mock (Shields): clean + danger from the X-Ray fixtures, one unknown mint (-> spam/unrated);
+// Token-2022 returns danger and a zero-balance account, which is filtered out.
+// Shape of the kit RPC response (`{value}`).
 const rpcAcc = (mint: string, ui: string) => ({ account: { data: { parsed: { info: { mint, tokenAmount: { uiAmountString: ui } } } } } });
 export const rpcTokenAccountsMock = {
   spl: { value: [rpcAcc(xrayTokenClean.token.mint, '1250.5'), rpcAcc(UNKNOWN_MINT, '42'), rpcAcc('Zero111111111111111111111111111111111111111', '0')] },
   token2022: { value: [rpcAcc(xrayTokenDanger.token.mint, '9000')] },
 };
 
-// Мок живого потока (§4.6): таймер крутит эти сообщения по кругу вместо сокета (формат LiveMessage).
+// Live stream mock: a timer loops these messages instead of a socket (LiveMessage format).
 const W = (n: number) => String(n).repeat(32);
 export const liveMockMessages = [
   { type: 'stats', buyers5m: 18, sellers5m: 7, buyUsd5m: 5200, sellUsd5m: 1900 },

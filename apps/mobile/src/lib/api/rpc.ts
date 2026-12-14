@@ -2,10 +2,10 @@ import { INSTALL_HEADER, RPC_PATH, type Cluster } from '@scry/shared';
 import { INSTALL_TOKEN_KEY, apiEnv } from './client';
 import type { TokenStore } from './storage';
 
-/** Адрес RPC-прокси сервера (ключ Helius только там, §3.3); без API URL или в моке — undefined (публичный RPC). */
+/** Server RPC proxy URL (the Helius key lives only there); undefined without an API URL or in the mock (public RPC). */
 export const rpcProxyUrl = (cluster: Cluster, { baseUrl, mock } = apiEnv) => (baseUrl && !mock ? baseUrl.replace(/\/$/, '') + RPC_PATH.replace(':cluster', cluster) : undefined);
 
-/** JSON-RPC транспорт kit с installToken из хранилища. */
+/** Kit JSON-RPC transport with the installToken from storage. */
 export const proxyTransport =
   (url: string, store: TokenStore, f: typeof fetch = fetch) =>
   async ({ payload, signal }: { payload: unknown; signal?: AbortSignal }) => {
