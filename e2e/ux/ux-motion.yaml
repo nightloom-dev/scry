@@ -165,6 +165,14 @@ name: UX motion (mock)
 - tapOn:
     id: "drill-setup"
     optional: true
+- scrollUntilVisible:
+    element:
+      id: "red-phone-sheet-continue"
+    direction: DOWN
+    optional: true
+- tapOn:
+    id: "red-phone-sheet-continue"
+    optional: true
 - extendedWaitUntil:
     visible:
       id: "drill-banner"

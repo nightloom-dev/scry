@@ -103,6 +103,15 @@ name: UX reduced motion (mock)
 - tapOn:
     id: "drill-setup"
     optional: true
+- takeScreenshot: RugDrillSheet-reduced
+- scrollUntilVisible:
+    element:
+      id: "red-phone-sheet-continue"
+    direction: DOWN
+    optional: true
+- tapOn:
+    id: "red-phone-sheet-continue"
+    optional: true
 - extendedWaitUntil:
     visible:
       id: "drill-banner"
