@@ -10,7 +10,12 @@ name: AC-3 share image OCR X-Ray
     clearState: true
 - tapOn:
     id: "onboarding-sandbox"
-- longPressOn: "Screenshot post, long-press to share"
+# Пост с картинкой ниже сгиба (после подсказки и Share 48 dp); к подписи RN дописывает accessibilityHint — совпадение по префиксу.
+- scrollUntilVisible:
+    element:
+      text: "Screenshot post, long-press to share.*"
+    direction: DOWN
+- longPressOn: "Screenshot post, long-press to share.*"
 # Системный лист «Поделиться»: цель SCRY (интент-фильтр SEND image/*).
 # Цель может быть ниже первого ряда приложений листа — прокрутить до неё.
 - scrollUntilVisible:
