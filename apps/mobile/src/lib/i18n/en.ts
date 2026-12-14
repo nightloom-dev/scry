@@ -610,6 +610,7 @@ export const en = {
   'trade.buy_sign': 'Buy · sign in wallet',
   'trade.buy_arm_sign': 'Buy + Arm · sign in wallet',
   'trade.hold_anyway': 'Hold to buy anyway',
+  'trade.hold_buy': 'Hold to buy',
   'trade.back': 'Back',
   'trade.training_no_reference': 'Training token on devnet: no market price to compare.',
   'trade.refresh': 'Refresh price',

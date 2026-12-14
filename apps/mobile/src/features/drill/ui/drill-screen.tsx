@@ -29,10 +29,10 @@ import { useDrillSetup, useDrillStart, useDrillStatus } from '../data-access/use
 import { DRILL_AMOUNT, DRILL_CLUSTER, isArmed, isDone, isPollTimeout, pullSeconds, runSteps, withoutHatchUsd, type StepState } from '../util/drill'
 
 /** Каркас экрана по макетам Drill: шапка с DEVNET, полоса «Drill: …» с Leave, прокручиваемое тело, закреплённый низ. */
-function Frame({ children, footer, date, scrollTo }: { children: ReactNode; footer?: ReactNode; date?: string; scrollTo?: { key: string; y: number } | null }) {
+function Frame({ children, footer, date, scrollEndKey }: { children: ReactNode; footer?: ReactNode; date?: string; scrollEndKey?: string | null }) {
   const router = useRouter()
   return (
-    <Screen back={t('screen.drill.title')} footer={footer} right={<DevnetBadge />} scrollTo={scrollTo} testID="drill">
+    <Screen back={t('screen.drill.title')} footer={footer} right={<DevnetBadge />} scrollEndKey={scrollEndKey} testID="drill">
       <View accessibilityRole="summary" style={{ alignItems: 'center', backgroundColor: color.infoDim, flexDirection: 'row', gap: space[3], marginHorizontal: -space[6], marginTop: space[3], minHeight: 44, paddingHorizontal: space[6] }}>
         <Glyph shape="diamond" tone="info" />
         <Text style={{ flex: 1 }} tone="info" variant="label">{t('drill.banner_short')}</Text>
@@ -50,7 +50,7 @@ const Title = ({ children }: { children: string }) => <Text accessibilityLiveReg
 /** Шаг списка: номер mono, заголовок и описание, справа — состояние (галочка, мигающая точка, подпись) или действие. */
 function Step({ n, total, title, desc, state, right, todoLabel }: { n: string; total: number; title: string; desc: string; state: StepState; right?: ReactNode; todoLabel?: string }) {
   const faint = state === 'todo'
-  const stateText = t(state === 'todo' ? 'drill.state.locked' : `drill.state.${state}`)
+  const stateText = state === 'todo' ? (todoLabel ?? t('drill.state.waiting')) : t(`drill.state.${state}`)
   return (
     <View accessibilityLabel={`${t('drill.step.a11y', { n: Number(n), total, title, state: stateText })}. ${desc}`} accessible style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[4], minHeight: 68, overflow: 'hidden', paddingVertical: space[2] }}>
       {state === 'active' ? <ScanLine /> : null}
@@ -165,7 +165,7 @@ export function DrillScreen() {
   // «Close» после неудачной покупки монтирует TradeCard заново (новая котировка), иначе тупик до Leave.
   const [tradeKey, setTradeKey] = useState(0)
   const { setCluster } = useAppCluster()
-  const [tradeY, setTradeY] = useState<number | null>(null) // offset of the buy form: after setup the judge lands on it, not on a locked Start
+  const [quotedId, setQuotedId] = useState<string | null>(null) // scroll to Buy once per drill, after the first quote has laid out
   const rp = useRedPhoneGate() // дрилл звонит через Red Phone: набор просим перед настройкой (один раз на заход, Start не гейтим), как у Test call
 
   if (s && start.isSuccess) {
@@ -194,7 +194,7 @@ export function DrillScreen() {
     )
 
   return (
-    <Frame date={s?.pack.incidentDate.slice(0, 10)} footer={rp.open ? undefined : action} scrollTo={s && tradeY !== null ? { key: s.drillId, y: tradeY } : null}>
+    <Frame date={s?.pack.incidentDate.slice(0, 10)} footer={rp.open ? undefined : action} scrollEndKey={quotedId}>
       <Title>{t('drill.title.setup')}</Title>
       {rp.open ? <View style={{ marginTop: space[4] }}><RedPhoneSheet onClose={rp.close} onProceed={rp.proceed} request={rp.request} status={rp.status} /></View> : null}
       <Steps>
@@ -205,13 +205,13 @@ export function DrillScreen() {
       {s ? (
         <>
           <Note>{t('drill.pack', { title: s.pack.title })}</Note>
-          <View onLayout={(e) => setTradeY(e.nativeEvent.layout.y)} style={{ marginTop: space[4] }}>
+          <View style={{ marginTop: space[4] }}>
             {armed ? (
               <View accessibilityLiveRegion="polite" style={{ alignItems: 'center', backgroundColor: color.bg100, borderRadius: radius.md, flexDirection: 'row', gap: space[3], padding: space[4] }} testID="drill-armed">
                 <Icon name="check" />
                 <Text style={{ flex: 1 }}>{t('drill.armed_summary', { symbol: `$${s.symbol}` })}</Text>
               </View>
-            ) : arming ? <ArmGuardCard mint={s.mint} onDone={() => setArming(false)} /> : <TradeCard fixed={DRILL_AMOUNT} guardSupported key={tradeKey} mint={s.mint} onArm={() => setArming(true)} onDone={() => setTradeKey((k) => k + 1)} />}
+            ) : arming ? <ArmGuardCard mint={s.mint} onDone={() => setArming(false)} /> : <TradeCard fixed={DRILL_AMOUNT} guardSupported key={tradeKey} mint={s.mint} onQuote={() => setQuotedId(s.drillId)} onArm={() => setArming(true)} onDone={() => setTradeKey((k) => k + 1)} />}
           </View>
         </>
       ) : (

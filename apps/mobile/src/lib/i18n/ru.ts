@@ -614,6 +614,7 @@ export const ru: Record<keyof typeof en, string> = {
   'trade.buy_sign': 'Купить · подписать в кошельке',
   'trade.buy_arm_sign': 'Купить + Arm · подпись',
   'trade.hold_anyway': 'Удерживайте, чтобы купить',
+  'trade.hold_buy': 'Удерживайте, чтобы купить',
   'trade.back': 'Назад',
   'trade.training_no_reference': 'Учебный токен в devnet: рыночной цены для сравнения нет.',
   'trade.refresh': 'Обновить цену',

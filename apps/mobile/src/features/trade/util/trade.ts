@@ -27,9 +27,13 @@ export function buttonMode(q: Pick<TradeQuoteResponse, 'check' | 'bundle' | 'exp
   return q.check === 'WARN' ? 'hold' : 'press';
 }
 
-/** WARN only because there is no reference price: on the devnet training token that is expected, not a risk. */
+/** WARN only because there is no reference price. */
 export const isNoReferenceOnly = (q: Pick<TradeQuoteResponse, 'check' | 'checkReasons'>) =>
   q.check === 'WARN' && q.checkReasons.length > 0 && q.checkReasons.every((r) => r.key === 'check.no_reference');
+
+/** Drill buys a devnet training token that has no market price: there the missing reference is expected, so the WARN gets a neutral look (the hold stays). */
+export const isTrainingBuy = (q: Pick<TradeQuoteResponse, 'check' | 'checkReasons'>, fixed: boolean, net: 'devnet' | 'mainnet') =>
+  fixed && net === 'devnet' && isNoReferenceOnly(q);
 
 /** Тон значений проверки цены (§11.5: цвет дублируется бейджем и текстом). */
 export const CHECK_TONE: Record<Check, 'ink' | 'caution' | 'danger'> = { OK: 'ink', WARN: 'caution', BLOCK: 'danger' };
