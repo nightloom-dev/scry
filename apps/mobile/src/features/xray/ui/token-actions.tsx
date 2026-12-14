@@ -96,7 +96,7 @@ export function TokenActions({ mint, token, verdict, receiptUrl, armed, original
       </View>
       {noticeText}
       {originalBtn}
-      {onArm && token.guardSupported && !armed ? <Button label={t('guard.arm')} onPress={onArm} variant="secondary" /> : null}
+      {onArm && token.guardSupported && net === 'devnet' && !armed ? <Button label={t('guard.arm')} onPress={onArm} variant="secondary" /> : null}
       {buy}
     </View>
   )

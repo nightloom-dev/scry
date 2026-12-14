@@ -29,6 +29,10 @@ describe('actionLayout', () => {
     expect(actionLayout('DANGER', { ...o, net: 'devnet' }).close).toBe(true)
     expect(actionLayout('CLEAN', { ...o, hasOriginal: true, net: 'devnet' }).original).toBe('secondary')
   })
+  it('mainnet: no Arm anywhere, DANGER Buy anyway is a plain buy', () => {
+    expect(actionLayout('CLEAN', { ...o, net: 'mainnet' }).buy).toEqual([{ kind: 'buy', style: 'primary' }])
+    expect(actionLayout('DANGER', { ...o, net: 'mainnet' }).buy).toEqual([{ kind: 'buy', style: 'text' }])
+  })
   it('mainnet keeps Buy; devnet without canTrade shows nothing extra', () => {
     expect(actionLayout('CLEAN', { ...o, net: 'mainnet' })).toMatchObject({ devnetNote: false })
     expect(actionLayout('CLEAN', { ...o, net: 'mainnet' }).buy.length).toBeGreaterThan(0)

@@ -22,8 +22,8 @@ name: AC-26 share card (mock)
       text: "(?i)(scan with scry|scry)"
     direction: DOWN
 - tapOn: "(?i)(scan with scry|scry)"
-# Вердикт загружен («Computed by SCRY» у счёта). На 320×640 кнопка Buy и атрибуция — ниже края
-# компактной карточки (график «Price · 1h», ADR-0024), поэтому до них прокручиваем.
+# The verdict is loaded ("Computed by SCRY" by the score). On 320x640 the attribution sits below the
+# compact card's edge (the "Price · 1h" chart), so scroll to it.
 - extendedWaitUntil:
     visible:
       text: "Computed by SCRY.*"

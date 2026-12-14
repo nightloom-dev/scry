@@ -67,6 +67,7 @@ describe('formatError', () => {
     expect(formatError({ message: 'obj' })).toBe('obj');
     expect(formatError('text')).toBe('text');
     expect(formatError(new ApiClientError('mainnet_unsupported', 'send arm null', 501))).toBe(t('error.mainnet_unsupported'));
+    expect(formatError(new TypeError('Network request failed'))).toBe(t('error.network'));
     expect(formatError(null)).toBe(t('wallet.unknown_error'));
     expect(formatError('  ')).toBe(t('wallet.unknown_error'));
   });

@@ -13,7 +13,8 @@ export type BuyLayout = {
 
 /** Иерархия кнопок шторки по уровню (UX-ревью): на DANGER покупка не главное действие, на CLEAN — Buy + Arm. */
 export function actionLayout(level: Level, o: { hasOriginal: boolean; guardSupported: boolean; canTrade: boolean; net?: 'devnet' | 'mainnet' }): BuyLayout {
-  const arm = o.guardSupported
+  // The server answers 501 mainnet_unsupported for arm on mainnet.
+  const arm = o.guardSupported && o.net !== 'mainnet'
   if (o.net === 'devnet' && o.canTrade) {
     return { buy: [], close: level === 'DANGER' && !o.hasOriginal, devnetNote: true, original: o.hasOriginal ? (level === 'DANGER' ? 'primary' : 'secondary') : null }
   }

@@ -40,6 +40,9 @@ export function formatError(error: unknown) {
   if (error instanceof ApiClientError) {
     return t('error.server')
   }
+  if (error instanceof TypeError && /network request failed|failed to fetch/i.test(error.message)) {
+    return t('error.network')
+  }
   if (error instanceof Error) {
     return error.message
   }
