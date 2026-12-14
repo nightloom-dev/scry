@@ -146,7 +146,7 @@ describe('sendBatches', () => {
   });
 });
 
-describe('settleSign (A-60)', () => {
+describe('settleSign', () => {
   it.each([
     ['mwa', { code: -4 }],
     ['seeker', { code: 'wallet-error' }],

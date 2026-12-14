@@ -4,7 +4,7 @@ import { activeLock, beginLock, LOCK_TTL_MS, nextLock, releasesOnError, signLock
 
 const out = (confirms: ('confirmed' | 'failed' | 'unknown' | 'unconfirmed')[], unknown = false) => ({ signatures: ['s1'], confirms, partial: false, unknown });
 
-describe('sign-lock (A-60)', () => {
+describe('sign-lock', () => {
   it('set on an unclear outcome: unknown, unconfirmed, wallet error "unknown"', () => {
     for (const o of [out(['unknown']), out(['unconfirmed']), out([], true)]) expect(nextLock(undefined, o, 100)).toEqual({ signatures: ['s1'], at: 100 });
   });
