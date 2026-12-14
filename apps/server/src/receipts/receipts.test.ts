@@ -1,3 +1,5 @@
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createHash, createHmac, createPublicKey, generateKeyPairSync, randomBytes, verify } from 'node:crypto';
 import { routes } from '@scry/shared';
 import { getAddressDecoder, getBase58Decoder, getBase58Encoder, getBase64Encoder, getCompiledTransactionMessageDecoder, getTransactionDecoder } from '@solana/kit';
@@ -14,7 +16,8 @@ import { MEMO_PROGRAM } from '../skr/skr.js';
 import { createTestDb } from '../testdb.js';
 import { canonicalJson, receiptMemo, signedBytes } from './receipts.js';
 import { esc } from './page.js';
-import { readFileSync } from 'node:fs';
+import { FACTS, HEADLINES } from './texts.js';
+import { readFileSync, readdirSync } from 'node:fs';
 
 const DB = process.env.SCRY_TEST_DATABASE_URL, REDIS = process.env.SCRY_TEST_REDIS_URL;
 const rnd = () => getAddressDecoder().decode(randomBytes(32));
@@ -143,7 +146,7 @@ describe.skipIf(!DB || !REDIS)('receipts (Postgres + Redis, fake RPC)', () => {
     expect(r.headers['cache-control']).toBe('public, max-age=60');
     const csp = String(r.headers['content-security-policy']);
     expect(csp).toContain("default-src 'none'"); expect(csp).not.toContain('unsafe-inline'); expect(csp).not.toMatch(/script-src/);
-    for (const s of [v.mint, 'DANGER', '>8<', 'Clone: one of several tokens', v.hash, rc.signature, 'Powered by CoinGecko API', 'https://www.coingecko.com/en/api?utm_source=scry', 'Computed by SCRY', 'not anchored']) expect(r.body).toContain(s);
+    for (const s of [v.mint, 'DANGER', '>8<', 'Clone: 1 of 3 tokens named QUILL', v.hash, rc.signature, 'Powered by CoinGecko API', 'https://www.coingecko.com/en/api?utm_source=scry', 'Computed by SCRY', 'not anchored']) expect(r.body).toContain(s);
     expect(r.body).not.toMatch(/<script|style="/);
     // the memo is recorded by tx/confirm
     const s = sig();
@@ -218,13 +221,49 @@ describe.skipIf(!DB || !REDIS)('receipts (Postgres + Redis, fake RPC)', () => {
     const r = await app.inject({ url: `/r/${rc.hash}` });
     expect(r.body).not.toMatch(/[\u202A-\u202E\u2066-\u2069\u200E\u200F]/);
     expect(r.body.includes('\u0007')).toBe(false);
-    expect(r.body).toContain('symbol: ABCDxxx');
+    expect(r.body).toContain('named ABCDxxx');
     expect(r.body.length).toBeLessThan(20_000);
     expect(r.body).not.toContain('<h1>headline.clone');
-    expect(r.body).toContain('<h1>Clone: one of several tokens with the same name</h1>');
+    expect(r.body).toContain('<h1>Clone: 1 of 3 tokens named ABCDxxx');
     const u = await verdict({ raw: { headline: { key: 'headline.unknown_future' }, facts: [], dataAsOf: '2026-12-12T14:00:00.000Z' } });
     const ur = (await post(app, W1, '/v1/receipts', { verdictId: u.id })).json();
     expect((await app.inject({ url: `/r/${ur.hash}` })).body).toContain('<h1>SCRY verdict</h1>');
+  });
+
+  const page = async (raw: object) => {
+    const v = await verdict({ raw });
+    const rc = (await post(app, W1, '/v1/receipts', { verdictId: v.id })).json();
+    return (await app.inject({ url: `/r/${rc.hash}` })).body;
+  };
+  const at = '2026-12-12T14:00:00.000Z';
+
+  it('page: fact and headline keys render as English text, never as raw keys', async () => {
+    const body = await page({ headline: { key: 'headline.freeze_authority_active', params: {} }, facts: [{ rule: 'R02', severity: 'critical', group: 'creator', title: { key: 'fact.freeze_authority_active', params: {} }, sources: [] }], dataAsOf: at });
+    expect(body).toContain('<h1>Freeze authority active: tokens can be frozen</h1>');
+    expect(body).toContain('Critical');
+    expect(body).toContain('Freeze authority is active: accounts can be frozen');
+    expect(body).not.toMatch(/fact\.|headline\./);
+    const lp = await page({ headline: { key: 'headline.lp_removed', params: { pct: 40 } }, facts: [{ rule: 'R07', severity: 'warn', group: 'liquidity', title: { key: 'fact.lp_removed', params: { usd: 12345, pct: 40, ago: 240 } }, sources: [] }], dataAsOf: at });
+    expect(lp).toContain('$12,345 liquidity (40%) removed 4 min ago');
+    const ins = await page({ headline: { key: 'headline.insiders_exiting', params: { usd: 100000, ago: 240, k: 3, n: 5 } }, facts: [], dataAsOf: at });
+    expect(ins).toContain('<h1>Insiders exiting: creator removed $100,000 of liquidity 4 min ago, 3 of 5 top traders already sold</h1>');
+    const ext = await page({ headline: { key: 'headline.token_extension_risk', params: { list: 'permanent_delegate,transfer_hook' } }, facts: [], dataAsOf: at });
+    expect(ext).toContain('Risky token extensions: permanent delegate, transfer hook');
+  });
+
+  it('page: an unknown fact key renders a neutral line, not the key', async () => {
+    const body = await page({ headline: { key: 'headline.healthy' }, facts: [{ rule: 'r', severity: 'weird', group: 'g', title: { key: 'fact.brand_new_rule', params: { n: 2 } }, sources: [] }, { rule: 'r', severity: 'constructor', group: 'g', title: { key: 'fact.honeypot' }, sources: [] }, { rule: 'r', severity: '__proto__', group: 'g', title: { key: 'fact.honeypot' }, sources: [] }], dataAsOf: at });
+    expect(body).toContain('Additional check · n: 2');
+    expect(body).not.toContain('brand_new_rule');
+    expect(body).not.toContain('function');
+    expect(body.match(/<span class="l">Info<\/span>/g)).toHaveLength(3);
+  });
+
+  it('page: a script in a parameter is escaped in facts and headlines', async () => {
+    const evil = '<script>alert(1)</script>';
+    const body = await page({ headline: { key: 'headline.clone', params: { symbol: evil, count: 2 } }, facts: [{ rule: 'r', severity: 'info', group: 'g', title: { key: 'fact.news', params: { title: evil } }, sources: [] }, { rule: 'r', severity: 'info', group: 'g', title: { key: 'fact.unknown_x', params: { [evil]: evil } }, sources: [] }], dataAsOf: at });
+    expect(body).not.toContain('<script>');
+    expect(body).toContain('&#60;script&#62;alert(1)&#60;/script&#62;');
   });
 
   it('RECEIPT_CLUSTER: the memo bundle, the explorer link and tx/confirm follow it', async () => {
@@ -250,5 +289,21 @@ describe.skipIf(!DB || !REDIS)('receipts (Postgres + Redis, fake RPC)', () => {
     hang = false;
     expect(r.statusCode).toBe(502);
     expect(Date.now() - t).toBeLessThan(1500);
+  });
+});
+
+describe('receipt page texts', () => {
+  it('every fact and headline key emitted by the server has an English text', () => {
+    const srcDir = join(dirname(fileURLToPath(import.meta.url)), '..');
+    const files = (readdirSync(srcDir, { recursive: true }) as string[]).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts') && !f.endsWith('texts.ts'));
+    const keys = new Set(files.flatMap((f) => readFileSync(join(srcDir, f), 'utf8').match(/['"](?:fact|headline)\.[a-z0-9_]+['"]/g) ?? []).map((k) => k.slice(1, -1)));
+    expect(keys.size).toBeGreaterThan(30);
+    // one-directional: texts may exist for keys whose emitter has not landed yet
+    for (const k of keys) expect(k.startsWith('fact.') ? FACTS : HEADLINES, k).toHaveProperty([k]);
+    for (const k of Object.keys(FACTS)) expect(HEADLINES, k).toHaveProperty([`headline.${k.slice(5)}`]); // any fact can be the top fact
+  });
+
+  it('no template contains a character the HTML escaping would need to handle', () => {
+    for (const [k, v] of Object.entries({ ...FACTS, ...HEADLINES })) expect(v, k).not.toMatch(/[&<>"'`]/);
   });
 });
