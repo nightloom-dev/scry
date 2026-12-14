@@ -73,3 +73,6 @@ fun answeredLayout(p: AlarmPayload) = when {
   p.autoExecuted -> AnsweredLayout.EXIT_SECONDARY
   else -> AnsweredLayout.EXIT_PRIMARY
 }
+
+/** Метка «DRILL · devnet»: боевой Drill с сервера; локальный `alarm.test` (тоже drill=1 по умолчанию) её не показывает. */
+fun showDrillMarker(p: AlarmPayload) = p.drill && !isLocalTest(p.incidentId)

@@ -136,7 +136,7 @@ class IncomingAlarmActivity : Activity() {
     style(R.id.rp_status_sub, mono, tabular = true)
     style(R.id.rp_says, mono)
     style(R.id.rp_test_note, semi)
-    style(R.id.rp_drill, mono).visibility = if (p.drill) View.VISIBLE else View.GONE
+    style(R.id.rp_drill, mono).visibility = if (showDrillMarker(p)) View.VISIBLE else View.GONE
     style(R.id.rp_ans_status, semi)
     style(R.id.rp_ans_status_sub, mono)
     style(R.id.rp_tts, semi)
@@ -189,7 +189,8 @@ class IncomingAlarmActivity : Activity() {
     if (isDestroyed || np.incidentId != p.incidentId) return
     p = np
     bindStatus()
-    if (answeredOnce) bindAnswered() else v<TextView>(R.id.rp_tts).text = p.tts
+    v<TextView>(R.id.rp_tts).text = p.tts // после ответа — тихо, без новой речи (ADR-0022)
+    if (answeredOnce) bindAnswered()
   }
 
   /** k-blink (1 s, ступенька) и r-ring (линия сверху вниз, 1.6 s linear, бесконечно). Без анимаций — квадрат и линия на месте. */
@@ -274,8 +275,8 @@ class IncomingAlarmActivity : Activity() {
     val primary = layout != AnsweredLayout.EXIT_PRIMARY
     val dismiss = v<TextView>(R.id.rp_dismiss)
     val btns = v<ViewGroup>(R.id.rp_answered_buttons)
-    btns.removeView(dismiss)
-    btns.addView(dismiss, if (primary) 0 else btns.childCount)
+    val at = if (primary) 0 else btns.childCount - 1
+    if (btns.indexOfChild(dismiss) != at) { btns.removeView(dismiss); btns.addView(dismiss, at) } // без лишних пересборок — не теряем фокус TalkBack
     dismiss.text = getString(if (primary) R.string.scry_done else R.string.scry_dismiss)
     dismiss.textSize = if (primary) 16f else 11f
     dismiss.setTypeface(if (primary) ScryUi.semi(this) else ScryUi.mono(this), Typeface.NORMAL)

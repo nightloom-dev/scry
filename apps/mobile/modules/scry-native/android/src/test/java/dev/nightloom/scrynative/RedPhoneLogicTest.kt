@@ -1,6 +1,7 @@
 package dev.nightloom.scrynative
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -79,5 +80,11 @@ class RedPhoneLogicTest {
 
   @Test fun autoExecutedMakesExitSecondary() {
     assertEquals(AnsweredLayout.EXIT_SECONDARY, answeredLayout(AlarmPayload.fromMap(mapOf("incidentId" to "inc_8", "status" to "auto_executed"))))
+  }
+
+  @Test fun drillMarkerOnlyForServerDrill() {
+    assertTrue(showDrillMarker(AlarmPayload.fromMap(mapOf("incidentId" to "inc_9", "drill" to "1"))))
+    assertFalse(showDrillMarker(AlarmPayload.fromMap(mapOf("incidentId" to "test-1", "drill" to "1"))))
+    assertFalse(showDrillMarker(AlarmPayload.fromMap(mapOf("incidentId" to "inc_9", "drill" to "0"))))
   }
 }

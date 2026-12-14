@@ -31,6 +31,8 @@
   <string name="scry_rp_ans_sold">Escape Hatch sold your position ✓</string>
   <string name="scry_rp_ans_open">Your position is still open</string>
   <string name="scry_rp_drill">DRILL · devnet</string>
+  <string name="scry_rp_test_tts">This is a test call from SCRY. Your Red Phone works.</string>
+  <string name="scry_rp_test_reason">Test alarm</string>
   <string name="scry_done">Done</string>
   <string name="scry_exit_pct">Exit %d%%</string>
   <string name="scry_channel_bubble">Token bubble</string>
