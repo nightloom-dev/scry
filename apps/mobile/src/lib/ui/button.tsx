@@ -35,7 +35,7 @@ export function Button({ label, accessibilityLabel, onPress, variant = 'primary'
   const a11y = { accessibilityLiveRegion: loading ? ('polite' as const) : ('none' as const), accessibilityLabel: accessibilityLabel ?? label, accessibilityRole: 'button' as const, accessibilityState: { disabled: off, selected, busy: loading }, disabled: off, onPress, testID };
   if (variant === 'text') {
     return (
-      <Pressable {...a11y} android_ripple={ripple(color.ink)} style={{ alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', height: 48 }}>
+      <Pressable {...a11y} android_ripple={ripple(color.ink)} style={{ alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', height: 48, justifyContent: 'center', minWidth: 48 }}>
         <Text tone={disabled ? 'inkFaint' : danger ? 'danger' : 'inkMuted'} variant="label">{label}</Text>
       </Pressable>
     );
@@ -75,7 +75,7 @@ export function Button({ label, accessibilityLabel, onPress, variant = 'primary'
  * «Hold to confirm»: рамка caution, заливка caution-dim слева направо за 1.5 с (HOLD_MS), отпустил раньше — откат.
  * Reduced motion: заливка ступенями 1/3 за 500 мс без анимации, удержание 1.5 с сохраняется.
  */
-export function HoldButton({ label, onConfirm, disabled = false, testID }: { label?: string; onConfirm: () => void; disabled?: boolean; testID?: string }) {
+export function HoldButton({ label, onConfirm, disabled = false, neutral = false, testID }: { neutral?: boolean; label?: string; onConfirm: () => void; disabled?: boolean; testID?: string }) {
   const reduced = useReducedMotion();
   const progress = useSharedValue(0);
   const cancel = useRef<(() => void) | null>(null);
@@ -122,10 +122,10 @@ export function HoldButton({ label, onConfirm, disabled = false, testID }: { lab
       }}
       onPressIn={start}
       onPressOut={release}
-      style={{ alignItems: 'center', borderColor: color.caution, borderRadius: radius.md, borderWidth: 1, height: 48, justifyContent: 'center', overflow: 'hidden', paddingHorizontal: space[3] }}
+      style={{ alignItems: 'center', borderColor: neutral ? color.lineStrong : color.caution, borderRadius: radius.md, borderWidth: 1, height: 48, justifyContent: 'center', overflow: 'hidden', paddingHorizontal: space[3] }}
       testID={testID}
     >
-      <Animated.View pointerEvents="none" style={[{ backgroundColor: color.cautionDim, bottom: 0, left: 0, position: 'absolute', top: 0 }, fill]} />
+      <Animated.View pointerEvents="none" style={[{ backgroundColor: neutral ? color.bg200 : color.cautionDim, bottom: 0, left: 0, position: 'absolute', top: 0 }, fill]} />
       <View pointerEvents="none">
         <Text numberOfLines={1} style={{ fontFamily: font.semibold }}>{text}</Text>
       </View>
