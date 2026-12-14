@@ -5,7 +5,7 @@ import { t } from '@/lib/i18n'
 import { Button } from '@/lib/ui/button'
 import { ErrorState } from '@/lib/ui/states'
 import { space } from '@/lib/ui/tokens'
-import { ScryNative } from '../../../../modules/scry-native'
+import { ScryNative, type LaunchPayload } from '../../../../modules/scry-native'
 import { useLaunchPayload, useOverlayResolve } from '../data-access/use-overlay-resolve'
 import { routeBack, targetKey, type Target } from '../util/overlay-flow'
 import { pendingLabel, sheetKind, sourceHeader } from '../util/sheet-state'
@@ -68,14 +68,19 @@ function ResultSheet({ frame, label, canPop, back, push }: { frame: Frame; label
   )
 }
 
+/** Корень OverlayActivity: payload и «назад» приходят из натива. */
 export function OverlayRoot() {
   const launch = useLaunchPayload()
+  return <OverlaySheet close={ScryNative.finishOverlay} launch={launch} onBack={ScryNative.addOverlayBackListener} />
+}
+
+/** Шторка по готовому payload. Из MainActivity (тап по посту песочницы) — те же resolve и карточки, что у PROCESS_TEXT; `onBack` там не нужен (Modal сам закрывается). */
+export function OverlaySheet({ launch, close, onBack }: { launch: LaunchPayload | null | undefined; close: () => void; onBack?: (cb: () => void) => { remove(): void } }) {
   // Ручной ввод из пустого состояния: тот же поток resolve по введённому тексту.
   const [manual, setManual] = useState<string | null>(null)
   const payload = useMemo(() => (manual && launch !== undefined ? { source: launch?.source ?? 'process_text', text: manual } : launch), [launch, manual])
   const resolved = useOverlayResolve(payload)
   const [stack, setStack] = useState<Frame[]>([])
-  const close = useCallback(() => ScryNative.finishOverlay(), [])
 
   // Новый запуск поверх живой шторки → начинаем с корня.
   useEffect(() => {
@@ -96,9 +101,9 @@ export function OverlayRoot() {
   backRef.current = back
   // «Назад» шторки приходит нативно из OverlayActivity (ADR-0009), не через общий на рантайм хендлер RN.
   useEffect(() => {
-    const sub = ScryNative.addOverlayBackListener(() => backRef.current())
-    return () => sub.remove()
-  }, [])
+    const sub = onBack?.(() => backRef.current())
+    return () => sub?.remove()
+  }, [onBack])
 
   // Повтор (refetch) — снова скелет, а не прошлая ошибка.
   const fetching = resolved.isFetching

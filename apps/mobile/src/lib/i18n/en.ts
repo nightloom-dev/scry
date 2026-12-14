@@ -521,6 +521,8 @@ export const en = {
   'screen.receipt.title': 'Receipt',
   'sandbox.share_failed': 'Could not share the image',
   'sandbox.image.share': 'Screenshot post, long-press to share',
+  'sandbox.hint': 'Long-press text → ⋮ → Scan with SCRY. Or just tap a post.',
+  'sandbox.tap_hint': 'Tap to scan with SCRY',
   'sandbox.share': 'Share',
   'screen.sandbox.desc': 'Select text and pick Scan with SCRY, long-press the picture, or share a post. Nothing here is sent.',
   'screen.sandbox.title': 'Sandbox',

@@ -525,6 +525,8 @@ export const ru: Record<keyof typeof en, string> = {
   'screen.receipt.title': 'Квитанция',
   'sandbox.share_failed': 'Не удалось поделиться изображением',
   'sandbox.image.share': 'Скриншот поста, удерживайте, чтобы поделиться',
+  'sandbox.hint': 'Долгое нажатие на текст → ⋮ → Scan with SCRY. Или просто нажмите на пост.',
+  'sandbox.tap_hint': 'Нажмите, чтобы проверить в SCRY',
   'sandbox.share': 'Поделиться',
   'screen.sandbox.desc': 'Выделите текст и выберите «Проверить в SCRY», удерживайте картинку или поделитесь постом. Ничего не отправляется.',
   'screen.sandbox.title': 'Sandbox',
