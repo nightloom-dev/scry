@@ -98,6 +98,8 @@ export function pickFixture(name: RouteName, params?: Record<string, string>): u
   if (name === 'drillStart') drillPolls = 0;
   if (name === 'discover') return discoverMock(params?.filter);
   if (name === 'drill') return drillMock();
+  // Мок Buy + Arm в Drill не проходит (AC-14 на devnet): у токена учебной тревоги guard уже взведён, иначе Start заперт.
+  if (name === 'guards') { const g = fixtures.guards as { guards: { mint: string }[] }; return { ...g, guards: [...g.guards, { ...g.guards[0], mint: drillSetup.mint }] }; }
   if (name === 'incident' && params?.id === 'inc_2') return incidentMissed;
   const mint = params?.mint;
   if (mint) {

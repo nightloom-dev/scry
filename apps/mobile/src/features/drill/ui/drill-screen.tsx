@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { Linking, View } from 'react-native'
 
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
+import { useGuards } from '@/features/guard/data-access/use-guards'
 import { useNet } from '@/features/cluster/data-access/use-net'
 import { TradeCard } from '@/features/trade/ui/trade-card'
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
@@ -22,7 +23,7 @@ import { ErrorState } from '@/lib/ui/states'
 import { Text } from '@/lib/ui/text'
 import { color, font, space } from '@/lib/ui/tokens'
 import { useDrillSetup, useDrillStart, useDrillStatus } from '../data-access/use-drill'
-import { DRILL_CLUSTER, isDone, isPollTimeout, runSteps, type StepState } from '../util/drill'
+import { DRILL_AMOUNT, DRILL_CLUSTER, isArmed, isDone, isPollTimeout, pullSeconds, runSteps, withoutHatchUsd, type StepState } from '../util/drill'
 
 /** Каркас экрана по макетам Drill: шапка с DEVNET, полоса «Drill: …» с Leave, прокручиваемое тело, закреплённый низ. */
 function Frame({ children, footer, date }: { children: ReactNode; footer?: ReactNode; date?: string }) {
@@ -90,6 +91,8 @@ function Result({ setup, data }: { setup: DrillSetupResponse; data: DrillRespons
       <View style={{ marginTop: space[6] }}>
         <FactList>
           <FactRow label={t('drill.fact.tx')} onPressValue={() => void Linking.openURL(explorerTxUrl(data.executionTx, DRILL_CLUSTER))} testID="drill-explorer" value={t('incident.explorer')} />
+          {pullSeconds(data) === null ? null : <FactRow label={t('drill.fact.pull')} value={t('drill.fact.pull_value', { n: pullSeconds(data) ?? 0 })} />}
+          {withoutHatchUsd(data) === null ? null : <FactRow label={t('drill.fact.without')} testID="drill-without" tone="caution" value={t('drill.fact.without_value', { from: formatUsd(100, 0), to: formatUsd(withoutHatchUsd(data) ?? 0, 2) })} />}
           <FactRow label={t('drill.fact.pack')} value={setup.pack.title} />
         </FactList>
       </View>
@@ -150,6 +153,7 @@ export function DrillScreen() {
   const start = useDrillStart()
   const s = setup.data
   const net = useNet()
+  const armed = isArmed(useGuards(!!s).data?.guards, s?.mint ?? '')
   const { setCluster } = useAppCluster()
 
   if (s && start.isSuccess) {
@@ -173,7 +177,7 @@ export function DrillScreen() {
     ) : !s ? (
       <Button disabled={setup.isPending} label={t(setup.isPending ? 'drill.btn.setup_busy' : setup.isError ? 'ui.try_again' : 'drill.btn.setup')} onPress={() => setup.mutate(account.address)} testID="drill-setup" />
     ) : (
-      <Button disabled={start.isPending} label={t('drill.step.start')} onPress={() => start.mutate(s.drillId)} testID="drill-start" />
+      <Button disabled={start.isPending || !armed} label={t(armed ? 'drill.step.start' : 'drill.btn.start_locked')} onPress={() => start.mutate(s.drillId)} testID="drill-start" />
     )
 
   return (
@@ -181,14 +185,14 @@ export function DrillScreen() {
       <Title>{t('drill.title.setup')}</Title>
       <Steps>
         <Step desc={t(s ? 'drill.step.setup_done' : setup.isPending ? 'drill.step.setup_busy' : 'drill.step.setup_todo')} n="01" state={s ? 'done' : setup.isError ? 'failed' : 'active'} title={t('drill.step.setup')} />
-        <Step desc={s ? t('drill.step.buy_desc', { symbol: `$${s.symbol}` }) : t('drill.step.buy_desc_pre')} n="02" state={s ? 'active' : 'todo'} title={t('drill.step.buy')} todoLabel={t('drill.state.locked')} />
-        <Step desc={t('drill.step.start_desc')} n="03" state={s ? 'open' : 'todo'} title={t('drill.step.start')} todoLabel={t('drill.state.locked')} />
+        <Step desc={s ? t('drill.step.buy_desc', { symbol: `$${s.symbol}` }) : t('drill.step.buy_desc_pre')} n="02" state={armed ? 'done' : s ? 'active' : 'todo'} title={t('drill.step.buy')} todoLabel={t('drill.state.locked')} />
+        <Step desc={t(armed ? 'drill.step.start_desc' : 'drill.step.start_locked')} n="03" state={armed ? 'open' : 'todo'} title={t('drill.step.start')} todoLabel={t('drill.state.locked')} />
       </Steps>
       {s ? (
         <>
           <Note>{t('drill.pack', { title: s.pack.title })}</Note>
           <View style={{ marginTop: space[4] }}>
-            <TradeCard guardSupported mint={s.mint} />
+            <TradeCard fixed={DRILL_AMOUNT} guardSupported mint={s.mint} />
           </View>
         </>
       ) : (

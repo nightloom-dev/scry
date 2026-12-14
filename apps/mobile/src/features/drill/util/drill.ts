@@ -1,5 +1,5 @@
 // Чистая логика учебной тревоги §8.2: статусы, опрос (A-18: без FCM), локальный звонок, итог.
-import type { DrillResponse, DrillSetupResponse } from '@scry/shared'
+import type { DrillResponse, DrillSetupResponse, Guard } from '@scry/shared'
 import { formatUsd } from '../../../lib/format'
 import { t } from '../../../lib/i18n'
 import type { AlarmPayload } from '../../../../modules/scry-native'
@@ -50,3 +50,15 @@ export function alarmPayload(setup: DrillSetupResponse, d: DrillResponse & { exe
     drill: '1',
   }
 }
+
+/** Сумма покупки в Drill: сервер даёт кошельку 0.05 devnet SOL (DRIP_LAMPORTS), пресеты ниже дрипа с запасом на комиссии. */
+export const DRILL_AMOUNT = { unit: 'SOL', presets: [0.01, 0.02, 0.04], value: 0.02 } as const
+
+/** Start доступен только когда сервер уже видит взведённый Guard на токене учебной тревоги (иначе 409 drill_not_armed). */
+export const isArmed = (guards: readonly Guard[] | undefined, mint: string) => !!guards?.some((g) => g.mint === mint && g.status === 'ARMED' && g.cluster === 'devnet')
+
+/** Секунды от Start до выдергивания ликвидности — из таймлайна ответа; null, если события нет. */
+export const pullSeconds = (d: DrillResponse) => d.timeline.find((e) => e.kind === 'lp_removed')?.t ?? null
+
+/** Что осталось бы от $100 через 5 минут без Escape Hatch в записанном инциденте (savedPer100Usd = потеря на $100). */
+export const withoutHatchUsd = (d: DrillResponse) => (d.savedPer100Usd === null ? null : Math.max(0, 100 - d.savedPer100Usd))

@@ -3,7 +3,9 @@ import drill from '@scry/shared/fixtures/drill.json'
 import drillSetup from '@scry/shared/fixtures/drillSetup.json'
 import drillStart from '@scry/shared/fixtures/drillStart.json'
 import { describe, expect, it } from 'vitest'
-import { alarmPayload, runSteps, isDone, isPollTimeout, POLL_MS, POLL_TIMEOUT_MSG, pollInterval, savedLine } from './drill'
+import { GuardsResponse } from '@scry/shared'
+import guardsFx from '@scry/shared/fixtures/guards.json'
+import { DRILL_AMOUNT, isArmed, pullSeconds, withoutHatchUsd, alarmPayload, runSteps, isDone, isPollTimeout, POLL_MS, POLL_TIMEOUT_MSG, pollInterval, savedLine } from './drill'
 
 const done = DrillResponse.parse(drill)
 const running = DrillResponse.parse(drillStart)
@@ -52,5 +54,27 @@ describe('учебная тревога: переходы по статусам'
     expect(runSteps('ready')).toEqual(runSteps('running'))
     expect(runSteps('triggered')).toEqual(['done', 'done', 'active', 'todo'])
     expect(runSteps('failed')).toEqual(['done', 'done', 'failed', 'todo'])
+  })
+
+  it('суммы Drill ниже дрипа 0.05 SOL, по умолчанию 0.02', () => {
+    expect(DRILL_AMOUNT.unit).toBe('SOL')
+    expect(Math.max(...DRILL_AMOUNT.presets)).toBeLessThan(0.05)
+    expect(DRILL_AMOUNT.presets).toContain(DRILL_AMOUNT.value)
+  })
+
+  it('Start открыт только при взведённом guard на токене drill (devnet)', () => {
+    const g = GuardsResponse.parse(guardsFx).guards[0]!
+    expect(isArmed(undefined, g.mint)).toBe(false)
+    expect(isArmed([g], 'other')).toBe(false)
+    expect(isArmed([{ ...g, status: 'CANCELLED' }], g.mint)).toBe(false)
+    expect(isArmed([{ ...g, cluster: 'mainnet' }], g.mint)).toBe(false)
+    expect(isArmed([g], g.mint)).toBe(true)
+  })
+
+  it('итог: секунды до выдергивания и «без Escape Hatch» только из ответа', () => {
+    expect(pullSeconds(done)).toBe(12)
+    expect(pullSeconds({ ...done, timeline: [] })).toBeNull()
+    expect(withoutHatchUsd({ ...done, savedPer100Usd: 38 })).toBe(62)
+    expect(withoutHatchUsd(running)).toBeNull()
   })
 })
