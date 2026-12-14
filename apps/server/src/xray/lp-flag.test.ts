@@ -1,7 +1,7 @@
 // R07 on the fast path (scry-9t0.98): the Discover feed owns the fact. The feed writes a record per mint it shows; the fast verdict reads it.
 // A manual clock drives the client, its cache (TTL honoured) and the feed; no network.
 import { generateKeyPairSync } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../api/app.js';
 import type { AuthDeps } from '../auth/index.js';
 import { CgClient, CreditGovernor, type CgCache } from '../cg/client.js';
@@ -15,13 +15,13 @@ const OTHER_POOL = 'Cb5WLA8BdUNvXxML7cFzWvWnSFFC9pc6x3xyTZxmyRHH';
 const auth = { installExists: async (t: string) => t === TOKEN, jwtKey: generateKeyPairSync('ed25519').privateKey, redis: {}, prefix: 't:' } as unknown as AuthDeps;
 const min = 60_000;
 
-function world(table: Table) {
+function world(table: Table, o: { hangNoteWrites?: boolean } = {}) {
   let clock = NOW;
   const store = new Map<string, { v: string; until: number }>();
   const sets: Array<[string, number]> = [];
   const cache: CgCache = {
     get: async (k) => { const e = store.get(k); return e && e.until > clock ? e.v : null; },
-    set: async (k, v, _m, ttl) => { sets.push([k, ttl]); store.set(k, { v, until: clock + ttl }); },
+    set: async (k, v, _m, ttl) => { if (o.hangNoteWrites && k.includes('note:lp:')) return new Promise(() => {}); sets.push([k, ttl]); store.set(k, { v, until: clock + ttl }); },
   };
   const f = fake(table);
   const cg = new CgClient({ apiKey: 'k', cache, governor: new CreditGovernor(100_000), fetch: f.fetch, sleep: async () => {}, now: () => clock });
@@ -44,6 +44,8 @@ const table = (o: { reserve?: string; events?: unknown; market?: unknown; mega?:
 ]);
 const r07 = (b: Record<string, any>) => (b.verdict.facts as Array<Record<string, any>>).filter((x) => x.rule === 'R07'); // eslint-disable-line @typescript-eslint/no-explicit-any
 
+afterEach(() => { vi.useRealTimers(); });
+
 describe('the feed writes a record per mint it shows', () => {
   it('key and lifetime: LP_WINDOW_SEC, only for the shown mint, nothing for a feed that shows nothing', async () => {
     const w = world(table());
@@ -53,6 +55,36 @@ describe('the feed writes a record per mint it shows', () => {
     const none = world(table({ events: ev(100, 600) }));
     await none.feed();
     expect(none.sets.filter(([k]) => k.includes('note:lp:'))).toEqual([]);
+  });
+});
+
+describe('the feed record: write details', () => {
+  it('a write that never settles does not hold the feed: it answers within the bound', async () => {
+    const w = world(table(), { hangNoteWrites: true });
+    const t0 = Date.now();
+    const feed = await w.feed();
+    expect(Date.now() - t0).toBeLessThan(2000); // the bound is CACHE_READ_TIMEOUT_MS = 500 ms
+    expect(feed.items).toHaveLength(1);
+  });
+  it.each([[38_000, 39, 'CAUTION', 'warn'], [40_000, 40, 'DANGER', 'critical']] as const)('boundary at LP_DANGER_PCT: %i removed = %i%% is %s on the card and in the record', async (usd, pct, level, severity) => {
+    const w = world(table({ events: ev(usd, 600) }));
+    expect((await w.feed()).items[0]).toMatchObject({ level, note: { params: { pct } } });
+    const { body } = await w.fast();
+    expect(r07(body)).toMatchObject([{ severity, title: { params: { pct } } }]);
+  });
+  it('only the shown pool of a mint is recorded: the weaker pool of the same mint does not overwrite the card', async () => {
+    const two = poolsDoc([pool(MINT, { dex: 'pumpswap', address: POOL, reserve: '60000' }), pool(MINT, { dex: 'pumpswap', address: OTHER_POOL, reserve: '60000' })], [tokenInc(MINT, 'GIGA')]);
+    const w = world([[new RegExp(`/pools/${OTHER_POOL}/`), ev(15_000, 600)], ...table({ mega: two })]); // 20% there, 50% on the first pool
+    expect((await w.feed()).items).toHaveLength(1);
+    expect(w.sets.filter(([k]) => k.includes('note:lp:'))).toHaveLength(1);
+    expect(r07((await w.fast()).body)).toMatchObject([{ severity: 'critical', title: { params: { pct: 50 } } }]);
+  });
+  it('`at` is the age of the documents, not the feed build: a cached events document older than the build sets dataAsOf', async () => {
+    const w = world(table());
+    await w.feed(); // events fetched at NOW and cached (15 min)
+    w.advance(10 * min);
+    await w.feed(); // megafilter refetched (5 min TTL), events served from the cache: fetched at NOW
+    expect((await w.fast()).body.verdict.dataAsOf).toBe(iso(NOW)); // the build at NOW + 10 min would read 10 minutes fresher
   });
 });
 
@@ -94,6 +126,15 @@ describe('fast X-ray reads the feed record', () => {
     const { body } = await w.fast();
     expect(body.verdict.level).toBe('DANGER');
     expect(r07(body)[0]).toMatchObject({ severity: 'critical', title: { params: { pct: 41 } } });
+  });
+
+  it('`ago` is the time since the last removal at the request clock (a known Date)', async () => {
+    const w = world(table({ events: ev(60_000, 55 * 60) }));
+    await w.feed();
+    w.advance(10 * min);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(w.now());
+    expect(r07((await w.fast()).body)[0]!.title.params.ago).toBe(65 * 60);
   });
 
   it('CAUTION on the card gives a warn fact and CAUTION', async () => {
