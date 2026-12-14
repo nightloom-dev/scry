@@ -19,6 +19,7 @@ import { RWA_ASSET_QUERY, rwaAttrsOf, rwaTokensOf } from '../xray/rwa.js';
 import type { RwaStore } from '../xray/rwa.store.js';
 import { rwaIdOf } from '../xray/ticker.js';
 import { parseBalances } from '../xray/wallet.parse.js';
+import { prefetchTopTraders } from '../xray/prefetch.js';
 import { buildXray, fastRequests, num, type Src } from '../xray/token.js';
 import { readLpFlag } from '../xray/lpflag.js';
 import type { CrowdVotes } from '../xray/crowd.js';
@@ -383,6 +384,7 @@ export async function resolveRoutes(app: FastifyInstance, opts: ResolveOpts) {
     const [i, m] = fastRequests(mint).map((q) => s.cgGet<Src['data']>(q.path, q.query, q.ttlSec, { cacheOnly }));
     const [info, market] = await Promise.allSettled([i!, m!]);
     if (info.status === 'rejected') return null;
+    if (!cacheOnly && opts.cg) prefetchTopTraders(opts.cg, [mint]); // ahead of a deep X-Ray of this token
     const mk = market.status === 'fulfilled' ? market.value : undefined;
     const lp = await lpP;
     const base = buildXray(mint, info.value, mk, opts.dexIds, { lp }).verdict;

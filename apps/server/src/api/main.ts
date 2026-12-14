@@ -1,3 +1,4 @@
+import { memoMintAccount } from '../xray/mint-memo.js';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { sql } from 'drizzle-orm';
 import { createPrivateKey } from 'node:crypto';
@@ -41,10 +42,10 @@ const trustProxy = parseTrustProxy(cfg.TRUST_PROXY);
 const governor = new CreditGovernor(cfg.CG_DAILY_CREDIT_BUDGET, Date.now, { redis }); // one daily counter for api and worker (Redis)
 await governor.start();
 const cg = new CgClient({ apiKey: cfg.COINGECKO_API_KEY, cache: redis, governor, log: (m, e) => app.log.warn({ errName: (e as Error)?.name }, m) });
-const mintAccount = async (mint: string) => {
+const mintAccount = memoMintAccount(async (mint: string) => {
   const acc = (await rpc.getAccountInfo(address(mint), { encoding: 'base64' }).send()).value;
   return acc ? { owner: String(acc.owner), dataB64: acc.data[0] } : null;
-};
+});
 const drillPacks = loadDrillPacks(packsDir(cfg.DRILL_PACKS_DIR), { allowSynthetic: cfg.DRILL_ALLOW_SYNTHETIC === '1', log: { warn: (o, m) => console.warn(m, o) } });
 const app = buildApp({ drill: { packs: drillPacks, packSlug: cfg.DRILL_PACK }, cg, discover: { cache: redis, store: pgStore(db) }, xray: { dexIds: cfg.CG_DEX_IDS, rwa: drizzleRwaStore(db), mintAccount }, resolve: { rpc: clusterRpc, db },
   trade: { db, cg, rpc: clusterRpc, jupiter: cfg.JUPITER_API_KEY ? createJupiter({ apiKey: cfg.JUPITER_API_KEY }) : undefined, mainnetRpc: hasMainnetRpc(cfg), idl: loadIdl(), programId: cfg.SCRY_GUARD_PROGRAM_ID, findPool: createFindPool(db, cfg.DEVNET_DAMM_POOLS), heartbeat: () => readHeartbeat(redis) },

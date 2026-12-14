@@ -34,7 +34,8 @@ interface Opts { store?: Partial<DiscoverStore>; cache?: CgCache; clientCache?: 
 function mk(handler: H, o: Opts = {}) {
   clock.t = NOW;
   const urls: string[] = [];
-  const fetch: CgFetch = async (url) => { urls.push(url); const r = await handler(url); if (r instanceof Error) throw r; return r; };
+  const fetch: CgFetch = async (url) => { if (!url.includes('top_traders')) urls.push(url); // the ahead-of-time top_traders prefetch is counted in its own test
+    const r = await handler(url); if (r instanceof Error) throw r; return r; };
   const governor = o.governor ?? new CreditGovernor(100_000);
   const cg = new CgClient({ apiKey: o.key === false ? undefined : 'k', cache: o.clientCache ?? { get: async () => null, set: async () => {} }, governor, fetch, sleep: async () => {}, now: () => clock.t });
   const store: DiscoverStore = { radar: async () => [], ...o.store };
@@ -96,7 +97,7 @@ describe('GET /v1/discover', () => {
       expect(urls).toHaveLength(5);
       expect(urls[0]).toContain('sort=h24_price_change_percentage_desc');
       expect(urls[0]).toContain('reserve_in_usd_min=50000');
-      expect(governor.byPriority[3]).toBe(5);
+      expect(governor.byPriority[3]).toBe(6); // 5 verdict calls + the top_traders prefetch of the one CLEAN item
       expect(governor.byPriority[1]).toBe(0);
     });
 

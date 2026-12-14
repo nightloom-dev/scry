@@ -33,7 +33,7 @@ describe.skipIf(!DB || !REDIS)('X-Ray verdict store (Postgres + Redis)', () => {
 
   const mk = (database: PostgresJsDatabase, opts: Parameters<typeof buildApp>[1] = {}) => {
     const f = fake(withOver([]));
-    const cg = new CgClient({ apiKey: 'k', cache, governor: new CreditGovernor(100_000), fetch: async (u, i) => { cgCalls.push(u); return f.fetch(u, i); }, sleep: async () => {}, now: () => NOW });
+    const cg = new CgClient({ apiKey: 'k', cache, governor: new CreditGovernor(100_000), fetch: async (u, i) => { if (!u.includes('top_traders')) cgCalls.push(u); return f.fetch(u, i); }, sleep: async () => {}, now: () => NOW });
     const auth = { db: database, redis, jwtKey: jwt, domain: 'd', uri: 'u', prefix, sgtMints: async () => [], installExists: async (t: string) => t === TOKEN };
     return buildApp({
       pingDb: async () => 1, pingRedis: async () => 1, auth: auth as never, cg, xray: { now: () => NOW, mintAccount: splMint },

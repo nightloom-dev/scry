@@ -14,6 +14,7 @@ import type { Headline, Personal } from './extras.js';
 import { addrOf, attrsOf, isObj, isoOrNull, logoOf, ms, num, poolOf, str, supplyOf, txt } from './parse.js';
 import { chainRules, coreRules, type RwaState } from './rules.core.js';
 import { DEFAULT_DEX_IDS, FAST_PATH_BUDGET_MS, PENALTY, RULE, RULES_VERSION, RULES_VERSION_DEEP, type DexIds } from './rules.config.js';
+import { prefetchTopTraders } from './prefetch.js';
 import { storeVerdict } from './store.js';
 import { poolRules } from './rules.pool.js';
 import { smartRules } from './rules.smart.js';
@@ -207,6 +208,7 @@ export async function xrayRoutes(app: FastifyInstance, opts: CrowdOpts & { cg?: 
       ...(rwa.status === 'rejected' ? [['rwa', codeOf(rwa.reason)] as const] : []),
       ...(radar === 'failed' ? [['radar', 'failed'] as const] : []),
     ], skips);
+    prefetchTopTraders(opts.cg, [mint.data]); // a deep request opened next finds top_traders in the cache
     await reply.send(r.response.parse(await storeVerdict(opts.db, body, req.log)));
     opts.views?.record(req, mint.data);
     return reply;
