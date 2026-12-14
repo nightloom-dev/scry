@@ -1,5 +1,6 @@
 import { isSolanaError } from '@solana/kit';
-import { apiErrorKey } from '../../../lib/format';
+import { ApiClientError } from '../../../lib/api/client';
+import { apiErrorKey, formatError, isNetworkError } from '../../../lib/format';
 import { t } from '../../../lib/i18n';
 import type { WalletPath } from './wallet-path';
 import { classifyWalletError } from './wallet-error';
@@ -36,3 +37,6 @@ export function signErrorView(error: unknown, failedKey?: string, msg?: string, 
   const api = apiErrorKey(error);
   return { tone: 'error', key: api ?? signErrorKey(error) };
 }
+
+/** Body of the failed-connect alert. Server and network errors keep their mapped text; anything from the wallet says that nothing was sent, never "transaction failed". */
+export const connectErrorText = (e: unknown) => (e instanceof ApiClientError || isNetworkError(e) ? formatError(e) : t('wallet.connect_failed_body'));

@@ -8,7 +8,7 @@ import { useNet } from '@/features/cluster/data-access/use-net'
 import { useWalletBusy, withBusy } from '@/features/wallet/data-access/wallet-busy'
 import { setDeclined, useWalletDeclined } from '@/features/wallet/data-access/wallet-declined'
 import { classifyWalletError } from '@/features/wallet/util/wallet-error'
-import { signErrorText } from '@/features/wallet/util/sign-error-view'
+import { connectErrorText } from '@/features/wallet/util/sign-error-view'
 import { clearSession } from '@/lib/api/client'
 import { api, secureTokenStore } from '@/lib/api/secure-store'
 import { siwsLogin } from '@/lib/api/session'
@@ -44,7 +44,7 @@ export function useWalletSession() {
           await leave()
           const kind = classifyWalletError(e, path)
           if (kind === 'cancelled' || kind === 'declined') setDeclined(true)
-          if (kind !== 'cancelled') Alert.alert(t('wallet.connect_failed'), signErrorText(e))
+          if (kind !== 'cancelled') Alert.alert(t('wallet.connect_failed'), connectErrorText(e))
         }
       })
     },

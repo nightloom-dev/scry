@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { getBase64Encoder, getTransactionDecoder } from '@solana/kit';
 import { withSent } from './wallet-error';
 import { t } from '../../../lib/i18n';
-import { prepErrorText, signErrorKey, signErrorView } from './sign-error-view';
+import { connectErrorText, prepErrorText, signErrorKey, signErrorView } from './sign-error-view';
+import { ApiClientError } from '../../../lib/api/client';
 
 // Реальная ошибка баги: мок-tx из трёх байт не декодируется (SolanaError 8078001).
 const decodeError = () => { try { getTransactionDecoder().decode(getBase64Encoder().encode('AQAB')); } catch (e) { return e; } throw new Error('decode must fail'); };
@@ -47,5 +48,19 @@ describe('prepErrorText', () => {
       expect(prepErrorText(e)).toBe(t('sign.prepare_failed'));
       expect(prepErrorText(e)).not.toBe(t('sign.failed_generic'));
     }
+  });
+});
+
+describe('connectErrorText', () => {
+  it('API error keeps its mapped text, unmapped code gets the generic server line', () => {
+    expect(connectErrorText(new ApiClientError('invalid_signature', 'raw', 401))).toBe(t('error.invalid_signature'));
+    expect(connectErrorText(new ApiClientError('invalid_challenge', 'raw server text', 400))).toBe(t('error.server'));
+  });
+  it('no response from the server: network text', () => expect(connectErrorText(new TypeError('Network request failed'))).toBe(t('error.network')));
+  it('wallet decline or any wallet error: nothing was sent, never a failed transaction', () => {
+    for (const e of [{ code: -3 }, { code: 'request-declined' }, new Error('Timed out waiting for response'), 'boom']) {
+      expect(connectErrorText(e)).toBe(t('wallet.connect_failed_body'));
+    }
+    expect(connectErrorText({ code: -3 })).not.toBe(t('sign.failed_generic'));
   });
 });
