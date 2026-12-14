@@ -8,12 +8,12 @@ import { BackHeader } from './page-header';
 import { color, space } from './tokens';
 
 /**
- * Screen page: bg-000 background, 24 margins, content stretches to full height (a bottom block with `marginTop: 'auto'` sticks to the edge).
- * `back` is the label: a BackHeader on top, offset by -12 at the sides and -10 at the top, going "back" (with no history, to home).
- * `onBack` replaces the default «back» (for in-screen steps that are not routes).
+ * Screen page: bg-000 background, content stretches to full height (a bottom block with `marginTop: 'auto'` sticks to the edge).
+ * `back` is the label: a BackHeader on top, going "back" (with no history, to home).
+ * `onBack` replaces the default "back" (for in-screen steps that are not routes).
  * `topGap` is the gap under the status bar (tabs use 16), `bottomInset: false` drops the bottom gesture area (under the tab bar).
  * `scrollKey`: when it changes, scrolling returns to the top.
- * `scrollEndKey` — when it changes to a non-null value, scrolls to the end once (for example to the buy button below a long list).
+ * `scrollEndKey`: when it changes to a non-null value, scrolls to the end once (for example to the buy button below a long list).
  * `footer` is pinned to the bottom outside the scroll (with the bottom gesture area).
  * The route hides the system header.
  */

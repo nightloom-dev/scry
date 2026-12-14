@@ -20,7 +20,7 @@ export function pickVerdict(quick?: Verdict, deep?: Verdict): { verdict: Verdict
   return deep ? { verdict: deep, refined: true } : { verdict: quick, refined: false };
 }
 
-/** How many ms until deep is refetched while verdict.partial is set (the server finishes top_traders in the background). */
+/** Delay in ms before deep is refetched while verdict.partial is set (the server finishes top_traders in the background). */
 export const DEEP_REFETCH_MS = 8000;
 /** Maximum number of refetches after the first response. */
 export const DEEP_REFETCH_MAX = 2;

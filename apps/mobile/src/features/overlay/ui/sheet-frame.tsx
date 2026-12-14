@@ -12,7 +12,7 @@ const ENTER_MS = 360
 const SCRIM = `${color.bg000}a3` // rgba(7,9,11,0.64)
 
 /**
- * Sheet frame: scrim (fade) + bg-100 sheet with a 20 radius and a 36x4 handle. No delay before the first frame; with reduced motion the scrim is instant. A swipe down from the top of the scroll closes the sheet.
+ * Sheet frame: scrim (fade) + sheet. No delay before the first frame; with reduced motion the scrim is instant. A swipe down from the top of the scroll closes the sheet.
  */
 export function SheetFrame({ onClose, header, children }: { onClose: () => void; header?: ReactNode; children: ReactNode }) {
   const reduced = useReducedMotion()
@@ -55,7 +55,7 @@ export function SheetFrame({ onClose, header, children }: { onClose: () => void;
   )
 }
 
-/** Sheet header, 68 dp: a 40 circle with a glyph, title, mono caption, status label on the right. A 1 px line below. */
+/** Sheet header: glyph, title, mono caption, status label on the right. Its height (68 dp + a 1 px line below) is mirrored by HEADER_H in sheet-reveal.tsx; change both together. */
 export function SheetHeader({ glyph, title, sub, status }: { glyph: string; title: string; sub?: string; status?: ReactNode }) {
   return (
     <>

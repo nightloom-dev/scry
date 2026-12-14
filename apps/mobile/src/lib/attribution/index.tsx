@@ -58,7 +58,7 @@ export function CoinGeckoAttribution({ variant = 'inline' }: { variant?: 'inline
   );
 }
 
-// Placed next to the verdict, score, exit ratio, "saved $X" and Crowd Radar labels.
+// Placed next to the verdict, score, exit ratio, "Saved {usd}" and Crowd Radar labels.
 export function ComputedBySCRY() {
   return (
     <View style={{ alignSelf: 'flex-start', backgroundColor: color.bg200, borderRadius: radius.sm, paddingHorizontal: space[2], paddingVertical: space[1] }}>

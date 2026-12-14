@@ -37,7 +37,7 @@ describe('formatError: drill and rate limit', () => {
 });
 
 describe('formatPct', () => {
-  it('sign only on positives', () => expect([formatPct(0.39), formatPct(-1), formatPct(0), formatPct(-96.4)]).toEqual(['+0.39%', '\u22121%', '0%', '\u221296.4%']));
+  it('plus sign only on positives', () => expect([formatPct(0.39), formatPct(-1), formatPct(0), formatPct(-96.4)]).toEqual(['+0.39%', '\u22121%', '0%', '\u221296.4%']));
 });
 
 describe('formatHm / formatShortDate', () => {

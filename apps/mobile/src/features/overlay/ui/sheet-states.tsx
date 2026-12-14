@@ -19,7 +19,7 @@ export const Body = ({ children }: { children: ReactNode }) => <View style={{ pa
 const Bar = ({ w }: { w: number }) => <View style={{ backgroundColor: color.bg200, borderRadius: radius.sm, height: 16, width: w }} />
 const line = { backgroundColor: color.line, borderRadius: radius.sm, height: 8 } as const
 
-/** Corner of the frame around the found text (SheetOcr): two 1 px sides, 8x8. */
+/** Corner of the frame around the found text (SheetOcr). */
 const Corner = ({ at }: { at: 'tl' | 'tr' | 'bl' | 'br' }) => (
   <View
     pointerEvents="none"

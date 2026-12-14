@@ -99,7 +99,8 @@ export function SheetSkeleton({ label }: { label: string | null }) {
 /**
  * Result reveal: the result sits under the skeleton. While `ready` is false the skeleton shows a looping scan line;
  * once the card data is ready, the line makes one linear pass (2.07 s) from top to bottom and uncovers the result on the way
- * by sliding the cover away. The 1 px reveal line fades out by p=1 (`revealOpacity.scanning`); the "Scanning" label does not fade, the sliding cover clips it. Reduced motion shows the result at once.
+ * by sliding the cover away. The 1 px reveal line fades out by p=1 (`revealOpacity.scanning`).
+ * The "Scanning" label does not fade; the sliding cover clips it. Reduced motion shows the result at once.
  */
 export function SheetReveal({ label, ready, children }: { label: string | null; ready: boolean; children: ReactNode }) {
   const reduced = useReducedMotion()

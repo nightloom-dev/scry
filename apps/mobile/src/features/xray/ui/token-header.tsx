@@ -19,7 +19,7 @@ export function TokenAvatar({ logoUrl, symbol, size = 44 }: { logoUrl: string | 
   )
 }
 
-/** Token header (TokenCard): 44 dp avatar, $SYMBOL plus status badge, "name · mint", price and 24h change on the right. */
+/** Token header (TokenCard): avatar, $SYMBOL plus status badge, "name · mint", price and 24h change on the right. */
 export function TokenHeader({ token, status }: { token: XrayTokenResponse['token']; status: TokenStatus }) {
   const change = token.change24hPct
   const sub = tokenSubtitle(token)

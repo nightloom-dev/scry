@@ -17,7 +17,7 @@ export const originalOf = (r: Pick<XrayTickerResponse, 'canonical' | 'ambiguous'
   r.ambiguous ? null : (r.canonical?.address ?? null);
 
 // Limitation: duplicates the server config (the DTO has no flag); replace with a server field when one appears.
-/** Outside exchange hours, a premium above 2% to the aggregated price is a warning. */
+/** Outside exchange hours, a premium over 2% against the aggregated price is a warning. */
 export const PREMIUM_WARN_PCT = 2;
 export const premiumWarn = (premiumPct: number | null, marketClosed: boolean) =>
   marketClosed && premiumPct !== null && Math.abs(premiumPct) > PREMIUM_WARN_PCT;
@@ -38,7 +38,7 @@ export const originalFor = (ticker: Pick<XrayTickerResponse, 'canonical' | 'ambi
 
 type RwaExtra = Pick<XrayRwaResponse, 'verdict' | 'change24hPct' | 'backing' | 'redeemable' | 'personal' | 'tokens'>;
 
-/** RWA blocks from the fields that arrived: verdict, 24h, Backing/Redeemable, "You" (by the asset's tokens), Pin/Buy target (the token with the best liquidity). */
+/** RWA blocks only from fields that arrived (ADR-0024: all optional): verdict, 24h, Backing/Redeemable, "You" (by the asset's tokens), Pin/Buy target (the token with the best liquidity). */
 export function rwaView(r: RwaExtra) {
   const top = sortRwaTokens(r.tokens)[0];
   const symbolOf = (mint: string) => r.tokens.find((x) => x.mint === mint)?.symbol ?? null;

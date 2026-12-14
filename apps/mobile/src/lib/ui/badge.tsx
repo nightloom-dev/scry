@@ -11,7 +11,7 @@ import { color, radius, space } from './tokens';
 
 type Tone = keyof typeof color;
 
-/** 10x10 icon: color is duplicated by shape. */
+/** Icon: color is duplicated by shape. */
 export function Glyph({ shape, size = 10, tone }: { shape: Shape; size?: number; tone: Tone }) {
   const c = color[tone];
   return (

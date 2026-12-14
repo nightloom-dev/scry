@@ -95,7 +95,7 @@ export function createApi({ baseUrl, store, mock = false, fetch: f = fetch }: Ap
       await request('authRefresh', { body: { refreshToken } });
     })().finally(() => (refreshing = undefined)));
 
-  /** 401 on a JWT route: one authRefresh and a retry; if that fails, the session is reset. */
+  /** 401 on a JWT route: one authRefresh and a retry; if the refresh is rejected (4xx), the session is reset. */
   return async function withRefresh<N extends RouteName>(name: N, opts: Opts<N> = {}): Promise<RouteResponse<N>> {
     try {
       return await request(name, opts);

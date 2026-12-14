@@ -19,7 +19,7 @@ export function useXrayToken(mint: string, wallet?: string) {
   const deepState = useQueryClient().getQueryState<XrayTokenResponse>(deepKey)
   const data: XrayTokenResponse | undefined = deep.data ?? quick.data
   const { verdict, refined } = pickVerdict(quick.data?.verdict, deep.data?.verdict)
-  // "refining" while deep is loading or the partial poll is still running; after the poll ends, the "some data unavailable" mark stays.
+  // "Refining…" while deep is loading or the partial poll is still running; after the poll ends, "Some data is missing" stays.
   const refining = deepRefining(deep, deepState)
   return { data, verdict, refined, refining, isLoading: !data && (quick.isPending || deep.isPending) }
 }

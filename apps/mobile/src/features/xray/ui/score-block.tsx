@@ -11,7 +11,7 @@ import { ageSec, tickMs } from '../util/updated-note'
 import { isProvisional, scoreNote, type XrayPhase } from '../util/xray-card'
 import { MARKER_W, markerLeft, tickCount } from '../util/score-strip'
 
-/** 8 px tick strip at the bottom, a 2 px marker at score% (colored by level). Purely decorative: the score is already announced. */
+/** Purely decorative: the score is already announced. */
 function TickStrip({ score, level, muted }: { score: number; level: Verdict['level']; muted: boolean }) {
   const [w, setW] = useState(0)
   return (
@@ -38,7 +38,7 @@ function UpdatedNote({ asOf }: { asOf: string }) {
   return <Text style={{ flexShrink: 1, textAlign: 'right' }} tone="inkMuted" variant="label">{t('xray.refined', { ago: age })}</Text>
 }
 
-/** Verdict badge + note («Updated N s ago» / «Quick check · refining…»), score 56 mono, «Safety / 100», the «Computed by SCRY» plate and a tick strip. With a `phase` and no deep verdict yet the verdict is provisional: neutral «Checking» badge, muted score and marker, no age. */
+/** Verdict badge + note ("Updated N s ago" / "Quick check · refining…"), score 56 mono, "Safety / 100", the "Computed by SCRY" plate and a tick strip. With a `phase` and no deep verdict yet the verdict is provisional: neutral "Checking" badge, muted score and marker, no age. */
 export function ScoreBlock({ verdict, phase }: { verdict: Pick<Verdict, 'level' | 'score'> & { partial?: boolean; dataAsOf?: string }; phase?: XrayPhase }) {
   const provisional = isProvisional(phase)
   const note = scoreNote(verdict, phase)
@@ -54,7 +54,7 @@ export function ScoreBlock({ verdict, phase }: { verdict: Pick<Verdict, 'level' 
       <View style={{ flexDirection: 'row', gap: space[4], minHeight: 56 }}>
         <Text accessibilityLabel={scoreLabel} accessibilityLiveRegion="polite" style={{ minWidth: 40 }} tone={provisional ? 'inkMuted' : 'ink'} variant="score">{verdict.score}</Text>
         <View style={{ flex: 1, justifyContent: 'space-between', minWidth: 0 }}>
-          {/* Two nodes so «Computed by SCRY…» stays a separate element: e2e finds it by text. */}
+          {/* Two nodes so "Computed by SCRY…" stays a separate element: e2e finds it by text. */}
           <View>
             {/* TalkBack already reads the scale in the score label. */}
             <Text accessibilityElementsHidden importantForAccessibility="no" tone="inkFaint" variant="label">{t('score.safety_scale')}</Text>

@@ -17,7 +17,7 @@ import { topFacts } from '../util/xray-card'
 import { factTone, formatCheckedAt, receiptPath } from '../util/share-card'
 import { tokenTitle } from '../util/xray-views'
 
-// 1080x1350 PNG. The card is laid out in 1:1 units and scaled in the wrapper
+// 1080x1350 PNG. Style sizes in this file are PNG pixels; the card is scaled in the wrapper
 // by a single factor of 1/PixelRatio: the wrapper takes exactly 1080x1350 physical px, so the capture needs no huge bitmap and no downscale.
 const PX = { width: 1080, height: 1350 }
 const PAD = 72
@@ -27,7 +27,7 @@ const LABEL = { fontSize: 24, lineHeight: 32, letterSpacing: 1.92 } as const
 /** Image text: system font scaling is off, otherwise the size drifts. */
 const T = (p: TextProps) => <Text allowFontScaling={false} {...p} />
 
-/** Badge with a 2 px border (token status, attribution). */
+/** Bordered badge (token status, attribution). */
 function Outline({ border, children, tone }: { border: keyof typeof color; children: string; tone: keyof typeof color }) {
   return (
     <View style={{ alignSelf: 'flex-start', borderColor: color[border], borderRadius: radius.md, borderWidth: 2, paddingHorizontal: 16, paddingVertical: 6 }}>

@@ -35,7 +35,7 @@ describe('pickVerdict', () => {
   it('nothing -> undefined', () => expect(pickVerdict()).toEqual({ verdict: undefined, refined: false }));
 });
 
-describe('LEVEL_VIEW (§11.5)', () => {
+describe('LEVEL_VIEW', () => {
   it('each level has its own color, icon and an existing text key', () => {
     const v = Object.values(LEVEL_VIEW);
     expect(new Set(v.map((x) => x.icon)).size).toBe(3);
