@@ -92,34 +92,36 @@ export async function loadCandidates(cg: CgClient, symbol: string, now: number, 
   if (!sources.length) throw new CgError('http', 'search/pools: unexpected shape');
   const cands = [...byAddr.values()].sort((a, b) => (b.reserveUsd ?? 0) - (a.reserveUsd ?? 0));
   const batch = cands.slice(0, CLONE_SCORE.multiMax);
-  if (batch.length) {
-    try {
-      const m = await cg.get(`${NET}/tokens/multi/${batch.map((c) => c.address).join(',')}`, {}, { ttlSec: CG_TTL.tokensMulti, priority: 1 });
-      const rows = rowsAt(m.data, 'data');
-      if (!rows) complete = false;
-      else {
-        sources.push(...ref(EP.multi, m.fetchedAt));
-        for (const r of rows) {
-          const c = byAddr.get(addrOf(r.address) ?? '');
-          if (!c) continue;
-          c.priceUsd = num(r.price_usd);
-          c.coinId = c.coinId ?? str(r.coingecko_coin_id);
-          c.logoUrl = c.logoUrl ?? logoOf(r.image_url);
-        }
+  // The calls run together; their answers are applied in the base's fixed order (multi first, then the infos in candidate order), so `sources`
+  // and the precedence of `coinId` never depend on which answer arrives first.
+  const multiP = batch.length ? cg.get(`${NET}/tokens/multi/${batch.map((c) => c.address).join(',')}`, {}, { ttlSec: CG_TTL.tokensMulti, priority: 1 }).then((v) => ({ v }), () => null) : Promise.resolve(undefined);
+  const infoP = Promise.all(batch.slice(0, CLONE_SCORE.infoTopN).map((c) =>
+    cg.get(`${NET}/tokens/${c.address}/info`, {}, { ttlSec: CG_TTL.tokenInfo, priority: 1 }).then((v) => ({ c, v }), () => ({ c, v: null }))));
+  const [multi, infos] = await Promise.all([multiP, infoP]);
+  if (multi === null) complete = false;
+  else if (multi) {
+    const rows = rowsAt(multi.v.data, 'data');
+    if (!rows) complete = false;
+    else {
+      sources.push(...ref(EP.multi, multi.v.fetchedAt));
+      for (const r of rows) {
+        const c = byAddr.get(addrOf(r.address) ?? '');
+        if (!c) continue;
+        c.priceUsd = num(r.price_usd);
+        c.coinId = c.coinId ?? str(r.coingecko_coin_id);
+        c.logoUrl = c.logoUrl ?? logoOf(r.image_url);
       }
-    } catch { complete = false; }
+    }
   }
-  await Promise.all(batch.slice(0, CLONE_SCORE.infoTopN).map(async (c) => {
-    try {
-      const i = await cg.get(`${NET}/tokens/${c.address}/info`, {}, { ttlSec: CG_TTL.tokenInfo, priority: 1 });
-      const a = attrsOf(i.data);
-      if (!a) { complete = false; return; }
-      sources.push(...ref(EP.info, i.fetchedAt));
-      c.gtVerified = typeof a.gt_verified === 'boolean' ? a.gt_verified : null;
-      c.coinId = c.coinId ?? str(a.coingecko_coin_id);
-      c.holders = isObj(a.holders) ? num(a.holders.count) : null;
-    } catch { complete = false; }
-  }));
+  for (const { c, v } of infos) {
+    if (!v) { complete = false; continue; }
+    const a = attrsOf(v.data);
+    if (!a) { complete = false; continue; }
+    sources.push(...ref(EP.info, v.fetchedAt));
+    c.gtVerified = typeof a.gt_verified === 'boolean' ? a.gt_verified : null;
+    c.coinId = c.coinId ?? str(a.coingecko_coin_id);
+    c.holders = isObj(a.holders) ? num(a.holders.count) : null;
+  }
   return { symbol, cands, complete, at: iso(now), sources };
 }
 
@@ -127,7 +129,7 @@ export async function loadCandidates(cg: CgClient, symbol: string, now: number, 
 export function cloneRule(s: Sink, slot: Slot<CloneSet>, self: Cand, now: number, extra: { top10?: number | null }): 'CLONE' | 'ORIGINAL' | null {
   const g = s.take(slot);
   if (!g) return null;
-  if (!g.v.complete) s.skip();
+  if (!g.v.complete) s.skip('clones_incomplete');
   const unknown = self.reserveUsd === null || self.createdAtMs === null || self.holders === null || self.gtVerified === null;
   const others = g.v.cands.filter((c) => c.address !== self.address);
   // unknown own figures score 0 in `scoreOf` (worst case); the best case puts each at its maximum. They must agree to decide.
@@ -140,7 +142,7 @@ export function cloneRule(s: Sink, slot: Slot<CloneSet>, self: Cand, now: number
     return { top: top.c.address === self.address, clone: top.c.address !== self.address && top.score - me.score >= RULE.R11.ambiguousGap };
   };
   const w = verdict(worst), b = verdict(best);
-  if (w.clone !== b.clone) { s.skip(); return null; } // the outcome depends on the missing figures
+  if (w.clone !== b.clone) { s.skip('clones_depend_on_missing_figures'); return null; } // the outcome depends on the missing figures
   const params = { symbol: self.symbol, count: worst.ranked.length };
   const sources = g.v.sources.length ? g.v.sources : ref(EP.search, g.at);
   if (w.clone) {

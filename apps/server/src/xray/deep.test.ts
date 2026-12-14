@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { ApiError, routes } from '@scry/shared';
 import { describe, expect, it } from 'vitest';
-import type { CgCache } from '../cg/client.js';
+import { CgClient, CreditGovernor, type CgCache } from '../cg/client.js';
+import { loadCandidates } from './clones.js';
 import { RANGE_FROM_SLACK_SEC, RANGE_LAG_MARGIN_SEC, RANGE_WINDOW_SEC } from './rules.config.js';
-import { DEV, MINT, NOW, OTHER, TOKEN, addr, ago, appWith, chartDoc, getJson, holdersDoc, infoDoc, liqDoc, marketDoc, memRwa, pnlDoc, poolAttrs, poolDoc, priceDoc, searchDoc, splMint, tradersDoc, bearer, WALLET, tradesDoc, withOver, healthy, type Table } from './testkit.js';
+import { DEV, MINT, NOW, OTHER, TOKEN, addr, ago, appWith, chartDoc, getJson, holdersDoc, infoDoc, liqDoc, marketDoc, memRwa, pnlDoc, poolAttrs, poolDoc, priceDoc, searchDoc, splMint, fake, tradersDoc, bearer, WALLET, tradesDoc, withOver, healthy, type Table } from './testkit.js';
 import type { RwaStore } from './rwa.store.js';
 import { authMint, token22 } from './token2022.fixture.js';
 
@@ -20,6 +21,7 @@ const run = async (over: Table = [], x: Parameters<typeof appWith>[1] = {}) => {
 const rules = (r: { v: { facts: Array<{ rule: string }> } }) => r.v.facts.map((f) => f.rule);
 const fact = (r: Awaited<ReturnType<typeof run>>, rule: string) => r.v.facts.find((f) => f.rule === rule);
 const re = (s: string) => new RegExp(s);
+const cg3 = (doc: unknown) => new CgClient({ apiKey: 'k', cache: { get: async () => null, set: async () => {} }, governor: new CreditGovernor(1000), fetch: fake(withOver([[re('search/pools'), doc]])).fetch, sleep: async () => {} });
 
 describe('GET /v1/xray/token/:mint/deep: baseline and contract', () => {
   it('a healthy token: CLEAN 100, nothing partial, parses with the route schema, change24hPct from the price endpoint', async () => {
@@ -418,12 +420,23 @@ describe('hostile upstream shapes never give a 500', () => {
 });
 
 describe('credits', () => {
-  it('an uncached deep request makes at most 17 CoinGecko calls and at most 2 search pages', async () => {
-    const full = Array.from({ length: 20 }, (_, i) => ({ a: i ? addr(i % 10) : MINT, symbol: i ? 'FILL' : 'GIGA' }));
-    const r = await run([[re('search/pools'), searchDoc(full)]]);
-    expect(r.urls.filter((u) => u.includes('search/pools'))).toHaveLength(2);
-    expect(r.urls.length).toBeLessThanOrEqual(17);
-    expect((await run()).urls.length).toBeLessThanOrEqual(13); // short search page: one page, no multi/info for an empty candidate set
+  // candidates that MATCH the symbol, so tokens/multi and the 3 candidate infos run (a fixture where nothing matches skips them)
+  const match = Array.from({ length: 20 }, (_, i) => ({ a: i ? addr(i % 10) : MINT, symbol: 'GIGA' }));
+  it('a cold deep request: 21 CoinGecko calls (12 sources + 5 search pages + tokens/multi + 3 candidate infos), no wallet, no news', async () => {
+    const r = await run([[re('search/pools'), searchDoc(match)]]);
+    expect(r.urls.filter((u) => u.includes('search/pools'))).toHaveLength(5);
+    expect(r.urls.filter((u) => u.includes('tokens/multi'))).toHaveLength(1);
+    expect(r.urls.filter((u) => /\/tokens\/[^/?]+\/info/.test(u))).toHaveLength(1 + 3); // the token itself + 3 candidates
+    expect(r.urls).toHaveLength(21);
+  });
+  it('a listed coin (news, insights) and ?wallet= (balances, pnl) add 4: 25 calls; up to 27 with three trades/range pages', async () => {
+    const { app, urls } = appWith(withOver([[re('/info'), infoDoc({ coingecko_coin_id: 'giga' })], [re('search/pools'), searchDoc(match)], [re('/news|/insights'), 404], [re(`wallets/${WALLET}/`), 404]]), { mintAccount: splMint }); // 404: one call each, no retries
+    const r = await getJson(app, `${url}?wallet=${WALLET}`, TOKEN, { authorization: await bearer(WALLET) });
+    expect(r.status).toBe(200);
+    expect(urls).toHaveLength(25);
+  });
+  it('a short search page: one page, no multi/info for an empty candidate set', async () => {
+    expect((await run()).urls.length).toBeLessThanOrEqual(13);
   });
 });
 
@@ -463,9 +476,16 @@ describe('round 2: a null input never reads as "no problem" (rule skipped, verdi
       expect(await partial([[re('/info'), infoDoc(own)], [re('search/pools'), searchDoc([{ a: MINT }, { a: OTHER, reserve: 9_000_000, ageSec: 86_400 * 80 }])]])).toBe(true);
     }
   });
-  it('clone search: a full last page below the full depth means candidates may be cut', async () => {
+  it('clone search: a full five-page search is the whole SPEC 5.4.2 depth: complete, not partial (live: full pages for nearly every symbol)', async () => {
     const full = Array.from({ length: 20 }, (_, i) => ({ a: i ? addr(i % 10) : MINT, symbol: i ? 'FILL' : 'GIGA' }));
-    expect(await partial([[re('search/pools'), searchDoc(full)]])).toBe(true);
+    expect(await partial([[re('search/pools'), searchDoc(full)]])).toBe(false);
+    expect(await partial([[re('page=[3-5]'), 500], [re('search/pools'), searchDoc(full)]])).toBe(true); // a failed page: the list is incomplete
+  });
+  it('clone search: a full last page below the full depth means candidates may be cut (the guard stays for any depth below searchPages)', async () => {
+    const full = Array.from({ length: 20 }, (_, i) => ({ a: i ? addr(i % 10) : MINT, symbol: i ? 'FILL' : 'GIGA' }));
+    const set = await loadCandidates(cg3(searchDoc(full)), 'GIGA', NOW, 2);
+    expect(set.complete).toBe(false);
+    expect((await loadCandidates(cg3(searchDoc(full)), 'GIGA', NOW, 5)).complete).toBe(true);
     expect(await partial([[re('search/pools'), searchDoc(full.slice(0, 5))]])).toBe(false);
   });
 });

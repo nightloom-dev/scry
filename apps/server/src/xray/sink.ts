@@ -14,6 +14,8 @@ type Add = Omit<Fact, 'title' | 'sources'> & { key: string; params?: Params; det
 export class Sink {
   readonly facts: Fact[] = [];
   partial = false;
+  /** Why each skip happened (rule or source codes), for the request log only. */
+  readonly skips: string[] = [];
   private readonly meta = new Map<Fact, { pts: number; at: number }>(); // kept off the wire object
 
   add({ key, params = {}, pts = 0, at = null, ...f }: Add): Fact {
@@ -24,11 +26,11 @@ export class Sink {
   }
 
   /** A rule could not be evaluated because its source failed, was late or came in an unexpected shape. */
-  skip(): void { this.partial = true; }
+  skip(why = 'rule'): void { this.partial = true; this.skips.push(why); }
 
   /** The data of a slot, or null; a failed slot marks the verdict partial. A slot not asked for is null without a mark. */
   take<T>(s: Slot<T>): Got<T> | null {
-    if (s === 'failed') this.skip();
+    if (s === 'failed') this.skip('source_failed');
     return s === undefined || s === 'failed' ? null : s;
   }
 
