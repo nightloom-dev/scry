@@ -4,7 +4,7 @@ import { withSent } from './wallet-error';
 import { t } from '../../../lib/i18n';
 import { prepErrorText, signErrorKey, signErrorView } from './sign-error-view';
 
-// A real bug error: a mock tx of three bytes does not decode (SolanaError 8078001).
+// The error from a real bug: a three-byte mock tx does not decode (SolanaError 8078001).
 const decodeError = () => { try { getTransactionDecoder().decode(getBase64Encoder().encode('AQAB')); } catch (e) { return e; } throw new Error('decode must fail'); };
 
 describe('signErrorView', () => {
@@ -13,7 +13,7 @@ describe('signErrorView', () => {
   it('decline (MWA -3, Seeker request-declined) — neutral', () => {
     for (const code of [-3, 'request-declined']) expect(signErrorView({ code })).toEqual({ tone: 'muted', key: 'trade.declined' });
   });
-  it('own text and key (receipt WRONG_CLUSTER)', () => {
+  it('custom key and message (receipt WRONG_CLUSTER)', () => {
     expect(signErrorView(new Error('x'), 'receipt.failed_msg')).toEqual({ tone: 'error', key: 'receipt.failed_msg', params: { msg: t('sign.failed_generic') } });
     expect(signErrorView(new Error('receipt.wrong_cluster'), 'receipt.failed_msg', 'Wrong cluster')).toEqual({
       tone: 'error', key: 'receipt.failed_msg', params: { msg: 'Wrong cluster' },

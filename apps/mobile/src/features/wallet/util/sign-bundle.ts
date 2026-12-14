@@ -90,7 +90,7 @@ export function notifySafe<R>(cb: ((res: R) => void) | undefined, res: R): void 
   try {
     cb?.(res);
   } catch {
-    /* the signing outcome matters more than the side save */
+    /* the signing outcome matters more than the side effect */
   }
 }
 

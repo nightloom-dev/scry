@@ -8,7 +8,7 @@ import { classifyWalletError, isStatusUnknownFor, isTooManyPayloads } from './wa
 const okQ = TradeQuoteResponse.parse(ok);
 
 describe('isStatusUnknownFor', () => {
-it('mwa: -4 and errors after invoke', () => {
+  it('mwa: -4 and errors after invoke', () => {
     for (const code of ['Timed out waiting for response', 'EUNSPECIFIED', 'Failed to end session']) expect(isStatusUnknownFor('mwa', { code })).toBe(true);
     expect(isStatusUnknownFor('mwa', { code: -4 })).toBe(true);
     expect(isStatusUnknownFor('mwa', { code: 'wallet-error' })).toBe(false);

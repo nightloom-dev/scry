@@ -18,7 +18,7 @@ describe('sign-lock (A-60)', () => {
     expect(nextLock(l, undefined, 200)).toBe(l);
     expect(nextLock(undefined, undefined, 200)).toBeUndefined();
   });
-  it('a repeated pending does not extend the term; after the TTL a new one starts', () => {
+  it('a repeated pending does not extend the expiry; after the TTL a new one starts', () => {
     const l = { signatures: ['s1'], at: 100 };
     expect(nextLock(l, out(['unknown']), 5000)?.at).toBe(100);
     expect(nextLock(l, { ...out(['unknown']), signatures: ['s2'] }, 100 + LOCK_TTL_MS)?.at).toBe(100 + LOCK_TTL_MS);
@@ -33,14 +33,14 @@ describe('sign-lock (A-60)', () => {
     expect(signLockKey('devnet', 'A')).not.toEqual(signLockKey('devnet', 'B'));
     expect(signLockKey('devnet', 'A')).not.toEqual(signLockKey('mainnet', 'A'));
   });
-  it('begin: a temporary lock until the outcome; the outcome replaces the signatures and keeps the term', () => {
+  it('begin: a temporary lock until the outcome; the outcome replaces the signatures and keeps the expiry', () => {
     const b = beginLock(100);
     expect(b).toEqual({ signatures: [], at: 100 });
     expect(activeLock(b, 100 + LOCK_TTL_MS - 1)).toBe(b);
     expect(nextLock(b, out(['unknown']), 5000)).toEqual({ signatures: ['s1'], at: 100 });
     expect(nextLock(b, out(['confirmed']), 5000)).toBeUndefined();
   });
-  it('the same signatures after expiry — the term counts from the first send', () => {
+  it('the same signatures after expiry — the expiry counts from the first send', () => {
     const l = { signatures: ['s1'], at: 100 };
     expect(nextLock(l, out(['unknown']), 100 + LOCK_TTL_MS + 5)?.at).toBe(100);
   });

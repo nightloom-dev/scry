@@ -40,7 +40,7 @@ describe('keepSignatures', () => {
     const e = await failWith(() => Object.freeze({ code: 'X' }), true);
     expect(e).toMatchObject({ message: 'X', code: 'X', sent: true });
   });
-  it('error before markSent: sent=false, the lock is released', async () => {
+  it('a thrown string before markSent: sent=false, the lock is released', async () => {
     const e = (await failWith(() => 'boom', false)) as { sent?: boolean };
     expect(e.sent).toBe(false);
     expect(releasesOnError(e)).toBe(true);

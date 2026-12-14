@@ -1,4 +1,4 @@
-// Single classification of wallet errors (money): MWA (numeric code) and Seeker Connect (string code, ADR-0012).
+// The one place that classifies wallet errors (money path): MWA (numeric code) and Seeker Connect (string code, ADR-0012).
 // Do not add your own `code` checks in cards; use this.
 import type { WalletPath } from './wallet-path';
 

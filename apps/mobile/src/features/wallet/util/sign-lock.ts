@@ -25,7 +25,7 @@ export function nextLock(prev: SignLock | undefined, outcome: (Outcome & { signa
     // With a tag (Shields) a clean confirmed does not release the lock: the list may still show the old status, so the row is unlocked by its status change or the TTL. Only a full failed releases it (a partial one keeps the lock for the confirmed ones).
     return prev?.tag && !outcome.confirms.every((c) => c === 'failed') ? prev : undefined;
   }
-  // The expiry counts from the first send: for a temporary lock and for the same signatures (even an expired one) keep prev.at.
+  // The expiry counts from the first send: keep prev.at while the lock is active (including the temporary one) and for the same signatures even if the lock has expired.
   const keep = prev && (activeLock(prev, now) || prev.signatures.join() === outcome.signatures.join());
   return { signatures: outcome.signatures, at: keep ? prev.at : now, ...(prev?.tag ? { tag: prev.tag } : {}) };
 }
