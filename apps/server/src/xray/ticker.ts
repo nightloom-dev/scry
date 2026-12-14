@@ -1,4 +1,4 @@
-// GET /v1/xray/ticker/:symbol (SPEC 5.4.2): the canonical token of a symbol and its clones.
+// GET /v1/xray/ticker/:symbol: the canonical token of a symbol and its clones.
 import { routes, type I18n, type XrayTickerResponse } from '@scry/shared';
 import type { FastifyInstance, preHandlerAsyncHookHandler } from 'fastify';
 import { fail, within } from '../api/errors.js';

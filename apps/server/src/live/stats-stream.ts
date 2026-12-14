@@ -6,22 +6,22 @@ import type { WsLike } from '../worker/stream-hub.js';
 import { LIVE_MAX_POOLS, LIVE_WANT_KEY, livePoolChannel } from './config.js';
 import { errName } from '../api/log.js';
 
-/** CoinGecko WebSocket (SPEC 5.3). The API key travels in this header, never in the URL. */
+/** CoinGecko WebSocket. The API key travels in this header, never in the URL. */
 export const STATS_URL = 'wss://stream.coingecko.com/v1';
 export const STATS_KEY_HEADER = 'x-cg-pro-api-key';
 export const STATS_CHANNEL = 'OnchainPoolStats';
 /** The wanted set is read this often (and the connection closes after the set has been empty for this long). */
 export const STATS_READ_MS = 5000;
-/** CoinGecko pings every 10 s (S4 row 7); silence for this long is a dead connection. */
+/** CoinGecko pings every 10 s (measured live); silence for this long is a dead connection. */
 export const STATS_DEAD_MS = 30_000;
 export const STATS_BACKOFF = { baseMs: 1000, maxMs: 60_000 } as const;
-/** One WebSocket message costs 0.1 credit (SPEC 5.3 credit governor; S4 row 8: 425 messages = 42 credits). */
+/** One WebSocket message costs 0.1 credit (charged to the governor; measured live: 425 messages = 42 credits). */
 export const STATS_MESSAGE_CREDITS = 0.1;
 /** Lowest priority (P3): the governor refuses it first when spending runs ahead of the daily pace. */
 export const STATS_PRIORITY = 3;
 // Fixed hold after a refusal (the spec gives no length for "until the governor's next window"); then the governor is asked again.
 export const STATS_REFUSED_HOLD_MS = 5 * 60_000;
-/** `{code: 2000}` answers a successful subscription (S4 row 7). */
+/** `{code: 2000}` answers a successful subscription (measured live). */
 const STATS_CODE_OK = 2000;
 const SOLANA = 'solana:';
 

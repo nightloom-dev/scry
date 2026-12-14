@@ -1,4 +1,4 @@
-// CoinGecko Pro client (SPEC 5.3): Redis cache, single-flight, retries, 4 s timeout, credit governor.
+// CoinGecko Pro client: Redis cache, single-flight, retries, 4 s timeout, credit governor.
 // Plain fetch (not the SDK): every HTTP call must pass through our cache key, timeout and credit accounting.
 
 import { randomBytes } from 'node:crypto';
@@ -8,7 +8,7 @@ import { CG_CACHE_KEEP_SEC } from './ttl.js';
 
 export const CG_BASE_URL = 'https://pro-api.coingecko.com/api/v3';
 export const CG_TIMEOUT_MS = 4000;
-export const CG_MAX_RETRIES = 3; // spec 5.3: up to 3 retries on 429/5xx, so 4 attempts in total
+export const CG_MAX_RETRIES = 3; // up to 3 retries on 429/5xx, so 4 attempts in total
 export const DAY_MS = 86_400_000;
 /** A cache read slower than this is a miss: Redis trouble must never stall a request. */
 export const CACHE_READ_TIMEOUT_MS = 500;
@@ -96,7 +96,7 @@ interface Job { seq: number; day: number; t: Tenths }
  * day's key (dropped if that day is more than one day old) and never to the new day; clock skew between processes only
  * moves a few seconds of spend between two day keys.
  */
-// The spec gives no numbers for "ahead of the spending pace": shares of the daily budget (assumptions A-64, A-65).
+// The spec gives no numbers for "ahead of the spending pace": shares of the daily budget.
 export const P3_OFF_AHEAD = 0.05;
 export const P2_POLL_AHEAD = 0.1;
 

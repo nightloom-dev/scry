@@ -12,7 +12,7 @@ const schema = z.object({
   REDIS_URL: z.string().min(1),
   PORT: z.coerce.number().int().min(1).max(65535).default(8787),
   JWT_PRIVATE_KEY: z.string().min(1).optional(), // Ed25519 PKCS8 PEM ("\n" escapes allowed); required by the api process
-  RECEIPT_SIGNING_KEY: z.string().min(1).optional(), // Ed25519 PKCS8 PEM ("\n" escapes allowed) that signs receipts (SPEC 9.3); unset = POST /v1/receipts answers 503
+  RECEIPT_SIGNING_KEY: z.string().min(1).optional(), // Ed25519 PKCS8 PEM ("\n" escapes allowed) that signs receipts; unset = POST /v1/receipts answers 503
   RECEIPT_CLUSTER: z.enum(['mainnet', 'devnet']).default('mainnet'), // where receipt memos go and the page's explorer links point
   RECEIPT_BASE_URL: z.string().optional(), // origin of receipt links; unset = the origin of SIWS_URI
   SIWS_DOMAIN: z.string().default('scry.nightloom.dev'),
@@ -22,19 +22,19 @@ const schema = z.object({
   COINGECKO_API_KEY: z.string().optional(),
   CG_DAILY_CREDIT_BUDGET: z.coerce.number().int().positive().default(16000),
   FCM_SERVICE_ACCOUNT: z.string().optional(), // Firebase service-account JSON as a string; unset = pushes are skipped
-  // JSON object {"pumpswap":"<id>","damm_v2":"<id>"} overriding the default CoinGecko DEX ids (SPEC 5.3)
+  // JSON object {"pumpswap":"<id>","damm_v2":"<id>"} overriding the default CoinGecko DEX ids
   CG_DEX_IDS: jsonEnv.pipe(z.object({ pumpswap: z.string().min(1).optional(), damm_v2: z.string().min(1).optional() }).strict()).optional(),
-  KEEPER_KEYPAIR: z.string().min(1).optional(), // a FILE PATH to the keeper's Solana keypair JSON (SPEC 5.9.2 name); read only by the worker; unset = auto-exit answers manual
+  KEEPER_KEYPAIR: z.string().min(1).optional(), // a FILE PATH to the keeper's Solana keypair JSON; read only by the worker; unset = auto-exit answers manual
   SCRY_GUARD_PROGRAM_ID: z.string().min(32).optional(), // default: the address in the committed IDL
   // JSON object {"<mint>":"<DAMM v2 pool>"}: devnet training pools not (yet) recorded in `drills`
   DEVNET_DAMM_POOLS: jsonEnv.pipe(z.record(z.string(), z.string())).optional(),
-  // Rug Drill (SPEC 8): packs directory (unset = <repo root>/drill-packs), the pack slug to use (unset = first by slug), synthetic packs (tests and local development only),
+  // Rug Drill: packs directory (unset = <repo root>/drill-packs), the pack slug to use (unset = first by slug), synthetic packs (tests and local development only),
   // and a FILE PATH to the drill authority's keypair (worker only; read by the devnet chain in drill/chain-devnet.ts, never in this file)
   DRILL_PACKS_DIR: z.string().min(1).optional(),
   DRILL_PACK: z.string().min(1).optional(),
   DRILL_ALLOW_SYNTHETIC: z.enum(['0', '1']).optional(),
   DRILL_AUTHORITY_KEYPAIR: z.string().min(1).optional(),
-  // SKR (SPEC 9.5): mint, the cluster it lives on, and the balance that gives premium (whole SKR; unset = no balance-based premium)
+  // SKR: mint, the cluster it lives on, and the balance that gives premium (whole SKR; unset = no balance-based premium)
   SKR_MINT: z.string().min(32).default('SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3'),
   SKR_CLUSTER: z.enum(['mainnet', 'devnet']).default('mainnet'),
   SKR_PREMIUM_MIN: z.coerce.number().positive().optional(),

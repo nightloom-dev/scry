@@ -1,4 +1,4 @@
-// The RWA allow-list (table `rwa_mints`, SPEC 5.8 p.1). Behind an interface so routes are testable without Postgres.
+// The RWA allow-list (table `rwa_mints`). Behind an interface so routes are testable without Postgres.
 import { eq, sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { rwaMints } from '../db/schema.js';

@@ -16,15 +16,15 @@ import { computeSaved, recordSaved, SAVED_EXIT_PRIORITY } from './saved.js';
 import { errName } from '../api/log.js';
 import type { AutoExitResult } from '../detector/detector.js';
 
-// SPEC 7.7: simulate + send <= 300 ms on a healthy RPC. These budgets only bound an unhealthy one; each call is raced separately.
+// Simulate + send <= 300 ms on a healthy RPC. These budgets only bound an unhealthy one; each call is raced separately.
 export const KEEPER_RPC_BUDGET_MS = 1_500;
-export const KEEPER_CONFIRM_WAIT_MS = 20_000; // SPEC 7.5: resend every 400 ms up to 20 s
+export const KEEPER_CONFIRM_WAIT_MS = 20_000; // resend every 400 ms up to 20 s
 export const KEEPER_POLL_MS = 400;
-export const STAGE_B_MIN_OUT_PCT = 85n; // SPEC 6.4: expected output at current reserves x 0.85
+export const STAGE_B_MIN_OUT_PCT = 85n; // expected output at current reserves x 0.85
 /** Two temporary token accounts (Token-2022 ~2.2M lamports each, paid by the keeper and returned/closed) + fees + margin. */
 export const KEEPER_MIN_LAMPORTS = 10_000_000n;
 export { KEEPER_LOCK_TIMEOUT_MS, KEEPER_STATEMENT_TIMEOUT_MS } from './db.js';
-export const MAX_SENDS_PER_CALL = 2; // SPEC 7.5 policy rounds in one autoExit: a failed send re-runs the policy once
+export const MAX_SENDS_PER_CALL = 2; // policy rounds in one autoExit: a failed send re-runs the policy once
 export const KEEPER_SAVED_BUDGET_MS = 2_500; // the one attempt at the checkpoint-0 estimate after confirmation
 /** Longest `finalize`: four event reads (one RPC budget and a 200 ms pause each), then the one checkpoint-0 attempt. The database writes are bounded by the keeper's own timeouts. */
 export const KEEPER_FINALIZE_BOUND_MS = 4 * (KEEPER_RPC_BUDGET_MS + 200) + KEEPER_SAVED_BUDGET_MS;
@@ -213,7 +213,7 @@ export function createKeeper(d: KeeperDeps) {
     if (!w.guardPda || !w.pool) return manual('watch_has_no_guard');
     const keeper = signer.address, wGuard = w.guardPda, wPool = w.pool;
 
-    /** One pass of the SPEC 7.5 policy on fresh chain state: at most one send. A transaction that failed on chain comes back as `{ err }`. */
+    /** One pass of the exit policy on fresh chain state: at most one send. A transaction that failed on chain comes back as `{ err }`. */
     const round = async (): Promise<AutoExitResult | { err: unknown }> => {
     let g: OnChainGuard | null, cfg: ReturnType<typeof readConfig>, poolBytes: Uint8Array | null, mintOwner: Address | null, blockhash, keeperLamports: bigint;
     try {
@@ -272,7 +272,7 @@ export function createKeeper(d: KeeperDeps) {
       return manual('confirmation_timeout');
     };
 
-    /** SPEC 7.5 step 3: min_out_b = expected output at the current reserves x 0.85; never sent with a zero or unknown estimate. */
+    /** Stage B: min_out_b = expected output at the current reserves x 0.85; never sent with a zero or unknown estimate. */
     const stageB = async (aReason: string): Promise<AutoExitResult | { err: unknown }> => {
       const ta = (await timed(rpc.getAccountInfo(address(guard.tokenAccount), { encoding: 'base64' }))).value;
       const bytes = ta ? bytesOf(ta.data as unknown as [string, string]) : new Uint8Array(0);

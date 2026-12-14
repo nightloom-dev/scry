@@ -1,4 +1,4 @@
-// Cache TTLs in seconds per endpoint kind, SPEC 5.3 table. Callers may still pass an explicit ttlSec.
+// Cache TTLs in seconds per endpoint kind. Callers may still pass an explicit ttlSec.
 export const CG_TTL = {
   tokenInfo: 300,
   tokenMarket: 30,
@@ -7,7 +7,7 @@ export const CG_TTL = {
   pool: 30,
   searchPools: 300,
   megafilter: 300,
-  // SPEC 5.10 says 5 minutes; to stay near 3.6k credits a day only fresh graduates refresh that often (docs/spec/ASSUMPTIONS.md A-75)
+  // The spec says 5 minutes for every feed; to stay near 3.6k credits a day only fresh graduates refresh that often
   discoverFresh: 300,
   discoverCleanGainers: 900,
   discoverLpDumps: 900,
@@ -19,7 +19,7 @@ export const CG_TTL = {
   poolTradesLive: 5, // the live card polls every 10 s: each tick must read fresh data
   poolTradesRange: 3600, // completed windows only
   liquidityEvents: 15,
-  discoverLiquidity: 900, // SPEC 5.10: LP-dump lookups for the top-20 trending pools run once in 15 minutes
+  discoverLiquidity: 900, // LP-dump lookups for the top-20 trending pools run once in 15 minutes
   ohlcvSecond: 5,
   ohlcvMinute: 60,
   topHolders: 120,

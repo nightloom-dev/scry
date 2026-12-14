@@ -1,4 +1,4 @@
-// X-Ray + Crowd Radar (SPEC 5.5.3 R19, 9.2): the radar field, R19, creator/insider exclusion, view recording, personal, news/insights.
+// X-Ray + Crowd Radar: the radar field, R19, creator/insider exclusion, view recording, personal, news/insights.
 import { createHash, generateKeyPairSync, randomBytes } from 'node:crypto';
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { FastifyInstance } from 'fastify';
@@ -87,7 +87,7 @@ describe.skipIf(!DB)('X-Ray Crowd Radar (Postgres)', () => {
     expect(r.body.verdict.partial).toBe(true);
   });
 
-  it('SPEC 9.2: votes of the insider set (as the worker writes it: object + meta.creator) are excluded; with no set nobody is; nothing is fetched', async () => {
+  it('votes of the insider set (as the worker writes it: object + meta.creator) are excluded; with no set nobody is; nothing is fetched', async () => {
     await castVotes(10, 'danger', undefined, voter); // voter(0) .. voter(9)
     expect((await fast()).body.radar.votes.danger).toBe(10); // no set: nobody is excluded (the creator is cut off at vote time)
     const before = urls.length;
@@ -231,7 +231,7 @@ describe.skipIf(!DB)('X-Ray Crowd Radar (Postgres)', () => {
     expect(Date.now() - t1).toBeLessThan(900);
   });
 
-  it('SPEC 9.2: GET /v1/radar/token and X-Ray give the same numbers; the creator\'s flag is no saving flag', async () => {
+  it('GET /v1/radar/token and X-Ray give the same numbers; the creator\'s flag is no saving flag', async () => {
     await db.insert(insiderSets).values(insiderRow(MINT, DEV, []));
     await castVotes(1, 'danger', (i) => `C${i}${'3'.repeat(40)}`, () => DEV);
     await castVotes(6, 'danger'); await castVotes(3, 'safe', undefined, undefined, 6);

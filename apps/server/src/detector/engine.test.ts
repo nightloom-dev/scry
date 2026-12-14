@@ -185,7 +185,7 @@ describe('S8 majors and SKR', () => {
 });
 
 describe('escalation and dedupe', () => {
-  it('matrix of SPEC 7.4 with A-4 (auto-exit only at L3), auto + ARMED', () => {
+  it('escalation matrix with auto-exit only at L3, auto + ARMED', () => {
     const cell = (l: 1 | 2 | 3, s: string) => decideAction(l, s, 'auto', 'ARMED');
     expect([cell(1, 'quiet'), cell(1, 'normal'), cell(1, 'combat')]).toEqual(['bubble', 'silent', 'headsup']);
     expect([cell(2, 'quiet'), cell(2, 'normal'), cell(2, 'combat')]).toEqual(['silent', 'headsup', 'call']);

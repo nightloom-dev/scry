@@ -64,9 +64,9 @@ export type Deps = {
   trade?: TradeDeps;
   /** Interval and limit overrides of the WebSocket endpoints (tests). They need `auth`. */
   live?: Partial<LiveOptions>;
-  /** SKR mint and cluster (SPEC 9.5). The routes need `auth` and `trade` (database, RPC) as well. */
+  /** SKR mint and cluster. The routes need `auth` and `trade` (database, RPC) as well. */
   skr?: SkrConfig;
-  /** Rug Drill routes (SPEC 8.2); need `auth`. */
+  /** Rug Drill routes; need `auth`. */
   drill?: Omit<DrillRouteDeps, 'db' | 'redis' | 'auth'>;
   /**
    * Receipt signing key (absent = POST /v1/receipts answers 503) and the public base URL of the receipt links.

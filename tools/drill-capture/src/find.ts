@@ -1,12 +1,12 @@
-// find: candidates for drill packs (SPEC 8.3). One megafilter call per list (trending, recent) for PumpSwap and DAMM v2, then two calls per
+// find: candidates for drill packs. One megafilter call per list (trending, recent) for PumpSwap and DAMM v2, then two calls per
 // pool (liquidity_events kind=remove, ohlcv/second aggregate 30). Bounded by maxPools; the run prints how many calls it made.
 import { parseLiquidityEvents, parseOhlcv, type CgLiquidity } from '../../../apps/server/src/detector/cgshapes.js';
 import { parsePools } from '../../../apps/server/src/cg/parse.js';
 import { DEFAULT_DEX_IDS } from '../../../apps/server/src/xray/rules.config.js';
 import { SOL, type Api } from './api.js';
 
-export const MIN_SHARE = 0.3; // SPEC 8.3: removal of at least 30% of the reserve
-export const MIN_DROP = 0.8; // SPEC 8.3: price fall of at least 80% ...
+export const MIN_SHARE = 0.3; // removal of at least 30% of the reserve
+export const MIN_DROP = 0.8; // price fall of at least 80% ...
 export const DROP_WINDOW_MS = 10 * 60_000; // ... within 10 minutes
 export const SERIES_GAP_MS = 5 * 60_000; // removals closer than this belong to one series
 const BEFORE_MS = 20 * 60_000, AFTER_MS = 10 * 60_000; // suggested capture window around the event

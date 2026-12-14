@@ -1,4 +1,4 @@
-// Stores the public verdict of an X-Ray answer in `xray_verdicts` so a receipt can point at it (SPEC 9.3).
+// Stores the public verdict of an X-Ray answer in `xray_verdicts` so a receipt can point at it.
 // What is stored and hashed is `body.verdict` without its `id`: the verdict every caller of the same data gets, the Crowd Radar
 // fact (R19) included (the receipt must show the verdict the user saw). `personal`, `radar` and view recording are not part of it.
 import { createHash } from 'node:crypto';

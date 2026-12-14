@@ -1,4 +1,4 @@
-// Holder and trader rules: R04 concentration, R12 exiting top traders, R13 pump with falling holders, R16 serial launcher, R18 bundle (SPEC 5.5.3).
+// Holder and trader rules: R04 concentration, R12 exiting top traders, R13 pump with falling holders, R16 serial launcher, R18 bundle.
 import { RULE } from './rules.config.js';
 import { EP } from './endpoints.js';
 import { r1 } from './parse.js';

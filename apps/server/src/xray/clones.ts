@@ -1,4 +1,4 @@
-// Original and clones of a ticker (SPEC 5.4.2) and rule R11. Used by the ticker route and by the deep verdict.
+// Original and clones of a ticker and rule R11. Used by the ticker route and by the deep verdict.
 import { CgError, type CgClient } from '../cg/client.js';
 import { CG_TTL } from '../cg/ttl.js';
 import { EP, NET } from './endpoints.js';

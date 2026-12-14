@@ -161,7 +161,7 @@ describe('POST /v1/resolve', () => {
     expect(r!.candidates.map((c) => c.address)).toEqual([GIGA, OTHER]);
   });
 
-  describe('RWA tickers (SPEC 5.4.2 p.1)', () => {
+  describe('RWA tickers', () => {
     const NVDAX = '3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F';
     const list = { data: [{ id: 'nvidia', attributes: { symbol: 'NVDA' } }] };
     const asset = { data: { attributes: { tokens: [{ symbol: 'NVDAx', platforms: { solana: NVDAX } }] } } };

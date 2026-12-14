@@ -11,7 +11,7 @@ import type { Rpc } from '../rpc/client.js';
 import { bytesOf } from '../trade/market.js';
 import { keeperTx } from './db.js';
 
-/** SPEC 7.6: computed at exit time (checkpoint 0), then recomputed after 5 min, 1 h and 24 h. */
+/** Computed at exit time (checkpoint 0), then recomputed after 5 min, 1 h and 24 h. */
 export const SAVED_CHECKPOINTS_MS = [0, 5 * 60_000, 3_600_000, 86_400_000] as const;
 export const SAVED_EXIT_PRIORITY: Priority = 2; // checkpoint 0, part of the exit answer
 export const SAVED_BACKGROUND_PRIORITY: Priority = 3; // the recomputes are background work: shed first by the governor

@@ -32,11 +32,11 @@ import { ata, createAtaIdempotent, TOKEN_2022_PROGRAM, TOKEN_PROGRAM, unsignedV0
 
 export const QUOTE_TTL_MS = 60_000;
 export const DEFAULT_SLIPPAGE_BPS = 100;
-export const B_TRIGGER_BPS = 3000; // SPEC 6.2 default
+export const B_TRIGGER_BPS = 3000; // the spec default
 export const CONFIRM_WAIT_MS = 20_000; // after this tx/confirm answers `pending` and the client retries (ADR-0015)
 export const CONFIRM_POLL_MS = 1_000;
 export const CONFIRM_GRACE_MS = 3_000; // after the polling window: one last call, and everything that follows a confirmation (about 23 s in all)
-/** Quote quotas (SPEC 5); each is a fixed window counted before any upstream call. Wallet and cluster: the mobile sheet re-quotes about once a minute and on each amount edit. */
+/** Quote quotas; each is a fixed window counted before any upstream call. Wallet and cluster: the mobile sheet re-quotes about once a minute and on each amount edit. */
 export const QUOTES_PER_HOUR = 240;
 export const QUOTES_PER_MINUTE = 20;
 /** Per install token (one install may sign in with many wallets) and per client address. */
@@ -201,7 +201,7 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
 
   // ---- POST /v1/trade/quote
   const rq = routes.tradeQuote;
-  /** Mainnet buy through Jupiter (SPEC 4.8, 5.7): SOL in, the token out, from the user's wallet. */
+  /** Mainnet buy through Jupiter: SOL in, the token out, from the user's wallet. */
   const mainnetQuote = async (req: FastifyRequest, reply: FastifyReply, b: z.infer<typeof rq.body>, cg: QuoteCg | undefined, st: { fail?: unknown }) => {
     // the guard program lives on devnet only: guards/prepare and exit/prepare answer 501 on mainnet; update and cancel act only on a stored guard, and guards are armed on devnet only
     if (b.arm) return fail(reply, 501, 'mainnet_unsupported', 'the guard is not available on mainnet: send arm null');

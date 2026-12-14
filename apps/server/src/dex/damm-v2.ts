@@ -4,7 +4,7 @@ import { readUintLE, u64le, SYSTEM_PROGRAM, TOKEN_2022_PROGRAM } from '../trade/
 import { AccountRole, address, getAddressDecoder, getAddressEncoder, getProgramDerivedAddress, type Address, type Instruction, type ReadonlyUint8Array } from '@solana/kit';
 
 // Meteora DAMM v2 (cp_amm 0.2.0). Layouts and account order are proven on LiteSVM against the real
-// program (docs/spikes/S5.md); the program publishes no committed IDL we could generate them from.
+// program; the program publishes no committed IDL we could generate them from.
 export const DAMM_V2_PROGRAM = address(DAMM_V2_PROGRAM_ID);
 export const POOL_AUTHORITY = address('HLnpSz9h2S4hiLQ43rnSD9XkcUThA7B8hQMKmDaiTLcC');
 export const WSOL = address(WSOL_MINT);

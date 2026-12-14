@@ -1,4 +1,4 @@
-// Detector orchestration (SPEC 7.3-7.6): engine signals -> dedupe -> escalation -> incident, alarm push and the auto-exit hook.
+// Detector orchestration: engine signals -> dedupe -> escalation -> incident, alarm push and the auto-exit hook.
 // Dedupe is per watch (one user's alarm) and signal; an open incident of the watch collects further signals.
 import type { Cluster } from '@scry/shared';
 import { eq } from 'drizzle-orm';

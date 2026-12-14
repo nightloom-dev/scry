@@ -1,4 +1,4 @@
-// Public receipt page (GET /r/{hash}), SPEC 9.3 / 4.13. Built from docs/design/v2/PublicReceipt.dc.html.
+// Public receipt page (GET /r/{hash}). Built from docs/design/v2/PublicReceipt.dc.html.
 // Every value is HTML-escaped (token names come from chain metadata); no inline script or style attribute: one <style>
 // block allowed by its hash in the Content-Security-Policy.
 import { createHash } from 'node:crypto';

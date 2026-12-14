@@ -1,4 +1,4 @@
-// Worker knobs of the on-chain feed and the CoinGecko jobs (SPEC 7.2). Thresholds of the signals stay in detector/detector.config.ts.
+// Worker knobs of the on-chain feed and the CoinGecko jobs. Thresholds of the signals stay in detector/detector.config.ts.
 const MIN = 60_000;
 
 /** Both vault notifications of one slot are paired; a lone one is emitted after this delay (the other vault did not change). */

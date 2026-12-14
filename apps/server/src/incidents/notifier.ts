@@ -5,10 +5,10 @@ import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { FINISHED } from '../trade/watches.js';
 import { devices, executions, incidentEvents, incidents, installs, watches } from '../db/schema.js';
 
-/** SPEC §4.10 item 6: no ack within 45 s means the call was missed. */
+/** No ack within 45 s means the call was missed. */
 export const MISSED_CALL_MS = 45_000;
 export const SWEEP_INTERVAL_MS = 5_000;
-/** SPEC §4.10 item 6: manual mode at level 3 rings again 2 minutes after the previous ring, at most twice. */
+/** Manual mode at level 3 rings again 2 minutes after the previous ring, at most twice. */
 export const REPEAT_AFTER_MS = 120_000;
 export const MAX_REPEATS = 2;
 /** An open incident with no execution whose last signal and last ring are both older than this is closed by the next signal, which opens a new one. */
@@ -68,7 +68,7 @@ export async function sweepMissed(db: PostgresJsDatabase, now: Date = new Date()
 }
 
 /**
- * Repeat call (SPEC §4.10 item 6): a missed level-3 incident with no execution, not resolved, whose last ring is older
+ * Repeat call: a missed level-3 incident with no execution, not resolved, whose last ring is older
  * than REPEAT_AFTER_MS (`last_ring_at`) whose latest claimed ring was level 3 (`signals.ringLevel`, else the row level) and has repeated fewer than MAX_REPEATS times since that claim (`signals.repeats`), goes back to `pending` and rings again.
  * One statement claims the row and writes the new ring event, so two workers never repeat the same call.
  * Ring state is the row's `last_ring_at` / `ring_count`; events are only the log (the push to repeat is read from the last one).
@@ -110,7 +110,7 @@ type Tx = Pick<PostgresJsDatabase, 'select' | 'update' | 'insert'>;
  * One call per signal: the open incident of the watch gets the signal (timeline event, level raised to the maximum, code added, the
  * headline follows a level at least as high), or a new incident is opened (no call, no push); a finished (EXECUTED / CANCELLED) watch gets neither and the answer is null. An incident with no execution that has been quiet for INCIDENT_QUIET_MS is closed here and a new one opened; otherwise it stays open until the exit settlement, a cancel or the keeper resolves it. The row is read FOR UPDATE inside the transaction, so a row
  * resolved by someone else is never joined; a concurrent open (another process, a restart racing the old one) hits the partial unique
- * index (SPEC 5.1) and joins the winner.
+ * index and joins the winner.
  */
 export async function openOrJoinIncident(d: NotifierDeps, n: OpenIncident): Promise<OpenState | null> {
   const at = (d.now ?? (() => new Date()))();

@@ -13,7 +13,7 @@ type Hook = (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
 const Signals = z.object({ codes: z.array(z.string()), symbol: z.string().nullable(), drill: z.boolean() });
 const ACK_STATUS = { answer: 'answered', exit_100: 'answered', exit_50: 'answered', decline: 'declined', dismiss: 'declined', missed: 'missed' } as const;
 
-/** SPEC 7.6: the chart runs from 5 minutes before the incident to 60 minutes after it, one point per 15 s candle. */
+/** The chart runs from 5 minutes before the incident to 60 minutes after it, one point per 15 s candle. */
 const CHART_BEFORE_MS = 5 * 60_000, CHART_AFTER_MS = 60 * 60_000, CANDLE_SEC = 15, CANDLE_MS = CANDLE_SEC * 1000;
 /** Open window: one call per candle bucket, shared by all viewers (the key moves every bucket). Not CG_TTL.ohlcvSecond (5 s), which other code uses. */
 export const CHART_OPEN_TTL_SEC = CANDLE_SEC;

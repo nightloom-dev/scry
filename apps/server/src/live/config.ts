@@ -1,4 +1,4 @@
-// Limits and intervals of the WebSocket endpoints (SPEC 4.6, 4.3.4). Tests inject smaller values through `LiveOptions`.
+// Limits and intervals of the WebSocket endpoints. Tests inject smaller values through `LiveOptions`.
 
 /** One REST poll of a pool's trades, shared by all sockets on the pool. */
 export const LIVE_POLL_MS = 10_000;

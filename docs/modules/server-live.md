@@ -53,7 +53,7 @@ Access is checked on the HTTP `upgrade` event, before the handshake, with the sa
 - The `m5` window (`by`, `sl`, `bvo`, `svo`) becomes `buyers5m`, `sellers5m`, `buyUsd5m`, `sellUsd5m`, is validated with `LiveMessage` and published. A message that fails validation (counted in `dropped`) or names a pool outside the set is not published; the connection stays.
 - Each data message costs 0.1 credit (`STATS_MESSAGE_CREDITS`) at priority P3. When the governor refuses, the stream unsubscribes from all pools and waits at least 5 minutes (`STATS_REFUSED_HOLD_MS`).
 - Reconnect backoff is 1 s doubling to 60 s with jitter, reset after `confirm_subscription` or an idle close. 30 s without frames, handshake included, is a dead connection; CoinGecko pings about every 10 s. `reject_subscription` or `reconnect: false` pauses like a refusal.
-- Message shape (verified against the live stream, spike S4): a flat object with no envelope (`c`, `n`, `pa` without the network prefix, `t`, windows `m5` to `h24`). Service frames (`welcome`, `confirm_subscription`, codes, pings) are not billed. A code other than 2000 is logged once; CoinGecko's message text is not logged.
+- Message shape (verified against the live stream): a flat object with no envelope (`c`, `n`, `pa` without the network prefix, `t`, windows `m5` to `h24`). Service frames (`welcome`, `confirm_subscription`, codes, pings) are not billed. A code other than 2000 is logged once; CoinGecko's message text is not logged.
 
 ## Known limitations
 

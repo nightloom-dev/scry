@@ -1,4 +1,4 @@
-// On-chain fast path (SPEC 7.2 point 1): vault reserves from accountSubscribe, logsSubscribe on the pool, and getTransaction when the
+// On-chain fast path: vault reserves from accountSubscribe, logsSubscribe on the pool, and getTransaction when the
 // quote outflow in a slot is >= OUTFLOW_TRIGGER_SHARE of the reserve (signer, operation type, own amounts of each transaction). Feeds the Detector.
 import type { Cluster } from '@scry/shared';
 import { WSOL_MINT } from '@scry/shared';
@@ -62,7 +62,7 @@ export class PoolFeed {
   private now: () => number;
   constructor(private d: FeedDeps) { this.seen = d.seen ?? new Seen(); this.now = d.now ?? Date.now; }
 
-  /** Subscribes the pools of `auto` and `pin` watches (the call_only ones are polled, SPEC 7.2 point 4). */
+  /** Subscribes the pools of `auto` and `pin` watches (the call_only ones are polled). */
   async sync(watches: WatchRow[]): Promise<void> {
     const want = new Map<string, { w: WatchRow; guard: boolean }>();
     for (const w of watches) if (w.pool && w.mode !== 'call_only') {

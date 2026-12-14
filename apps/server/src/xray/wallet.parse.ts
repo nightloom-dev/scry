@@ -1,4 +1,4 @@
-// Parsers of the wallet documents (SPEC 5.6). Field names follow the spec; shapes are NOT recorded from live responses (spike S4).
+// Parsers of the wallet documents. Field names follow the spec; shapes are NOT recorded from live responses.
 import { Address } from '@scry/shared';
 import { addrOf, attrsOf, isObj, ms, num, rowsAt, str, txt, type Obj } from './parse.js';
 

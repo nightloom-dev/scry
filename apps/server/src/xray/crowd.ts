@@ -1,4 +1,4 @@
-// Crowd Radar inside the verdict (SPEC 5.5.1, 5.5.3 R19): the radar summary is read from the database, never from CoinGecko.
+// Crowd Radar inside the verdict (R19): the radar summary is read from the database, never from CoinGecko.
 import type { XrayTokenResponse } from '@scry/shared';
 import { R19_DANGER_SHARE, R19_MIN_VOTES, R19_PTS } from '../radar/config.js';
 import { EP } from './endpoints.js';

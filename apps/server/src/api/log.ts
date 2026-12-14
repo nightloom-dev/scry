@@ -1,6 +1,6 @@
 import { routes } from '@scry/shared';
 
-// What the API writes to its log about a request or an error. Wallet addresses belong only in the audit tables (SPEC 5.9.2),
+// What the API writes to its log about a request or an error. Wallet addresses belong only in the audit tables,
 // so nothing here may carry a wallet, a guard address, a query string or the parameters of a failed query.
 
 /** Route patterns whose path parameter is a wallet or a guard address (a guard PDA is tied to its owner wallet): the log gets the pattern, never the concrete path. */
