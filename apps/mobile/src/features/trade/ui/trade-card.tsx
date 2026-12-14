@@ -26,7 +26,7 @@ import { BlinkDot } from '@/lib/ui/motion'
 import { Text } from '@/lib/ui/text'
 import { color, font, radius, space, typography } from '@/lib/ui/tokens'
 import { useTradeQuote } from '../data-access/use-trade'
-import { buttonMode, CHECK_TONE, deviationText, doneView, isAmbiguousAmount, paidPriceUsd, parseAmount, priceNote, PRESETS } from '../util/trade'
+import { buttonMode, CHECK_TONE, deviationText, doneView, isAmbiguousAmount, paidPriceUsd, parseAmount, priceNote, PRESETS, quoteErrorText } from '../util/trade'
 
 type Unit = 'SOL' | 'USD'
 type Sign = ReturnType<typeof useSignBundle>
@@ -202,7 +202,7 @@ export function TradeCard({ mint, guardSupported, onArm, onDone }: { mint: strin
         </View>
       ) : null}
 
-      {account && quote.isError ? <Text style={{ marginTop: space[4] }} variant="bodySm">{t('trade.quote_error')}</Text> : null}
+      {account && quote.isError ? <Text style={{ marginTop: space[4] }} variant="bodySm">{quoteErrorText(quote.error)}</Text> : null}
       {account && !quote.isError && !shown && (quote.isFetching || !settled) ? (
         <View accessibilityLabel={t('trade.quoting')} accessibilityLiveRegion="polite" style={{ alignItems: 'center', flexDirection: 'row', gap: space[2], height: 24, marginTop: space[2] }}>
           <BlinkDot />

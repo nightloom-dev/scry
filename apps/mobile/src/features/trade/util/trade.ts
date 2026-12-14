@@ -1,7 +1,9 @@
 // Чистая логика Guarded Trade §4.8: вердикт цены -> кнопка, батчи подписи, разбор bundle.
 import type { ArmRequest, TradeQuoteResponse } from '@scry/shared';
 import type { Fill } from '../../wallet/util/sign-bundle';
-import { formatPct, formatUsd } from '../../../lib/format';
+import { ApiClientError } from '../../../lib/api/client';
+import { apiErrorKey, formatError, formatPct, formatUsd } from '../../../lib/format';
+import { t } from '../../../lib/i18n';
 
 type Check = TradeQuoteResponse['check'];
 
@@ -61,3 +63,16 @@ export function parseAmount(s: string): number | null {
   const n = Number(s.replace(',', '.'));
   return n > 0 ? n : null;
 }
+
+/** Пауза перед повтором после сбоя обновления котировки, если Retry-After нет (запас от лимита 240/ч, ≈120/ч). */
+export const QUOTE_ERROR_RETRY_MS = 30_000;
+
+/** `refetchInterval` котировки: до протухания (не чаще 5 с); после сбоя — Retry-After при 429, иначе 30 с, не 5 с подряд. */
+export function quoteRefetchMs(state: { data?: { expiresAt: string }; error: unknown }, now = Date.now()): number | false {
+  if (!state.data) return false;
+  if (state.error) return state.error instanceof ApiClientError && state.error.status === 429 && state.error.retryAfterSec ? state.error.retryAfterSec * 1000 : QUOTE_ERROR_RETRY_MS;
+  return Math.max(5000, Date.parse(state.data.expiresAt) - now);
+}
+
+/** Текст сбоя котировки: на 429 — про лимит (с Retry-After), иначе общий. */
+export const quoteErrorText = (e: unknown) => (apiErrorKey(e) === 'error.rate_limited' ? formatError(e) : t('trade.quote_error'));
