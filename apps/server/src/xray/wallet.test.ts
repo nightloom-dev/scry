@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { routes } from '@scry/shared';
 import { describe, expect, it } from 'vitest';
-import { NOW, MINT, OTHER, TX, WALLET, addr, ago, appWith, getJson, iso, type Table } from './testkit.js';
+import { NOW, MINT, OTHER, TX, WALLET, expectKeys, addr, ago, appWith, getJson, iso, type Table } from './testkit.js';
 import { align } from './wallet.js';
 import type { WTrade } from './wallet.parse.js';
 
@@ -28,9 +28,7 @@ describe('GET /v1/xray/wallet/:address', () => {
     const r = await get(base([[re('/transfers'), transfers([{ hash: 'fund', secAgo: 20 * 86_400, dir: 'in', mint: addr(3) }])]]), `?viewer=${OTHER}`);
     expect(r.status).toBe(200);
     const b = routes.xrayWallet.response.parse(r.body);
-    const ADR_0024_KEYS = ['verdict', 'pnl30d', 'fundedBy', 'rugDeployerTransfers', 'pastCalls', 'viewer', 'recentTrades']; // shrinks to nothing when the fixture gets these fields (ADR-0024)
-    expect(Object.keys(b)).toEqual(expect.arrayContaining(Object.keys(fx)));
-    expect(ADR_0024_KEYS).toEqual(expect.arrayContaining(Object.keys(b).filter((k) => !(k in fx)))); // any other extra key fails; fundedBy needs the database, so it may be absent here
+    expectKeys(b, fx, ['verdict', 'pnl30d', 'fundedBy', 'rugDeployerTransfers', 'pastCalls', 'viewer', 'recentTrades'], 'body', ['fundedBy']); // ADR-0024; fundedBy needs the database
     expect(b).toMatchObject({ address: WALLET, realizedPnlUsd: 184000, unrealizedPnlUsd: -1200, computedBy: 'SCRY', token: null, alignment: null });
     expect(b.profitableShare).toBe(0.5); // WIN and LOSE had sells, HODL had none
     expect(b.topWinners).toEqual([{ mint: addr(1), symbol: 'WIN', realizedPnlUsd: 52000 }]);

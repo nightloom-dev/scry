@@ -40,3 +40,6 @@ export type CgTtlKind = keyof typeof CG_TTL;
  * shorter-TTL writer may also write (900 s today: the Discover liquidity events). Freshness is decided at read time by the caller's own ttlSec.
  */
 export const CG_CACHE_KEEP_SEC = 900;
+
+/** How long a 404 for a mint is remembered (`negativeTtlSec`): a repeated request for an unknown mint costs no paid call, a token that gets listed is picked up within a minute. */
+export const CG_NEGATIVE_TTL_SEC = 60;

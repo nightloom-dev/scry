@@ -12,7 +12,7 @@ import type { RadarReader } from './crowd.js';
 import { insiderSets, sgtClaims, votes, xrayViews } from '../db/schema.js';
 import { UNWEIGHTED_PREFIX } from '../radar/config.js';
 import { createTestDb } from '../testdb.js';
-import { topCalls, DEV, MINT, NOW, TOKEN, WALLET, addr, ago, fake, healthy, infoDoc, insiderRow, memRwa, splMint, withOver, type Table } from './testkit.js';
+import { topCalls, DEV, MINT, NOW, TOKEN, WALLET, addr, ago, fake, healthy, infoDoc, insiderRow, memRwa, splMint, withOver, type Table, memRedis } from './testkit.js';
 import { createViewRecorder, type ViewRecorder } from './views.js';
 
 const DB = process.env.SCRY_TEST_DATABASE_URL;
@@ -35,7 +35,7 @@ describe.skipIf(!DB)('X-Ray Crowd Radar (Postgres)', () => {
     cache = memCache(); // every build starts with an empty cache
     const fetch: CgFetch = o.delayMs ? async (u, init) => { await new Promise((r) => setTimeout(r, o.delayMs)); return f.fetch(u, init); } : f.fetch;
     const cg = new CgClient({ apiKey: 'k', cache, governor: new CreditGovernor(100_000), fetch, sleep: async () => {}, now: () => NOW });
-    const auth = { installExists: async (t: string) => t === TOKEN, jwtKey: jwt, db, redis: {} as Redis, domain: 'd', uri: 'u', prefix: `t${randomBytes(3).toString('hex')}:`, sgtMints: async () => { sgtCalls++; return []; } } as unknown as AuthDeps;
+    const auth = { installExists: async (t: string) => t === TOKEN, jwtKey: jwt, db, redis: memRedis() as unknown as Redis, domain: 'd', uri: 'u', prefix: `t${randomBytes(3).toString('hex')}:`, sgtMints: async () => { sgtCalls++; return []; } } as unknown as AuthDeps;
     app = buildApp({ pingDb: async () => 1, pingRedis: async () => 1, auth, cg, xray: { now: () => NOW, mintAccount: splMint, rwa: memRwa([]), deepBudgetMs, budgetMs: o.budgetMs, radar: o.radar, onViews: (v) => recorders.push(v) } });
     return app;
   };

@@ -13,7 +13,7 @@ import { M1, M2, pool, poolsDoc, tokenInc } from '../discover/fixtures.js';
 import { pgStore } from '../discover/store.js';
 import { insiderSets, votes } from '../db/schema.js';
 import { createTestDb } from '../testdb.js';
-import { insiderRow, memRwa, res, splMint } from '../xray/testkit.js';
+import { insiderRow, memRwa, res, splMint, memRedis } from '../xray/testkit.js';
 
 const DB = process.env.SCRY_TEST_DATABASE_URL;
 const TOKEN = 'known-install-token';
@@ -51,7 +51,7 @@ describe.skipIf(!DB)('R19 in the overlay and in Clean gainers (Postgres)', () =>
     const nocache: CgCache = { get: async () => null, set: async () => {} };
     const cg = new CgClient({ apiKey: 'k', cache: nocache, governor: new CreditGovernor(100_000), fetch, sleep: async () => {} });
     const feedCache: CgCache = { get: async (k) => feed.get(k)?.v ?? null, set: async (k, v, _m, ttl) => { feed.set(k, { v, ttl }); } };
-    const auth = { installExists: async (t: string) => t === TOKEN, jwtKey: generateKeyPairSync('ed25519').privateKey, db: raw, redis: {} as Redis, domain: 'd', uri: 'u', prefix: 't:', sgtMints: async () => [] } as unknown as AuthDeps;
+    const auth = { installExists: async (t: string) => t === TOKEN, jwtKey: generateKeyPairSync('ed25519').privateKey, db: raw, redis: memRedis() as unknown as Redis, domain: 'd', uri: 'u', prefix: 't:', sgtMints: async () => [] } as unknown as AuthDeps;
     const db = dbProxy();
     app = buildApp({ pingDb: async () => 1, pingRedis: async () => 1, auth, cg, resolve: { rpc: rpc as never, db }, discover: { cache: feedCache, store: pgStore(db) }, xray: { mintAccount: splMint, rwa: memRwa([]) } });
   });

@@ -10,7 +10,7 @@ import type { AuthDeps } from '../auth/index.js';
 import { CgClient, CreditGovernor, type CgFetch } from '../cg/client.js';
 import { incidents, insiderSets, walletCalls, watches } from '../db/schema.js';
 import { createTestDb } from '../testdb.js';
-import { MINT, NOW, OTHER, TOKEN, WALLET, addr, ago, fake, insiderRow, type Table } from './testkit.js';
+import { MINT, NOW, OTHER, TOKEN, WALLET, addr, ago, fake, insiderRow, type Table, memRedis } from './testkit.js';
 import { inputsComplete, pnl30d, walletVerdict, type VerdictIn } from './wallet.extra.js';
 import type { SwapRow } from './wallet.parse.js';
 
@@ -51,7 +51,7 @@ describe.skipIf(!DB)('wallet X-Ray: ADR-0024 fields', () => {
     urls = f.urls;
     const fetch: CgFetch = f.fetch;
     const cg = new CgClient({ apiKey: 'k', cache: { get: async () => null, set: async () => {} }, governor: new CreditGovernor(100_000), fetch, sleep: async () => {}, now: () => NOW });
-    const auth = { installExists: async (t: string) => t === TOKEN, jwtKey: jwt, db, redis: {} as Redis, domain: 'd', uri: 'u', prefix: `t${randomBytes(3).toString('hex')}:` } as unknown as AuthDeps;
+    const auth = { installExists: async (t: string) => t === TOKEN, jwtKey: jwt, db, redis: memRedis() as unknown as Redis, domain: 'd', uri: 'u', prefix: `t${randomBytes(3).toString('hex')}:` } as unknown as AuthDeps;
     app = buildApp({ pingDb: async () => 1, pingRedis: async () => 1, auth, cg, xray: { now: () => NOW } });
   };
   const get = async (qs = '', table: Table = base()) => {

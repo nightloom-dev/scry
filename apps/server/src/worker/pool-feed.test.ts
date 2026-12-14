@@ -391,7 +391,7 @@ describe.skipIf(!DB)('feed through the real Detector and SignalEngine (Postgres)
     expect((inc!.signals as { codes: string[] }).codes).toContain('S1');
     // a CoinGecko trade from an hour ago is outside every window
     await detector.ingest({ type: 'trade', sig: 'old', object: OBJECT, at: clock - 3_600_000, side: 'sell', wallet: 'x', amount: 1 });
-    expect(warn).not.toHaveBeenCalled();
+    expect(warn.mock.calls.filter(([, m]) => m !== 'auto-exit did not run')).toEqual([]); // no detector is wired to a keeper here: the did-not-run line (raw reason in the log) is expected
     expect(await db.select().from(incidents)).toHaveLength(1);
     feed.stop();
   });

@@ -28,7 +28,9 @@ export const KEEPER_SAVED_BUDGET_MS = 2_500; // the one attempt at the checkpoin
 export const KEEPER_FINALIZE_BOUND_MS = 4 * (KEEPER_RPC_BUDGET_MS + 200) + KEEPER_SAVED_BUDGET_MS;
 
 export type AutoExitResult =
-  | { status: 'executed'; stage: 'A' | 'B'; signature: string; executionId: string; amountOut: bigint | null; latencyMs: number; savedUsdEst: number | null }
+  | { status: 'executed'; stage: 'A' | 'B'; signature: string; executionId: string; amountOut: bigint | null; latencyMs: number; savedUsdEst: number | null;
+      /** Alarm text only, read from the transaction `finalize` already fetched; absent or null = unknown, the text stays plain. */
+      amountIn?: bigint | null; tokenDecimals?: number | null; quoteIsWsol?: boolean }
   | { status: 'manual'; reason: string };
 
 export type KeeperDeps = {
@@ -57,6 +59,20 @@ export async function loadKeeperSigner(path: string | undefined): Promise<KeyPai
   } catch {
     throw new Error('keeper key file unreadable');
   }
+}
+
+/**
+ * Token decimals and "the quote is wSOL" from the token balances of the exit transaction (no extra request). A swap touches the base and the
+ * quote mint only, so wSOL counts as the quote only when it is the sole other mint; anything else stays unknown and the alarm text stays plain.
+ * Display only: a malformed response must never change the outcome of an exit, so any failure here is the unknown answer.
+ */
+function exitUnits(mint: string, meta: unknown): { tokenDecimals: number | null; quoteIsWsol: boolean } {
+  try {
+    const m = meta as { preTokenBalances?: unknown; postTokenBalances?: unknown } | null;
+    const bal = [m?.preTokenBalances, m?.postTokenBalances].flatMap((x) => (Array.isArray(x) ? x : [])) as ({ mint?: string; uiTokenAmount?: { decimals?: unknown } } | null)[];
+    const dec = bal.find((b) => b?.mint === mint)?.uiTokenAmount?.decimals;
+    return { tokenDecimals: typeof dec === 'number' ? dec : null, quoteIsWsol: bal.some((b) => b?.mint === WSOL) && bal.every((b) => b?.mint === mint || b?.mint === WSOL) };
+  } catch { return { tokenDecimals: null, quoteIsWsol: false }; }
 }
 
 const manual = (reason: string): AutoExitResult => ({ status: 'manual', reason });
@@ -90,11 +106,12 @@ export function createKeeper(d: KeeperDeps) {
   /** Marks the row confirmed and writes everything that belongs to the exit in one database transaction. */
   async function finalize(w: Watch, row: Exec, incidentId: string, latencyMs: number, rpc: Rpc, sentAtMs?: number): Promise<AutoExitResult> {
     const stage = row.stage as 'A' | 'B';
-    let ev: ReturnType<typeof readGuardExecuted> = null, blockMs: number | undefined;
+    let ev: ReturnType<typeof readGuardExecuted> = null, blockMs: number | undefined, meta: unknown = null;
     for (let i = 0; i < 4 && !ev; i++) {
       const t = await timed(rpc.getTransaction(row.signature as Signature, { encoding: 'json', commitment: 'confirmed', maxSupportedTransactionVersion: 0 })).catch(() => null);
       ev = t?.meta?.logMessages ? readGuardExecuted(d.idl, t.meta.logMessages) : null;
       if (t?.blockTime != null) blockMs = Number(t.blockTime) * 1000;
+      if (t?.meta) meta = t.meta;
       if (!ev) await sleep(200);
     }
     // a row settled later (resolvePrior): the time to the confirmation on chain, not to the moment this pass noticed it; no blockTime = as given
@@ -112,7 +129,7 @@ export function createKeeper(d: KeeperDeps) {
       await tx.update(incidents).set({ executionId: row.id, resolvedAt: sql`coalesce(${incidents.resolvedAt}, now())` }).where(inArray(incidents.id, [...new Set([home, incidentId])]));
       await tx.execute(sql`
         insert into incident_events (incident_id, kind, data)
-        select ${home}::uuid, 'tx', ${JSON.stringify({ text: { key: 'event.auto_exit', params: { sec: Math.round(latencyMs / 1000) } }, tx: row.signature })}::jsonb
+        select ${home}::uuid, 'tx', ${JSON.stringify({ text: { key: 'event.auto_exit', params: { sec: Math.round(latencyMs / 100) / 10 } }, tx: row.signature })}::jsonb
         where not exists (select 1 from incident_events where incident_id = ${home}::uuid and kind = 'tx' and data->>'tx' = ${row.signature})`);
       return 'ok' as const;
     });
@@ -126,7 +143,7 @@ export function createKeeper(d: KeeperDeps) {
         if (saved !== null) await recordSaved(d.db, home, 0, saved);
       } catch { saved = null; }
     }
-    return { status: 'executed', stage, signature: row.signature, executionId: row.id, amountOut: ev?.amountOut ?? null, latencyMs, savedUsdEst: saved };
+    return { status: 'executed', stage, signature: row.signature, executionId: row.id, amountOut: ev?.amountOut ?? null, latencyMs, savedUsdEst: saved, amountIn: ev?.amountIn ?? null, ...exitUnits(w.mint, meta) };
   }
 
   /** One transaction per watch: the row is written before the send, so a crash after the send cannot lead to a second one. */

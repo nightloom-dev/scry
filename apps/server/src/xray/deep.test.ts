@@ -4,12 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { CgClient, CreditGovernor, type CgCache } from '../cg/client.js';
 import { loadCandidates } from './clones.js';
 import { RANGE_FROM_SLACK_SEC, RANGE_LAG_MARGIN_SEC, RANGE_WINDOW_SEC } from './rules.config.js';
-import { DEV, MINT, NOW, OTHER, TOKEN, addr, ago, appWith, chartDoc, getJson, holdersDoc, infoDoc, liqDoc, marketDoc, memRwa, pnlDoc, poolAttrs, poolDoc, priceDoc, searchDoc, splMint, fake, tradersDoc, bearer, WALLET, tradesDoc, withOver, healthy, type Table } from './testkit.js';
+import { DEV, MINT, expectKeys, flowDoc, trade, NOW, OTHER, TOKEN, addr, ago, appWith, chartDoc, getJson, holdersDoc, infoDoc, liqDoc, marketDoc, memRwa, pnlDoc, poolAttrs, poolDoc, priceDoc, searchDoc, splMint, fake, tradersDoc, bearer, WALLET, tradesDoc, withOver, healthy, type Table } from './testkit.js';
 import type { RwaStore } from './rwa.store.js';
 import { authMint, token22 } from './token2022.fixture.js';
 
-// ADR-0024: fields the server fills before the shared fixture has them. The list shrinks to nothing when the fixture gets the fields; any other extra key still fails.
-const ADR_0024_KEYS = ['liveFlow'];
+const ADR_0024_KEYS = ['liveFlow']; // ADR-0024: fed by the trades override in the shape test
 const ADR_0024_TOKEN = ['price1h'];
 const url = `/v1/xray/token/${MINT}/deep`;
 const SPL = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
@@ -37,9 +36,10 @@ describe('GET /v1/xray/token/:mint/deep: baseline and contract', () => {
   it('matches the shape of the shared fixture (token, verdict and fact keys)', async () => {
     const fx = JSON.parse(readFileSync(new URL('../../../../packages/shared/fixtures/xrayTokenDeep.danger.json', import.meta.url), 'utf8')) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
     const r = await run([[re('liquidity_events'), liqDoc([{ kind: 'remove', usd: 100_000, secAgo: 240 }])], [re('top_traders'), tradersDoc([[100, 90], [100, 90], [100, 90], [100, 10], [100, 10]])],
-      [re('search/pools'), searchDoc([{ a: MINT }, { a: OTHER, coin: 'giga', reserve: 2_500_000, ageSec: 86_400 * 80 }])], [re('/pools/[^/?]+\\?'), poolDoc({ pool_created_at: ago(10_800) })]]);
-    expect(Object.keys(r.body.token).filter((k) => !ADR_0024_TOKEN.includes(k)).sort()).toEqual(Object.keys(fx.token).sort());
-    expect(Object.keys(r.body).filter((k) => !ADR_0024_KEYS.includes(k)).sort()).toEqual(Object.keys(fx).sort());
+      [re('search/pools'), searchDoc([{ a: MINT }, { a: OTHER, coin: 'giga', reserve: 2_500_000, ageSec: 86_400 * 80 }])], [re('/pools/[^/?]+\\?'), poolDoc({ pool_created_at: ago(10_800) })],
+      [new RegExp(`/tokens/${MINT}/trades`), flowDoc([trade('buy', 100, 60), trade('sell', 50, 30)])]]); // feeds liveFlow (ADR-0024)
+    expectKeys(r.body.token, fx.token, ADR_0024_TOKEN, 'token');
+    expectKeys(r.body, fx, ADR_0024_KEYS, 'body');
     expect(Object.keys(r.body.verdict).sort()).toEqual(Object.keys(fx.verdict).sort());
     for (const rule of ['R07', 'R09', 'R11', 'R12']) {
       const mine = fact(r, rule)!;

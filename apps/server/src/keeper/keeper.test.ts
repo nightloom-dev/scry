@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm';
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CgClient, CreditGovernor, type CgFetch } from '../cg/client.js';
+import { autoExitStatusText } from '../detector/detector.js';
 import { auditLog, executions, incidents, watches } from '../db/schema.js';
 import { DAMM_V2_PROGRAM, estimateOut, parsePool, POOL_AUTHORITY, WSOL, eventAuthority } from '../dex/damm-v2.js';
 import { computeBudgetIxs, configPda, executeIx, guardPda, KEEPER_CU_LIMIT, type OnChainGuard } from '../guard/ix.js';
@@ -108,7 +109,8 @@ describe.skipIf(!DB)('keeper autoExit (Postgres, fake RPC)', () => {
     expect(await watchStatus(watchId)).toBe('EXECUTED');
     const ev = await tdb.pg`select kind, data from incident_events where incident_id = ${incidentId}`;
     expect(ev).toHaveLength(1);
-    expect(ev[0]).toMatchObject({ kind: 'tx', data: { tx: f.sends[0], text: { key: 'event.auto_exit', params: { sec: expect.any(Number) } } } }); // seconds from decision to confirm: wall clock, not asserted exactly
+    // seconds from decision to confirm with one decimal, the same number the alarm shows ("executed in 1.4 s")
+    expect(ev[0]).toMatchObject({ kind: 'tx', data: { tx: f.sends[0], text: { key: 'event.auto_exit', params: { sec: Math.round(ex!.latencyMs! / 100) / 10 } } } });
     expect(metrics.some(([k]) => k === 'keeper_decision_to_confirm_ms')).toBe(true);
   });
 
@@ -118,6 +120,31 @@ describe.skipIf(!DB)('keeper autoExit (Postgres, fake RPC)', () => {
     const r = await keeper(fakeRpc(), { cg: cgAt({ v: '100' }) }).autoExit({ incidentId, watchId });
     expect(r.status === 'executed' && typeof r.savedUsdEst).toBe('number');
     expect(Number((await db.select().from(incidents).where(sql`id = ${incidentId}`))[0]!.savedUsdEst)).toBe(r.status === 'executed' ? Number(r.savedUsdEst!.toFixed(2)) : NaN);
+  });
+
+  it('the result carries amount in, token decimals and the wSOL quote read from a real-shaped transaction balance list', async () => {
+    const { watchId, inc } = await setup();
+    const f = fakeRpc();
+    const bal = (accountIndex: number, mint: string, decimals: number, amount: string) => ({ accountIndex, mint, owner: OWNER, programId: TOKEN_PROGRAM, uiTokenAmount: { amount, decimals, uiAmount: Number(amount) / 10 ** decimals, uiAmountString: String(Number(amount) / 10 ** decimals) } });
+    f.preBalances = [bal(3, MINT, 6, '1000000000'), bal(4, WSOL, 9, '5')];
+    f.balances = [bal(3, MINT, 6, '0'), bal(4, WSOL, 9, '60000005')];
+    const r = await keeper(f).autoExit({ incidentId: await inc(), watchId });
+    expect(r).toMatchObject({ status: 'executed', amountIn: AMOUNT, amountOut: OUT, tokenDecimals: 6, quoteIsWsol: true });
+  });
+
+  it.each([
+    ['null entry in the post balances', undefined, [null]],
+    ['non-array pre balances', {}, undefined],
+    ['junk entries and a string decimals', 'x', [{ mint: MINT, uiTokenAmount: { decimals: '6' } }, 5, undefined]],
+  ])('malformed token balances (%s) never change the outcome of the exit: executed, row confirmed, units unknown', async (_n, pre, post) => {
+    const { watchId, inc } = await setup();
+    const f = fakeRpc();
+    f.preBalances = pre; f.balances = post;
+    const r = await keeper(f).autoExit({ incidentId: await inc(), watchId });
+    expect(r).toMatchObject({ status: 'executed', amountOut: OUT, tokenDecimals: null, quoteIsWsol: false });
+    expect((await rowsOf(watchId))[0]).toMatchObject({ status: 'confirmed' });
+    expect(await watchStatus(watchId)).toBe('EXECUTED');
+    expect(autoExitStatusText(r as Extract<typeof r, { status: 'executed' }>, 'SYNTH')).toMatch(/^Auto-exit executed in /);
   });
 
   it('A fails in simulation, B passes with min_out_b = estimated output x 0.85', async () => {
@@ -218,11 +245,13 @@ describe.skipIf(!DB)('keeper autoExit (Postgres, fake RPC)', () => {
     expect(await k.autoExit({ incidentId: i2, watchId })).toEqual({ status: 'manual', reason: 'execution_pending' });
     expect(f.sends).toHaveLength(1);
     f.confirmFrom = 0;
-    await tdb.pg`update audit_log set ts = now() - interval '5 seconds' where action = 'keeper.send' and data->>'signature' = ${f.sends[0]!}`;
+    await tdb.pg`update audit_log set ts = now() - interval '5.4 seconds' where action = 'keeper.send' and data->>'signature' = ${f.sends[0]!}`;
     const done = await k.autoExit({ incidentId: i2, watchId });
     expect(done).toMatchObject({ status: 'executed', stage: 'A', amountOut: OUT });
-    expect(done.status === 'executed' && done.latencyMs).toBeGreaterThanOrEqual(5000); // measured from the send, not from this call
-    expect((await tdb.pg`select data from incident_events where incident_id = ${i1} and kind = 'tx'`)[0]!.data).toMatchObject({ text: { params: { sec: 5 } } });
+    const ms = done.status === 'executed' ? done.latencyMs : -1;
+    expect(ms).toBeGreaterThanOrEqual(5400); // measured from the send, not from this call
+    // one decimal (5.4, not 5): the incident screen shows the same number as the alarm
+    expect((await tdb.pg`select data from incident_events where incident_id = ${i1} and kind = 'tx'`)[0]!.data).toMatchObject({ text: { params: { sec: Math.round(ms / 100) / 10 } } });
     expect(f.sends).toHaveLength(1);
     expect(await watchStatus(watchId)).toBe('EXECUTED');
     const [ex] = await rowsOf(watchId);

@@ -66,4 +66,12 @@ describe('drill pack registry', () => {
     expect(packsDir(undefined)).toBe(DEFAULT_PACKS_DIR);
     expect(packsDir('x/y')).toBe(join(process.cwd(), 'x/y'));
   });
+
+  it('every pack committed to <repo root>/drill-packs is real, unedited (sha256) and usable for the Rug Drill', () => {
+    const packs = loadDrillPacks(DEFAULT_PACKS_DIR, { log }); // allowSynthetic off: what production loads
+    expect(warns).toEqual([]);
+    expect(packs.map((p) => p.slug)).toContain('ice-20261205');
+    // 30%: the bar a recorded incident must reach to be worth a pack (SPEC 8.3, MIN_SHARE of `find`); production itself accepts less
+    for (const p of packs) { expect(p.pct).toBeGreaterThanOrEqual(30); expect(p.candles.length).toBeGreaterThan(0); }
+  });
 });

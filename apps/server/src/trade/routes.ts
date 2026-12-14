@@ -234,10 +234,11 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
       const deviationBps = expectedOutUi ? ((expectedOutUi - quotedOutUi) / expectedOutUi) * 10_000 : null;
       // no pool to measure against: Jupiter's price impact stands in for the pool-share limit
       let { check, reasons } = priceCheck({ deviationBps, impactPct, poolSharePct: 0, verdictLevel });
-      // a swap never reads as checked when the verdict was not obtained (refused by a cap or exhausted, upstream error, no client): at least WARN, same reason as a missing reference price
+      // a swap never reads as checked when the verdict was not obtained (refused by a cap or exhausted, upstream error, no client): at least WARN,
+      // with its own reason (check.no_reference stays for a missing reference price)
       if (verdictLevel === null) {
         if (check === 'OK') check = 'WARN';
-        if (!reasons.some((r) => r.key === 'check.no_reference')) reasons = [...reasons, { key: 'check.no_reference', params: {} }];
+        reasons = [...reasons, { key: 'check.no_verdict', params: {} }];
       }
       const quoteId = `q_${randomUUID()}`;
       let txs: UnsignedTx[] | null = null;
