@@ -4,7 +4,7 @@ import type { LaunchSource } from '../../../../modules/scry-native'
 import { ELLIPSIS, ellipsify } from '../../../lib/format'
 import { type Decision, payloadText, type PayloadLike } from './overlay-flow'
 
-/** Which sheet state to draw (SheetLoading/Ocr/Found/Tx/Empty/NotFound/Offline). */
+/** Which sheet state to draw. */
 export type SheetKind = 'ocr' | 'loading' | 'result' | 'choose' | 'tx' | 'empty' | 'notfound' | 'offline' | 'error'
 
 type PendingPayload = (PayloadLike & { imageUri?: string | null; source?: LaunchSource }) | null | undefined
@@ -12,7 +12,7 @@ type PendingPayload = (PayloadLike & { imageUri?: string | null; source?: Launch
 /** A fetch network failure in RN is a TypeError "Network request failed"; a server response (ApiClientError) never lands here. */
 export const isOffline = (e: unknown) => e instanceof TypeError && /network request/i.test(e.message)
 
-/** resolve hint without candidates: "not found" (ticker_not_found, not_found, truncated_none) means retry; *_unavailable and failed are an error with retry; anything else is an empty state with the hint text. */
+/** resolve hint without candidates: a "not found" screen with retry (ticker_not_found, not_found, truncated_none); *_unavailable and failed are an error with retry; anything else is an empty state with the hint text. */
 const NOT_FOUND_HINTS = new Set(['resolve.ticker_not_found', 'resolve.not_found', 'resolve.truncated_none'])
 const FAILED_HINT = /^resolve\.(failed|\w+_unavailable)$/
 
@@ -31,14 +31,14 @@ export function sheetKind(i: { payload: PendingPayload; decision?: Decision; err
   return i.payload?.imageUri ? 'ocr' : 'loading'
 }
 
-/** The scan line fades toward the end of the pass, `p` is 0..1. */
+/** Clamps to 0..1. */
 const clamp01 = (x: number) => {
   'worklet'
   return Math.min(1, Math.max(0, x))
 }
 // 'worklet': called from useAnimatedStyle on the UI thread.
 export const revealOpacity = {
-  /** the "Scanning" label fades toward the end of the pass */
+  /** the reveal scan line fades out over the last 2.5% of the pass, `p` is 0..1 */
   scanning: (p: number) => {
     'worklet'
     return clamp01((1 - p) * 40)

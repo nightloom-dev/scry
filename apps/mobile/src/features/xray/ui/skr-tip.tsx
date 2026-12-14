@@ -19,7 +19,7 @@ import { space } from '@/lib/ui/tokens'
 import { ageSec } from '../util/updated-note'
 import { TIP_AMOUNTS, prepareTip, savingFlags, showHeldLock, tipLockId, type TipAmount } from '../util/skr-tip'
 
-/** SKR tip on a confirmed flag (10/50/100). The `tip:<flagId>` lock is the same mechanism as for money. */
+/** SKR tip on a confirmed flag (10/50/100). The `tip:<flagId>` lock uses the same lock mechanism as money transactions. */
 export function SkrTip({ radar }: { radar: NonNullable<XrayTokenResponse['radar']> }) {
   const flags = savingFlags(radar)
   const { account } = useWalletSession()

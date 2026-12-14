@@ -132,7 +132,7 @@ describe('targetsOf + decide', () => {
       expect(decide(targetsOf(rq, r), r)).toEqual({ kind: 'open', target: { kind: 'ticker', symbol: 'WIF' } })
     })
   })
-  it('wallet carries the mint for a single token and time candidates', () => {
+  it('wallet carries the mint when there is a single token, plus the time candidates', () => {
     const t = targetsOf(req, res([
       { index: 0, type: 'token', confidence: 'high', candidates: [cand(WSOL)] },
       { index: 1, type: 'wallet', confidence: 'high', candidates: [cand(USDC)] },

@@ -45,7 +45,7 @@ function FreeReceived({ token }: { token: Token }) {
   )
 }
 
-/** Post-time alignment: title, post time, sales after it; "Selling now" is danger with a shape and text. */
+/** Post-time alignment: title, post time, sales after it; "Selling right now" is danger with a shape and text. */
 function AlignmentBlock({ a }: { a: Alignment }) {
   return (
     <Card style={{ gap: space[1] }}>

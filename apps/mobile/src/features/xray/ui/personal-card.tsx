@@ -6,7 +6,7 @@ import { Card } from '@/lib/ui/card'
 import { Text } from '@/lib/ui/text'
 import { font, space } from '@/lib/ui/tokens'
 
-/** Personal context (TokenCard "You"): bg-100 card with a line border. The contract has no portfolio share, so we show the amount. */
+/** Personal context (the "You" block). The contract has no portfolio share, so we show the amount. */
 export function PersonalCard({ p }: { p: NonNullable<XrayTokenResponse['personal']> }) {
   return (
     <Card testID="xray-personal">

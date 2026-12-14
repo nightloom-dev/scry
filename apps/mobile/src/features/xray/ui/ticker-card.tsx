@@ -14,7 +14,7 @@ import { CandidateRow } from './candidate-row'
 export function XrayTickerCard({ symbol, onOpenToken, onOpenRwa, onReady }: {
   symbol: string
   onOpenToken: (mint: string) => void
-  /** Fetches the asset ticker: the RWA screen is looked up by symbol. */
+  /** Receives the asset ticker: the RWA screen is looked up by symbol. */
   onOpenRwa?: (symbol: string) => void
   /** Data is ready (or failed). */
   onReady?: () => void
