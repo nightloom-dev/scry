@@ -44,7 +44,7 @@ describe('attribution', () => {
     for (const variant of [undefined, 'badge', 'footer'] as const) expect(types(CoinGeckoAttribution({ variant }))).toContain('CoinGeckoLogo');
   });
 
-  it('logoSize: numeric height and width from the asset's aspect ratio', async () => {
+  it('logoSize: numeric height and width from the asset aspect ratio', async () => {
     const { logoSize } = await import('./index');
     expect(logoSize(16)).toEqual({ height: 16, width: Math.round((16 * 2000) / 438) });
   });
