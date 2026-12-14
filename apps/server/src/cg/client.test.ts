@@ -191,6 +191,25 @@ describe('retries and timeout', () => {
       await vi.advanceTimersByTimeAsync(CG_TIMEOUT_MS * 4);
       expect(await p).toMatchObject({ code: 'timeout' });
     });
+    it('a per-call timeoutMs alone still retries a timeout (the old rule); noTimeoutRetry stops after the first one', async () => {
+      vi.useFakeTimers();
+      let n = 0;
+      const fetch: CgFetch = (_u, init) => { n++; return new Promise((_r, rej) => init.signal.addEventListener('abort', () => rej(new Error('x')))); };
+      const client = new CgClient({ apiKey: KEY, cache: memCache(() => 0), governor: new CreditGovernor(100), fetch, sleep: async () => {} });
+      const a = client.get('/slow', {}, { ttlSec: 0, priority: 1, timeoutMs: 20_000 }).catch((e: CgError) => e);
+      await vi.advanceTimersByTimeAsync(20_000 * 4);
+      expect(await a).toMatchObject({ code: 'timeout' });
+      expect(n).toBe(4);
+      n = 0;
+      const b = client.get('/slow2', {}, { ttlSec: 0, priority: 1, timeoutMs: 20_000, noTimeoutRetry: true }).catch((e: CgError) => e);
+      await vi.advanceTimersByTimeAsync(20_000 * 4);
+      expect(await b).toMatchObject({ code: 'timeout' });
+      expect(n).toBe(1);
+    });
+    it('noTimeoutRetry still retries a 5xx', async () => {
+      const s = setup([res(500), res(200, { ok: 1 })]);
+      await expect(s.client.get('/r', {}, { ttlSec: 0, priority: 1, noTimeoutRetry: true })).resolves.toMatchObject({ data: { ok: 1 } });
+    });
   });
 });
 

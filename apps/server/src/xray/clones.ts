@@ -68,9 +68,9 @@ const rawCount = (doc: unknown) => (isObj(doc) && Array.isArray(doc.data) ? doc.
  * Candidates for `symbol`. Search pages are read until one comes back short (at most `maxPages`); `exclude` (the token being
  * checked, whose data the caller already has) is left out of the candidates and of the extra calls.
  */
-export async function loadCandidates(cg: CgClient, symbol: string, now: number, maxPages: number = CLONE_SCORE.searchPages, exclude?: string, timeoutMs?: number): Promise<CloneSet> {
+export async function loadCandidates(cg: CgClient, symbol: string, now: number, maxPages: number = CLONE_SCORE.searchPages, exclude?: string, lim?: { timeoutMs: number; noTimeoutRetry: boolean }): Promise<CloneSet> {
   const sources: SrcRef[] = [];
-  const page = (i: number) => cg.get('/onchain/search/pools', { query: symbol, network: 'solana', include: 'base_token,quote_token,dex', page: i }, { ttlSec: CG_TTL.searchPools, priority: 1, ...(timeoutMs ? { timeoutMs } : {}) });
+  const page = (i: number) => cg.get('/onchain/search/pools', { query: symbol, network: 'solana', include: 'base_token,quote_token,dex', page: i }, { ttlSec: CG_TTL.searchPools, priority: 1, ...lim });
   const head = await page(1); // a failed first page fails the whole load
   const rest = rawCount(head.data) >= CLONE_SCORE.searchPageSize ? await Promise.allSettled(Array.from({ length: Math.max(0, maxPages - 1) }, (_, i) => page(i + 2))) : [];
   const pages = [{ status: 'fulfilled' as const, value: head }, ...rest];
@@ -94,9 +94,9 @@ export async function loadCandidates(cg: CgClient, symbol: string, now: number, 
   const batch = cands.slice(0, CLONE_SCORE.multiMax);
   // The calls run together; their answers are applied in the base's fixed order (multi first, then the infos in candidate order), so `sources`
   // and the precedence of `coinId` never depend on which answer arrives first.
-  const multiP = batch.length ? cg.get(`${NET}/tokens/multi/${batch.map((c) => c.address).join(',')}`, {}, { ttlSec: CG_TTL.tokensMulti, priority: 1, ...(timeoutMs ? { timeoutMs } : {}) }).then((v) => ({ v }), () => null) : Promise.resolve(undefined);
+  const multiP = batch.length ? cg.get(`${NET}/tokens/multi/${batch.map((c) => c.address).join(',')}`, {}, { ttlSec: CG_TTL.tokensMulti, priority: 1, ...lim }).then((v) => ({ v }), () => null) : Promise.resolve(undefined);
   const infoP = Promise.all(batch.slice(0, CLONE_SCORE.infoTopN).map((c) =>
-    cg.get(`${NET}/tokens/${c.address}/info`, {}, { ttlSec: CG_TTL.tokenInfo, priority: 1, ...(timeoutMs ? { timeoutMs } : {}) }).then((v) => ({ c, v }), () => ({ c, v: null }))));
+    cg.get(`${NET}/tokens/${c.address}/info`, {}, { ttlSec: CG_TTL.tokenInfo, priority: 1, ...lim }).then((v) => ({ c, v }), () => ({ c, v: null }))));
   const [multi, infos] = await Promise.all([multiP, infoP]);
   if (multi === null) complete = false;
   else if (multi) {

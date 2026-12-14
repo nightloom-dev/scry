@@ -311,6 +311,20 @@ describe('POST /v1/resolve/quick', () => {
     expect(m.urls.some((u) => u.includes('search'))).toBe(false); // the cheap path never searches
   });
 
+  it('top_traders is asked ahead of time once per uncached mint, from the second pass only; a cached verdict asks for nothing', async () => {
+    const top = (urls: string[]) => urls.filter((u) => u.includes('top_traders'));
+    const cold = mk({ [GIGA]: mint, [OTHER]: mint });
+    await post(cold.app, '/v1/resolve/quick', { entities: [{ kind: 'address', value: GIGA }, { kind: 'address', value: OTHER }] });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(top(cold.urls)).toHaveLength(2); // one per mint, not one per pass
+    const warmCache: CgCache = { get: async (k) => (k.includes('top_traders') ? null : JSON.stringify({ d: k.includes('/info') ? { data: { attributes: { ...tokenInfo.data.attributes, freeze_authority: 'yes' } } } : market, t: new Date().toISOString() })), set: async () => {} };
+    const warm = mk({ [GIGA]: mint }, { cache: warmCache });
+    const r = await post(warm.app, '/v1/resolve/quick', { entities: [{ kind: 'address', value: GIGA }] });
+    expect(routes.resolveQuick.response.parse(r.json()).results[0]!.level).not.toBeNull(); // answered from the cache
+    await new Promise((r2) => setTimeout(r2, 20));
+    expect(warm.urls).toEqual([]); // no verdict call and no prefetch behind a cached chip
+  });
+
   it('accepts 20 entities, rejects 21 with an ApiError', async () => {
     const m = mk({ [GIGA]: mint });
     const e = (n: number) => Array.from({ length: n }, () => ({ kind: 'address', value: GIGA }));

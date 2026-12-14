@@ -6,6 +6,7 @@ import { CACHE_READ_TIMEOUT_MS, CgError, type CgCache, type CgClient } from '../
 import type { DexIds } from '../xray/rules.config.js';
 import { DISCOVER_CACHE_PREFIX, FEED_TTL_SEC, INCOMPLETE_FEED_TTL_SEC } from './discover.config.js';
 import { prefetchTopTraders } from '../xray/prefetch.js';
+import { DISCOVER_PREFETCH_MAX } from '../xray/rules.config.js';
 import { cleanGainers, fresh, lpDumps, radar, stocks, type Ctx, type Feed } from './filters.js';
 import { emptyStore, StoreError, type DiscoverStore } from './store.js';
 
@@ -39,7 +40,7 @@ export async function discoverRoutes(app: FastifyInstance, opts: DiscoverOpts) {
       filter: f, items: feed.items.filter((i) => itemSchema.safeParse(i).success),
       updatedAt: new Date(feed.fetched.length ? Math.min(...feed.fetched.map(Date.parse)) : now()).toISOString(),
     });
-    if (opts.cg) prefetchTopTraders(opts.cg, body.items.map((i) => i.mint)); // the cards are opened next: top_traders is slow when cold
+    if (opts.cg) prefetchTopTraders(opts.cg, body.items.slice(0, DISCOVER_PREFETCH_MAX).map((i) => i.mint)); // the cards are opened next: top_traders is slow when cold
     // a fully answered feed is shared for its filter's period; a degraded one only for INCOMPLETE_FEED_TTL_SEC, so a failing source is not hammered
     const ttlSec = feed.complete ? FEED_TTL_SEC[f] : INCOMPLETE_FEED_TTL_SEC;
     if (opts.cache) void Promise.resolve().then(() => opts.cache!.set(key(f), JSON.stringify(body), 'PX', ttlSec * 1000)).catch(() => {});

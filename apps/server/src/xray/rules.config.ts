@@ -25,6 +25,10 @@ export const MULTI_MAX_ADDRESSES = 50;
 /** Per-call limit of the deep sources: a call slower than the 4 s answer budget keeps running after the answer and lands in the cache, so the next request is complete.
  *  Live 14.12: a cold `top_traders` takes 3-10 s at CoinGecko, 24-39 ms once it has been computed there. */
 export const DEEP_SOURCE_TIMEOUT_MS = 15_000;
+/** CgGetOptions of every deep source call and of the prefetch: the long limit, and a call that hits it is not repeated. */
+export const DEEP_CALL = { timeoutMs: DEEP_SOURCE_TIMEOUT_MS, noTimeoutRetry: true } as const;
+/** The Discover feed asks for `top_traders` ahead of time for its first items only: 5 per build keeps the five warm feeds near 140 P3 calls an hour (all 20 would be about 500). */
+export const DISCOVER_PREFETCH_MAX = 5;
 export const DEEP_PATH_BUDGET_MS = 4000; // SPEC 5.5.2: "2-4 s"; the whole deep path, sources included
 export const WALLET_BUDGET_MS = 4000; // assumed: the spec gives no budget for the wallet route
 export const RWA_BUDGET_MS = 4000; // assumed

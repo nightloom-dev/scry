@@ -249,8 +249,10 @@ export interface CgGetOptions {
   /** TTL of the cached response in seconds; 0 disables the cache. */
   ttlSec: number;
   priority: Priority;
-  /** Per-attempt timeout for this call only (default: the client's). A call with its own limit is not retried after a timeout. */
+  /** Per-attempt timeout for this call only (default: the client's). */
   timeoutMs?: number;
+  /** A timed-out attempt is not repeated (default false: a timeout is retried like a 5xx). 429, 5xx and network errors are retried either way. For calls with a long `timeoutMs`, where a second attempt would only double the wait and the credits. */
+  noTimeoutRetry?: boolean;
   /** Resolve the body bytes exactly as received (a Buffer: no decoding, parsing or re-serialising); never cached. For recording tools. */
   raw?: boolean;
 }
@@ -362,7 +364,7 @@ export class CgClient {
     }
     this.active++;
     let body: unknown;
-    try { body = await this.fetchWithRetry(rel, opts.priority, opts.timeoutMs ?? this.timeoutMs, opts.raw, opts.timeoutMs !== undefined); } finally { this.active--; }
+    try { body = await this.fetchWithRetry(rel, opts.priority, opts.timeoutMs ?? this.timeoutMs, opts.raw, opts.noTimeoutRetry); } finally { this.active--; }
     const fetchedAt = new Date(this.now()).toISOString();
     if (cached) {
       // Not awaited: a slow or dead Redis must not delay an answer we already paid for.
@@ -373,8 +375,8 @@ export class CgClient {
     return { data: body as T, fetchedAt };
   }
 
-  /** `ownLimit`: the caller chose the per-attempt timeout; a call that timed out at its own limit is not repeated (a second attempt of the same length would only double the wait and the credits). */
-  private async fetchWithRetry(rel: string, priority: Priority, timeoutMs: number, raw = false, ownLimit = false): Promise<unknown> {
+  /** `noTimeoutRetry`: see `CgGetOptions`. */
+  private async fetchWithRetry(rel: string, priority: Priority, timeoutMs: number, raw = false, noTimeoutRetry = false): Promise<unknown> {
     let last: CgError | undefined;
     for (let attempt = 1; attempt <= CG_MAX_RETRIES + 1; attempt++) {
       if (attempt > 1) await this.sleep(this.backoff(attempt, last));
@@ -410,7 +412,7 @@ export class CgClient {
         clearTimeout(timer);
       }
       last = failure;
-      if (ownLimit && failure.code === 'timeout') break;
+      if (noTimeoutRetry && failure.code === 'timeout') break;
     }
     throw last!;
   }

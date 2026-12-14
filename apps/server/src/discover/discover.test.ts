@@ -6,6 +6,8 @@ import { buildApp } from '../api/app.js';
 import type { AuthDeps } from '../auth/index.js';
 import { CgClient, CreditGovernor, type CgCache, type CgFetch } from '../cg/client.js';
 import { tokenInfo } from '../cg/fixtures.js';
+import { addr } from '../xray/testkit.js';
+import { DISCOVER_PREFETCH_MAX } from '../xray/rules.config.js';
 import { liqDoc, M1, M2, M3, multiDoc, pool, poolsDoc, POOL1, priceDoc, tokenInc } from './fixtures.js';
 import type { DiscoverStore } from './store.js';
 import fixture from '../../../../packages/shared/fixtures/discover.json' with { type: 'json' };
@@ -34,14 +36,14 @@ interface Opts { store?: Partial<DiscoverStore>; cache?: CgCache; clientCache?: 
 function mk(handler: H, o: Opts = {}) {
   clock.t = NOW;
   const urls: string[] = [];
-  const fetch: CgFetch = async (url) => { if (!url.includes('top_traders')) urls.push(url); // the ahead-of-time top_traders prefetch is counted in its own test
-    const r = await handler(url); if (r instanceof Error) throw r; return r; };
+  const tops: string[] = []; // the ahead-of-time top_traders calls of the feed's first items: asserted per test
+  const fetch: CgFetch = async (url) => { (url.includes('top_traders') ? tops : urls).push(url); const r = await handler(url); if (r instanceof Error) throw r; return r; };
   const governor = o.governor ?? new CreditGovernor(100_000);
   const cg = new CgClient({ apiKey: o.key === false ? undefined : 'k', cache: o.clientCache ?? { get: async () => null, set: async () => {} }, governor, fetch, sleep: async () => {}, now: () => clock.t });
   const store: DiscoverStore = { radar: async () => [], ...o.store };
   const cache = o.cache ?? ttlCache();
   const app = buildApp({ pingDb: async () => 1, pingRedis: async () => 1, auth, cg, discover: { cache, store, now: () => clock.t } });
-  return { app, urls, cache: cache as ReturnType<typeof ttlCache>, governor };
+  return { app, urls, tops, cache: cache as ReturnType<typeof ttlCache>, governor };
 }
 type App = ReturnType<typeof mk>['app'];
 const get = (app: App, filter: string, token: string | null = TOKENS[0]!) =>
@@ -65,6 +67,18 @@ describe('GET /v1/discover', () => {
     expect(routes.discover.response.parse(fixture).items[0]!.note).toEqual({ key: 'discover.lp_removed', params: { pct: 42 } });
   });
 
+  it('top_traders is asked ahead of time for the first items of a feed only, at P3, once per mint', async () => {
+    const mints = [0, 1, 2, 4, 5, 6, 7, 8].map(addr);
+    const doc = poolsDoc(mints.map((m) => pool(m)), mints.map((m, i) => tokenInc(m, `T${i}`)));
+    const { app, tops, governor } = mk(() => res(200, doc));
+    const b = await parse(app, 'fresh');
+    expect(b.items.length).toBeGreaterThan(DISCOVER_PREFETCH_MAX);
+    expect(tops).toHaveLength(DISCOVER_PREFETCH_MAX);
+    expect(tops.map((u) => mints.findIndex((m) => u.includes(m))).sort()).toEqual([0, 1, 2, 3, 4]); // the first five items, in feed order
+    expect(governor.byPriority[3]).toBe(DISCOVER_PREFETCH_MAX + 1); // the feed's own megafilter call and the prefetches
+    expect(governor.byPriority[1]).toBe(0);
+  });
+
   it('rejects an unknown filter and a missing token', async () => {
     const { app } = mk(() => res(200, megaDoc));
     expect((await get(app, 'nope')).statusCode).toBe(400);
@@ -72,11 +86,12 @@ describe('GET /v1/discover', () => {
   });
 
   it('fresh: one megafilter call with the spec params, items parse', async () => {
-    const { app, urls } = mk(() => res(200, megaDoc));
+    const { app, urls, tops } = mk(() => res(200, megaDoc));
     const b = await parse(app, 'fresh');
     expect(b.items.map((i) => [i.mint, i.symbol, i.priceUsd, i.change24hPct, i.level, i.note])).toEqual([
       [M1, 'GIGA', 0.00042, 12.5, null, null], [M2, 'ABC', 1.5, 12.5, null, null]]);
     expect(urls).toHaveLength(1);
+    expect(tops).toHaveLength(2); // one top_traders prefetch per item
     expect(urls[0]).toContain('/onchain/pools/megafilter?');
     expect(urls[0]).toContain('pool_created_hour_max=24');
     expect(urls[0]).toContain('sort=h1_trending');
@@ -91,10 +106,11 @@ describe('GET /v1/discover', () => {
     };
 
     it('keeps only CLEAN verdicts: 1 + 2 calls per candidate, all at priority P3', async () => {
-      const { app, urls, governor } = mk(verdicts);
+      const { app, urls, tops, governor } = mk(verdicts);
       const b = await parse(app, 'clean_gainers');
       expect(b.items.map((i) => [i.mint, i.level])).toEqual([[M1, 'CLEAN']]);
       expect(urls).toHaveLength(5);
+      expect(tops).toHaveLength(1);
       expect(urls[0]).toContain('sort=h24_price_change_percentage_desc');
       expect(urls[0]).toContain('reserve_in_usd_min=50000');
       expect(governor.byPriority[3]).toBe(6); // 5 verdict calls + the top_traders prefetch of the one CLEAN item
@@ -161,12 +177,13 @@ describe('GET /v1/discover', () => {
 
     it('verdicts are recomputed on every feed refresh (no level cache)', async () => {
       const cache = ttlCache();
-      const { app, urls } = mk(verdicts, { cache });
+      const { app, urls, tops } = mk(verdicts, { cache });
       await parse(app, 'clean_gainers');
       cache.m.clear();
-      const before = urls.length;
+      const before = urls.length, topsBefore = tops.length;
       await parse(app, 'clean_gainers');
       expect(urls.length - before).toBe(5); // no client cache in this harness: every refresh refetches
+      expect(tops.length - topsBefore).toBe(1); // the one CLEAN item
     });
   });
 
@@ -176,7 +193,7 @@ describe('GET /v1/discover', () => {
       [tokenInc(M1, 'GIGA'), tokenInc(M2, 'ABC')]);
 
     it('one megafilter call, then events per pool (every pool checked, one row per mint); DANGER at 40%+, old events ignored, note carries pct', async () => {
-      const { app, urls } = mk((u) => {
+      const { app, urls, tops } = mk((u) => {
         if (u.includes('megafilter')) return res(200, mega);
         if (u.includes(`/pools/${M3}/`)) return res(200, liqDoc([{ usd: '42000', ts: ago(600) }]));
         if (u.includes(`/pools/${POOL1}/`)) return res(200, liqDoc([{ usd: '20000', ts: ago(600) }])); // second pool of GIGA: 26%
@@ -186,6 +203,7 @@ describe('GET /v1/discover', () => {
       expect(b.items.map((i) => [i.mint, i.level, i.note?.params])).toEqual([[M1, 'DANGER', { pct: 42 }]]);
       expect(b.items[0]!.note?.key).toBe('discover.lp_removed');
       expect(urls).toHaveLength(4);
+      expect(tops).toHaveLength(1);
       expect(urls[0]).toContain('/onchain/pools/megafilter?');
       expect(urls[0]).toContain('dexes=pumpswap%2Cmeteora-damm-v2');
       expect(urls[0]).toContain('sort=h1_trending');
@@ -237,10 +255,11 @@ describe('GET /v1/discover', () => {
   const liveDoc = { data: [livePool], included: [tokenInc(M1, 'NVDAx'), tokenInc(M2, 'MEME'), { id: 'raydium', type: 'dex', attributes: { name: 'Raydium' } }] };
 
   it('stocks: one megafilter call with the rwa_stock preset and include, by 24 h volume; the stock is the QUOTE token of the pool', async () => {
-    const { app, urls } = mk(() => res(200, liveDoc));
+    const { app, urls, tops } = mk(() => res(200, liveDoc));
     const b = await parse(app, 'stocks');
     expect(b.items.map((i) => [i.mint, i.symbol, i.name, i.logoUrl, i.priceUsd, i.change24hPct, i.level, i.note])).toEqual([[M1, 'NVDAx', 'NVDAx coin', 'https://img.example/NVDAx.png', 129.35, null, null, null]]);
     expect(urls).toHaveLength(1);
+    expect(tops).toHaveLength(1);
     expect(urls[0]).toContain('quote_token_preset=rwa_stock');
     expect(urls[0]).toContain('sort=h24_volume_usd_desc');
     expect(decodeURIComponent(urls[0]!)).toContain('include=base_token,quote_token,dex');
@@ -300,11 +319,12 @@ describe('GET /v1/discover', () => {
   describe('radar', () => {
     it('ranks what the store returns, exposes no counts or wallets; empty store = empty list and no call', async () => {
       const rows = [{ mint: M2, checks: 5, votes: 1 }, { mint: M1, checks: 2, votes: 0 }];
-      const { app, urls } = mk((u) => (u.includes('/multi/') ? res(200, multiDoc([[M1, 'A'], [M2, 'B']])) : res(200, priceDoc({ [M2]: '3.5' }))), { store: { radar: async () => rows } });
+      const { app, urls, tops } = mk((u) => (u.includes('/multi/') ? res(200, multiDoc([[M1, 'A'], [M2, 'B']])) : res(200, priceDoc({ [M2]: '3.5' }))), { store: { radar: async () => rows } });
       const b = await parse(app, 'radar');
       expect(b.items.map((i) => [i.mint, i.change24hPct])).toEqual([[M2, 3.5], [M1, null]]);
       expect(Object.keys(b.items[0]!).sort()).toEqual(['change24hPct', 'level', 'logoUrl', 'mint', 'name', 'note', 'priceUsd', 'symbol']);
       expect(urls).toHaveLength(2);
+      expect(tops).toHaveLength(2);
       const empty = mk(() => res(500));
       expect((await parse(empty.app, 'radar')).items).toEqual([]);
       expect(empty.urls).toHaveLength(0);
@@ -332,29 +352,33 @@ describe('GET /v1/discover', () => {
   it('shared cache: two different installs, one upstream fetch; concurrent requests are single-flight', async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => { release = r; });
-    const { app, urls } = mk(async () => { await gate; return res(200, megaDoc); });
+    const { app, urls, tops } = mk(async () => { await gate; return res(200, megaDoc); });
     const reqs = [get(app, 'fresh', TOKENS[0]), get(app, 'fresh', TOKENS[1]), get(app, 'fresh', TOKENS[0])];
     release();
     const out = await Promise.all(reqs);
     expect(out.map((r) => r.statusCode)).toEqual([200, 200, 200]);
     expect(urls).toHaveLength(1);
+    expect(tops).toHaveLength(2); // one build, not three
     await settle();
     const again = await get(app, 'fresh', TOKENS[1]);
     expect(again.json()).toEqual(out[0]!.json());
     expect(urls).toHaveLength(1);
+    expect(tops).toHaveLength(2);
     clock.t += 301_000; // the TTL-honouring cache expires the entry (fresh feed: 5 minutes): a new fetch happens
     expect((await get(app, 'fresh', TOKENS[1])).statusCode).toBe(200);
     expect(urls).toHaveLength(2);
+    expect(tops).toHaveLength(4); // the rebuild asks again once the cached top_traders expired
   });
 
   it('a failed upstream answers 502 upstream_unavailable and is not cached: the next request fetches again', async () => {
     let fail = true;
-    const { app, urls } = mk(() => (fail ? res(500) : res(200, megaDoc)));
+    const { app, urls, tops } = mk(() => (fail ? res(500) : res(200, megaDoc)));
     expect(errOf(await get(app, 'fresh'))).toEqual([502, 'upstream_unavailable']);
     const after = urls.length;
     fail = false;
     expect((await get(app, 'fresh')).statusCode).toBe(200);
     expect(urls.length).toBe(after + 1);
+    expect(tops).toHaveLength(2); // the failed build asked for nothing; the good one for both items
   });
 
   it('missing API key is 503 upstream_not_configured', async () => {
@@ -374,6 +398,7 @@ describe('GET /v1/discover', () => {
     const a = mk(() => res(200, megaDoc), { cache: broken });
     expect((await parse(a.app, 'fresh')).items).toHaveLength(2);
     expect(a.urls).toHaveLength(1);
+    expect(a.tops).toHaveLength(2);
     const rejecting = mk(() => res(200, megaDoc), { cache: { get: async () => { throw new Error('redis down'); }, set: async () => { throw new Error('redis down'); } } });
     expect((await parse(rejecting.app, 'fresh')).items).toHaveLength(2);
     const hanging = mk(() => res(200, megaDoc), { cache: { get: () => new Promise(() => {}), set: () => new Promise(() => {}) } });
