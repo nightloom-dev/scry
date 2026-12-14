@@ -143,7 +143,7 @@ function decodeValue(idl: Idl, t: IdlType, d: Uint8Array, o: number): [unknown, 
 
 type Fields = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 /** Decodes an IDL account by its type name; null when the discriminator does not match (a foreign account). */
-function readAccount(idl: Idl, name: string, data: Uint8Array): Fields | null {
+export function readAccount(idl: Idl, name: string, data: Uint8Array): Fields | null {
   const disc = idl.accounts?.find((a) => a.name === name)?.discriminator;
   if (!disc || data.length < disc.length || disc.some((b, i) => data[i] !== b)) return null;
   return decodeValue(idl, { defined: { name } }, data, disc.length)[0] as Fields;

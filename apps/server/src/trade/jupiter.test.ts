@@ -853,7 +853,7 @@ describe.skipIf(!DB || !REDIS)('quote limit per wallet (Postgres + Redis)', () =
       return m;
     }) as never);
   };
-  it('a verdict that was not obtained is not OK: price known, verdict lookups refused by the cap, check is WARN with check.no_reference; a BLOCK stays BLOCK', async () => {
+  it('a verdict that was not obtained is not OK: price known, verdict lookups refused by the cap, check is WARN with check.no_verdict; a BLOCK stays BLOCK', async () => {
     await redis.set(creditKey, '599', 'EX', 80_000); // only the price lookup is charged
     const c = countingCg();
     const r = routes.tradeQuote.response.parse((await qa(cgApp(c.cg), B())).json());
@@ -861,7 +861,7 @@ describe.skipIf(!DB || !REDIS)('quote limit per wallet (Postgres + Redis)', () =
     expect(r.refPriceUsd).not.toBeNull();
     expect(r.verdictLevel).toBeNull();
     expect(r.check).toBe('WARN');
-    expect(r.checkReasons).toEqual([{ key: 'check.no_reference', params: {} }]);
+    expect(r.checkReasons).toEqual([{ key: 'check.no_verdict', params: {} }]); // the price is known: no_reference would be false here
     await redis.set(creditKey, '599', 'EX', 80_000);
     const far = routes.tradeQuote.response.parse((await qa(cgApp(countingCg({ prices: { [WSOL]: '150', [MINT]: '0.0131' } }).cg), B())).json());
     expect(far.check).toBe('BLOCK');

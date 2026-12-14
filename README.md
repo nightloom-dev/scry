@@ -126,12 +126,12 @@ attribution.
   emulators with a Fake Wallet.
 - **SIWS**: Sign In With Solana against the server (`/v1/auth/*`, nonce consumed once, signature verified
   server-side); the JWT then authorises API calls.
-- **`scry_guard`**: Anchor program, devnet for now (Program ID: TBD); Escape Hatch delegate that can only sell into an allowed quote token (SOL or USDC) and pay the owner, less an execution fee of at most 1%.
+- **`scry_guard`**: Anchor program, devnet for now (Program ID: `ACv6JJUf7vA3busnsjSJcbmzvHrSW1QdkcTCrBpML4Ac`); Escape Hatch delegate that can only sell into an allowed quote token (SOL or USDC) and pay the owner, less an execution fee of at most 1%.
 - **SGT**: Seeker Genesis Token holders are detected server-side (trust comes from the chain, not the device model).
 - **SKR**: SKR balance and tier, tips through prepared transactions.
 - **Memo receipts**: verdict receipts are signed by the server (ed25519) and optionally anchored with a Memo transaction;
   public signing key: TBD (published here before submission).
-- **Drill packs**: TBD (published before submission).
+- **Drill packs**: [`drill-packs/ice-20261205`](drill-packs/ice-20261205), a real rug captured from mainnet and replayed on devnet.
 
 ## Screenshots
 

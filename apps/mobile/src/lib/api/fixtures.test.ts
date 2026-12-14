@@ -10,6 +10,6 @@ it('мок учебной тревоги: running -> triggered -> executed по�
 
 it("мок X-Ray кошелька с полями ADR-0024 валиден по схеме контракта", () => {
   const r = XrayWalletResponse.parse(pickFixture("xrayWallet", { address: "x" }))
-  expect(r.verdict?.kind).toBe("TRADER")
+  expect(r.verdict?.kind).toBe("SHILLER")
   expect(r.pnl30d?.series.length).toBeGreaterThan(1)
 })

@@ -33,27 +33,31 @@ import xrayTokenDanger from '@scry/shared/fixtures/xrayToken.danger.json';
 import xrayTokenDeepDanger from '@scry/shared/fixtures/xrayTokenDeep.danger.json';
 import xrayWallet from '@scry/shared/fixtures/xrayWallet.json';
 
-// Поля ADR-0024 (сервер их пока не шлёт): примеры для мок-режима поверх shared-фикстур, значения валидны по схеме.
+// Поля ADR-0024, которых нет в shared-фикстурах (их сверяют серверные тесты по ключам, фильтр ADR_0024_KEYS): примеры для мок-режима, значения валидны по схеме.
 const NOW = Date.parse('2026-12-12T12:00:00Z');
 const price1h = Array.from({ length: 13 }, (_, i): [number, number] => [NOW - (12 - i) * 300_000, +(0.0041 + Math.sin(i / 2) * 0.0002 + i * 0.00001).toFixed(6)]);
 const flowTrade = (i: number, side: 'buy' | 'sell', valueUsd: number) => ({ side, mint: xrayTokenClean.token.mint, symbol: xrayTokenClean.token.symbol, amountSol: +(valueUsd / 150).toFixed(3), valueUsd, trader: String(i + 1).repeat(32), txHash: `mockflow${i}`, at: new Date(NOW - i * 45_000).toISOString() });
 const liveFlow = { buyShare: 0.41, trades: [flowTrade(0, 'buy', 120), flowTrade(1, 'sell', 540), flowTrade(2, 'sell', 35)] };
 const withTokenFields = <T extends { token: object }>(f: T) => ({ ...f, token: { ...f.token, price1h }, liveFlow });
-const xrayTickerMock = { ...xrayTicker, clones: xrayTicker.clones.map((c, i) => (i === 0 ? { ...c, level: xrayTokenDanger.verdict.level, note: xrayTokenDanger.verdict.headline } : c)) };
+const xrayTickerMock = {
+  ...xrayTicker,
+  canonical: { ...xrayTicker.canonical, level: 'CLEAN', note: { key: 'note.ticker_listed', params: {} } },
+  clones: xrayTicker.clones.map((c, i) => (i === 0 ? { ...c, level: 'DANGER', note: { key: 'note.ticker_clone_new', params: { hours: 3 } } } : c)),
+};
 
 export const fixtures: Partial<Record<RouteName, unknown>> = {
   authInstall, devices, discover, drill, drillSetup, drillStart, exitPrepare, guardCancelPrepare, guardPrepare, guardUpdatePrepare, guards,
   incident, incidentAck, radarToken, radarVote, receipt, resolve, resolveQuick, siwsChallenge, siwsVerify, skrStatus, skrTipPrepare,
-  tradeQuote: { ...tradeQuote, feeUsd: 0.003 },
-  // Мок: исполнение покупки (ADR-0024). Fill отдаётся на любую цель (buy/arm); берёт его клиент только у подтверждённой покупки.
-  txConfirm: { ...txConfirm, fill: { outUi: 5978, priceUsd: 0.004182 } },
+  tradeQuote, txConfirm,
+  // Мок: verdict/change24hPct/backing/redeemable сервер шлёт всегда, их нет в shared из-за фильтра ADR_0024_KEYS в серверных тестах; liveFlow и personal условны (пул, ?wallet=), как и их источники.
   xrayRwa: {
     ...xrayRwa,
+    sources: [...xrayRwa.sources, { endpoint: 'onchain/networks/solana/pools/{pool}/trades', fetchedAt: xrayRwa.dataAsOf }, { endpoint: 'onchain/wallets/{w}/balances', fetchedAt: xrayRwa.dataAsOf }],
     liveFlow,
-    verdict: { level: 'CLEAN', score: 94, headline: { key: 'headline.rwa_clean', params: {} }, computedBy: 'SCRY' },
-    change24hPct: 1.2,
-    backing: { key: 'rwa.backing.custody', params: {} },
-    redeemable: { key: 'rwa.redeemable.issuer', params: {} },
+    verdict: { level: 'CLEAN', score: 100, headline: { key: 'headline.rwa_clean', params: {} }, computedBy: 'SCRY' },
+    change24hPct: 0.95,
+    backing: null,
+    redeemable: null,
     personal: { holdings: [{ mint: xrayRwa.tokens[0].mint, amount: 2.5, valueUsd: 454.75 }] },
   },
   xrayTicker: xrayTickerMock,
@@ -61,17 +65,8 @@ export const fixtures: Partial<Record<RouteName, unknown>> = {
   incidents: { incidents: [...incidents.incidents, { ...incidents.incidents[0], id: 'inc_2', call: 'missed', createdAt: '2026-12-12T08:00:00.000Z' }] },
   xrayToken: withTokenFields(xrayTokenClean),
   xrayTokenDeep: withTokenFields(xrayTokenDeepDanger),
-  // Мок: к shared-фикстуре добавлены поля дизайна v2 (ADR-0024): сервер пока их не шлёт. Трейдер из макета XRayWallet.
-  xrayWallet: {
-    ...xrayWallet,
-    verdict: { level: 'CLEAN', score: 81, headline: { key: 'headline.wallet_trader_clean', params: {} }, computedBy: 'SCRY', kind: 'TRADER' },
-    pnl30d: { realizedUsd: 6120, trades: 213, winRate: 0.61, series: [0, 800, 650, 2400, 3100, 2900, 4800, 6120].map((v, i) => [Date.UTC(2026, 10, 12 + i * 3), v]) },
-    fundedBy: { address: 'Hn3vKpQz8Rt2YwLc5Xb9MdFa6JgUe4NsVoPiTy1e5Tz', kind: 'exchange', label: null, at: '2026-10-02T09:14:00.000Z' },
-    rugDeployerTransfers: 0,
-    pastCalls: { total: 9, stillHeld: 2 },
-    recentTrades: [flowTrade(0, 'buy', 120), flowTrade(1, 'sell', 540)].map((x) => ({ ...x, trader: xrayWallet.address })),
-    viewer: { sharedTokens: [{ mint: xrayTokenClean.token.mint, symbol: 'QUILL' }, { mint: xrayTokenDanger.token.mint, symbol: 'OSMIA' }], heldCalls: 0 },
-  },
+  // fundedBy в shared-фикстуре нет: сервер шлёт его только с базой (known creators), тест сервера требует ключи фикстуры ⊆ ответ. Мок показывает блок «Funded by».
+  xrayWallet: { ...xrayWallet, fundedBy: { address: 'BgQ41Gv6nrCpz69auVzW5PNFquYsJ6eon3gswgGVuavX', kind: 'unknown', label: null, at: '2026-11-20T10:00:00.000Z' } },
 };
 
 // Варианты по mint (демо в мок-режиме: чистый токен -> зелёный). Глубокий без своего варианта берёт быстрый с тем же mint.

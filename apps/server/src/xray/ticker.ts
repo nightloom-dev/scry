@@ -33,7 +33,7 @@ const view = (x: { c: Cand; score: number }, now: number, status: 'ORIGINAL' | '
 
 /** One line per candidate from its own data; none when the ranking is ambiguous (the status itself is then in doubt). */
 const noteOf = (c: ReturnType<typeof view>): I18n => c.status === 'ORIGINAL' ? { key: c.coingeckoCoinId ? 'note.ticker_listed' : 'note.ticker_original', params: {} }
-  : c.ageHours !== null && c.ageHours < TICKER_NOTE.newCloneHours ? { key: 'note.ticker_clone_new', params: { hours: Math.round(c.ageHours) } } : { key: 'note.ticker_clone', params: {} };
+  : c.ageHours !== null && c.ageHours < TICKER_NOTE.newCloneHours ? { key: 'note.ticker_clone_new', params: { hours: Math.max(1, Math.round(c.ageHours)) } } : { key: 'note.ticker_clone', params: {} };
 
 export async function xrayTickerRoutes(app: FastifyInstance, opts: { cg?: CgClient; auth: preHandlerAsyncHookHandler; budgetMs?: number; now?: () => number; db?: PostgresJsDatabase }) {
   const r = routes.xrayTicker;

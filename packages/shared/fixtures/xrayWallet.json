@@ -54,5 +54,58 @@
       "endpoint": "onchain/networks/solana/wallets/{w}/pnl",
       "fetchedAt": "2026-12-11T19:30:00.000Z"
     }
+  ],
+  "verdict": {
+    "level": "CAUTION",
+    "score": 60,
+    "headline": {
+      "key": "headline.wallet_shiller_dumps",
+      "params": {
+        "pct": 63
+      }
+    },
+    "computedBy": "SCRY",
+    "kind": "SHILLER"
+  },
+  "pnl30d": {
+    "realizedUsd": 1250.5,
+    "series": [
+      [
+        1796000000000,
+        300
+      ],
+      [
+        1796500000000,
+        1250.5
+      ]
+    ],
+    "trades": 6,
+    "winRate": 0.67
+  },
+  "rugDeployerTransfers": 0,
+  "pastCalls": {
+    "total": 3,
+    "stillHeld": 1
+  },
+  "viewer": {
+    "sharedTokens": [
+      {
+        "mint": "3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F",
+        "symbol": "GIGA"
+      }
+    ],
+    "heldCalls": 1
+  },
+  "recentTrades": [
+    {
+      "side": "sell",
+      "mint": "3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F",
+      "symbol": "GIGA",
+      "amountSol": 1.5,
+      "valueUsd": 210,
+      "trader": "GV5TqxnZEY6L73DbejRPf8ZcGBq4rEEoh2Vqa9fqbmCc",
+      "txHash": "2yX4QmtfumodxpP2jYXSargPKTSa3gHJ8SZdXxhBKu2gEKQhaSXt4MAaukX6B1Bi",
+      "at": "2026-12-11T19:40:00.000Z"
+    }
   ]
 }

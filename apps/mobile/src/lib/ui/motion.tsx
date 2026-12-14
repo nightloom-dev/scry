@@ -1,21 +1,33 @@
 import { type ReactNode, useEffect } from 'react';
+import { useIsFocused } from 'expo-router';
 import { View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 
+import { loopRuns } from './controls-logic';
 import { color } from './tokens';
 
-/** Бесконечный проход 0 -> 1 заданной длительности; при reduced motion стоит на 0. */
+/** В ScryOverlay навигатора нет (useIsFocused бросает) — считаем, что в фокусе; наличие навигатора за время жизни не меняется. */
+function useFocused() {
+  try {
+    return useIsFocused();
+  } catch {
+    return true;
+  }
+}
+
+/** Бесконечный проход 0 -> 1 заданной длительности; стоит на 0 при reduced motion и пока экран вне фокуса. */
 function useLoop(durationMs: number, reduced: boolean) {
   const p = useSharedValue(0);
+  const run = loopRuns(reduced, useFocused());
   useEffect(() => {
-    if (reduced) {
+    if (!run) {
       cancelAnimation(p);
       p.set(0);
       return;
     }
     p.set(withRepeat(withTiming(1, { duration: durationMs, easing: Easing.linear }), -1, false));
     return () => cancelAnimation(p);
-  }, [durationMs, reduced, p]);
+  }, [durationMs, run, p]);
   return p;
 }
 

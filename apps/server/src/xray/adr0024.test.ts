@@ -5,7 +5,7 @@ import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb } from '../testdb.js';
 import { xrayVerdicts } from '../db/schema.js';
-import { topCalls, DEV, MINT, TOKEN, bearer, NOW, OTHER, RWA_MINT, TX, WALLET, addr, ago, appWith, getJson, infoDoc, memRwa, multiDoc, ohlcvDoc, searchDoc, withOver, type Table } from './testkit.js';
+import { PT, flowDoc, trade, topCalls, DEV, MINT, TOKEN, bearer, NOW, OTHER, RWA_MINT, TX, WALLET, addr, ago, appWith, getJson, infoDoc, memRwa, multiDoc, ohlcvDoc, searchDoc, withOver, type Table } from './testkit.js';
 import { change24hFromChart, rwaVerdict } from './rwa.verdict.js';
 import { liveFlowOf } from './flow.js';
 
@@ -16,14 +16,7 @@ const deep = async (over: Table = [], x: Parameters<typeof appWith>[1] = {}) => 
   const { app, urls } = appWith(withOver(over), x);
   return { ...(await getJson(app, `/v1/xray/token/${MINT}/deep`)), urls };
 };
-/** A trade of MINT: `buy` pays `paid` of `with` for it, `sell` receives `paid` of `with`. */
-const trade = (side: 'buy' | 'sell', usd: number | null, secAgo: number, o: { with?: string; paid?: number; from?: string; hash?: string } = {}) => ({ attributes: {
-  kind: side, tx_hash: o.hash ?? `${TX}${secAgo}`, tx_from_address: o.from ?? addr(0), block_timestamp: ago(secAgo), volume_in_usd: usd === null ? null : String(usd),
-  from_token_address: side === 'buy' ? (o.with ?? WSOL) : MINT, to_token_address: side === 'buy' ? MINT : (o.with ?? WSOL),
-  from_token_amount: String(side === 'buy' ? (o.paid ?? 1) : 100), to_token_amount: String(side === 'buy' ? 100 : (o.paid ?? 1)) } });
-const flowDoc = (rows: unknown[]) => ({ data: rows });
 const poolOf = (m?: string) => (m === OTHER ? addr(6) : addr(5));
-const PT = /\/pools\/[^/]+\/trades(\?|$)/;
 const T = new RegExp(`/tokens/${MINT}/trades`);
 
 describe('deep token: price1h', () => {
@@ -141,6 +134,10 @@ describe('ticker: note', () => {
     const byAddr = (a: string) => r.body.clones.find((c: { address: string }) => c.address === a);
     expect(byAddr(MINT).note).toEqual({ key: 'note.ticker_clone_new', params: { hours: 5 } });
     expect(byAddr(addr(1)).note).toEqual({ key: 'note.ticker_clone', params: {} });
+  });
+  it('a clone pool a few minutes old says 1 hour, never 0', async () => {
+    const r = await ticker([orig, { a: MINT, ageSec: 300 }]);
+    expect(r.body.clones[0].note).toEqual({ key: 'note.ticker_clone_new', params: { hours: 1 } });
   });
   it('an original not listed on CoinGecko; ambiguous ranking says nothing', async () => {
     const r = await ticker([{ ...orig, coin: null }, { a: MINT, ageSec: 3600 }], false);

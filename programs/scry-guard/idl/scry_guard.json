@@ -1,5 +1,5 @@
 {
-  "address": "EZuZWTMjKjnWLRbKCUHMQRSgzppLVWhxAA2SXBKP3jkj",
+  "address": "ACv6JJUf7vA3busnsjSJcbmzvHrSW1QdkcTCrBpML4Ac",
   "metadata": {
     "name": "scry_guard",
     "version": "0.1.0",
@@ -451,7 +451,7 @@
         },
         {
           "name": "program",
-          "address": "EZuZWTMjKjnWLRbKCUHMQRSgzppLVWhxAA2SXBKP3jkj"
+          "address": "ACv6JJUf7vA3busnsjSJcbmzvHrSW1QdkcTCrBpML4Ac"
         },
         {
           "name": "program_data",
