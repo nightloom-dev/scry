@@ -379,11 +379,12 @@ export async function resolveRoutes(app: FastifyInstance, opts: ResolveOpts) {
    * an unreadable or late radar never gives a confident CLEAN, it gives null (grey chip); a level it cannot change is kept.
    */
   async function levelOf(s: Session, crowd: Crowd, mint: string, cacheOnly: boolean, until: number): Promise<Level | null> {
+    const lpP = readLpFlag(opts.cg, mint); // the feed's card, read beside the lookups (never rejects)
     const [i, m] = fastRequests(mint).map((q) => s.cgGet<Src['data']>(q.path, q.query, q.ttlSec, { cacheOnly }));
     const [info, market] = await Promise.allSettled([i!, m!]);
     if (info.status === 'rejected') return null;
     const mk = market.status === 'fulfilled' ? market.value : undefined;
-    const lp = await readLpFlag(opts.cg, mint); // the feed's card, as in the X-ray route
+    const lp = await lpP;
     const base = buildXray(mint, info.value, mk, opts.dexIds, { lp }).verdict;
     const slotP = crowd.get(mint);
     if (!slotP || base.level === 'DANGER' || (base.level === 'CAUTION' && base.score >= LEVEL_DANGER_BELOW + R19_PTS)) return base.level;

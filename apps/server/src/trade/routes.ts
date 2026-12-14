@@ -182,9 +182,10 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
   const verdictOf = async (mint: string, cg: QuoteCg | undefined = d.cg): Promise<'CLEAN' | 'CAUTION' | 'DANGER' | null> => {
     if (!cg) return null;
     try {
+      const lpP = readLpFlag(d.cg, mint); // the feed's card, read beside the lookups (never rejects)
       const [i0, m0] = await fetchFastSources(cg, mint, FAST_PATH_BUDGET_MS);
       const [info, market] = [sane(i0), sane(m0)];
-      const lp = await readLpFlag(d.cg, mint); // the feed's card, as in the X-ray route
+      const lp = await lpP;
       return info.status === 'fulfilled' ? buildXray(mint, info.value, market.status === 'fulfilled' ? market.value : undefined, undefined, { lp }).verdict.level : null;
     } catch { return null; }
   };
