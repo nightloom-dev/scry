@@ -255,6 +255,11 @@ export interface CgGetOptions {
   noTimeoutRetry?: boolean;
   /** Resolve the body bytes exactly as received (a Buffer: no decoding, parsing or re-serialising); never cached. For recording tools. */
   raw?: boolean;
+  /**
+   * Remember a 404 answer for this many seconds (default: not at all). A repeated call within the window throws the same 404 `CgError`
+   * without a paid request. For lookups that anyone can aim at made-up ids (a mint CoinGecko does not know).
+   */
+  negativeTtlSec?: number;
 }
 
 const realFetch: CgFetch = (url, init) => fetch(url, init);
@@ -356,15 +361,26 @@ export class CgClient {
     }
   }
 
+  /** A 404 remembered by `negativeTtlSec`; a broken or slow cache is a miss. */
+  private async notFound(key: string): Promise<boolean> {
+    try { return (await within(this.o.cache.get(`${key}#404`), CACHE_READ_TIMEOUT_MS)) !== null; } catch { return false; }
+  }
+
   private async load<T>(key: string, rel: string, opts: CgGetOptions): Promise<CgResult<T>> {
     const cached = opts.ttlSec > 0 && !opts.raw;
     if (cached) {
       const hit = await this.cacheGet<T>(key, opts.ttlSec);
       if (hit !== undefined) return hit;
+      if (opts.negativeTtlSec && (await this.notFound(key))) throw new CgError('http', `coingecko 404 for ${rel.split('?')[0]}`, 404);
     }
     this.active++;
     let body: unknown;
-    try { body = await this.fetchWithRetry(rel, opts.priority, opts.timeoutMs ?? this.timeoutMs, opts.raw, opts.noTimeoutRetry); } finally { this.active--; }
+    try { body = await this.fetchWithRetry(rel, opts.priority, opts.timeoutMs ?? this.timeoutMs, opts.raw, opts.noTimeoutRetry); } catch (e) {
+      if (cached && opts.negativeTtlSec && e instanceof CgError && e.status === 404) {
+        void Promise.resolve().then(() => this.o.cache.set(`${key}#404`, '1', 'PX', opts.negativeTtlSec! * 1000)).catch((err: unknown) => this.log('cg cache write failed', err));
+      }
+      throw e;
+    } finally { this.active--; }
     const fetchedAt = new Date(this.now()).toISOString();
     if (cached) {
       // Not awaited: a slow or dead Redis must not delay an answer we already paid for.

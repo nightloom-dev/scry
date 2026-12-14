@@ -5,7 +5,7 @@ import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { FastifyInstance, FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
 import { fail, within } from '../api/errors.js';
 import { CgError, type CgClient, type CgResult, type Priority } from '../cg/client.js';
-import { CG_TTL } from '../cg/ttl.js';
+import { CG_NEGATIVE_TTL_SEC, CG_TTL } from '../cg/ttl.js';
 import { readLpFlag, type LpFlag } from './lpflag.js';
 import { cloneRule, type Cand } from './clones.js';
 import { crowdRule, type CrowdVotes, type RadarReader, type RadarSummary } from './crowd.js';
@@ -32,8 +32,8 @@ export { logoOf, num, str, txt } from './parse.js';
 export function fastRequests(mint: string) {
   const base = `/onchain/networks/solana/tokens/${mint}`;
   return [
-    { path: `${base}/info`, query: {} as Record<string, string>, ttlSec: CG_TTL.tokenInfo },
-    { path: base, query: { include: 'top_pools' } as Record<string, string>, ttlSec: CG_TTL.tokenMarket },
+    { path: `${base}/info`, query: {} as Record<string, string>, ttlSec: CG_TTL.tokenInfo, negativeTtlSec: CG_NEGATIVE_TTL_SEC },
+    { path: base, query: { include: 'top_pools' } as Record<string, string>, ttlSec: CG_TTL.tokenMarket, negativeTtlSec: CG_NEGATIVE_TTL_SEC },
   ] as const;
 }
 
@@ -42,8 +42,8 @@ export function fetchFastSources(cg: Pick<CgClient, 'get'>, mint: string, ms: nu
   const late = () => new CgError('timeout', `fast path budget ${ms} ms`);
   const [i, m] = fastRequests(mint);
   return Promise.allSettled([
-    within(cg.get<Doc>(i.path, i.query, { ttlSec: i.ttlSec, priority }), ms, late),
-    within(cg.get<Doc>(m.path, m.query, { ttlSec: m.ttlSec, priority }), ms, late),
+    within(cg.get<Doc>(i.path, i.query, { ttlSec: i.ttlSec, negativeTtlSec: i.negativeTtlSec, priority }), ms, late),
+    within(cg.get<Doc>(m.path, m.query, { ttlSec: m.ttlSec, negativeTtlSec: m.negativeTtlSec, priority }), ms, late),
   ]);
 }
 

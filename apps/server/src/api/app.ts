@@ -9,6 +9,7 @@ import type { CgCache, CgClient } from '../cg/client.js';
 import { discoverRoutes } from '../discover/routes.js';
 import type { DiscoverStore } from '../discover/store.js';
 import type { MintAccount } from '../xray/deep.js';
+import { DEEP_CAPS, installLimited, RESOLVE_CAPS, RESOLVE_QUICK_CAPS, XRAY_CAPS, type Caps } from '../xray/limit.js';
 import { xrayMoreRoutes } from '../xray/routes.js';
 import type { DexIds } from '../xray/rules.config.js';
 import type { RwaStore } from '../xray/rwa.store.js';
@@ -71,8 +72,10 @@ export function buildApp(deps: Deps, opts: { logger?: boolean | { level: string;
     wallet: sessionWallet,
   } : { wallet: sessionWallet };
   if ('views' in crowd && crowd.views) deps.xray?.onViews?.(crowd.views);
-  void app.register(xrayRoutes, { ...crowd, cg: deps.cg, dexIds: deps.xray?.dexIds, budgetMs: deps.xray?.budgetMs, rwa: deps.xray?.rwa, auth: auth ? auth.guard[routes.xrayToken.auth] : denyAll });
-  void app.register(xrayMoreRoutes, { cg: deps.cg, ...deps.xray, ...crowd, guard: (k) => (auth ? auth.guard[k] : denyAll) });
+  const lim = (name: string, caps: Caps, g: preHandlerAsyncHookHandler) => installLimited(deps.auth, name, caps, g); // per-install limits (xray/limit.ts)
+  const xrayLim = (g: preHandlerAsyncHookHandler) => lim('xray', XRAY_CAPS, g);
+  void app.register(xrayRoutes, { ...crowd, cg: deps.cg, dexIds: deps.xray?.dexIds, budgetMs: deps.xray?.budgetMs, rwa: deps.xray?.rwa, auth: xrayLim(auth ? auth.guard[routes.xrayToken.auth] : denyAll) });
+  void app.register(xrayMoreRoutes, { cg: deps.cg, ...deps.xray, ...crowd, guard: (k) => xrayLim(auth ? auth.guard[k] : denyAll), deepLimit: (g) => lim('xray-deep', DEEP_CAPS, g) });
   void app.register(discoverRoutes, { cg: deps.cg, ...deps.discover, dexIds: deps.xray?.dexIds, auth: auth ? auth.guard[routes.discover.auth] : denyAll });
   void app.register(radarRoutes, {
     installAuth: auth ? auth.guard[routes.radarToken.auth] : denyAll, voteAuth: auth ? auth.guard[routes.radarVote.auth] : denyAll, resolveSgt: auth ? auth.resolveSgt : async () => ({ ok: false }), cg: deps.cg,
@@ -87,7 +90,7 @@ export function buildApp(deps: Deps, opts: { logger?: boolean | { level: string;
   if (auth && deps.auth && deps.trade) {
     void app.register(receiptRoutes, { jwtAuth: auth.guard[routes.receipt.auth], db: deps.auth.db, rpc: deps.trade.rpc, cfg: deps.receipts ?? { baseUrl: 'http://localhost', cluster: 'mainnet' }, budgetMs: deps.trade.rpcBudgetMs });
   }
-  void app.register(resolveRoutes, { cg: deps.cg, ...deps.resolve, dexIds: deps.xray?.dexIds, rwa: deps.xray?.rwa, budgetMs: deps.xray?.budgetMs, auth: auth ? auth.guard[routes.resolve.auth] : denyAll, quickAuth: auth ? auth.guard[routes.resolveQuick.auth] : denyAll });
+  void app.register(resolveRoutes, { cg: deps.cg, ...deps.resolve, dexIds: deps.xray?.dexIds, rwa: deps.xray?.rwa, budgetMs: deps.xray?.budgetMs, auth: lim('resolve', RESOLVE_CAPS, auth ? auth.guard[routes.resolve.auth] : denyAll), quickAuth: lim('resolve-quick', RESOLVE_QUICK_CAPS, auth ? auth.guard[routes.resolveQuick.auth] : denyAll) });
   const counts = new Map<string, number>();
 
   app.addHook('onResponse', async (req, reply) => {

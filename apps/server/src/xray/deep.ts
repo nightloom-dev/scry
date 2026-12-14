@@ -4,7 +4,7 @@ import { Address, routes } from '@scry/shared';
 import type { FastifyInstance, preHandlerAsyncHookHandler } from 'fastify';
 import { fail, within } from '../api/errors.js';
 import { CgError, type CgClient } from '../cg/client.js';
-import { CG_TTL } from '../cg/ttl.js';
+import { CG_NEGATIVE_TTL_SEC, CG_TTL } from '../cg/ttl.js';
 import { loadCandidates } from './clones.js';
 import { topTradersRequest } from './prefetch.js';
 import { parseHeadline, personalOf, type Headline } from './extras.js';
@@ -40,7 +40,7 @@ export async function xrayDeepRoutes(app: FastifyInstance, opts: DeepOpts) {
     const left = () => Math.max(1, deadline - Date.now());
     const late = () => new CgError('timeout', `deep path budget ${budget} ms`);
     const a = mint.data;
-    const get = (path: string, q: Record<string, string | number | boolean>, ttlSec: number) => within(cg.get(path, q, { ttlSec, priority: 1, ...DEEP_CALL }), left(), late);
+    const get = (path: string, q: Record<string, string | number | boolean>, ttlSec: number) => within(cg.get(path, q, { ttlSec, negativeTtlSec: CG_NEGATIVE_TTL_SEC, priority: 1, ...DEEP_CALL }), left(), late);
     /** A slot that never rejects: arrived, or 'failed' (error, late, unexpected shape). */
     const failed: Array<readonly [string, string]> = []; // source name and reason code of every slot that did not arrive, for the log line
     const slot = async <T>(name: string, p: () => Promise<{ data: unknown; fetchedAt: string }>, parse: (d: unknown) => T | null): Promise<Slot<T>> => {
@@ -70,7 +70,7 @@ export async function xrayDeepRoutes(app: FastifyInstance, opts: DeepOpts) {
     };
     const base = `${NET}/tokens/${a}`;
     const [fi, fm] = fastRequests(a);
-    const fetchDoc = (q: typeof fi | typeof fm) => within(cg.get<Src['data']>(q.path, q.query, { ttlSec: q.ttlSec, priority: 1, ...DEEP_CALL }), left(), late)
+    const fetchDoc = (q: typeof fi | typeof fm) => within(cg.get<Src['data']>(q.path, q.query, { ttlSec: q.ttlSec, negativeTtlSec: q.negativeTtlSec, priority: 1, ...DEEP_CALL }), left(), late)
       .then((v) => { if (!attrsOf(v.data)) throw new CgError('http', 'unexpected document shape'); return v; });
     /** A started promise gets its handler here, at creation: the session check below awaits before the results are read, and a fast
      *  rejection in that gap would be an unhandled rejection (a crash under Node 24). The rejection still reaches whoever reads the promise later. */
