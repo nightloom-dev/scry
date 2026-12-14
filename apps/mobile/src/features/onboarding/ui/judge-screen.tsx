@@ -14,7 +14,7 @@ import { Screen } from '@/lib/ui/screen'
 import { Text } from '@/lib/ui/text'
 import { color, radius, space } from '@/lib/ui/tokens'
 
-function ModeCard({ n, onPress, testID, compact }: { n: 'sandbox' | 'drill'; onPress: () => void; testID: string; compact: boolean }) {
+export function ModeCard({ n, onPress, testID, compact }: { n: 'sandbox' | 'drill'; onPress: () => void; testID: string; compact: boolean }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={{ backgroundColor: color.bg100, borderColor: color.line, borderRadius: radius.md, borderWidth: 1, padding: 20 }} testID={testID}>
       <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>

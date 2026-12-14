@@ -8,13 +8,13 @@ describe('онбординг §4.12', () => {
   it('порядок шагов и пропуск ведут дальше, после 3 — на главную', () => {
     expect(nextHref('1')).toBe('/onboarding/2');
     expect(nextHref('2')).toBe('/onboarding/3');
-    expect(nextHref('3')).toBe('/shields');
+    expect(nextHref('3')).toBe('/scan');
     expect(parseStep('x')).toBe('1');
     expect(parseStep('3')).toBe('3');
   });
   it('первый запуск → онбординг', () => {
     expect(initialHref(false)).toBe('/onboarding/1');
-    expect(initialHref(true)).toBe('/shields');
+    expect(initialHref(true)).toBe('/scan');
   });
   it('адрес и тикер → X-Ray, мусор → null', () => {
     expect(entityHref(MINT)).toBe(`/xray/token/${MINT}`);

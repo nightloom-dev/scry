@@ -35,7 +35,7 @@ const Row = ({ children, gap = space[2] }: { children: ReactNode; gap?: number }
 const TYPES: TextVariant[] = ['hero', 'title', 'heading', 'body', 'bodySm', 'score', 'data', 'label'];
 
 const noop = () => undefined;
-const tabs = { index: 0, routes: ['shields', 'discover', 'history', 'settings'].map((name) => ({ key: name, name })) };
+const tabs = { index: 0, routes: ['scan', 'shields', 'discover', 'history', 'settings'].map((name) => ({ key: name, name })) };
 const tabEmitter = { emit: () => ({ defaultPrevented: false }) };
 
 export default function DesignScreen() {

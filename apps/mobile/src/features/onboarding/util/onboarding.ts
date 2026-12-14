@@ -9,17 +9,20 @@ export const parseStep = (s: string | undefined): Step => STEPS.find((x) => x ==
 /** Следующий маршрут после шага (или пропуска); после последнего — главная. */
 export const nextHref = (s: Step): string => {
   const i = STEPS.indexOf(s);
-  return i < STEPS.length - 1 ? `/onboarding/${STEPS[i + 1]}` : '/shields';
+  return i < STEPS.length - 1 ? `/onboarding/${STEPS[i + 1]}` : '/scan';
 };
 
-/** Первый запуск → онбординг, иначе вкладка «Щиты». */
-export const initialHref = (done: boolean): string => (done ? '/shields' : '/onboarding/1');
+/** Первый запуск → онбординг, иначе вкладка Scan (дом приложения). */
+export const initialHref = (done: boolean): string => (done ? '/scan' : '/onboarding/1');
+
+/** Голое слово (2–15 символов) читаем как тикер: `quill` → `$quill`; остальное как есть. */
+export const normalizeEntityText = (text: string): string => (/^[A-Za-z][A-Za-z0-9]{1,14}$/.test(text) ? '$' + text : text);
 
 /** Поле шага 1: адрес → X-Ray токена, тикер (с «$» или без) → X-Ray тикера; иначе null. */
 export function entityHref(input: string): string | null {
   const text = input.trim();
   if (!text) return null;
-  const bare = /^[A-Za-z][A-Za-z0-9]{1,14}$/.test(text) ? '$' + text : text;
+  const bare = normalizeEntityText(text);
   for (const e of extractEntities(bare)) {
     if (e.kind === 'address') return `/xray/token/${e.ocrVariants?.[0] ?? e.value}`;
     if (e.kind === 'ticker') return `/xray/ticker/${e.symbol}`;

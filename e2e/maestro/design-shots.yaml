@@ -20,6 +20,9 @@ name: Design v2 screenshots (mock)
     optional: true
 - tapOn:
     id: "onboarding-next"
+- takeScreenshot: Scan
+- tapOn:
+    id: "tab-shields"
 - takeScreenshot: Shields
 - tapOn:
     text: "(?i)discover"
