@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { ApiError, routes } from '@scry/shared';
 import { describe, expect, it } from 'vitest';
-import { MINT, OTHER, addr, appWith, getJson, infoDoc, multiDoc, searchDoc, type Table } from './testkit.js';
+import { MINT, OTHER, expectKeys, addr, appWith, getJson, infoDoc, multiDoc, searchDoc, type Table } from './testkit.js';
 
-// ADR-0024: fields the server fills before the shared fixture has them. The list shrinks to nothing when the fixture gets the fields; any other extra key still fails.
-const ADR_0024_KEYS = ['note']; // 'level' only with a database
+// ADR-0024 fields of a candidate. The server sends `note` here; `level` needs the stored verdicts (database, see adr0024.test.ts), so it stays in the list.
+const ADR_0024_KEYS = ['note', 'level'];
 const re = (s: string) => new RegExp(s);
 const orig = { a: OTHER, coin: 'gigachad-2', reserve: 2_500_000, ageSec: 86_400 * 80 };
 type Rows = Parameters<typeof searchDoc>[0];
@@ -24,8 +24,9 @@ describe('GET /v1/xray/ticker/:symbol', () => {
     const r = await get(table());
     expect(r.status).toBe(200);
     const b = routes.xrayTicker.response.parse(r.body);
-    expect(Object.keys(b).sort()).toEqual(Object.keys(fx).sort());
-    expect(Object.keys(b.canonical!).filter((k) => !ADR_0024_KEYS.includes(k)).sort()).toEqual(Object.keys(fx.canonical).sort());
+    expectKeys(b, fx, [], 'body');
+    expectKeys(b.canonical!, fx.canonical, ADR_0024_KEYS, 'canonical', ['level']);
+    expectKeys(b.clones[0]!, fx.clones[0], ADR_0024_KEYS, 'clone', ['level']);
     expect(b).toMatchObject({ symbol: 'GIGA', count: 2, ambiguous: false, rwaId: null, note: { key: 'clones.note' }, canonical: { address: OTHER, status: 'ORIGINAL', coingeckoCoinId: 'gigachad-2', holders: 50_000, priceUsd: 0.01 } });
     expect(b.clones).toHaveLength(1);
     expect(b.clones[0]).toMatchObject({ address: MINT, status: 'CLONE', holders: 120 });
