@@ -1,10 +1,9 @@
 name: e2e
-# Maestro-сценарии e2e/maestro на эмуляторе API 35 (KVM раннера): APK release x86_64 с моками API + Fake Wallet.
-# Лид запускает перед закрытием вехи: gh workflow run e2e.yml [--ref <ветка>]; итог — артефакт maestro.
-# Локальная машина не нагружается (сборка RN на 15 ГБ ОЗУ упиралась в своп).
+# Maestro flows from e2e/maestro on an API 35 emulator (runner KVM): an x86_64 release APK with the mock API, plus Fake Wallet.
+# Run it with: gh workflow run e2e.yml [--ref <branch>]; the results are in the maestro artifact.
 on:
   workflow_dispatch:
-  # Правка сценариев или самого workflow — прогон на PR.
+  # A PR that changes the flows or this workflow runs it too.
   pull_request:
     paths: [.github/workflows/e2e.yml, e2e/maestro/**]
 
@@ -36,7 +35,7 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
-      - name: Зеркало Maven Central первым (Central отвечает раннерам 429)
+      - name: Maven Central mirror first (Central returns 429 to CI runners)
         run: |
           mkdir -p ~/.gradle/init.d
           cat > ~/.gradle/init.d/scry-maven-mirror.gradle <<'EOF'
@@ -47,7 +46,7 @@ jobs:
           }
           EOF
       - run: pnpm install --frozen-lockfile
-      - name: Release APK x86_64 с моками API
+      - name: Release APK x86_64 with the mock API
         working-directory: apps/mobile
         env:
           EXPO_PUBLIC_API_MOCK: '1'
@@ -55,7 +54,7 @@ jobs:
           pnpm exec expo prebuild -p android --no-install
           cd android && ./gradlew assembleRelease --no-daemon -x lint -PreactNativeArchitectures=x86_64
           cp app/build/outputs/apk/release/*.apk "$RUNNER_TEMP/scry.apk"
-      - name: Maestro и Fake Wallet (сверка sha256)
+      - name: Maestro and Fake Wallet (sha256 check)
         run: |
           curl -fsSL -o "$RUNNER_TEMP/maestro.zip" "$MAESTRO_URL"
           echo "$MAESTRO_SHA256  $RUNNER_TEMP/maestro.zip" | sha256sum -c -
@@ -69,17 +68,17 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      # Каждая строка script — отдельный sh -c; падение сценария не прерывает остальные проверки (маркер FAILED). AC-3 повторно в конце: следующие сценарии чистят данные
-      # приложения (clearState), а проверка «scry-share-* удалён» нужна сразу после OCR. Release не
-      # debuggable — run-as не работает, поэтому adb root (образ google_apis — userdebug).
-      - name: Maestro на эмуляторе API 35
+      # Each script line is a separate sh -c, so a failed flow does not stop the other checks (FAILED marker). ac-3.yaml runs again at the end:
+      # later flows clear app data (clearState), and the "scry-share-* deleted" check must run right after OCR. A release build is not
+      # debuggable, so run-as does not work; hence adb root (the google_apis image is userdebug).
+      - name: Maestro on an API 35 emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           arch: x86_64
           target: google_apis
           disable-animations: true
-          # По умолчанию 2 ядра и 2,5 ГБ: с Fake Wallet, приложением и драйвером Maestro эмулятор уходил в offline.
+          # The default is 2 cores and 2.5 GB; with Fake Wallet, the app and the Maestro driver the emulator went offline.
           cores: 4
           ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
@@ -96,6 +95,6 @@ jobs:
         with:
           name: maestro
           path: ${{ runner.temp }}/out
-          # Скриншоты и логи Maestro лежат в скрытых каталогах (.maestro) — без этого не попадают в артефакт.
+          # Maestro screenshots and logs live in hidden directories (.maestro); without this they are left out of the artifact.
           include-hidden-files: true
           retention-days: 7

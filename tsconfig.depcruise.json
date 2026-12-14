@@ -1,5 +1,5 @@
 {
-  "//": "Только для dependency-cruiser: алиасы пакетов, чтобы резолвить импорты всего монорепо одним конфигом.",
+  "//": "For dependency-cruiser only: package aliases, so one config resolves imports across the whole monorepo.",
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "baseUrl": ".",
