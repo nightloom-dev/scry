@@ -22,7 +22,7 @@ import { BlinkDot, ScanLine } from '@/lib/ui/motion'
 import { Screen } from '@/lib/ui/screen'
 import { ErrorState } from '@/lib/ui/states'
 import { Text } from '@/lib/ui/text'
-import { color, font, space } from '@/lib/ui/tokens'
+import { color, font, radius, space } from '@/lib/ui/tokens'
 import { useDrillSetup, useDrillStart, useDrillStatus } from '../data-access/use-drill'
 import { DRILL_AMOUNT, DRILL_CLUSTER, isArmed, isDone, isPollTimeout, pullSeconds, runSteps, withoutHatchUsd, type StepState } from '../util/drill'
 
@@ -167,6 +167,7 @@ export function DrillScreen() {
         onAgain={() => {
           setup.reset()
           start.reset()
+          setArming(false)
         }}
         setup={s}
       />
@@ -197,13 +198,18 @@ export function DrillScreen() {
         <>
           <Note>{t('drill.pack', { title: s.pack.title })}</Note>
           <View style={{ marginTop: space[4] }}>
-            {arming ? <ArmGuardCard mint={s.mint} onDone={() => setArming(false)} /> : <TradeCard fixed={DRILL_AMOUNT} guardSupported mint={s.mint} onArm={() => setArming(true)} />}
+            {armed ? (
+              <View accessibilityLiveRegion="polite" style={{ alignItems: 'center', backgroundColor: color.bg100, borderRadius: radius.md, flexDirection: 'row', gap: space[3], padding: space[4] }} testID="drill-armed">
+                <Icon name="check" />
+                <Text style={{ flex: 1 }}>{t('drill.armed_summary', { symbol: `$${s.symbol}` })}</Text>
+              </View>
+            ) : arming ? <ArmGuardCard mint={s.mint} onDone={() => setArming(false)} /> : <TradeCard fixed={DRILL_AMOUNT} guardSupported mint={s.mint} onArm={() => setArming(true)} />}
           </View>
         </>
       ) : (
         <Note>{t('drill.note')}</Note>
       )}
-      {guards.isError ? <ErrorState body={t('drill.error', { msg: formatError(guards.error) })} onRetry={() => void guards.refetch()} retryLabel={t('ui.try_again')} title={t('drill.guards_error')} /> : null}
+      {guards.isError ? <ErrorState body={t('drill.guards_error_body')} onRetry={() => void guards.refetch()} retryLabel={t('ui.try_again')} title={t('drill.guards_error')} /> : null}
       {setup.isError || start.isError ? (
         <Text style={{ marginTop: space[4] }} tone="danger" variant="bodySm">{t('drill.error', { msg: formatError(setup.error ?? start.error) })}</Text>
       ) : null}

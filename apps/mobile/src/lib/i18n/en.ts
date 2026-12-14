@@ -87,6 +87,8 @@ export const en = {
   'drill.step.start_locked': 'Unlocks once Buy + Arm is confirmed.',
   'drill.guards_error': 'Escape Hatch check failed',
   'drill.btn.start_unknown': 'Start: Escape Hatch status unknown',
+  'drill.armed_summary': 'Escape Hatch armed on {symbol} ✓ Press Start to replay the rug.',
+  'drill.guards_error_body': 'Could not check Escape Hatch status. Retry.',
   'drill.fact.pack': 'Drill pack',
   'drill.again': 'Run again',
   'drill.done': 'Done',

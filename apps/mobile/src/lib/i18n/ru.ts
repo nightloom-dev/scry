@@ -91,6 +91,8 @@ export const ru: Record<keyof typeof en, string> = {
   'drill.step.start_locked': 'Откроется, когда Buy + Arm подтверждены.',
   'drill.guards_error': 'Не удалось проверить Escape Hatch',
   'drill.btn.start_unknown': 'Старт: статус Escape Hatch неизвестен',
+  'drill.armed_summary': 'Escape Hatch взведён на {symbol} ✓ Жми Старт, чтобы воспроизвести rug.',
+  'drill.guards_error_body': 'Не удалось проверить статус Escape Hatch. Повтори.',
   'drill.fact.pack': 'Пакет Drill',
   'drill.again': 'Ещё раз',
   'drill.done': 'Готово',
