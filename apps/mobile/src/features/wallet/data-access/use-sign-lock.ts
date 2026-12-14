@@ -8,15 +8,15 @@ import { activeLock, beginLock, LOCK_TTL_MS, nextLock, releasesOnError, signLock
 type Sign = { data?: Outcome & { signatures: string[] }; isError: boolean; error: unknown }
 
 /**
- * Замки подписи по (кластер, id) в общем QueryClient (A-60): переживают размонтирование экрана.
- * `ids` — что читаем (mint, `guard:<id>`, `exit:<incident>`); `begin(targets, tags)` ставит временный замок на цели перед отправкой,
- * итог `sign.data` и ошибка применяются только к тем целям, на которые вызван begin. use-sign-bundle о замке не знает.
+ * Sign locks keyed by (cluster, id) in the shared QueryClient: they survive screen unmount.
+ * `ids` is what we read (mint, `guard:<id>`, `exit:<incident>`); `begin(targets, tags)` sets a temporary lock on the targets before sending,
+ * the `sign.data` result and the error apply only to the targets begin was called for. use-sign-bundle knows nothing about the lock.
  */
 export function useSignLocks(ids: string[], sign: Sign) {
   const net = useNet()
   const qc = useQueryClient()
   const mine = useRef<string[]>([])
-  // gcTime Infinity: без наблюдателей запись не должна исчезнуть, иначе замок потеряется вместе с экраном.
+  // gcTime Infinity: with no observers the entry must not vanish, or the lock would be lost with the screen.
   const results = useQueries({ queries: ids.map((id) => ({ queryKey: signLockKey(net, id), queryFn: skipToken, staleTime: Infinity, gcTime: Infinity })) })
   const [, tick] = useState(0)
   const each = (f: (key: ReturnType<typeof signLockKey>) => void) => mine.current.forEach((id) => f(signLockKey(net, id)))
@@ -25,8 +25,8 @@ export function useSignLocks(ids: string[], sign: Sign) {
     const outcome = sign.data
     each((key) => qc.setQueryData(key, nextLock(qc.getQueryData<SignLock | null>(key) ?? undefined, outcome, Date.now()) ?? null))
   }, [sign.data])
-  // Временный замок снимаем, только если транзакция точно не ушла (отмена, отказ, -5).
-  // ponytail: прочие ошибки держат замок до TTL (≤90 с ложной блокировки в безопасную сторону); ошибка до отправки (`sent:false`, keepSignatures) снимает замок.
+  // Release the temporary lock only if the transaction definitely was not sent (cancel, decline, -5).
+  // Limitation: other errors hold the lock until the TTL (up to 90 s of false blocking, on the safe side); an error before sending (`sent:false`, keepSignatures) releases the lock.
   useEffect(() => {
     if (sign.isError && releasesOnError(sign.error)) each((key) => qc.setQueryData(key, null))
   }, [sign.isError])
@@ -39,7 +39,7 @@ export function useSignLocks(ids: string[], sign: Sign) {
     const id = setTimeout(() => tick((n) => n + 1), Math.max(0, soonest - Date.now()) + 50)
     return () => clearTimeout(id)
   }, [soonest])
-  // ponytail: если экран закрыли во время подписи, замок живёт до TTL (≤90 с ложной блокировки в безопасную сторону); итог некому прочесть.
+  // Limitation: if the screen closes during signing, the lock lives until the TTL (up to 90 s of false blocking, on the safe side); nobody is left to read the result.
   const begin = (targets: string[] = ids, tags: Record<string, string> = {}) => {
     mine.current = targets
     targets.forEach((id) => qc.setQueryData(signLockKey(net, id), beginLock(Date.now(), tags[id])))
@@ -47,7 +47,7 @@ export function useSignLocks(ids: string[], sign: Sign) {
   return { locks, net, begin }
 }
 
-/** Один mint (Trade, ArmGuard). */
+/** A single mint (Trade, ArmGuard). */
 export function useSignLock(mint: string, sign: Sign) {
   const { locks, net, begin } = useSignLocks([mint], sign)
   const lock = locks[mint]

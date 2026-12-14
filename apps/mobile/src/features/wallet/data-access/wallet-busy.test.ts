@@ -11,8 +11,8 @@ const gate = () => {
 describe('wallet-busy', () => {
   it('shared: operation started by one consumer is visible to any other', async () => {
     const g = gate()
-    const run = withBusy(() => g.p) // reauth в корне
-    expect(isBusy()).toBe(true) // Disconnect/Connect в настройках видят busy и disabled
+    const run = withBusy(() => g.p) // reauth at the root
+    expect(isBusy()).toBe(true) // Disconnect/Connect in settings see busy and disabled
     g.open()
     await run
     expect(isBusy()).toBe(false)

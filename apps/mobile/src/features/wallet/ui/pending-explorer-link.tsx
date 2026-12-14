@@ -9,8 +9,8 @@ import { Text } from '@/lib/ui/text'
 type Sign = { data?: Outcome & { signatures: string[] }; variables?: TxBundle }
 
 /**
- * Для `*.pending` (A-60): ссылка на первую известную подпись, без подписей — на адрес кошелька; кластер — из отправленного bundle.
- * `lock` — живой замок подписи после перемонтирования карточки (итога `sign` уже нет): подписи и кластер из него.
+ * For `*.pending`: link to the first known signature, or to the wallet address when there are none; the cluster comes from the sent bundle.
+ * `lock` is the live sign lock after the card remounts (the `sign` result is gone): signatures and cluster come from it.
  */
 export function PendingExplorerLink({ sign, lock, address }: { sign?: Sign; lock?: { signatures: string[]; cluster: TxBundle['cluster'] }; address?: string }) {
   const src = sign?.data && sign.variables?.cluster && isPendingOutcome(sign.data) ? { signatures: sign.data.signatures, cluster: sign.variables.cluster } : lock

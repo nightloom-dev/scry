@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-/** Общий на JS-рантайм счётчик активных connect/reauth: busy, пока count > 0. */
+/** Per-JS-runtime counter of active connect/reauth calls: busy while count > 0. */
 let count = 0
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((l) => l())
@@ -11,7 +11,7 @@ export const subscribe = (l: () => void) => {
 
 export const isBusy = () => count > 0
 
-/** Обернуть операцию: busy снимается в finally, вложенные/параллельные не сбрасывают его раньше времени. */
+/** Wrap an operation: busy is released in finally; nested or parallel calls do not clear it early. */
 export async function withBusy<T>(op: () => Promise<T>): Promise<T> {
   count++
   emit()
