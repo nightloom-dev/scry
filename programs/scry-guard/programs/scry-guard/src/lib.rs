@@ -27,7 +27,8 @@ const WSOL: Pubkey = anchor_spl::token::spl_token::native_mint::ID;
 pub mod scry_guard {
     use super::*;
 
-    /// Callable once (the PDA is `init`ed) and only by the program's upgrade authority.
+    /// Creates the Config. Callable once (the PDA is created here) and only by the program's upgrade
+    /// authority, which becomes the admin. Rejects an `exec_fee_bps` above `MAX_EXEC_FEE_BPS`.
     pub fn init_config(ctx: Context<InitConfig>, p: ConfigParams) -> Result<()> {
         require!(p.exec_fee_bps <= MAX_EXEC_FEE_BPS, GuardError::FeeTooHigh);
         *ctx.accounts.config = Config {
@@ -42,6 +43,8 @@ pub mod scry_guard {
         Ok(())
     }
 
+    /// Replaces keepers, pause flag, allowed quote mints, fee and treasury. Admin only; the admin itself
+    /// cannot be changed. Rejects an `exec_fee_bps` above `MAX_EXEC_FEE_BPS`.
     pub fn set_config(ctx: Context<SetConfig>, p: ConfigParams) -> Result<()> {
         require!(p.exec_fee_bps <= MAX_EXEC_FEE_BPS, GuardError::FeeTooHigh);
         let c = &mut ctx.accounts.config;
@@ -53,6 +56,10 @@ pub mod scry_guard {
         Ok(())
     }
 
+    /// Creates the owner's Guard for one token and delegates `protected_amount` of the owner's ATA to the
+    /// Guard PDA. The pool must belong to PumpSwap or DAMM v2, hold `mint` as its base and an allowed quote
+    /// mint as its quote, and both mints must pass the Token-2022 extension check. The reference quote
+    /// reserve for Stage B is the vault balance at this moment. Works while the program is paused.
     pub fn arm(ctx: Context<Arm>, p: ArmParams) -> Result<()> {
         let a = &ctx.accounts;
         require!(
@@ -98,6 +105,8 @@ pub mod scry_guard {
         Ok(())
     }
 
+    /// Replaces the floor, the Stage B settings and the protected amount, and delegates the new amount.
+    /// Owner only; the pool and the mint stay as armed.
     pub fn update(ctx: Context<Update>, p: UpdateParams) -> Result<()> {
         check_thresholds(p.floor_q64, p.stage_b_enabled, p.b_trigger_bps, p.protected_amount)?;
         let g = &mut ctx.accounts.guard;
@@ -116,8 +125,9 @@ pub mod scry_guard {
         Ok(())
     }
 
-    // Deliberately ignores `config.paused` (I8). Revokes only a delegation that is still the Guard's,
-    // so a delegate the user set later for someone else survives.
+    /// Closes the Guard and returns its rent to the owner. Owner only. Deliberately ignores `config.paused`,
+    /// so the owner can always leave. Revokes only a delegation that is still the Guard's, so a delegate
+    /// the owner set later for someone else survives.
     pub fn cancel(ctx: Context<Cancel>) -> Result<()> {
         let a = &ctx.accounts;
         // A closed, foreign or frozen token account has nothing to revoke (a frozen one refuses `revoke`):
@@ -135,7 +145,7 @@ pub mod scry_guard {
         Ok(())
     }
 
-    /// `reference = max(reference, quote vault balance)`, signed by the Guard owner. A keeper must not call
+    /// `reference = max(reference, quote vault balance)`, signed by the Guard owner. Only the owner can call
     /// it: an instantaneous vault balance can be inflated atomically (buy, refresh, sell back) to open Stage B.
     pub fn refresh_reference(ctx: Context<RefreshReference>) -> Result<()> {
         let a = &ctx.accounts;
@@ -146,7 +156,9 @@ pub mod scry_guard {
         Ok(())
     }
 
-    /// Closes a Guard that can no longer execute: the delegate is not the Guard any more, or nothing is left.
+    /// Closes a Guard that can no longer execute and returns its rent to the owner. Callable by the owner
+    /// or a keeper. Fails with `NotStale` while the token account is open, delegated to the Guard, with a
+    /// delegated amount above zero and a balance above zero. A freeze does not make a Guard stale.
     pub fn close_stale(ctx: Context<CloseStale>) -> Result<()> {
         let a = &ctx.accounts;
         let s = a.signer.key();
@@ -158,6 +170,12 @@ pub mod scry_guard {
         Ok(())
     }
 
+    /// Sells the delegated tokens through the Guard's DEX, pays the owner (minus the fee to the treasury),
+    /// closes the temporary accounts and closes the Guard. Keeper only; blocked while paused.
+    /// `Stage::A` sells at or above the floor. `Stage::B` needs the Stage B condition on the quote reserve
+    /// and uses the keeper's `min_out_b` as the minimum output. The keeper pays the rent of the two temporary
+    /// accounts and gets it back, except that a wSOL quote account closes into the owner. It also pays, without
+    /// refund, the rent of the owner's quote ATA and the treasury ATA if they do not exist yet.
     pub fn execute<'info>(ctx: Context<'info, Execute<'info>>, stage: Stage, min_out_b: u64) -> Result<()> {
         let a = &ctx.accounts;
         let (g, guard_key) = (&a.guard, a.guard.key());
@@ -165,7 +183,7 @@ pub mod scry_guard {
         let amount = a.token_account.amount.min(a.token_account.delegated_amount);
         require!(amount > 0, GuardError::NothingToSell);
 
-        // I7: pool, vaults, mints and programs all come from the Guard and the pool's own state.
+        // The pool, vaults, mints and programs all come from the Guard and the pool's own state.
         let pool = dex::read_pool(&a.pool.to_account_info(), &g.mint)?;
         require!(pool.dex == g.dex && pool.base_is_a == g.base_is_a, GuardError::BadPool);
         require_keys_eq!(pool.quote_mint, g.quote_mint, GuardError::BadPool);
@@ -190,7 +208,7 @@ pub mod scry_guard {
             );
         }
 
-        // thresholds (SPEC 6.4 step 3)
+        // minimum output: the floor for Stage A, the keeper's value for Stage B once the reserve condition holds
         let min_out = match stage {
             Stage::A => {
                 let v = (amount as u128).checked_mul(g.floor_q64).ok_or(GuardError::MathOverflow)? >> 64;
@@ -229,7 +247,7 @@ pub mod scry_guard {
         }
         let quote_before = token_amount(&a.temp_quote.to_account_info())?;
 
-        // step 4: owner's tokens -> temp_in, the Guard acts as the SPL delegate (I2)
+        // owner's tokens -> temp_in; the Guard acts as the SPL delegate, so only this mint moves out of this account
         transfer_checked(
             CpiContext::new_with_signer(
                 a.base_program.key(),
@@ -245,7 +263,7 @@ pub mod scry_guard {
             a.mint.decimals,
         )?;
 
-        // step 5: the DEX swap, the Guard PDA is the user
+        // the DEX swap, the Guard PDA is the user
         let s = dex::Swap {
             guard: &guard_ai,
             pool: &a.pool.to_account_info(),
@@ -269,7 +287,7 @@ pub mod scry_guard {
             dex::pump_sell(&s, amount, min_out, seeds)?;
         }
 
-        // step 6: measured, not trusted (a donation to temp_quote must not count)
+        // the output is measured, not trusted (a donation to temp_quote must not count)
         let out = token_amount(&a.temp_quote.to_account_info())?
             .checked_sub(quote_before)
             .ok_or(GuardError::MathOverflow)?;
@@ -296,7 +314,7 @@ pub mod scry_guard {
             )?;
         }
 
-        // step 7: fee to the treasury's ATA (created by the keeper)
+        // the fee goes to the treasury's ATA (created by the keeper)
         let fee = (out as u128 * a.config.exec_fee_bps as u128 / 10_000) as u64;
         if fee > 0 {
             let t = a.treasury_quote.as_ref().ok_or(GuardError::BadAccounts)?;
@@ -328,7 +346,7 @@ pub mod scry_guard {
             )?;
         }
 
-        // step 8 (I1): the proceeds go to guard.owner only
+        // the proceeds go to guard.owner only
         let close_to = if native {
             // wSOL: closing pays the balance out as native SOL
             a.owner.to_account_info()
@@ -368,7 +386,7 @@ pub mod scry_guard {
             CloseAccount { account: a.temp_quote.to_account_info(), destination: close_to, authority: guard_ai.clone() },
             &[seeds],
         ))?;
-        // step 9: temp_in rent back to the keeper; the Guard itself is closed by `close = owner` (I3)
+        // temp_in rent back to the keeper; the Guard itself is closed by `close = owner`, so it executes once
         close_account(CpiContext::new_with_signer(
             a.base_program.key(),
             CloseAccount { account: a.temp_in.to_account_info(), destination: keeper_ai, authority: guard_ai },
@@ -484,18 +502,28 @@ fn check_mint_extensions(mint: &AccountInfo) -> Result<()> {
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone)]
 pub struct ConfigParams {
+    /// Keys allowed to call `execute` (and `close_stale`).
     pub keepers: [Pubkey; 2],
+    /// Blocks `execute` while true; `arm`, `update` and `cancel` keep working.
     pub paused: bool,
+    /// Quote mints a Guard may sell into.
     pub allowed_quote_mints: [Pubkey; 2],
+    /// Fee on the proceeds in basis points, at most `MAX_EXEC_FEE_BPS`.
     pub exec_fee_bps: u16,
+    /// Owner of the ATA that receives the fee.
     pub treasury: Pubkey,
 }
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone)]
 pub struct ArmParams {
+    /// Stage A floor: quote atoms per base atom as a Q64.64 number (price times 2^64). Must be above zero.
     pub floor_q64: u128,
+    /// Allows Stage B.
     pub stage_b_enabled: bool,
+    /// Stage B opens when the quote reserve has fallen by this many basis points from the reference.
+    /// Must be between 1 and 9999 when Stage B is enabled.
     pub b_trigger_bps: u16,
+    /// Amount delegated to the Guard PDA. Must be above zero.
     pub protected_amount: u64,
 }
 
@@ -503,13 +531,16 @@ pub type UpdateParams = ArmParams;
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq)]
 pub enum Stage {
+    /// Sells at or above the floor.
     A,
+    /// Sells after the quote reserve has dropped, at the keeper's minimum output.
     B,
 }
 
 #[account]
 #[derive(InitSpace)]
 pub struct Config {
+    /// The upgrade authority that ran `init_config`; the only key that can call `set_config`.
     pub admin: Pubkey,
     pub keepers: [Pubkey; 2],
     pub paused: bool,
@@ -525,18 +556,26 @@ pub struct Guard {
     pub version: u8,
     pub bump: u8,
     pub owner: Pubkey,
+    /// The protected token (the base of the pool).
     pub mint: Pubkey,
+    /// The owner's ATA the tokens are sold from.
     pub token_account: Pubkey,
     pub pool: Pubkey,
+    /// Which DEX the pool belongs to, read from the pool's owner program (1 = PumpSwap, 2 = DAMM v2).
     pub dex: u8,
     pub quote_mint: Pubkey,
+    /// True when the base token is token A of the pool, read from the pool state.
     pub base_is_a: bool,
+    /// Stage A floor, Q64.64 quote atoms per base atom.
     pub floor_q64: u128,
     pub stage_b_enabled: bool,
     pub b_trigger_bps: u16,
+    /// Quote vault balance that Stage B compares against; set at `arm`, only raised by `refresh_reference`.
     pub reference_quote_reserve: u64,
     pub protected_amount: u64,
+    /// Unix timestamp of `arm`.
     pub armed_at: i64,
+    /// Unix timestamp of the last `arm` or `update`.
     pub updated_at: i64,
 }
 
@@ -692,7 +731,7 @@ pub struct Execute<'info> {
     /// CHECK: only when the fee is above zero, ATA(config.treasury, quote_mint); checked in the handler.
     #[account(mut)]
     pub treasury_quote: Option<UncheckedAccount<'info>>,
-    /// CHECK: only when the fee is above zero; must equal `config.treasury`.
+    /// CHECK: always required; must equal `config.treasury`.
     #[account(address = config.treasury)]
     pub treasury: UncheckedAccount<'info>,
     pub associated_token_program: Program<'info, AssociatedToken>,
@@ -733,24 +772,44 @@ pub struct GuardExecuted {
 
 #[error_code]
 pub enum GuardError {
+    #[msg("Only the program upgrade authority or the config admin can do this.")]
     NotAdmin,
+    #[msg("Unused. Kept so the error numbers stay stable.")]
     BadFee,
+    #[msg("This quote token is not allowed.")]
     QuoteMintNotAllowed,
+    #[msg("The DEX program is not the one this guard uses.")]
     BadDex,
+    #[msg("The pool is not a supported pool for this token, or its vaults do not match.")]
     BadPool,
+    #[msg("The protected amount must be above zero.")]
     ZeroAmount,
+    #[msg("Invalid floor or Stage B settings.")]
     BadParams,
+    #[msg("This token has a Token-2022 extension that is not supported.")]
     DangerousExtension,
+    #[msg("Only a configured keeper (or, for closing a stale guard, its owner) can do this.")]
     NotKeeper,
+    #[msg("Execution is paused.")]
     Paused,
+    #[msg("The token account is not delegated to this guard.")]
     DelegateMismatch,
+    #[msg("There is nothing to sell: the delegated amount or the balance is zero.")]
     NothingToSell,
+    #[msg("The sale returned less than the minimum.")]
     SlippageExceeded,
+    #[msg("Stage B is disabled or the pool reserve has not dropped enough.")]
     StageBNotTriggered,
+    #[msg("An account passed to the instruction is wrong or not allowed.")]
     BadAccounts,
+    #[msg("Arithmetic overflow.")]
     MathOverflow,
+    #[msg("The guard is still live and cannot be closed this way.")]
     NotStale,
+    #[msg("The execution fee is above the 1% cap.")]
     FeeTooHigh,
+    #[msg("The token account must be the owner's associated token account.")]
     NotAta,
+    #[msg("The token program does not match the token account.")]
     WrongTokenProgram,
 }

@@ -1,10 +1,10 @@
-/** In-process timing metrics (SPEC 7.7: detector_event_to_decision_ms, keeper_decision_to_confirm_ms, alarm_send_to_ack_ms). */
+/** In-process timing metrics (detector_event_to_decision_ms, keeper_decision_to_confirm_ms, alarm_send_to_ack_ms). */
 export class Metrics {
   private h = new Map<string, number[]>();
   observe(name: string, ms: number): void {
     const a = this.h.get(name) ?? [];
     a.push(ms);
-    if (a.length > 1000) a.shift(); // ponytail: last 1000 samples per metric; export to Prometheus when the worker gets /metrics
+    if (a.length > 1000) a.shift(); // Limit: the last 1000 samples per metric are kept; nothing exports them yet.
     this.h.set(name, a);
   }
   samples(name: string): number[] { return [...(this.h.get(name) ?? [])]; }

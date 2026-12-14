@@ -216,7 +216,7 @@ describe.skipIf(!DB)('wallet X-Ray: ADR-0024 fields', () => {
     expect(rug.verdict).toMatchObject({ score: 10, level: 'DANGER', headline: { key: 'headline.wallet_rug_links', params: { n: 1 } } }); // 100 - 65 - 25
   });
 
-  // ---- review round: a value shown as a fact is never better than the data ----
+  // ---- a value shown as a fact is never better than the data ----
   const withTable = async <T>(name: string, f: () => Promise<T>): Promise<T> => {
     await tdb.pg.unsafe(`alter table ${name} rename to ${name}_off`);
     try { return await f(); } finally { await tdb.pg.unsafe(`alter table ${name}_off rename to ${name}`); }

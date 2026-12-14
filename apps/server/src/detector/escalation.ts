@@ -3,7 +3,7 @@ import { COMBAT_EXECUTES_AT_L2, DEDUPE_MS, ESCALATION, PIN_MAX_ACTION, PIN_MAX_L
 
 export const ACTION_RANK: Record<Action, number> = { bubble: 0, silent: 1, headsup: 2, call: 3, call_autoexit: 4 };
 
-/** SPEC 7.4 matrix, then the watch mode: `pin` stays at heads-up and level 2; auto-exit only for a `auto` watch with status ARMED. */
+/** The escalation matrix, then the watch mode: `pin` stays at heads-up and level 2; auto-exit only for an `auto` watch with status ARMED. */
 export function decideAction(level: 1 | 2 | 3, sensitivity: string, mode: 'auto' | 'call_only' | 'pin', status: string): Action {
   const sens = Sensitivity.safeParse(sensitivity).data ?? 'normal';
   const lvl = mode === 'pin' ? (Math.min(level, PIN_MAX_LEVEL) as 1 | 2) : level;

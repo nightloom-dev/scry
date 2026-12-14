@@ -1,5 +1,5 @@
-// Parsers of the deep-path CoinGecko documents (SPEC 5.3). Pool volumes, trades/range and top_traders are checked against live
-// answers (spike S4), the rest follows the spec: each parser returns null for a wrong container so the rule is skipped and the verdict is partial.
+// Parsers of the deep-path CoinGecko documents. Pool volumes, trades/range and top_traders are checked against live
+// answers, the rest follows the spec: each parser returns null for a wrong container so the rule is skipped and the verdict is partial.
 import { addrOf, attrsOf, byAddress, isObj, ms, num, rowsAt, str } from './parse.js';
 import type { DevToken, Holder, LiqEvent, Point, PoolData, Price, Trade, Trader } from './types.js';
 
@@ -33,7 +33,7 @@ export function parsePool(doc: unknown): PoolData | null {
   const a = attrsOf(doc);
   if (!a) return null;
   const m5 = isObj(a.transactions) && isObj(a.transactions.m5) ? a.transactions.m5 : {};
-  // live shape (spike S4): `buy_volume_usd` / `sell_volume_usd` are top-level maps by window ({ m5: '12.3', ... })
+  // live shape: `buy_volume_usd` / `sell_volume_usd` are top-level maps by window ({ m5: '12.3', ... })
   const win = (k: string) => (isObj(a[k]) ? num(a[k].m5) : null);
   const buy = win('buy_volume_usd');
   const sell = win('sell_volume_usd');

@@ -1,5 +1,5 @@
 // Fixtures follow the documented CoinGecko response shapes (docs read 2026-12-11).
-// They are replaced by live recordings in spike S4.
+// Hand-written test data, not live recordings.
 export const MINT = 'So11111111111111111111111111111111111111112';
 
 export const tokenInfo = {

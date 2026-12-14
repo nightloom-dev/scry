@@ -1,4 +1,4 @@
-// Stores the public verdict of an X-Ray answer in `xray_verdicts` so a receipt can point at it (SPEC 9.3).
+// Stores the public verdict of an X-Ray answer in `xray_verdicts` so a receipt can point at it.
 // What is stored and hashed is `body.verdict` without its `id`: the verdict every caller of the same data gets, the Crowd Radar
 // fact (R19) included (the receipt must show the verdict the user saw). `personal`, `radar` and view recording are not part of it.
 import { createHash } from 'node:crypto';
@@ -9,6 +9,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import { within } from '../api/errors.js';
 import { xrayVerdicts } from '../db/schema.js';
 import { canonicalJson } from '../receipts/canonical.js';
+import { errName } from '../api/log.js';
 
 /** A database slower than this keeps the old-style id: storing never holds the answer for long. */
 export const STORE_BUDGET_MS = 1500;
@@ -25,7 +26,7 @@ export async function storeVerdict(db: PostgresJsDatabase | undefined, body: Xra
       .onConflictDoUpdate({ target: xrayVerdicts.hash, set: { createdAt: new Date() } }).returning({ id: xrayVerdicts.id }), STORE_BUDGET_MS);
     return row ? { ...body, verdict: { ...body.verdict, id: row.id } } : body;
   } catch (err) {
-    log.warn({ errName: (err as { name?: string })?.name }, 'xray verdict not stored');
+    log.warn({ errName: errName(err) }, 'xray verdict not stored');
     return body;
   }
 }

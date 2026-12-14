@@ -13,7 +13,7 @@ const M1 = 'ScrySynth1111111111111111111111111111111111';
 const M2 = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
 const M3 = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb';
 
-// Live shape (S4): `rwas/list` is a bare array; `rwas/{id}` is a flat object with `tokens[].platforms` and `tokens[].issuer_details`.
+// Live shape: `rwas/list` is a bare array; `rwas/{id}` is a flat object with `tokens[].platforms` and `tokens[].issuer_details`.
 const asset = (id: string, tokens: { symbol: string; platforms: Record<string, string>; issuer?: string }[]) => ({
   id, symbol: id, name: id, asset_type: 'stock',
   tokens: tokens.map((t, i) => ({ id: `${id}-${i}`, symbol: t.symbol, name: t.symbol, platforms: t.platforms, issuer_details: { id: t.issuer ?? 'issuer-a', name: 'Issuer A' } })),
@@ -230,7 +230,7 @@ describe.skipIf(!DB)('rwa allow-list job (Postgres)', () => {
   });
 
 
-  // the `stocks` feed document names stock tokens (quote side); the list has symbols only, so the asset is found by symbol (TSLAx -> TSLA).
+  // The `stocks` feed document names stock tokens (quote side); the list has symbols only, so the asset is found by symbol (TSLAx -> TSLA).
   const feedDoc = (rows: Array<[string, string]>) => ({
     data: rows.map(([mint], i) => ({ id: `solana_pool${i}`, attributes: { address: `ScrySynthPool${i}1111111111111111111111111111`.slice(0, 43), reserve_in_usd: '1000' }, relationships: { quote_token: { data: { id: `solana_${mint}` } }, dex: { data: { id: 'x' } } } })),
     included: rows.map(([mint, symbol]) => ({ type: 'token', id: `solana_${mint}`, attributes: { address: mint, symbol } })),

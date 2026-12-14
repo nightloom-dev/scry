@@ -79,7 +79,7 @@ describe.skipIf(!DB)('notice push (ADR-0022)', () => {
 
   it('call: an alarm and no notice', async () => {
     const w = await watch({ sensitivity: 'combat' }); const s = setup(w); sent.length = 0;
-    await l2(s); // combat L2: call_autoexit (L2 executes only at A-4: a call)
+    await l2(s); // combat L2: call_autoexit (auto-exit only at L3, so L2 is a call)
     expect(sent.map((x) => x.type)).toEqual(['alarm']);
   });
 

@@ -1,6 +1,6 @@
 import { routes } from '@scry/shared';
 
-// What the API writes to its log about a request or an error. Wallet addresses belong only in the audit tables (SPEC 5.9.2),
+// What the API writes to its log about a request or an error. Wallet addresses belong only in the audit tables,
 // so nothing here may carry a wallet, a guard address, a query string or the parameters of a failed query.
 
 /** Route patterns whose path parameter is a wallet or a guard address (a guard PDA is tied to its owner wallet): the log gets the pattern, never the concrete path. */
@@ -18,6 +18,9 @@ export const logRequest = (req: { method?: string; url?: string; routeOptions?: 
   const url = !pattern ? UNMATCHED_PATH : WALLET_PATHS.has(pattern) ? pattern : req.url?.split('?')[0];
   return { method: req.method, url, version: req.headers?.['accept-version'], host: req.host, remoteAddress: req.ip, remotePort: req.socket?.remotePort };
 };
+
+/** The `name` of a caught value for a log field (never its message): undefined when the value has none. */
+export const errName = (e: unknown): string | undefined => (e as { name?: string } | null | undefined)?.name;
 
 type Dict = Record<string, unknown>;
 /** Own properties that only database, Redis and HTTP-client errors carry: query text, bound parameters, command arguments. */

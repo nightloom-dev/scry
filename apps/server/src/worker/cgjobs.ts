@@ -1,5 +1,5 @@
 // CoinGecko-backed detector inputs: P0 attribution on an anomaly, the insider-set job (P3), the batch price poll for call_only/pin (P2).
-// Mainnet only: CoinGecko does not index devnet (SPEC 8.2), where attribution comes from the transaction (pool-feed).
+// Mainnet only: CoinGecko does not index devnet, where attribution comes from the transaction (pool-feed).
 import type { Cluster } from '@scry/shared';
 import { WSOL_MINT } from '@scry/shared';
 import { inArray, sql } from 'drizzle-orm';
@@ -18,8 +18,7 @@ const NET = '/onchain/networks/solana';
 const get = (cg: CgClient, path: string, query: Record<string, string | number | boolean>, ttlSec: number, priority: 0 | 2 | 3) =>
   within(cg.get(path, query, { ttlSec, priority }), CG_ATTRIBUTION_MS).then((r) => r.data);
 
-/** Pools whose DEX CoinGecko answered 400 "not tracked" on liquidity_events (pump-fun, DLMM, DBC, LaunchLab): never asked again in this process. */
-// ponytail: per pool, not per DEX id (the pool does not carry its DEX here); unbounded but one short string per pool seen.
+/** Pools whose DEX CoinGecko answered 400 "not tracked" on liquidity_events (pump-fun, DLMM, DBC, LaunchLab): never asked again in this process. Kept per pool, not per DEX id (the pool does not carry its DEX here); unbounded, but one short string per pool seen. */
 const noLiquidity = new Set<string>();
 const liquidity = (cg: CgClient, pool: string, query: Record<string, string | number>, prio: 0 | 3): Promise<unknown> =>
   noLiquidity.has(pool) ? Promise.resolve(undefined)
@@ -28,7 +27,7 @@ const liquidity = (cg: CgClient, pool: string, query: Record<string, string | nu
       throw e;
     });
 
-/** P0: who removed the LP and who sold (SPEC 7.2 point 2), into the engine as liquidity and trade events. A signature already ingested from the chain feed is skipped. */
+/** P0: who removed the LP and who sold, into the engine as liquidity and trade events. A signature already ingested from the chain feed is skipped. */
 export function createAttribution(cg: CgClient, detector: Detector, seen: Seen = new Seen(), now: () => number = Date.now, log?: { debug(o: unknown, m?: string): void }) {
   return async (a: { cluster: Cluster; pool: string; object: string }): Promise<void> => {
     if (a.cluster !== 'mainnet') return;
@@ -69,7 +68,7 @@ export function insiderTargets(detector: Detector): { mint: string; pool: string
 const HOLDERS_Q = { holders: 20, include_pnl_details: true } as const;
 const TRADERS_Q = { traders: 50 } as const;
 
-/** SPEC 7.2 point 3: recompute and store the insider set of one token; the engine gets it at once. */
+/** Recompute and store the insider set of one token; the engine gets it at once. */
 export async function refreshInsiderSet(a: {
   cg: CgClient; db: PostgresJsDatabase; detector: Detector; mint: string; pool: string | null; now?: () => Date;
   /** token -> last time a governor refusal was logged (one line per token per REFUSED_LOG_MS). */
@@ -110,7 +109,7 @@ export async function loadInsiderSets(db: PostgresJsDatabase, detector: Detector
 }
 
 /**
- * Batch poll of `simple/token_price`, at most POLL_BATCH addresses per call including wSOL (SPEC 7.2 point 4).
+ * Batch poll of `simple/token_price`, at most POLL_BATCH addresses per call including wSOL.
  * The SOL price (quote USD of the on-chain feed) rides in a call with room, else it has its own call at most every SOL_PRICE_MS.
  * `needSol` = a Guard with a SOL quote exists. Returns the last known SOL price.
  */

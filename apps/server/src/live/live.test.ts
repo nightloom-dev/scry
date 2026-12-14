@@ -153,15 +153,19 @@ describe.skipIf(!DB || !REDIS)('live WebSocket endpoints', () => {
   });
 
   it('a late socket on a running pool gets the recent trades without another call', async () => {
-    const pool = newPool();
-    const { calls } = serve(pool, [doc(many(3))]);
-    const a = await open(pool);
-    await until(() => a.of('trade').length === 3);
-    const b = await open(pool);
-    await until(() => b.of('trade').length === 3);
-    expect(b.of('trade').map((t) => t.tx)).toEqual(['tx0', 'tx1', 'tx2']);
-    expect(calls.length).toBeLessThanOrEqual(2); // the late socket did not start a call of its own
-    a.ws.close(); b.ws.close();
+    // one poll in the life of the test: with a long interval a second call could only be the late socket's own
+    const slow = await build({ pollMs: 60_000 });
+    try {
+      const pool = newPool(), root = urlOf(slow);
+      const { calls } = serve(pool, [doc(many(3))]);
+      const a = await open(pool, { root });
+      await until(() => a.of('trade').length === 3);
+      const b = await open(pool, { root });
+      await until(() => b.of('trade').length === 3);
+      expect(b.of('trade').map((t) => t.tx)).toEqual(['tx0', 'tx1', 'tx2']);
+      expect(calls.length).toBe(1);
+      a.ws.close(); b.ws.close();
+    } finally { await slow.close(); }
   });
 
   it('two sockets on one pool share one poller; it stops, unsubscribes and stops asking for stats when the last one closes', async () => {

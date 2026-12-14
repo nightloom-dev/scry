@@ -1,4 +1,4 @@
-// Daily refresh of the RWA allow-list (table `rwa_mints`, SPEC 5.8 p.1): `rwas/list`, then `rwas/{id}` per asset, Solana mint at `tokens[].platforms.solana` (S4, live).
+// Daily refresh of the RWA allow-list (table `rwa_mints`): `rwas/list`, then `rwas/{id}` per asset, Solana mint at `tokens[].platforms.solana` (live).
 import { gte, inArray, lt, sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { Redis } from 'ioredis';
@@ -9,6 +9,7 @@ import { rwaMints } from '../db/schema.js';
 import { STOCKS_REQUEST, stockHints } from '../discover/filters.js';
 import { isObj, str } from '../xray/parse.js';
 import { RWA_ASSET_QUERY, rwaAttrsOf, rwaTokensOf } from '../xray/rwa.js';
+import { errName } from '../api/log.js';
 
 export const RWA_REFRESH_MS = 86_400_000;
 /** The live list has 1913 assets and gives no hint which have a Solana token, so one pass reads at most this many `rwas/{id}` (plus the list); the next pass continues after the last asset read. */
@@ -101,7 +102,7 @@ export function createRwaJob(d: RwaJobDeps) {
       } catch (e) {
         failed = true;
         if ((e as { code?: string })?.code === 'budget') refused++;
-        d.log.warn({ errName: (e as Error)?.name, code: (e as { code?: string })?.code }, 'rwa allow-list pass stopped, nothing is deleted');
+        d.log.warn({ errName: errName(e), code: (e as { code?: string })?.code }, 'rwa allow-list pass stopped, nothing is deleted');
       }
       const at = now();
       deleted = await d.db.transaction(async (tx) => {
@@ -131,7 +132,7 @@ export function createRwaJob(d: RwaJobDeps) {
   const tick = async (): Promise<void> => {
     const g = gen;
     let delay = RWA_CATCHUP_INTERVAL_MS; // a pass that throws before the cursor was loaded, or in the first cycle, retries soon
-    try { delay = await run(); } catch (e) { if (loadedFull) delay = RWA_REFRESH_MS; /* it may have read 300 assets: no 10-minute loop while the database is down */ d.log.warn({ errName: (e as Error)?.name }, 'rwa allow-list pass failed'); }
+    try { delay = await run(); } catch (e) { if (loadedFull) delay = RWA_REFRESH_MS; /* it may have read 300 assets: no 10-minute loop while the database is down */ d.log.warn({ errName: errName(e) }, 'rwa allow-list pass failed'); }
     if (active && g === gen) handle = timer.set(() => void tick(), delay);
   };
   /**
@@ -147,7 +148,7 @@ export function createRwaJob(d: RwaJobDeps) {
       if (g !== gen) return;
       if (empty || (st && !st.full)) await tick(); else handle = timer.set(() => void tick(), RWA_REFRESH_MS);
     } catch (e) {
-      d.log.warn({ errName: (e as Error)?.name }, 'rwa allow-list start failed');
+      d.log.warn({ errName: errName(e) }, 'rwa allow-list start failed');
       if (active && g === gen) handle = timer.set(() => void tick(), RWA_CATCHUP_INTERVAL_MS);
     }
   };

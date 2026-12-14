@@ -1,4 +1,4 @@
-// GET /v1/xray/wallet/:address?token=&postTs= (SPEC 5.6): Shiller X-Ray and Post-Time Alignment.
+// GET /v1/xray/wallet/:address?token=&postTs=: Shiller X-Ray and Post-Time Alignment.
 import { Address, routes, type Fact, type XrayWalletResponse } from '@scry/shared';
 import type { FastifyInstance, preHandlerAsyncHookHandler } from 'fastify';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
@@ -15,7 +15,7 @@ import { parseBalances, parsePnl, parseSwaps, parseTransferRows, parseTransfers,
 const minute = (ms: number) => Math.floor(ms / 60_000) * 60; // unix seconds, rounded down to the minute: keeps cache keys stable
 
 /**
- * Post-Time Alignment from the trades in the window [postTs - 24 h, now] (SPEC 5.6 p.4).
+ * Post-Time Alignment from the trades in the window [postTs - 24 h, now].
  * Null when a figure it needs is unknown: a trade without an amount, or a supply that is missing or does not fit the amounts.
  */
 export function align(trades: WTrade[], postMs: number, nowMs: number, supply: number | null): XrayWalletResponse['alignment'] {

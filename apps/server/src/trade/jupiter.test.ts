@@ -378,7 +378,7 @@ describe.skipIf(!DB)('mainnet quote (Postgres)', () => {
     expect(await err(mk({ rpc: mintRpc(undefined, { units: null }), logs }), body())).toEqual([502, 'swap_unavailable']);
     const all = logs.join('');
     expect(all).toContain('jupiter transaction refused');
-    for (const secret of [KEY, 'SECRET-RPC-KEY', 'helius', 'api-key', '6001']) expect(all).not.toContain(secret);
+    for (const secret of [KEY, 'SECRET-RPC-KEY', 'helius', 'api-key', 'InstructionError']) expect(all).not.toContain(secret); // the error's field name, not its number: digits also occur in log timestamps
   });
 
   it('SOL spent: one lamport over the allowance is refused, exactly the allowance passes', async () => {
@@ -541,7 +541,7 @@ describe.skipIf(!DB)('mainnet quote (Postgres)', () => {
     expect(await err(mk({ rpc: run(11n) }), body())).toEqual([502, 'swap_unavailable']);
   });
 
-  // ---- review follow-ups: general key rule, the fee of the simulation, the slot of the read
+  // ---- general key rule, the fee of the simulation, the slot of the read
   const heldBy = (w: string, at: number, size = 200) => { const d = new Uint8Array(size); d.set(getAddressEncoder().encode(address(w)), at); return d; };
   const keyed = (pre: Uint8Array<ArrayBuffer>, post: Uint8Array<ArrayBuffer> | null, o: { owner?: string; postOwner?: string } = {}) => (w: World) => {
     w.pre.set(OTHER_TOK, rawAcc(1_000_000n, o.owner ?? STRANGER, pre));

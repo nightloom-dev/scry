@@ -29,7 +29,7 @@ describe.skipIf(!DB || !REDIS)('auth (Postgres + Redis)', () => {
   const logs: string[] = [];
   const logStream = { write: (m: string) => { logs.push(m); } };
   let clock = new Date();
-  let mints: string[] | Error = [];
+  let mints: string[] | Error | 'hang' = [];
 
   beforeAll(async () => {
     tdb = await createTestDb(DB!);
@@ -41,7 +41,8 @@ describe.skipIf(!DB || !REDIS)('auth (Postgres + Redis)', () => {
       auth: {
         db, redis, jwtKey: jwt, domain: 'scry.nightloom.dev', uri: 'https://scry.nightloom.dev', prefix,
         now: () => clock,
-        sgtMints: async () => { if (mints instanceof Error) throw mints; return mints; },
+        sgtMints: async () => { const m = mints; if (m === 'hang') return new Promise<string[]>(() => {}); if (m instanceof Error) throw m; return m; },
+        sgtSignInTimeoutMs: 50,
       },
     }, { logger: { level: 'warn', stream: logStream } });
   });
@@ -182,6 +183,17 @@ describe.skipIf(!DB || !REDIS)('auth (Postgres + Redis)', () => {
     const r = await verify(t, input, out);
     expect(r.statusCode).toBe(401);
     expect(r.json().error.code).toBe('invalid_challenge');
+  });
+
+  it('503 when the SGT lookup hangs: the sign-in answers within its time limit instead of waiting for the RPC', async () => {
+    clock = new Date();
+    mints = 'hang';
+    const t = await installToken();
+    const input = await challenge(t);
+    const r = await verify(t, input, walletSignIn(newWallet(), input));
+    expect([r.statusCode, r.json().error.code]).toEqual([503, 'rpc_unavailable']);
+    expect(logs.join('')).toContain('"errName":"TimeoutError"');
+    mints = [];
   });
 
   it('503 when the SGT lookup fails: nonce is spent, URL with key reaches neither response nor logs', async () => {

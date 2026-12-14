@@ -1,6 +1,6 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { ApiError, isBase58Pubkey, ocrVariants, routes } from '@scry/shared';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../api/app.js';
 import type { AuthDeps } from '../auth/index.js';
 import { CgClient, CreditGovernor, type CgCache, type CgFetch } from '../cg/client.js';
@@ -59,7 +59,7 @@ function fakeRpc({ chain, fail, hang, tx }: Fake) {
 }
 const res = (status: number, body: unknown = {}) => ({ status, headers: { get: () => null }, json: async () => body });
 const multi = { data: [{ attributes: { address: GIGA, symbol: 'GIGA', name: 'GIGA', image_url: 'missing.png', total_reserve_in_usd: '43000' } }] };
-const market = { data: { attributes: { symbol: 'GIGA', name: 'GIGA', price_usd: '1' } }, included: [] };
+const market = { data: { attributes: { symbol: 'GIGA', name: 'GIGA', price_usd: '1' } }, included: [{ type: 'pool', attributes: { address: 'Cb5WLA8BdUNvXxML7cFzWvWnSFFC9pc6x3xyTZxmyRHH' }, relationships: { dex: { data: { id: 'other-dex' } } } }] };
 const defaultCg = (url: string) => (url.includes('/tokens/multi/') ? res(200, multi) : url.includes('/info') ? res(200, { data: { attributes: { ...tokenInfo.data.attributes, freeze_authority: 'yes' } } }) : res(200, market));
 function mk(chain: Record<string, A>, o: { cg?: (u: string) => ReturnType<typeof res>; rpcFail?: boolean; noCg?: boolean; hang?: boolean; tx?: Record<string, string[]>; db?: unknown; rwa?: unknown; cache?: CgCache; hangCg?: boolean; rpcMs?: number } = {}) {
   const { rpc, calls, txCalls } = fakeRpc({ chain, fail: o.rpcFail, hang: o.hang, tx: o.tx });
@@ -161,7 +161,7 @@ describe('POST /v1/resolve', () => {
     expect(r!.candidates.map((c) => c.address)).toEqual([GIGA, OTHER]);
   });
 
-  describe('RWA tickers (SPEC 5.4.2 p.1)', () => {
+  describe('RWA tickers', () => {
     const NVDAX = '3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F';
     const list = { data: [{ id: 'nvidia', attributes: { symbol: 'NVDA' } }] };
     const asset = { data: { attributes: { tokens: [{ symbol: 'NVDAx', platforms: { solana: NVDAX } }] } } };
@@ -239,13 +239,16 @@ describe('POST /v1/resolve', () => {
       expect(r).toMatchObject({ type: 'ticker', hint: { key: 'resolve.market_data_unavailable' } });
       expect(Date.now() - t0).toBeLessThan(1500);
     });
-    it('resolve/quick never calls rwas/list and stays inside its deadline', async () => {
+    it('resolve/quick never calls rwas/list and answers without waiting for its deadline', async () => {
       const m = mk({}, { hangCg: true });
-      const t0 = Date.now();
-      const r = await post(m.app, '/v1/resolve/quick', { entities: [{ kind: 'ticker', symbol: 'NVDA' }] });
-      expect(r.statusCode).toBe(200);
-      expect(m.urls).toHaveLength(0);
-      expect(Date.now() - t0).toBeLessThan(600);
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); // no timer fires: an answer that waited for the deadline would never come
+      try {
+        const r = await post(m.app, '/v1/resolve/quick', { entities: [{ kind: 'ticker', symbol: 'NVDA' }] });
+        expect(r.statusCode).toBe(200);
+        expect(m.urls).toHaveLength(0);
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 

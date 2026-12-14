@@ -27,7 +27,7 @@ describe('GET /v1/xray/token/:mint/deep: baseline and contract', () => {
     const r = await run();
     expect(r.status).toBe(200);
     const body = routes.xrayTokenDeep.response.parse(r.body);
-    expect(body.verdict).toMatchObject({ level: 'CLEAN', score: 100, partial: false, rulesVersion: 'r1', headline: { key: 'headline.healthy' }, facts: [] });
+    expect(body.verdict).toMatchObject({ level: 'CLEAN', score: 100, partial: false, rulesVersion: 'r2', headline: { key: 'headline.healthy' }, facts: [] });
     expect(body.token).toMatchObject({ change24hPct: 5, priceUsd: 0.5, guardSupported: true });
     expect(body.radar).toBeNull();
     expect(body.personal).toBeNull();
@@ -202,7 +202,7 @@ describe('deep rules: each fires and does not fire', () => {
   });
 
   it('R14 sellers at least 2.5x buyers with net outflow; missing breakdown skips the rule and says partial', async () => {
-    const tx = { transactions: { m5: { buyers: 4, sellers: 12 } } };
+    const tx = { transactions: { m5: { buyers: 5, sellers: 15 } } };
     expect(rules(await run([[re('/pools/[^/?]+\\?'), poolDoc({ ...tx, buy_volume_usd: { m5: '10' }, sell_volume_usd: { m5: '90' } })]]))).toContain('R14');
     expect(rules(await run([[re('/pools/[^/?]+\\?'), poolDoc({ ...tx, buy_volume_usd: { m5: '90' }, sell_volume_usd: { m5: '10' } })]]))).not.toContain('R14');
     const noBreakdown = await run([[re('/pools/[^/?]+\\?'), poolDoc({ ...tx, buy_volume_usd: undefined, sell_volume_usd: undefined })]]);
@@ -231,6 +231,39 @@ describe('deep rules: each fires and does not fire', () => {
     expect([rules(gone).includes('R17'), gone.v.partial]).toEqual([false, true]);
     const none = await run([], { mintAccount: undefined });
     expect(none.v.partial).toBe(true);
+  });
+
+  it('a token on the quote side of its top pool: R14 and R18 read the base token, so they are not evaluated and nothing is partial', async () => {
+    const withBase = (base: string, over: Record<string, unknown> = {}) => {
+      const d = marketDoc(over);
+      (d.included[0]!.relationships as Record<string, unknown>).base_token = { data: { id: `solana_${base}` } };
+      return d;
+    };
+    const market = (base: string, over: Record<string, unknown> = {}): Table => [[re(`/tokens/${MINT}\\?`), withBase(base, over)]];
+    const dump = poolDoc({ transactions: { m5: { buyers: 5, sellers: 15 } }, buy_volume_usd: { m5: '10' }, sell_volume_usd: { m5: '90' }, reserve_in_usd: '8000' });
+    const pool: Table = [[re('/pools/[^/?]+\\?'), dump]];
+    const base = await run([...market(MINT), ...pool]);
+    expect(rules(base)).toEqual(expect.arrayContaining(['R14', 'R10'])); // the base side reads its own pool, as before
+    expect(base.urls.some((u) => u.includes('trades/range'))).toBe(true);
+    const quote = await run([...market(OTHER), ...pool, [re('trades/range'), 500]]);
+    expect(rules(quote)).toContain('R10'); // an ordinary token keeps the pool rules that describe the pool itself
+    expect(rules(quote)).not.toContain('R14');
+    expect(quote.urls.some((u) => u.includes('trades/range'))).toBe(false);
+    expect(quote.v.partial).toBe(false);
+    // an established token on the quote side (USDC in another token's pool): no pool rule at all, a failed pool source is not a gap
+    const listed: Table = [[re(`tokens/${MINT}/info`), infoDoc({ coingecko_coin_id: 'giga', gt_verified: true })]];
+    const est = await run([...listed, ...market(OTHER, { market_cap_usd: '60000000' }), ...pool]);
+    expect(rules(est).filter((r) => ['R07', 'R08', 'R09', 'R10', 'R14', 'R18'].includes(r))).toEqual([]);
+    const estNoPool = await run([...listed, ...market(OTHER, { market_cap_usd: '60000000' }), [re('/pools/[^/?]+\\?'), 500]]);
+    expect([estNoPool.v.partial, estNoPool.v.level]).toEqual([false, 'CLEAN']);
+    const estBase = await run([...listed, ...market(MINT, { market_cap_usd: '60000000' }), ...pool]);
+    expect(rules(estBase)).toEqual(expect.arrayContaining(['R14', 'R10'])); // an established token on the base side is scored as before
+    const estDump = await run([...listed, ...market(OTHER, { market_cap_usd: '60000000' }), ...pool, [re(`/tokens/${MINT}/trades`), tradesDoc([{ kind: 'sell', usd: 300_000, secAgo: 90 }])]]);
+    expect(fact(estDump, 'R06')?.severity).toBe('critical'); // R06 reads the token's own trades, not the pool: it counts on either side
+    // no base token in the document, or an id that is not a Solana address: the side is unknown, scored as before
+    for (const m of [[[re(`/tokens/${MINT}\\?`), marketDoc({ market_cap_usd: '60000000' })]] as Table, market(`0x${OTHER}`, { market_cap_usd: '60000000' })]) {
+      expect(rules(await run([...listed, ...m, ...pool]))).toEqual(expect.arrayContaining(['R14', 'R10']));
+    }
   });
 
   it('R18 bundle: first-two-slot buyers hold >= 20% of supply', async () => {
@@ -440,7 +473,7 @@ describe('credits', () => {
   });
 });
 
-describe('round 2: a null input never reads as "no problem" (rule skipped, verdict partial)', () => {
+describe('a null input never reads as "no problem" (rule skipped, verdict partial)', () => {
   const partial = async (over: Table) => { const r = await run(over); expect(r.status).toBe(200); return r.v.partial; };
   it('R05 null creator share, R15 null gt_score, honeypot status unknown', async () => {
     expect(await partial([[re('/info'), infoDoc({ developer_holding_percentage: null })]])).toBe(true);
@@ -476,7 +509,7 @@ describe('round 2: a null input never reads as "no problem" (rule skipped, verdi
       expect(await partial([[re('/info'), infoDoc(own)], [re('search/pools'), searchDoc([{ a: MINT }, { a: OTHER, reserve: 9_000_000, ageSec: 86_400 * 80 }])]])).toBe(true);
     }
   });
-  it('clone search: a full five-page search is the whole SPEC 5.4.2 depth: complete, not partial (live: full pages for nearly every symbol)', async () => {
+  it('clone search: a full five-page search is the whole specified depth: complete, not partial (live: full pages for nearly every symbol)', async () => {
     const full = Array.from({ length: 20 }, (_, i) => ({ a: i ? addr(i % 10) : MINT, symbol: i ? 'FILL' : 'GIGA' }));
     expect(await partial([[re('search/pools'), searchDoc(full)]])).toBe(false);
     expect(await partial([[re('page=[3-5]'), 500], [re('search/pools'), searchDoc(full)]])).toBe(true); // a failed page: the list is incomplete
@@ -490,7 +523,106 @@ describe('round 2: a null input never reads as "no problem" (rule skipped, verdi
   });
 });
 
-describe('round 3: skip only when the outcome depends on the missing data', () => {
+describe('established assets and thin samples', () => {
+  const est = (over: Record<string, unknown> = {}, market: Record<string, unknown> = { market_cap_usd: '50000000' }): Table => [
+    [re('/info'), infoDoc({ coingecko_coin_id: 'giga', gt_verified: true, gt_score: 40, ...over })],
+    [new RegExp(`/tokens/${MINT}\\?`), marketDoc(market)],
+    [re('top_holders'), holdersDoc([60])],
+    [re('top_traders'), tradersDoc([[100, 90], [100, 90], [100, 90], [100, 90], [100, 90]])],
+    [re('/pnl'), pnlDoc([{ buys: 0, sells: 4 }, { buys: 0, sells: 4 }, { buys: 0, sells: 4 }])],
+    [re('/pools/[^/?]+\\?'), poolDoc({ pool_created_at: ago(1800) })],
+  ];
+  const acct = { mintAccount: async () => ({ owner: SPL, dataB64: authMint(true, true) }) };
+  const sevs = (r: Awaited<ReturnType<typeof run>>) => r.v.facts.filter((f) => f.rule !== 'R20').map((f) => [f.rule, f.severity]);
+
+  it('R01, R02, R04, R09, R12, R15 and R16 are info without penalty: CLEAN 100', async () => {
+    const r = await run(est(), acct);
+    expect(sevs(r).sort()).toEqual([['R01', 'info'], ['R02', 'info'], ['R04', 'info'], ['R09', 'info'], ['R12', 'info'], ['R15', 'info'], ['R16', 'info']]);
+    expect([r.v.level, r.v.score, r.v.headline.key]).toEqual(['CLEAN', 100, 'headline.healthy']);
+  });
+
+  it('R17 is info for an established token and critical for the same token below the market cap', async () => {
+    const t22 = { mintAccount: async () => ({ owner: 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb', dataB64: token22('permanent_delegate') }) };
+    const a = await run(est(), t22);
+    expect([fact(a, 'R17')!.severity, a.v.level]).toEqual(['info', 'CLEAN']);
+    const b = await run(est({}, { market_cap_usd: '49999999' }), t22);
+    expect([fact(b, 'R17')!.severity, b.v.level]).toEqual(['critical', 'DANGER']);
+  });
+
+  it('below the market cap, with no coin id, not verified, or with a null cap the same rules score', async () => {
+    for (const r of [await run(est({}, { market_cap_usd: '49999999' }), acct), await run(est({ coingecko_coin_id: null }), acct), await run(est({ gt_verified: false }), acct), await run(est({}, { market_cap_usd: null }), acct)]) {
+      expect(fact(r, 'R02')!.severity).toBe('critical');
+      expect(r.v.level).toBe('DANGER');
+    }
+  });
+
+  it('an established token with a liquidity removal, a honeypot flag or no pool is still DANGER', async () => {
+    const lp = await run([[re('liquidity_events'), liqDoc([{ kind: 'remove', usd: 100_000, secAgo: 240 }])], ...est()], acct);
+    expect([fact(lp, 'R07')!.severity, lp.v.level]).toEqual(['critical', 'DANGER']);
+    expect((await run(est({ is_honeypot: true }), acct)).v.level).toBe('DANGER');
+    const none = await run([[new RegExp(`/tokens/${MINT}\\?`), { data: { attributes: { name: 'Giga', symbol: 'GIGA', market_cap_usd: '50000000' } }, included: [] }], ...est()], acct);
+    expect([fact(none, 'R22')!.severity, none.v.level, none.v.headline.key]).toEqual(['critical', 'DANGER', 'headline.no_liquidity_pool']);
+  });
+
+  it('no top pool: R22 critical on the deep path, pool rules skipped (partial); with a pool there is none', async () => {
+    const r = await run([[new RegExp(`/tokens/${MINT}\\?`), { data: { attributes: { name: 'Giga', symbol: 'GIGA' } }, included: [] }]]);
+    expect([fact(r, 'R22')!.severity, r.v.level, r.v.headline.key, r.v.partial]).toEqual(['critical', 'DANGER', 'headline.no_liquidity_pool', true]);
+    expect(rules(await run())).not.toContain('R22');
+  });
+
+  it('R14 needs 20 traders in 5 minutes: 1 seller and 0 buyers is no fact and not partial; 15 and 5 fires', async () => {
+    const pool = (b: number, sl: number) => [[re('/pools/[^/?]+\\?'), poolDoc({ transactions: { m5: { buyers: b, sellers: sl } }, buy_volume_usd: { m5: '10' }, sell_volume_usd: { m5: '90' } })]] as Table;
+    const few = await run(pool(0, 1));
+    expect([rules(few).includes('R14'), few.v.partial]).toEqual([false, false]);
+    expect(rules(await run(pool(5, 15)))).toContain('R14');
+    expect(rules(await run(pool(5, 14)))).not.toContain('R14');
+  });
+});
+
+describe('established assets: a rule that cannot change the level cannot make the verdict partial', () => {
+  const est = (over: Record<string, unknown> = {}, market: Record<string, unknown> = { market_cap_usd: '50000000' }): Table => [
+    [re('/info'), infoDoc({ coingecko_coin_id: 'giga', gt_verified: true, gt_score: 90, ...over })],
+    [new RegExp(`/tokens/${MINT}\\?`), marketDoc(market)],
+  ];
+  const noCreator = { developer_address: null, developer_holding_percentage: null };
+  // [name, table prepended to the token documents, what the verdict says for an established token]
+  const cases: Array<[string, Record<string, unknown>, Table, boolean]> = [
+    ['top_traders 404', {}, [[re('top_traders'), 404]], false],
+    ['top_traders 500', {}, [[re('top_traders'), 500]], false],
+    ['top_holders failed', {}, [[re('top_holders'), 500]], false],
+    ['creator PnL failed', {}, [[re('/pnl'), 500]], false],
+    ['no creator address and no creator share', noCreator, [], false],
+    ['creator with a null creator share', { developer_holding_percentage: null }, [], true],
+    ['creator trades failed', {}, [[re(`/tokens/${MINT}/trades`), 500]], true],
+    ['liquidity events failed', {}, [[re('liquidity_events'), 500]], true],
+    ['pool failed', {}, [[re('/pools/[^/?]+\\?'), 500]], true],
+    ['clones failed', {}, [[re('search/pools'), 500]], true],
+    ['price failed', {}, [[re('token_price'), 500]], true],
+  ];
+  const acct = { mintAccount: splMint };
+  it.each(cases)('established: %s', async (_n, info, over, partial) => {
+    expect((await run([...over, ...est(info)], acct)).v.partial).toBe(partial);
+  });
+  it.each(cases)('one dollar under the market cap threshold: %s is partial as before', async (_n, info, over) => {
+    expect((await run([...over, ...est(info, { market_cap_usd: '49999999' })], acct)).v.partial).toBe(true);
+  });
+  it('no market document is partial for an established token', async () => {
+    expect((await run([[new RegExp(`/tokens/${MINT}\\?`), 500], ...est()], acct)).v.partial).toBe(true);
+  });
+  it('a failed top_traders source stays in the request log and R12 gives no fact', async () => {
+    const logs: string[] = [];
+    const { app } = appWith(withOver([[re('top_traders'), 404], ...est()]), acct, true, undefined, undefined, 0, logs);
+    const r = await getJson(app, url);
+    expect(r.body.verdict.partial).toBe(false);
+    expect(r.body.verdict.facts.map((f: { rule: string }) => f.rule)).not.toContain('R12');
+    const line = logs.map((l) => JSON.parse(l) as Record<string, any>).find((l) => l.msg === 'xray sources')!; // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(line.partial).toBe(false);
+    expect(line.failed).toContainEqual({ source: 'top_traders', code: 'http' });
+    expect(line.skipped).toContain('source_failed');
+  });
+});
+
+describe('skip only when the outcome depends on the missing data', () => {
   const acct = (mint: boolean, freeze: boolean) => ({ mintAccount: async () => ({ owner: SPL, dataB64: authMint(mint, freeze) }) });
   it('R01/R02 on the deep path come from the mint account, whatever CoinGecko says', async () => {
     const both = await run([[re('/info'), infoDoc({ mint_authority: null, freeze_authority: null })]], acct(true, true));
@@ -556,7 +688,7 @@ describe('round 3: skip only when the outcome depends on the missing data', () =
 const partialOf = async (over: Table) => (await run(over)).v.partial;
 const ADDR_ANY = addr(1);
 
-describe('live CoinGecko shapes (spike S4)', () => {
+describe('live CoinGecko shapes', () => {
   it('honeypot read from a string: "unknown" (live) is complete and silent, "yes" fires R03, "no" is silent, a boolean still works', async () => {
     const hp = (v: unknown) => run([[re('/info'), infoDoc({ is_honeypot: v })]]);
     const unknown = await hp('unknown');
@@ -567,7 +699,7 @@ describe('live CoinGecko shapes (spike S4)', () => {
   });
 
   it('pool volumes: buy_volume_usd / sell_volume_usd maps by window feed R14 from the m5 entry', async () => {
-    const live = (m5: [string, string]) => poolDoc({ transactions: { m5: { buyers: 4, sellers: 12 } }, buy_volume_usd: { m5: m5[0], h1: '99999' }, sell_volume_usd: { m5: m5[1], h1: '0' } });
+    const live = (m5: [string, string]) => poolDoc({ transactions: { m5: { buyers: 5, sellers: 15 } }, buy_volume_usd: { m5: m5[0], h1: '99999' }, sell_volume_usd: { m5: m5[1], h1: '0' } });
     expect(rules(await run([[re('/pools/[^/?]+\\?'), live(['10', '90'])]]))).toContain('R14');
     expect(rules(await run([[re('/pools/[^/?]+\\?'), live(['90', '10'])]]))).not.toContain('R14');
   });

@@ -13,7 +13,7 @@ export type LeaderOpts = {
 };
 
 /**
- * Redis leader lock (SPEC 5.1: one worker instance runs detector, keeper and sweeps). SET NX PX, renewed by compare-and-pexpire,
+ * Redis leader lock (one worker instance runs detector, keeper and sweeps). SET NX PX, renewed by compare-and-pexpire,
  * released by compare-and-del. A failed renewal (or an unreachable Redis) means leadership is lost: `onLose` runs and the instance
  * competes again. The TTL bounds the gap after a crash.
  */

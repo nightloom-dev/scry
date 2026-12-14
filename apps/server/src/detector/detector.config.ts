@@ -1,4 +1,4 @@
-// Every threshold of SPEC 7.3, the dedupe window and the escalation matrix of 7.4 live here, as data.
+// Every signal threshold, the dedupe window and the escalation matrix live here, as data.
 // Percentages are fractions (0.10 = 10%). Nothing else in the detector may hard-code a number from the spec.
 import { SKR_MINT, USDC_MINT, WSOL_MINT } from '@scry/shared';
 
@@ -32,20 +32,20 @@ export const S7_L3_CONFIRM_SAMPLES = THRESHOLDS.s7.l3ConfirmSamples;
 
 /** One active alarm per (watch, signal) within this window; the window slides with every emission. */
 export const DEDUPE_MS = 10 * MIN;
-/** SPEC 7.2: quote outflow in one slot at this share of the reserve triggers getTransaction. */
+/** Quote outflow in one slot at this share of the reserve triggers getTransaction. */
 export const OUTFLOW_TRIGGER_SHARE = 0.005;
 /** Tolerance for threshold comparisons on floats ("exactly 10%" must count as 10%). */
 export const EPS = 1e-9;
 
 /**
- * SPEC 7.4 + 16.1 "Combat executes at L2". Assumption A-4: no, auto-exit only at L3 in every mode;
+ * The spec says "Combat executes at L2". ASSUMED: no, auto-exit only at L3 in every mode;
  * Combat at L2 rings (a call) without auto-exit. true = the matrix cell stays `call_autoexit`.
  */
 export const COMBAT_EXECUTES_AT_L2 = false;
 
 export type Action = 'bubble' | 'silent' | 'headsup' | 'call' | 'call_autoexit';
 export type Sens = 'quiet' | 'normal' | 'combat';
-/** SPEC 7.4, rows = level. "Noticeable notification" (L1 Combat) is read as a heads-up notification. */
+/** Rows = level. "Noticeable notification" (L1 Combat) is read as a heads-up notification. */
 export const ESCALATION: Record<1 | 2 | 3, Record<Sens, Action>> = {
   1: { quiet: 'bubble', normal: 'silent', combat: 'headsup' },
   2: { quiet: 'silent', normal: 'headsup', combat: 'call_autoexit' },
@@ -62,7 +62,7 @@ export const MAJOR_MINTS: readonly string[] = [
   '3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh', // wBTC (Portal)
   '7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs', // wETH (Portal)
 ];
-/** SPEC 7.3 S8: the alarm text for SKR carries the unlock reminder. */
+/** S8: the alarm text for SKR carries the unlock reminder. */
 export const SKR_UNLOCK_HOURS = 48;
 
 // --- runtime (worker) knobs ---
@@ -72,14 +72,14 @@ export const POLL_BATCH = 100;
 export const INSIDER_SET_MS = 60 * MIN;
 export const INSIDER = {
   holders: 20, traders: 50, lpTop: 5, minRealizedPnlUsd: 1_000,
-  /** "large token_balance" (7.2 point 3): a trader holding at least this share of the supply. */
+  /** "large token_balance": a trader holding at least this share of the supply. */
   bigBalanceShare: 0.01,
   /** top_holders labels that mark pools and exchanges (not insiders); the live label for a liquidity pool is "LP". */
   nonInsiderLabel: /\blp\b|pool|amm|exchange|binance|coinbase|okx|bybit|kraken|raydium|meteora|pump|vault|burn/i,
 } as const;
 export const CG_ATTRIBUTION_MS = 4_000;
 export const RPC_CALL_MS = 3_000;
-/** Lead decision: the detector waits this long for the keeper before it rings; a later `executed` becomes a follow-up push. */
+/** The detector waits this long for the keeper before it rings; a later `executed` becomes a follow-up push. */
 export const AUTO_EXIT_RING_BUDGET_MS = 4_000;
 export const WS_BACKOFF = { baseMs: 500, maxMs: 15_000 } as const;
 export const WS_PING_MS = 30_000;

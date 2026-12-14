@@ -183,9 +183,9 @@ export function readGuardExecuted(idl: Idl, logs: readonly string[]): { stage: n
 
 export const DEX_PUMPSWAP = 1;
 export const DEX_DAMM_V2 = 2;
-/** Measured `execute` maximum is ~183k CU (PumpSwap, docs/modules/guard.md); the program notes ask for 300k explicitly. */
+/** Measured `execute` maximum is ~186k CU (DAMM v2 USDC, PumpSwap; docs/modules/guard.md); the program notes ask for 300k explicitly. */
 export const KEEPER_CU_LIMIT = 300_000;
-/** Micro-lamports per CU: 300k CU * 100k = 0.00003 SOL at most; a flat figure until the SPEC 7.5 fee estimate is wired. */
+/** Micro-lamports per CU: 300k CU * 100k = 0.00003 SOL at most; a flat figure until the fee estimate is wired. */
 export const KEEPER_PRIORITY_MICROLAMPORTS = 100_000n;
 const COMPUTE_BUDGET = address('ComputeBudget111111111111111111111111111111');
 
@@ -195,7 +195,7 @@ export const computeBudgetIxs = (): Instruction[] => [
 ];
 
 /**
- * Remaining accounts of PumpSwap `sell` that no rule derives from the pool or constants (docs/spikes/S5.md, guard.md):
+ * Remaining accounts of PumpSwap `sell` that no rule derives from the pool or constants (docs/modules/guard.md):
  * #22 (a 208-byte fee-program account, derivation rule open) and #23 (its wSOL ATA). global_config and the fee recipient
  * could be read from chain state, but without #22 the list is incomplete, so the whole DEX stays unsupported.
  */

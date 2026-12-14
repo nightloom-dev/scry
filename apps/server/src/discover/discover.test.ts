@@ -32,7 +32,7 @@ const ttlCache = (): CgCache & { m: Map<string, { v: string; exp: number }> } =>
 
 type Reply = ReturnType<typeof res>;
 type H = (url: string) => Reply | Promise<Reply> | Error;
-interface Opts { store?: Partial<DiscoverStore>; cache?: CgCache; clientCache?: CgCache; key?: boolean; governor?: CreditGovernor }
+interface Opts { store?: Partial<DiscoverStore>; cache?: CgCache; clientCache?: CgCache; key?: boolean; governor?: CreditGovernor; deadlineMs?: number }
 function mk(handler: H, o: Opts = {}) {
   clock.t = NOW;
   const urls: string[] = [];
@@ -42,7 +42,7 @@ function mk(handler: H, o: Opts = {}) {
   const cg = new CgClient({ apiKey: o.key === false ? undefined : 'k', cache: o.clientCache ?? { get: async () => null, set: async () => {} }, governor, fetch, sleep: async () => {}, now: () => clock.t });
   const store: DiscoverStore = { radar: async () => [], ...o.store };
   const cache = o.cache ?? ttlCache();
-  const app = buildApp({ pingDb: async () => 1, pingRedis: async () => 1, auth, cg, discover: { cache, store, now: () => clock.t } });
+  const app = buildApp({ pingDb: async () => 1, pingRedis: async () => 1, auth, cg, discover: { cache, store, now: () => clock.t, deadlineMs: o.deadlineMs } });
   return { app, urls, tops, cache: cache as ReturnType<typeof ttlCache>, governor };
 }
 type App = ReturnType<typeof mk>['app'];
@@ -57,7 +57,7 @@ const errOf = (r: { statusCode: number; json(): unknown }) => [r.statusCode, Api
 
 const megaDoc = poolsDoc([pool(M1), pool(M2, { name: 'ABC / SOL', price: '1.5' })], [tokenInc(M1, 'GIGA'), tokenInc(M2, 'ABC')]);
 const infoFor = (over: Record<string, unknown> = {}) => ({ data: { attributes: { ...tokenInfo.data.attributes, ...over } } });
-const marketFor = () => ({ data: { attributes: { name: 'T', symbol: 'T', price_usd: '1' } }, included: [] });
+const marketFor = () => ({ data: { attributes: { name: 'T', symbol: 'T', price_usd: '1' } }, included: [{ type: 'pool', attributes: { address: 'Cb5WLA8BdUNvXxML7cFzWvWnSFFC9pc6x3xyTZxmyRHH' }, relationships: { dex: { data: { id: 'other-dex' } } } }] });
 /** An incomplete feed is cached, but only for INCOMPLETE_FEED_TTL_SEC. */
 const expectShort = (c: ReturnType<typeof ttlCache>) => expect([...c.m.values()].map((e) => e.exp - NOW)).toEqual([60_000]);
 const isInfo = (u: string) => u.includes('/info');
@@ -246,7 +246,7 @@ describe('GET /v1/discover', () => {
     });
   });
 
-  // Shaped like the live megafilter answer (S4): memecoin base, tokenized stock quote, tokens and dex in `included`.
+  // Shaped like the live megafilter answer: memecoin base, tokenized stock quote, tokens and dex in `included`.
   const livePool = {
     id: `solana_${POOL1}`, type: 'pool',
     attributes: { address: POOL1, name: 'MEME / NVDAx', base_token_price_usd: '0.0172', quote_token_price_usd: '129.35', price_change_percentage: { h24: '17.8' }, reserve_in_usd: '486779.52' },
@@ -403,5 +403,16 @@ describe('GET /v1/discover', () => {
     expect((await parse(rejecting.app, 'fresh')).items).toHaveLength(2);
     const hanging = mk(() => res(200, megaDoc), { cache: { get: () => new Promise(() => {}), set: () => new Promise(() => {}) } });
     expect((await parse(hanging.app, 'fresh')).items).toHaveLength(2);
+  });
+  it('a feed still building at the deadline answers 502; the build goes on, fills the cache and the retry is served from it', async () => {
+    let open!: () => void;
+    const gate = new Promise<void>((r) => { open = r; });
+    const slow = mk(async () => { await gate; return res(200, megaDoc); }, { deadlineMs: 30 });
+    expect(errOf(await get(slow.app, 'fresh'))).toEqual([502, 'upstream_unavailable']);
+    open();
+    await settle();
+    expect(slow.cache.m.size).toBe(1);
+    expect((await parse(slow.app, 'fresh')).items).toHaveLength(2);
+    expect(slow.urls).toHaveLength(1); // one upstream call: the late answer came from the same build
   });
 });

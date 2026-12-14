@@ -1,4 +1,4 @@
-// The five Discover feeds (SPEC 5.10). Each returns items plus the CoinGecko fetch times and whether every sub-source answered.
+// The five Discover feeds. Each returns items plus the CoinGecko fetch times and whether every sub-source answered.
 import { isBase58Pubkey, type DiscoverResponse } from '@scry/shared';
 import type { CgClient } from '../cg/client.js';
 import { arr, obj, parsePools as parsePoolDoc, parseMulti, type PoolRow } from '../cg/parse.js';
@@ -61,7 +61,7 @@ export async function cleanGainers(c: Ctx): Promise<Feed> {
     try {
       const [info, market] = await fetchFastSources(c.cg, p.address, FAST_PATH_BUDGET_MS, P);
       if (info.status === 'rejected' || market.status === 'rejected') throw new Error('source failed');
-      // An info document without an attributes object is not "no risk": it is no data. The X-Ray module rejects this shape itself later.
+      // An info document without an attributes object is not "no risk": it is no data. The X-Ray module rejects this shape itself.
       const attrs = obj(obj(info.value.data).data).attributes;
       if (typeof attrs !== 'object' || attrs === null || Array.isArray(attrs)) throw new Error('info without attributes');
       const v = buildXray(p.address, info.value, market.value, c.dexIds, { crowd: slotOf(await crowdP, p.address) }).verdict;
@@ -76,7 +76,7 @@ export async function cleanGainers(c: Ctx): Promise<Feed> {
   return { items: cands.filter((_, i) => clean[i]).map((p) => item(p, { level: 'CLEAN' })).slice(0, C.DISCOVER_LIMIT), fetched, complete };
 }
 
-// Detector incidents (SPEC 5.10 first source) join this feed later; the detector does not exist yet.
+// Limit: the spec also lists the detector's own incidents as a source of this feed; they do not join it, only CoinGecko liquidity_events do.
 /** LP dumps: 1 megafilter call (PumpSwap and DAMM v2, trending order, top LP_POOLS pools, one per pool) + 1 liquidity_events call per pool. */
 export async function lpDumps(c: Ctx): Promise<Feed> {
   const r = await c.cg.get('/onchain/pools/megafilter', {
@@ -117,7 +117,7 @@ export async function lpDumps(c: Ctx): Promise<Feed> {
   };
 }
 
-/** Tokenized stocks: 1 megafilter call with the rwa_stock quote preset, by 24 h volume. The preset filters the QUOTE token, so the stock is the quote side of each pool (live answer, S4). */
+/** Tokenized stocks: 1 megafilter call with the rwa_stock quote preset, by 24 h volume. The preset filters the QUOTE token, so the stock is the quote side of each pool (live answer). */
 export const STOCKS_REQUEST = { path: '/onchain/pools/megafilter', query: { networks: 'solana', quote_token_preset: 'rwa_stock', sort: C.STOCKS_SORT, include: INCLUDE }, ttlSec: CG_TTL.megafilter, priority: P } as const;
 /** Stock mints and symbols of a `stocks` feed document (the RWA allow-list job reads assets for these first; a hint for ordering, never a listing). */
 export const stockHints = (doc: unknown): Array<{ mint: string; symbol: string }> => parsePools(doc, 'quote').flatMap((p) => (p.symbol ? [{ mint: p.address, symbol: p.symbol }] : []));

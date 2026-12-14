@@ -8,7 +8,7 @@ import type { AuthDeps } from '../auth/index.js';
 import { MINT, OTHER, TOKEN, searchDoc, getJson, infoDoc, res, splMint, withOver, fake, tradersDoc, type Table, memRedis } from './testkit.js';
 import { generateKeyPairSync } from 'node:crypto';
 
-// a deep source slower than the 4 s answer budget keeps running and lands in the cache; top_traders is asked ahead of time.
+// A deep source slower than the 4 s answer budget keeps running and lands in the cache; top_traders is asked ahead of time.
 const re = (s: string) => new RegExp(s);
 const deepUrl = `/v1/xray/token/${MINT}/deep`;
 const mapCache = (): CgCache => { const m = new Map<string, string>(); return { get: async (k: string) => m.get(k) ?? null, set: async (k: string, v: string) => { m.set(k, v); return 'OK'; } } as unknown as CgCache; };

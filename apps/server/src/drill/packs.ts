@@ -1,4 +1,4 @@
-// Drill pack registry (SPEC 8.3): every directory under DRILL_PACKS_DIR, read with the replay loader. A bad or unusable pack is
+// Drill pack registry: every directory under DRILL_PACKS_DIR, read with the replay loader. A bad or unusable pack is
 // logged once at warn and skipped. Everything the app shows about a pack comes from its raw files; nothing is typed by hand.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';

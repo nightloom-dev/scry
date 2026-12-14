@@ -1,4 +1,4 @@
-// Verdict receipts (SPEC 9.3): POST /v1/receipts, the unsigned memo transaction, the memo check behind POST /v1/tx/confirm
+// Verdict receipts: POST /v1/receipts, the unsigned memo transaction, the memo check behind POST /v1/tx/confirm
 // (purpose `receipt_memo`) and the public page GET /r/{hash}. The server signs the receipt payload (ed25519, RECEIPT_SIGNING_KEY)
 // but never a chain transaction: the memo is signed by the user's wallet.
 import { createHash, createHmac, createPublicKey, sign, type KeyObject } from 'node:crypto';

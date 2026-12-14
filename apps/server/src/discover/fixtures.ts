@@ -1,4 +1,4 @@
-// Hand-written CoinGecko responses: shape per SPEC 5.3/5.10, not recorded (no API key yet). Replace with live recordings in spike S4.
+// Hand-written CoinGecko responses: shape per the spec, not recorded.
 export const M1 = '3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F';
 export const M2 = 'BPSNNGDxoCyzDn29YgroS3MV4dqku18a2gAkKciiWyNL';
 export const M3 = 'Cb5WLA8BdUNvXxML7cFzWvWnSFFC9pc6x3xyTZxmyRHH';

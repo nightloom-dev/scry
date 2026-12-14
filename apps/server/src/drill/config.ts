@@ -1,4 +1,4 @@
-// Rug Drill knobs (SPEC 8.2 to 8.4), as data. Nothing else in drill/ hard-codes these numbers.
+// Rug Drill knobs, as data. Nothing else in drill/ hard-codes these numbers.
 const MIN = 60_000;
 
 /** Pack time runs this many times faster than drill time. */

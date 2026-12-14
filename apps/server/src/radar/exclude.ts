@@ -1,4 +1,4 @@
-// SPEC 9.2 anti-abuse: the votes of the token's creator and of its insiders do not count. One rule for every reader of votes:
+// Anti-abuse: the votes of the token's creator and of its insiders do not count. One rule for every reader of votes:
 // the radar summary (X-Ray and GET /v1/radar/token), flag confirmation and the flags offered for tips.
 // The rule reads the database only (`insider_sets`), so every reader gives the same numbers. The creator is also cut off at vote time.
 import { inArray } from 'drizzle-orm';

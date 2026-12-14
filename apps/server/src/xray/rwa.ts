@@ -1,4 +1,4 @@
-// GET /v1/xray/rwa/:query (SPEC 5.8): issuers, Solana tokens of a tokenized asset and their premium to the aggregated price.
+// GET /v1/xray/rwa/:query: issuers, Solana tokens of a tokenized asset and their premium to the aggregated price.
 import { Address, routes, type XrayRwaResponse } from '@scry/shared';
 import type { FastifyInstance, FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
 import { fail, within } from '../api/errors.js';
@@ -74,7 +74,7 @@ export async function xrayRwaRoutes(app: FastifyInstance, opts: { cg?: CgClient;
     const mints = [...new Set([...rows.map((x) => x.mint), ...apiTokens.map((t) => t.mint)])];
     const aggregated = isObj(aa.tokenized_market_data) ? num(aa.tokenized_market_data.current_price) : null;
     const chunks = Array.from({ length: Math.ceil(mints.length / MULTI_BATCH) }, (_, i) => mints.slice(i * MULTI_BATCH, (i + 1) * MULTI_BATCH));
-    // ADR-0024 "You": SPEC 4.6 p.3, as on the deep token route: only the connected wallet's own holdings (a valid session JWT whose wallet equals `?wallet=`), else no call
+    // ADR-0024 "You": as on the deep token route: only the connected wallet's own holdings (a valid session JWT whose wallet equals `?wallet=`), else no call
     const wallet = q.data.wallet && q.data.wallet === (await opts.wallet?.(req)) ? q.data.wallet : undefined;
     const [multis, chart, balances] = await Promise.all([
       Promise.all(chunks.map((c) => get(`${NET}/tokens/multi/${c.join(',')}`, { include: 'top_pools' }, CG_TTL.tokensMulti).catch(() => null))),

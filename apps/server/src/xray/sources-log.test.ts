@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { MINT, TOKEN, addr, appWith, getJson, searchDoc, splMint, withOver, type Table } from './testkit.js';
+import { MINT, TOKEN, addr, appWith, getJson, infoDoc, marketDoc, searchDoc, splMint, withOver, type Table } from './testkit.js';
 
-// one info line per X-Ray request names the sources that did not arrive (names and codes only).
+// One info line per X-Ray request names the sources that did not arrive (names and codes only).
 const re = (s: string) => new RegExp(s);
 const full = Array.from({ length: 20 }, (_, i) => ({ a: i ? addr(i % 10) : MINT, symbol: i ? 'FILL' : 'GIGA' }));
 async function ask(path: 'deep' | 'fast', over: Table = [], xray: { deepBudgetMs?: number } = {}) {
@@ -40,8 +40,17 @@ describe('xray sources log line', () => {
   });
   it('the line carries names and codes only: no body, no address', async () => {
     const { line } = await ask('deep', [[re('top_holders'), 500], [re('top_traders'), { data: 'x' }]]);
-    expect(Object.keys(line).filter((k) => !['level', 'time', 'pid', 'hostname', 'reqId'].includes(k)).sort()).toEqual(['failed', 'msg', 'partial', 'route', 'skipped']);
-    expect(JSON.stringify(line.failed) + JSON.stringify(line.skipped)).not.toContain(MINT);
+    expect(Object.keys(line).filter((k) => !['level', 'time', 'pid', 'hostname', 'reqId'].includes(k)).sort()).toEqual(['by', 'failed', 'msg', 'partial', 'route', 'skipped']);
+    expect(JSON.stringify(line.failed) + JSON.stringify(line.skipped) + JSON.stringify(line.by)).not.toContain(MINT);
+  });
+  it('a price document without the 24 h change: an established token stays complete, any other token is partial and the line names R13', async () => {
+    const noChange = { data: { attributes: { token_prices: { [MINT]: null }, h24_price_change_percentage: { [MINT]: '' }, total_reserve_in_usd: { [MINT]: '200000' } } } };
+    const listed: Table = [[re(`tokens/${MINT}/info`), infoDoc({ coingecko_coin_id: 'giga', gt_verified: true })], [new RegExp(`/tokens/${MINT}\\?`), marketDoc({ market_cap_usd: '60000000' })]];
+    const est = await ask('deep', [[re('token_price'), noChange], ...listed, [re('search/pools'), searchDoc(full)]]);
+    expect(est.r.body.verdict.partial).toBe(false);
+    const other = await ask('deep', [[re('token_price'), noChange], [re('search/pools'), searchDoc(full)]]);
+    expect(other.r.body.verdict.partial).toBe(true);
+    expect(other.line.by).toEqual(['R13']);
   });
   it('fast path: a failed market document is named (no address), a healthy request writes no line', async () => {
     const bad = await ask('fast', [[new RegExp(`/tokens/${MINT}\\?`), 500]]);
@@ -49,7 +58,7 @@ describe('xray sources log line', () => {
     expect(bad.line.failed).toContainEqual({ source: 'market', code: 'http' });
     const ok = await ask('fast');
     expect(ok.line).toBeUndefined();
-    expect(Object.keys(bad.line).filter((k) => !['level', 'time', 'pid', 'hostname', 'reqId'].includes(k)).sort()).toEqual(['failed', 'msg', 'partial', 'route', 'skipped']);
-    expect(JSON.stringify(bad.line.failed) + JSON.stringify(bad.line.skipped)).not.toMatch(/[1-9A-HJ-NP-Za-km-z]{32,}/); // no address in the fast line either
+    expect(Object.keys(bad.line).filter((k) => !['level', 'time', 'pid', 'hostname', 'reqId'].includes(k)).sort()).toEqual(['by', 'failed', 'msg', 'partial', 'route', 'skipped']);
+    expect(JSON.stringify(bad.line.failed) + JSON.stringify(bad.line.skipped) + JSON.stringify(bad.line.by)).not.toMatch(/[1-9A-HJ-NP-Za-km-z]{32,}/); // no address in the fast line either
   });
 });

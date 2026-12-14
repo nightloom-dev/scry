@@ -312,7 +312,7 @@ describe.skipIf(!DB || !REDIS)('Crowd Radar vote baseline (fake CoinGecko)', () 
     expect((await row()).confirmed_at).toBeNull();
   });
 
-  describe('SPEC 9.2: the creator of the token votes as an unweighted wallet (decided at vote time)', () => {
+  describe('the creator of the token votes as an unweighted wallet (decided at vote time)', () => {
     const keys = async () => (await tdb.pg`select sgt_mint from votes where mint = ${mint}`).map((r) => r.sgt_mint as string);
     beforeEach(async () => { await tdb.pg`delete from votes where mint = ${mint}`; cache.clear(); const rl = await redis.keys(`${prefix}rl:*`); if (rl.length) await redis.del(...rl); });
 

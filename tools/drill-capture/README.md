@@ -1,6 +1,6 @@
 # drill-capture
 
-Records real past rug-pull incidents from CoinGecko into drill packs (SPEC 8.3) and replays them through the server's detector.
+Records real past rug-pull incidents from CoinGecko into drill packs and replays them through the server's detector.
 The CoinGecko key is read from `COINGECKO_API_KEY`; it is never printed or written. `replay` needs no key.
 
 ```

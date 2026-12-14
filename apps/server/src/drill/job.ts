@@ -109,7 +109,7 @@ export function createDrillJob(d: DrillJobDeps): () => Promise<void> {
   /**
    * The outcome of a setup that outlived its limit. The row is already failed; what the chain made is stored on it (status stays failed) so the 24 h
    * cleanup removes the pool, and the drip counts as made. Never throws, never changes a status, writes only to the still-failed row of that attempt.
-   * ponytail: if the process stops before the late result, the pool is lost (no recovery).
+   * Limit: if the process stops before the late result, the pool is lost (no recovery).
    */
   function late(id: string, attempt: ReturnType<DrillChain['setup']>): void {
     const store = async (mint: string | undefined, pool: string | undefined, more: object) => {

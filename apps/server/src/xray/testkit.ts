@@ -1,5 +1,5 @@
 // Test helpers and hand-written CoinGecko documents for the X-Ray routes.
-// Documents below follow the SPEC; the ones the S4 spike checked (info is_honeypot, pool volumes, trades/range paging, top_traders balance) have the live shape.
+// Documents below follow the spec; the ones checked against live answers (info is_honeypot, pool volumes, trades/range paging, top_traders balance) have the live shape.
 import { generateKeyPairSync } from 'node:crypto';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { FastifyInstance } from 'fastify';

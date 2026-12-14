@@ -2,7 +2,7 @@ import { and, desc, eq, isNull, notInArray } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { executions, incidents, watches } from '../db/schema.js';
 
-/** A watch in one of these states is over (SPEC §10); everything else is live. */
+/** A watch in one of these states is over; everything else is live. */
 export const FINISHED = ['EXECUTED', 'CANCELLED'] as const;
 export type Watch = typeof watches.$inferSelect;
 /** The database or a transaction of it. */

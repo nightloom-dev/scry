@@ -1,4 +1,4 @@
-// SPEC 8.2: the API half of the drill. The API holds no key: setup is a row the worker's drill job finishes (drill/job.ts).
+// The API half of the drill. The API holds no key: setup is a row the worker's drill job finishes (drill/job.ts).
 import { routes } from '@scry/shared';
 import { and, eq, gt, inArray, sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';

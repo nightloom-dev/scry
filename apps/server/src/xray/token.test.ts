@@ -41,7 +41,7 @@ describe('GET /v1/xray/token/:mint', () => {
   it('returns a verdict that parses with the route schema, every fact sourced', async () => {
     const { app, urls } = mk(ok);
     const body = await parse(app);
-    expect(body.verdict).toMatchObject({ level: 'CLEAN', score: 100, partial: false, mint: MINT, headline: { key: 'headline.healthy', params: {} } });
+    expect(body.verdict).toMatchObject({ level: 'CLEAN', score: 100, partial: true, mint: MINT, headline: { key: 'headline.healthy', params: {} } });
     expect(body.verdict.facts.map((f) => f.rule)).toEqual(['R20']);
     expect(body.verdict.facts[0]!.title.key).toBe('fact.listed_verified');
     expect(body.verdict.facts.every((f) => f.sources.length > 0)).toBe(true);
@@ -154,6 +154,57 @@ describe('GET /v1/xray/token/:mint', () => {
     expect(errOf(await get(app, MINT, '?wallet=zzz'))).toEqual([400, 'invalid_query']);
     expect((await get(app, MINT, '', null)).statusCode).toBe(401);
     expect(urls).toHaveLength(0);
+  });
+});
+
+describe('fast verdict: provisional, no pool, established assets', () => {
+  const at = '2026-12-12T00:00:00.000Z';
+  const noPool = { data: { attributes: { name: 'Test Token', symbol: 'TEST' } }, included: [] };
+  const risky = { mint_authority: ADDR, freeze_authority: 'yes' };
+  const answer = async (over: Record<string, unknown>, mkt: unknown = marketOf('meteora-damm-v2', { market_cap_usd: '50000000' })) =>
+    (await parse(mk((u) => (u.includes('/info') ? res(200, info({ ...risky, ...over })) : res(200, mkt))).app)).verdict;
+
+  it('buildXray keeps its own meaning of partial: false when every source arrived', () => {
+    expect(buildXray(MINT, { data: info(), fetchedAt: at }, { data: market, fetchedAt: at }).verdict.partial).toBe(false);
+  });
+
+  it('no top pool in the market document: R22 critical, DANGER, on the fast route too', async () => {
+    const v = (await parse(mk((u) => (u.includes('/info') ? res(200, info()) : res(200, noPool))).app)).verdict;
+    expect([v.level, v.headline.key, v.partial]).toEqual(['DANGER', 'headline.no_liquidity_pool', true]);
+    expect(v.facts.find((f) => f.rule === 'R22')).toMatchObject({ severity: 'critical', group: 'liquidity', title: { key: 'fact.no_liquidity_pool', params: {} }, sources: [{ endpoint: 'onchain/networks/solana/tokens/{a}?include=top_pools' }] });
+  });
+
+  it('with a pool, or with no market document at all, there is no R22', async () => {
+    expect((await parse(mk(ok).app)).verdict.facts.map((f) => f.rule)).not.toContain('R22');
+    const v = (await parse(mk((u) => (u.includes('/info') ? res(200, info()) : res(500))).app)).verdict;
+    expect(v.facts.map((f) => f.rule)).not.toContain('R22');
+  });
+
+  it('established token (listed, verified, cap >= 50M): R01 and R02 are info without penalty, CLEAN 100', async () => {
+    const v = await answer({});
+    expect([v.level, v.score, v.headline.key]).toEqual(['CLEAN', 100, 'headline.healthy']);
+    expect(v.facts.filter((f) => f.rule === 'R01' || f.rule === 'R02').map((f) => [f.rule, f.severity, f.title.key])).toEqual([['R01', 'info', 'fact.mint_authority_active'], ['R02', 'info', 'fact.freeze_authority_active']]);
+  });
+
+  it.each([
+    ['cap one below the minimum', { }, marketOf('meteora-damm-v2', { market_cap_usd: '49999999' })],
+    ['no coin id', { coingecko_coin_id: null }, undefined],
+    ['not gt_verified', { gt_verified: false }, undefined],
+    ['null market cap', {}, marketOf()],
+    ['no market document', {}, 'none'],
+  ])('not established (%s): the structural rules score as before', async (_n, over, mkt) => {
+    const v = mkt === 'none'
+      ? (await parse(mk((u) => (u.includes('/info') ? res(200, info(risky)) : res(500))).app)).verdict
+      : await answer(over, mkt);
+    expect([v.level, v.headline.key]).toEqual(['DANGER', 'headline.freeze_authority_active']);
+    expect(v.facts.find((f) => f.rule === 'R02')!.severity).toBe('critical');
+  });
+
+  it('established tokens are still DANGER for a honeypot flag or a missing pool', async () => {
+    expect((await answer({ is_honeypot: true })).level).toBe('DANGER');
+    const noPoolCap = { data: { attributes: { name: 'T', symbol: 'T', market_cap_usd: '50000000' } }, included: [] };
+    const v = await answer({}, noPoolCap);
+    expect([v.level, v.headline.key]).toEqual(['DANGER', 'headline.no_liquidity_pool']);
   });
 });
 

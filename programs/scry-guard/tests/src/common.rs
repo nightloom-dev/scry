@@ -1,5 +1,5 @@
 //! Shared LiteSVM environment: the real `scry_guard` binary, optional real DEX binaries and dumped
-//! mainnet pools from `fixtures/` (see docs/spikes/S5.md for where they come from).
+//! mainnet pools from `fixtures/` (see the README, section Fixtures).
 use anchor_lang::{system_program, InstructionData, ToAccountMetas};
 use anchor_spl::{associated_token, token, token_2022};
 use litesvm::{types::TransactionResult, LiteSVM};
@@ -55,7 +55,7 @@ pub fn put(svm: &mut LiteSVM, key: Pubkey, owner: Pubkey, data: Vec<u8>) {
     svm.set_account(key, a).unwrap();
 }
 
-/// A pool account with the real layout (offsets of docs/spikes/S5.md) and the given keys; only for `arm`-level tests.
+/// A pool account with the real layout (the offsets `dex.rs` reads) and the given keys; only for `arm`-level tests.
 pub fn synthetic_pool(owner: Pubkey, base: &Pubkey, quote: &Pubkey, vault_base: &Pubkey, vault_quote: &Pubkey) -> Vec<u8> {
     let mut d = vec![0u8; 1112];
     d[..8].copy_from_slice(&POOL_DISC);

@@ -5,20 +5,23 @@ import { verifySignIn } from '@solana/wallet-standard-util';
 import { and, eq, gt, inArray, sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { IncomingHttpHeaders } from 'node:http';
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
 import type { Redis } from 'ioredis';
 import { jwtVerify, SignJWT } from 'jose';
 import { fail, within } from '../api/errors.js';
 import { hourlyHit } from '../api/rate-limit.js';
 import { installs, sessions, sgtClaims, users } from '../db/schema.js';
 import { SGT_RECHECK_MS } from '../radar/config.js';
+import { installLimited, ROUTE_CAPS } from '../xray/limit.js';
 import { deletedKey, deleteWallet, sha256, quoteLimitKeys, voteLimitKeys } from './delete-me.js';
 
 const JWT_TTL_S = 15 * 60;
-const REFRESH_TTL_MS = 30 * 24 * 3600 * 1000; // SPEC §4.7
+const REFRESH_TTL_MS = 30 * 24 * 3600 * 1000;
 const CHALLENGE_TTL_S = 5 * 60;
 const INSTALL_PER_IP_HOUR = 30;
 const SGT_RECHECK_TIMEOUT_MS = 3000;
+/** The SGT lookup of a wallet sign-in. The app gives a request 15 s: a slow RPC answers 503 before that instead of hanging the sign-in. */
+const SGT_SIGNIN_TIMEOUT_MS = 8000;
 
 export type AuthDeps = {
   db: PostgresJsDatabase;
@@ -27,6 +30,8 @@ export type AuthDeps = {
   jwtKey: KeyObject;
   /** SGT mints held by a wallet (production: getSeekerGenesisTokens over RPC). Throw on RPC error. */
   sgtMints: (address: string) => Promise<string[]>;
+  /** How long a sign-in waits for `sgtMints` (default SGT_SIGNIN_TIMEOUT_MS). */
+  sgtSignInTimeoutMs?: number;
   domain: string;
   uri: string;
   /** Redis key prefix (tests isolate themselves with it). */
@@ -61,10 +66,6 @@ export function createAuth(d: AuthDeps) {
     if (!(await installOf(req.headers))) return fail(reply, 401, 'unauthorized', 'invalid install token');
   };
 
-  /**
-   * preHandler for `jwt` auth: Bearer EdDSA JWT; sets `req.wallet`. A token issued at or before the wallet's deletion
-   * (DELETE /v1/me) is refused, unless `afterDelete` (that route only: it answers the repeat itself).
-   */
   /** Deletion time (unix s) of a wallet, -1 when none. Redis trouble or a garbage value fail open: never a 401. */
   async function deletedAt(wallet: string, log: FastifyRequest['log']): Promise<number> {
     try {
@@ -91,6 +92,10 @@ export function createAuth(d: AuthDeps) {
       return null;
     }
   };
+  /**
+   * preHandler for `jwt` auth: Bearer EdDSA JWT; sets `req.wallet`. A token issued at or before the wallet's deletion
+   * (DELETE /v1/me) is refused, unless `afterDelete` (that route only: it answers the repeat itself).
+   */
   const jwtGuard = (afterDelete: boolean) => async (req: FastifyRequest, reply: FastifyReply) => {
     const j = await jwtOf(req.headers, req.log, afterDelete);
     if (!j) return fail(reply, 401, 'unauthorized', 'invalid or expired token');
@@ -100,7 +105,7 @@ export function createAuth(d: AuthDeps) {
   const jwtAuth = jwtGuard(false);
 
   /**
-   * The SGT a wallet votes with (SPEC 9.2): its lowest claimed mint, re-verified over RPC when the claim
+   * The SGT a wallet votes with: its lowest claimed mint, re-verified over RPC when the claim
    * is older than 24 h. `mint: null` = no SGT; `ok: false` = the check failed or timed out (never "no SGT").
    */
   async function resolveSgt(wallet: string, log: FastifyRequest['log']): Promise<{ ok: true; mint: string | null } | { ok: false }> {
@@ -118,11 +123,11 @@ export function createAuth(d: AuthDeps) {
       if (gone.length) await d.db.delete(sgtClaims).where(and(eq(sgtClaims.wallet, wallet), inArray(sgtClaims.sgtMint, gone.map((c) => c.sgtMint))));
       if (live.length) await d.db.update(sgtClaims).set({ verifiedAt: now() }).where(inArray(sgtClaims.sgtMint, live.map((c) => c.sgtMint)));
     }
-    // ponytail: a wallet with several SGTs votes as the lowest mint; per-SGT choice needs a client field
+    // Limit: a wallet with several SGTs votes as the lowest mint; a per-SGT choice would need a client field.
     return { ok: true, mint: live[0]?.sgtMint ?? null };
   }
 
-  /** preHandler for `jwt_sgt`: a valid JWT whose wallet holds a verified SGT; sets `req.sgt` (SPEC 9.2). */
+  /** preHandler for `jwt_sgt`: a valid JWT whose wallet holds a verified SGT; sets `req.sgt`. */
   const jwtSgt = async (req: FastifyRequest, reply: FastifyReply) => {
     await jwtAuth(req, reply);
     if (reply.sent) return;
@@ -171,13 +176,13 @@ export function createAuth(d: AuthDeps) {
 
     const r2 = routes.siwsChallenge;
     app.route({
-      method: r2.method, url: r2.path, preHandler: guard[r2.auth],
+      method: r2.method, url: r2.path, preHandler: installLimited(d, 'siws-challenge', ROUTE_CAPS.siwsChallenge, guard[r2.auth] as preHandlerAsyncHookHandler),
       handler: async (req, reply) => {
         if (!r2.query.safeParse(req.query).success) return fail(reply, 400, 'bad_request', 'invalid query');
         const t = now();
         const input: SiwsInput = {
           domain: d.domain, statement: 'Sign in to SCRY', uri: d.uri, version: '1',
-          chainId: 'solana:mainnet', // A-37: always mainnet, whatever the `cluster` query says
+          chainId: 'solana:mainnet', // ASSUMED: always mainnet, whatever the `cluster` query says
           nonce: randomBytes(16).toString('hex'), issuedAt: t.toISOString(),
           expirationTime: new Date(t.getTime() + CHALLENGE_TTL_S * 1000).toISOString(),
         };
@@ -209,7 +214,8 @@ export function createAuth(d: AuthDeps) {
 
         const wallet = output.account.address;
         let mints: string[];
-        try { mints = await d.sgtMints(wallet); } catch (err) {
+        const late = () => Object.assign(new Error('sgt lookup timeout'), { name: 'TimeoutError' }); // told apart from an RPC failure in the log
+        try { mints = await within(d.sgtMints(wallet), d.sgtSignInTimeoutMs ?? SGT_SIGNIN_TIMEOUT_MS, late); } catch (err) {
           // the error message may carry the RPC URL with its key: log the name only
           req.log.warn({ errName: (err as { name?: string }).name }, 'sgt lookup failed');
           return fail(reply, 503, 'rpc_unavailable', 'could not read SGT mints');

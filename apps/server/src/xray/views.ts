@@ -1,4 +1,4 @@
-// X-Ray view recording (SPEC 9.2 "checked by Seeker owners"): one `xray_views` row per (viewer key, mint, clock hour).
+// X-Ray view recording ("checked by Seeker owners"): one `xray_views` row per (viewer key, mint, clock hour).
 // The row is a viewer-hour, not a request: the primary key makes a caller who refreshes a card count once per hour.
 // The write happens after the answer, is never awaited by the route, never calls RPC and never fails or delays it.
 import { createHash } from 'node:crypto';
@@ -8,6 +8,7 @@ import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { FastifyRequest } from 'fastify';
 import { sgtClaims, xrayViews } from '../db/schema.js';
 import { SGT_RECHECK_MS, UNWEIGHTED_PREFIX } from '../radar/config.js';
+import { errName } from '../api/log.js';
 
 /** Unfinished view writes allowed in the process at once; above it a view is dropped (a debug log), never queued. */
 export const MAX_PENDING_VIEWS = 50;
@@ -45,7 +46,7 @@ export function createViewRecorder(d: ViewDeps, cap: number = MAX_PENDING_VIEWS)
         const key = await viewKey(d, req);
         if (!key) return;
         await d.db.insert(xrayViews).values({ sgtMint: key, mint, hourBucket: sql`date_trunc('hour', now())` as unknown as Date }).onConflictDoNothing();
-      })().catch((err: unknown) => req.log.warn({ errName: (err as { name?: string })?.name }, 'xray view not recorded')).finally(() => { pending.delete(p); });
+      })().catch((err: unknown) => req.log.warn({ errName: errName(err) }, 'xray view not recorded')).finally(() => { pending.delete(p); });
       pending.add(p);
     },
     /** Unfinished writes now. */

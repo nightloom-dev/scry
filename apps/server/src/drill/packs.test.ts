@@ -71,7 +71,7 @@ describe('drill pack registry', () => {
     const packs = loadDrillPacks(DEFAULT_PACKS_DIR, { log }); // allowSynthetic off: what production loads
     expect(warns).toEqual([]);
     expect(packs.map((p) => p.slug)).toContain('ice-20261205');
-    // 30%: the bar a recorded incident must reach to be worth a pack (SPEC 8.3, MIN_SHARE of `find`); production itself accepts less
+    // 30%: the bar a recorded incident must reach to be worth a pack (MIN_SHARE of `find`); production itself accepts less
     for (const p of packs) { expect(p.pct).toBeGreaterThanOrEqual(30); expect(p.candles.length).toBeGreaterThan(0); }
   });
 });

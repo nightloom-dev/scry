@@ -29,6 +29,24 @@ export const DEEP_CAPS: Caps = { perMinute: 30, perHour: 300 };
  */
 export const RESOLVE_CAPS: Caps = { perMinute: 20, perHour: 200 };
 export const RESOLVE_QUICK_CAPS: Caps = { perMinute: 30, perHour: 300 };
+/**
+ * The other install-token routes, counted per install under their own names. They spend few or no paid CoinGecko calls (discover is one cached
+ * answer per filter); the caps stop one token from hammering Postgres, Helius or the Redis-backed sign-in. Normal use (apps/mobile):
+ * - discover: five filters, each cached 5 minutes by the client with up to 3 retries: about 5 requests in a cold minute, about 20 when the feed fails.
+ * - radarToken: the app does not call it (radar data arrives inside the X-Ray answers); the cap equals the X-Ray cap so that a list of cards is not blocked.
+ * - rpc: only the positions list uses the proxy, 2 getTokenAccountsByOwner calls per fetch, cached a minute and refetched after a buy, arm, exit or network switch; trades do not pass through it.
+ * - siwsChallenge: one per Connect tap and one per network switch while connected; no retry.
+ * - devices: one per app start, one per push-token rotation and one per tap on the alarm sensitivity control; no retry.
+ * - ack: sent by the native alarm, at most 2 per ring and 3 rings per incident; no retry.
+ */
+export const ROUTE_CAPS = {
+  discover: { perMinute: 60, perHour: 600 },
+  radarToken: { perMinute: 120, perHour: 1500 },
+  rpc: { perMinute: 300, perHour: 6000 },
+  siwsChallenge: { perMinute: 10, perHour: 60 },
+  devices: { perMinute: 30, perHour: 300 },
+  ack: { perMinute: 20, perHour: 200 },
+} satisfies Record<string, Caps>;
 const MINUTE_S = 60;
 const HOUR_S = 3600;
 
@@ -55,7 +73,7 @@ export function installLimited(limit: { redis: Redis; prefix?: string } | undefi
       }
     } catch (e) {
       // `reason`, not `err`: the logger's `err` serializer expects an Error and would drop a plain message.
-      req.log.warn({ reason: e instanceof Error ? e.message : 'unknown', limiter: name }, 'xray limiter: redis failed, serving');
+      req.log.warn({ reason: e instanceof Error ? e.message : 'unknown', limiter: name }, 'request limiter: redis failed, serving');
     }
   };
 }

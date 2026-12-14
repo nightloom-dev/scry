@@ -1,4 +1,4 @@
-// Detector orchestration (SPEC 7.3-7.6): engine signals -> dedupe -> escalation -> incident, alarm push and the auto-exit hook.
+// Detector orchestration: engine signals -> dedupe -> escalation -> incident, alarm push and the auto-exit hook.
 // Dedupe is per watch (one user's alarm) and signal; an open incident of the watch collects further signals.
 import type { Cluster } from '@scry/shared';
 import { eq } from 'drizzle-orm';
@@ -13,7 +13,7 @@ import { metrics as defaultMetrics, type Metrics } from './metrics.js';
 import { noticeDetail, textsFor, type AlarmTexts } from './texts.js';
 
 /**
- * What the keeper's auto-exit entry point looks like (declared here structurally; the lead wires the keeper to it). The keeper is the
+ * What the keeper's auto-exit entry point looks like (declared here structurally; the worker wires the keeper to it). The keeper is the
  * only writer of the executions row, incidents.execution_id, incidents.saved_usd_est, the watch status and the `event.auto_exit` event.
  */
 export type AutoExitResult =

@@ -11,7 +11,7 @@ import type { Rpc } from '../rpc/client.js';
 import { bytesOf } from '../trade/market.js';
 import { keeperTx } from './db.js';
 
-/** SPEC 7.6: computed at exit time (checkpoint 0), then recomputed after 5 min, 1 h and 24 h. */
+/** Computed at exit time (checkpoint 0), then recomputed after 5 min, 1 h and 24 h. */
 export const SAVED_CHECKPOINTS_MS = [0, 5 * 60_000, 3_600_000, 86_400_000] as const;
 export const SAVED_EXIT_PRIORITY: Priority = 2; // checkpoint 0, part of the exit answer
 export const SAVED_BACKGROUND_PRIORITY: Priority = 3; // the recomputes are background work: shed first by the governor
@@ -92,7 +92,7 @@ const missed = new Map<string, number>();
 export const savedMissedCount = () => missed.size;
 
 /**
- * Worker-loop entry (the lead wires an interval of about a minute). First backfills unreadable amounts, then for every
+ * Worker-loop entry (the worker runs it about once a minute, SAVED_INTERVAL_MS). First backfills unreadable amounts, then for every
  * confirmed auto-exit of the last 24 h computes the latest due checkpoint that is not yet recorded. Returns the number of
  * incidents updated. A price outage or a non-finite value skips the row until the next tick.
  */

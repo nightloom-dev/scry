@@ -13,7 +13,7 @@ type Hook = (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>;
 const Signals = z.object({ codes: z.array(z.string()), symbol: z.string().nullable(), drill: z.boolean() });
 const ACK_STATUS = { answer: 'answered', exit_100: 'answered', exit_50: 'answered', decline: 'declined', dismiss: 'declined', missed: 'missed' } as const;
 
-/** SPEC 7.6: the chart runs from 5 minutes before the incident to 60 minutes after it, one point per 15 s candle. */
+/** The chart runs from 5 minutes before the incident to 60 minutes after it, one point per 15 s candle. */
 const CHART_BEFORE_MS = 5 * 60_000, CHART_AFTER_MS = 60 * 60_000, CANDLE_SEC = 15, CANDLE_MS = CANDLE_SEC * 1000;
 /** Open window: one call per candle bucket, shared by all viewers (the key moves every bucket). Not CG_TTL.ohlcvSecond (5 s), which other code uses. */
 export const CHART_OPEN_TTL_SEC = CANDLE_SEC;
@@ -68,12 +68,12 @@ function toIncident({ i, w, tx }: Row): Incident {
   });
 }
 
-export async function incidentRoutes(app: FastifyInstance, o: { db: PostgresJsDatabase; install: Hook; jwt: Hook; cg?: CgClient; now?: () => number; drillChart?: DrillChart }) {
+export async function incidentRoutes(app: FastifyInstance, o: { db: PostgresJsDatabase; devicesAuth: Hook; ackAuth: Hook; jwt: Hook; cg?: CgClient; now?: () => number; drillChart?: DrillChart }) {
   const { db } = o;
   const installOf = (req: FastifyRequest) => req.headers[INSTALL_HEADER] as string;
 
   const r1 = routes.devices;
-  app.route({ method: r1.method, url: r1.path, preHandler: o.install, handler: async (req, reply) => {
+  app.route({ method: r1.method, url: r1.path, preHandler: o.devicesAuth, handler: async (req, reply) => {
     const body = r1.body.safeParse(req.body);
     if (!body.success) return fail(reply, 400, 'bad_request', 'invalid body');
     const installToken = installOf(req);
@@ -108,7 +108,7 @@ export async function incidentRoutes(app: FastifyInstance, o: { db: PostgresJsDa
   } });
 
   const r4 = routes.incidentAck;
-  app.route({ method: r4.method, url: r4.path, preHandler: o.install, handler: async (req, reply) => {
+  app.route({ method: r4.method, url: r4.path, preHandler: o.ackAuth, handler: async (req, reply) => {
     const body = r4.body.safeParse(req.body);
     const id = Uuid.safeParse((req.params as { id: string }).id);
     if (!body.success || !id.success) return fail(reply, 400, 'bad_request', 'invalid request');

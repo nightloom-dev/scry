@@ -20,6 +20,7 @@ import { leaderLock } from './leader.js';
 import { PoolFeed } from './pool-feed.js';
 import { StreamHub, type WsLike } from './stream-hub.js';
 import { loadWatches } from './watchlist.js';
+import { errName } from '../api/log.js';
 
 const cfg = loadConfig();
 const log = pino();
@@ -33,7 +34,7 @@ const db = drizzle(pg);
 const send = await fcmTransport(cfg.FCM_SERVICE_ACCOUNT, log);
 const governor = new CreditGovernor(cfg.CG_DAILY_CREDIT_BUDGET, Date.now, { redis }); // one daily counter for api and worker (Redis)
 await governor.start();
-const cg = new CgClient({ apiKey: cfg.COINGECKO_API_KEY, cache: redis, governor, log: (m, e) => log.warn({ errName: (e as Error)?.name }, m) });
+const cg = new CgClient({ apiKey: cfg.COINGECKO_API_KEY, cache: redis, governor, log: (m, e) => log.warn({ errName: errName(e) }, m) });
 const rpc = createClusterRpc(cfg);
 // The keeper key is read once, from the file KEEPER_KEYPAIR names. Without it (or if the file is unreadable) the detector runs and every auto-exit alarm is manual.
 const signer = await loadKeeperSigner(cfg.KEEPER_KEYPAIR).catch(() => { log.error('KEEPER_KEYPAIR file is unreadable: auto-exit is off'); return null; });
@@ -109,7 +110,7 @@ await leader.start();
 // open connections keep the process alive
 // Shutdown order: leader.stop() stops the jobs; drain waits for in-flight CoinGecko calls (they charge per attempt); only then the last push.
 const stop = async () => { await leader.stop(); await cg.drain(5 * CG_TIMEOUT_MS); await governor.stop(); redis.disconnect(); await pg.end(); };
-process.on('unhandledRejection', (e) => log.error({ errName: (e as Error | null)?.name }, 'unhandled rejection')); // last resort only
+process.on('unhandledRejection', (e) => log.error({ errName: errName(e) }, 'unhandled rejection')); // last resort only
 const shutdown = () => void stop().catch((e: Error | null) => { log.error({ errName: e?.name }, 'shutdown failed'); process.exit(1); }); // a failed stop must not leave open connections holding the process
 process.once('SIGTERM', shutdown);
 process.once('SIGINT', shutdown);

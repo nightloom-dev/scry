@@ -1,8 +1,9 @@
-// Public receipt page (GET /r/{hash}), SPEC 9.3 / 4.13. Built from docs/design/v2/PublicReceipt.dc.html.
+// Public receipt page (GET /r/{hash}). Built from docs/design/v2/PublicReceipt.dc.html.
 // Every value is HTML-escaped (token names come from chain metadata); no inline script or style attribute: one <style>
 // block allowed by its hash in the Content-Security-Policy.
 import { createHash } from 'node:crypto';
 import { Signature, type Cluster } from '@scry/shared';
+import { FACTS, HEADLINES, SEVERITY, fill } from './texts.js';
 
 export type PageData = {
   hash: string; cluster: Cluster; publicKey: string; signature: string; memoSignature: string | null;
@@ -25,14 +26,11 @@ export const clean = (v: unknown, max = MAX_VALUE): string => {
 };
 const txt = (v: unknown, max?: number) => esc(clean(v, max));
 
-/** English text of the headline keys X-Ray and the detector emit (SPEC 5.5.4); any other key shows a neutral line. */
-export const HEADLINES: Record<string, string> = {
-  'headline.healthy': 'Healthy inflow: no liquidity removed, holders growing, smart money holding',
-  'headline.insiders_exiting': 'Insiders exiting: liquidity removed and top traders already sold',
-  'headline.lp_removed': 'Liquidity was removed from the pool',
-  'headline.clone': 'Clone: one of several tokens with the same name',
-};
-export const headlineText = (key: string) => HEADLINES[key] ?? 'SCRY verdict';
+/** Headline text with its params filled in; a key without a text shows a neutral line. */
+export const headlineText = (key: string, p: Record<string, string | number> = {}) => fill(HEADLINES, key, p, txt) ?? 'SCRY verdict';
+/** One fact sentence; an unknown key shows a neutral line plus its params as label: value. */
+const factText = (f: PageData['facts'][number]) =>
+  fill(FACTS, f.key, f.params, txt) ?? `Additional check${Object.keys(f.params).length ? ` · ${params(f.params)}` : ''}`;
 
 const COINGECKO_URL = 'https://www.coingecko.com/en/api?utm_source=scry&utm_medium=referral';
 const FONTS_CSS = 'https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap';
@@ -79,7 +77,7 @@ const when = (iso: string) => txt(iso.replace('T', ' ').replace(/\.\d+Z$/, ' UTC
 export function renderReceipt(d: PageData): string {
   const { payload: p } = d;
   const memo = d.memoSignature ? explorerTx(d.memoSignature, d.cluster) : null;
-  const facts = d.facts.slice(0, MAX_FACTS).map((f) => row(txt(f.severity), `${txt(f.key)}${Object.keys(f.params).length ? ` · ${params(f.params)}` : ''}`)).join('');
+  const facts = d.facts.slice(0, MAX_FACTS).map((f) => row(Object.hasOwn(SEVERITY, f.severity) ? SEVERITY[f.severity]! : 'Info', factText(f))).join('');
   const x = Math.max(0, Math.min(100, p.score));
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
@@ -91,7 +89,7 @@ export function renderReceipt(d: PageData): string {
 <div class="split"><span class="badge l ${p.level}">${esc(p.level)}</span><span class="l">Data as of ${when(p.dataAsOf)}</span></div>
 <div class="big"><div class="score mono">${esc(p.score)}</div><div class="grow"><div class="l">/ 100 · Computed by SCRY, not a CoinGecko field</div>
 <svg class="gauge c${p.level}" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="12" width="100" height="8" fill="#151a1e"/><rect x="${x}" y="0" width="1.2" height="20" fill="currentColor"/></svg></div></div>
-<h1>${esc(headlineText(p.headlineKey))}</h1>${Object.keys(d.headlineParams).length ? `<p class="mono">${params(d.headlineParams)}</p>` : ''}
+<h1>${headlineText(p.headlineKey, d.headlineParams)}</h1>
 <div class="rows">${facts}</div>
 <div class="mt16"><span class="l">Data: CoinGecko · Computed by SCRY</span></div></section>
 <aside><div class="l ink">Verify this receipt</div><p>SCRY signs the verdict payload with ed25519 over its canonical JSON. The signature shown is computed from the stored payload each time this page is shown, with the key the server holds now. The optional memo transaction anchors the verdict hash on Solana.</p>
