@@ -4,14 +4,14 @@ import { actionLayout } from './token-actions'
 const o = { canTrade: true, guardSupported: true, hasOriginal: false }
 
 describe('actionLayout', () => {
-  it('DANGER без оригинала: главная Close, покупка только текстом «Buy anyway»', () => {
-    expect(actionLayout('DANGER', o)).toEqual({ buy: [{ kind: 'buy', style: 'text' }], close: true, original: null, primary: 'close' })
+  it('DANGER без оригинала: главная Close, «Buy anyway» текстом открывает Buy + Arm', () => {
+    expect(actionLayout('DANGER', o)).toEqual({ buy: [{ kind: 'buy_arm', style: 'text' }], close: true, original: null, primary: 'close' })
   })
   it('DANGER клон с оригиналом: главная — переход к оригиналу, Close не нужен', () => {
     expect(actionLayout('DANGER', { ...o, hasOriginal: true })).toMatchObject({ close: false, original: 'primary', primary: 'original' })
   })
-  it('DANGER: Buy + Arm не показывается, без onTrade покупки нет', () => {
-    expect(actionLayout('DANGER', o).buy.some((b) => b.kind === 'buy_arm')).toBe(false)
+  it('DANGER без Escape Hatch: «Buy anyway» — обычный Buy; без onTrade покупки нет', () => {
+    expect(actionLayout('DANGER', { ...o, guardSupported: false }).buy).toEqual([{ kind: 'buy', style: 'text' }])
     expect(actionLayout('DANGER', { ...o, canTrade: false }).buy).toEqual([])
   })
   it('CAUTION: обе покупки вторичные, главной нет; клон — оригинал вторичный', () => {

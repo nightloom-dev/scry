@@ -16,7 +16,8 @@ export function actionLayout(level: Level, o: { hasOriginal: boolean; guardSuppo
   const arm = o.guardSupported
   if (level === 'DANGER') {
     return {
-      buy: o.canTrade ? [{ kind: 'buy', style: 'text' }] : [],
+      // Купленный «всё равно» опасный токен защищён по умолчанию: Buy + Arm, если пул поддерживает Escape Hatch.
+      buy: o.canTrade ? [{ kind: arm ? 'buy_arm' : 'buy', style: 'text' }] : [],
       close: !o.hasOriginal,
       original: o.hasOriginal ? 'primary' : null,
       primary: o.hasOriginal ? 'original' : 'close',
