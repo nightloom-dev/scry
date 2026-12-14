@@ -17,7 +17,7 @@ import { PermissionsSection } from './ui/permissions-section'
 import { Section } from './ui/rows'
 import { FactList } from '@/lib/ui/fact-row'
 import { SkrStatus } from './ui/skr-status'
-import { GeneralSection } from './ui/general-section'
+import { GeneralSection, JudgeSection } from './ui/general-section'
 
 const SENSITIVITIES = ['quiet', 'normal', 'combat'] as const
 
@@ -59,6 +59,7 @@ export function SettingsFeatureEntry() {
       </Section>
 
       <GeneralSection />
+      <JudgeSection />
       <SkrStatus />
       <DataSection />
 

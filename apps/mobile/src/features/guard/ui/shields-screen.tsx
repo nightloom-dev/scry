@@ -29,16 +29,12 @@ import { ArmGuardCard } from './arm-guard-card'
 import { BundlePreview } from './bundle-preview'
 import { PositionsSection } from './positions-section'
 
-/** What Shields would show, and a way to see it work without real funds. */
-function TryIt({ body, title }: { body: string; title: string }) {
+/** Drill is the safe way to see a guard work without real funds. */
+function TryDrill() {
   const router = useRouter()
   return (
-    <View style={{ gap: space[3] }} testID="shields-try">
-      <View>
-        <Text accessibilityRole="header" style={{ fontFamily: font.semibold }}>{title}</Text>
-        <Text style={{ marginTop: space[1] }} tone="inkMuted" variant="bodySm">{body}</Text>
-      </View>
-      <ModeCard compact n="sandbox" onPress={() => router.push('/sandbox' as Href)} testID="shields-sandbox" />
+    <View style={{ gap: space[2] }} testID="shields-try">
+      <Text tone="inkMuted" variant="label">{t('shields.try_label')}</Text>
       <ModeCard compact n="drill" onPress={() => router.push('/drill' as Href)} testID="shields-drill" />
     </View>
   )
@@ -84,9 +80,13 @@ export function ShieldsScreen() {
   const body = !account ? (
     <View style={{ gap: space[3], marginTop: space[4] }}>
       <PermissionBanners permission={false} />
-      <TryIt body={t('shields.try_body')} title={t('shields.try_title')} />
+      <View>
+        <Text accessibilityRole="header" style={{ fontFamily: font.semibold }}>{t('shields.try_title')}</Text>
+        <Text style={{ marginTop: space[1] }} tone="inkMuted" variant="bodySm">{t('shields.try_body')}</Text>
+      </View>
       <Text tone="inkMuted" variant="bodySm">{t('guard.connect_first')}</Text>
       <WalletConnectButton button={<Button disabled={connecting} label={t('wallet.connect')} onPress={() => void connect()} />} />
+      <TryDrill />
     </View>
   ) : (
     <>
@@ -116,7 +116,7 @@ export function ShieldsScreen() {
       {guards.isSuccess && !positions.isPending && !positions.isError && !rows.length && !notRated.length && !hidden.length ? (
         <View style={{ gap: space[4], marginTop: space[6] }}>
           <EmptyState body={t('guard.empty')} title={t('shields.positions_empty')} />
-          <TryIt body={t('shields.try_body')} title={t('shields.try_title')} />
+          <TryDrill />
         </View>
       ) : null}
       <PositionsSection
