@@ -16,7 +16,7 @@ const B58_RE = '[1-9A-HJ-NP-Za-km-z]';
 const NO_ALNUM_BEFORE = '(?<![A-Za-z0-9])';
 const NO_ALNUM_AFTER = '(?![A-Za-z0-9])';
 
-/** Base58 decodes to exactly 32 bytes (leading «1» = zero bytes). */
+/** Base58 decodes to exactly 32 bytes (leading "1" = zero bytes). */
 export function isBase58Pubkey(s: string): boolean {
   if (s.length < 32 || s.length > 44) return false;
   const bytes: number[] = []; // little-endian
@@ -43,7 +43,7 @@ const MAX_VARIANTS = 64;
 const MAX_SUBST = 3;
 
 /**
- * Variants of a 32–44 character string that does not decode to 32 base58 bytes: substitutions from the
+ * Variants of a 32–44 character string that does not base58-decode to 32 bytes: substitutions from the
  * confusion table, at most 3 substitutions, at most 64 valid variants. The characters `0 O I l` are outside
  * base58, so only a variant that replaces ALL confusable positions is valid (at most 3 of them, else []).
  * Order: the first position is the outer loop, characters in table order. A valid string or a
@@ -98,7 +98,7 @@ export function extractEntities(text: string): ExtractedEntity[] {
   for (const m of text.matchAll(LINK_RE)) {
     if (m[1] && !m[1].startsWith('solana')) continue; // schemes are lowercase only
     const raw = m[0].replace(TRAIL, '');
-    // Without a scheme a link counts only with a path: a bare «pump.fun» in text is not a link.
+    // Without a scheme a link counts only with a path: a bare "pump.fun" in text is not a link.
     if (!m[1] && !m[2] && raw.length <= (m[3] as string).length) continue;
     const url = m[1] || m[2] ? raw : `https://${raw}`;
     out.push({ kind: 'link', url, start: m.index, end: m.index + raw.length });
@@ -119,7 +119,7 @@ export function extractEntities(text: string): ExtractedEntity[] {
   }
 
   for (const m of rest.matchAll(TRUNC_RE)) {
-    // Prose like «wait...what» is rejected: a digit or an uppercase letter is required.
+    // Prose like "wait...what" is rejected: a digit or an uppercase letter is required.
     if (!/[0-9A-Z]/.test((m[1] as string) + (m[3] as string))) continue;
     const end = m.index + m[0].length;
     out.push({ kind: 'truncated', prefix: m[1] as string, suffix: m[3] as string, start: m.index, end });
@@ -135,7 +135,7 @@ export function extractEntities(text: string): ExtractedEntity[] {
     out.push({ kind: 'ticker', symbol, dollar: true, start: m.index, end });
     rest = blank(rest, m.index, end);
   }
-  // Without «$», only a word matching a ticker from a link in the same text.
+  // Without "$", only a word matching a ticker from a link in the same text.
   for (const h of hints) {
     if (seen.has(h)) continue;
     const m = new RegExp(`(?<![A-Za-z0-9_$])${h}(?![A-Za-z0-9_])`, 'i').exec(rest);
@@ -145,7 +145,7 @@ export function extractEntities(text: string): ExtractedEntity[] {
     }
   }
 
-  rest = rest.replace(/\$\d[\w.,]*/g, (m) => ' '.repeat(m.length)); // amounts like «$5m» are not times
+  rest = rest.replace(/\$\d[\w.,]*/g, (m) => ' '.repeat(m.length)); // amounts like "$5m" are not times
   for (const re of TIME_RES)
     for (const m of rest.matchAll(re))
       out.push({ kind: 'post_time', value: m[0], start: m.index, end: m.index + m[0].length });
@@ -153,7 +153,7 @@ export function extractEntities(text: string): ExtractedEntity[] {
   return out.sort((a, b) => a.start - b.start || a.end - b.end);
 }
 
-/** Entities to wire format. The time is not sent; for an OCR candidate value is the first variant and the rest come from ocrVariants. */
+/** Entities to wire format. The time is not sent; for an OCR candidate, value is the first variant and the rest go in `ocrVariants`. */
 export function toEntityInputs(entities: ExtractedEntity[]): EntityInput[] {
   const res: EntityInput[] = [];
   for (const e of entities) {

@@ -1,3 +1,5 @@
+/** The app name lives in one constant (SPEC 1.1). */
+export const APP_NAME = 'SCRY';
 export const PUMPSWAP_PROGRAM_ID = 'pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA';
 export const DAMM_V2_PROGRAM_ID = 'cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG';
 export const WSOL_MINT = 'So11111111111111111111111111111111111111112';

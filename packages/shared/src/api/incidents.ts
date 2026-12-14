@@ -48,7 +48,7 @@ export const AlarmPush = z.object({
   logoUrl: z.string().optional(),
   reason: z.string(), // already-localized main reason
   status: z.enum(['auto_executed', 'manual_needed']),
-  statusText: z.string(), // «Auto-exit executed in 1.4 s · saved $16»
+  statusText: z.string(), // "Auto-exit executed in 1.4 s · saved $16"
   tts: z.string(),
   signature: z.string().optional(),
   cluster: Cluster,
@@ -61,7 +61,7 @@ export const WidgetPush = z.object({
   lastEvent: z.string().optional(),
 });
 /**
- * Push without a call (ADR-0022): L1 is a silent notification in the shade only, L2 is a heads-up with an exit button.
+ * Push without a call (ADR-0022): L1 is a silent notification in the notification shade only, L2 is a heads-up with an exit button.
  * A call (`alarm`) for the same incident dismisses the notification.
  */
 export const NoticePush = z.object({
@@ -72,9 +72,9 @@ export const NoticePush = z.object({
   mint: Address,
   symbol: z.string(),
   logoUrl: z.string().optional(),
-  reason: z.string(), // already-localized main reason: «Insiders are selling now»
-  detail: z.string().optional(), // already-localized second line: «Early buyers sold 9% in 10 min. Guard is call-only.»
-  exit: z.enum(['0', '1']), // '1': show «Exit 100%» (the user has a position and can exit)
+  reason: z.string(), // already-localized main reason: "Insiders are selling now"
+  detail: z.string().optional(), // already-localized second line: "Early buyers sold 9% in 10 min. Guard is call-only."
+  exit: z.enum(['0', '1']), // '1': show "Exit 100%" (the user has a position and can exit)
   cluster: Cluster,
   drill: z.enum(['0', '1']),
 });

@@ -36,7 +36,9 @@ export const ResolveQuickResponse = z.object({
   results: z.array(z.object({ index: z.number().int().min(0), mint: Address.nullable(), level: Level.nullable() })),
 });
 
-/** Trade in a feed: wallet «Recent trades», token and RWA «Live flow». */
+// v2 design fields (ADR-0024) are all optional: when one is missing, the UI hides that block.
+
+/** Trade in a feed: wallet "Recent trades", token and RWA "Live flow". */
 export const TradeRow = z.object({
   side: z.enum(['buy', 'sell']),
   mint: Address,
@@ -47,7 +49,7 @@ export const TradeRow = z.object({
   txHash: z.string(),
   at: IsoTime,
 });
-/** «Live flow»: buy share by volume over the server window and the pool's latest trades. */
+/** "Live flow": buy share by volume over the server window and the pool's latest trades. */
 export const LiveFlow = z.object({ buyShare: z.number().min(0).max(1), trades: z.array(TradeRow).max(20) });
 /** SCRY assessment for an entity without a mint (wallet, RWA asset): level, score, phrase. Not a CoinGecko field. */
 export const Assessment = z.object({
@@ -69,7 +71,7 @@ export const TokenSummary = z.object({
   topPool: z.object({ address: Address, dex: Dex, reserveUsd: z.number().nullable(), createdAt: IsoTime.nullable() }).nullable(),
   /** The pool is supported by Escape Hatch (PumpSwap / DAMM v2). */
   guardSupported: z.boolean(),
-  /** «Price · 1h»: top-pool price over the last hour (OHLCV minute), ascending by time. */
+  /** "Price · 1h": top-pool price over the last hour (OHLCV minute), ascending by time. */
   price1h: z.array(PricePoint).max(120).optional(),
 });
 export const RadarSummary = z.object({
@@ -121,7 +123,7 @@ export const XrayTickerResponse = z.object({
 });
 
 export const TokenPnl = z.object({ mint: Address, symbol: z.string().nullable(), realizedPnlUsd: z.number() });
-/** viewer is the user's wallet for the «You» block. */
+/** viewer is the user's wallet for the "You" block. */
 export const XrayWalletQuery = z.object({ token: Address.optional(), postTs: IsoTime.optional(), viewer: Address.optional() });
 export const XrayWalletResponse = z.object({
   address: Address,
@@ -165,7 +167,7 @@ export const XrayWalletResponse = z.object({
     })
     .nullable()
     .optional(),
-  /** «Funded by»: the first incoming SOL transfer. */
+  /** "Funded by": the first incoming SOL transfer. */
   fundedBy: z
     .object({
       address: Address,
@@ -175,11 +177,11 @@ export const XrayWalletResponse = z.object({
     })
     .nullable()
     .optional(),
-  /** Transfers to or from token creators that SCRY flagged as rug; 0 means «No transfers». */
+  /** Transfers to or from token creators that SCRY flagged as rug; 0 means "No transfers". */
   rugDeployerTransfers: z.number().int().min(0).nullable().optional(),
-  /** «Past calls»: tokens for which SCRY users built this wallet's Post-Time Alignment. */
+  /** "Past calls": tokens for which SCRY users built this wallet's Post-Time Alignment. */
   pastCalls: z.object({ total: z.number().int().min(0), stillHeld: z.number().int().min(0) }).nullable().optional(),
-  /** «You»: only when the request has `viewer`. */
+  /** "You": only when the request has `viewer`. */
   viewer: z
     .object({
       sharedTokens: z.array(z.object({ mint: Address, symbol: z.string().nullable() })).max(10),
@@ -190,7 +192,7 @@ export const XrayWalletResponse = z.object({
   recentTrades: z.array(TradeRow).max(10).optional(),
 });
 
-/** wallet is for the «You» block. */
+/** wallet is for the "You" block. */
 export const XrayRwaQuery = z.object({ wallet: Address.optional() });
 export const XrayRwaResponse = z.object({
   query: z.string(),
@@ -212,11 +214,11 @@ export const XrayRwaResponse = z.object({
   sources: z.array(Source).min(1),
   verdict: Assessment.nullable().optional(),
   change24hPct: z.number().nullable().optional(),
-  /** «Backing» and «Redeemable»: phrases from CoinGecko RWA data. */
+  /** "Backing" and "Redeemable": phrases from CoinGecko RWA data. */
   backing: I18n.nullable().optional(),
   redeemable: I18n.nullable().optional(),
   liveFlow: LiveFlow.nullable().optional(),
-  /** «You»: only when the request has `wallet`; an empty list means the user holds no tokens of the asset. */
+  /** "You": only when the request has `wallet`; an empty list means the user holds no tokens of the asset. */
   personal: z
     .object({ holdings: z.array(z.object({ mint: Address, amount: z.number(), valueUsd: z.number().nullable() })) })
     .nullable()
