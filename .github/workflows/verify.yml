@@ -79,8 +79,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # PR — только коммиты самого PR (base..head): чужая ветка с ложным срабатыванием не валит все PR;
+      # push в main — история main. Решение человека 2026-12-14 (scry-wisp-2p1 п.1).
       - name: gitleaks (AC-20)
-        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest detect --source /repo --redact --no-banner -v
+        env:
+          RANGE: ${{ github.event_name == 'pull_request' && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || 'HEAD' }}
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest detect --source /repo --redact --no-banner -v --log-opts="$RANGE"
 
   android:
     needs: changes
