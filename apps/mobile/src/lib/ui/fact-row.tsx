@@ -3,20 +3,24 @@ import { Pressable, View } from 'react-native';
 
 import { t } from '../i18n';
 
+import { Glyph } from './badge';
+import { toneShape } from './badge-view';
 import { Icon } from './icons';
 import { Text } from './text';
 import { color, space } from './tokens';
 
 /**
- * Строка факта (Components: Fact row with source): подпись label слева, значение data справа (тон — обычный/caution/danger),
+ * Строка факта (Components: Fact row with source): глиф тяжести (■ danger, ▲ caution, ● clean) и подпись label слева, значение data справа (тон — обычный/caution/danger),
  * кнопка «i» 44x44 раскрывает источник body-sm. Строки склеены линиями 1 px; нижнюю линию списка рисует родитель (`FactList`).
  * Без `source` — строка без «i» (Incident, Exit, Receipt); `onPressValue` делает значение ссылкой (подчёркнуто, ink).
  */
 export function FactRow({ label, value, tone = 'ink', source, onPressValue, testID }: { label: string; value?: string; tone?: keyof typeof color; source?: string; onPressValue?: () => void; testID?: string }) {
   const [open, setOpen] = useState(false);
+  const shape = toneShape(tone);
   return (
     <View style={{ borderTopColor: color.line, borderTopWidth: 1 }} testID={testID}>
       <View style={{ alignItems: 'center', flexDirection: 'row', gap: space[3], minHeight: 44 }}>
+        {shape ? <Glyph shape={shape} tone={tone} /> : null}
         {value ? (
           <>
             <Text style={{ flexShrink: 1 }} tone="inkFaint" variant="label">{label}</Text>
