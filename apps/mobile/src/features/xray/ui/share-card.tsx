@@ -17,17 +17,17 @@ import { topFacts } from '../util/xray-card'
 import { factTone, formatCheckedAt, receiptPath } from '../util/share-card'
 import { tokenTitle } from '../util/xray-views'
 
-// §4.11, ShareImage.dc.html: PNG 1080x1350. Карточка 1:1 по макету (размеры = px) масштабируется в обёртке
-// одним коэффициентом 1/PixelRatio: обёртка занимает ровно 1080x1350 физ. px, снимок без гигантского bitmap и даунскейла.
+// 1080x1350 PNG. The card is laid out in 1:1 units and scaled in the wrapper
+// by a single factor of 1/PixelRatio: the wrapper takes exactly 1080x1350 physical px, so the capture needs no huge bitmap and no downscale.
 const PX = { width: 1080, height: 1350 }
 const PAD = 72
 const K = 1 / PixelRatio.get()
 const LABEL = { fontSize: 24, lineHeight: 32, letterSpacing: 1.92 } as const
 
-/** Текст картинки: масштаб шрифта системы отключён, иначе размер плывёт. */
+/** Image text: system font scaling is off, otherwise the size drifts. */
 const T = (p: TextProps) => <Text allowFontScaling={false} {...p} />
 
-/** Бейдж с рамкой 2px (статус токена, атрибуция). */
+/** Badge with a 2 px border (token status, attribution). */
 function Outline({ border, children, tone }: { border: keyof typeof color; children: string; tone: keyof typeof color }) {
   return (
     <View style={{ alignSelf: 'flex-start', borderColor: color[border], borderRadius: radius.md, borderWidth: 2, paddingHorizontal: 16, paddingVertical: 6 }}>
@@ -36,7 +36,7 @@ function Outline({ border, children, tone }: { border: keyof typeof color; child
   )
 }
 
-/** Тёмная карточка по макету; атрибуция — логотип и тексты (§4.13). */
+/** Dark card; attribution is the logo plus texts. */
 function Card({ receiptUrl, ref, symbol, verdict }: { receiptUrl?: string; ref: Ref<ComponentRef<typeof View>>; symbol: string; verdict: Verdict }) {
   const vb = verdictBadge(verdict.level)
   const token = tokenBadge(verdict.status)
@@ -56,7 +56,7 @@ function Card({ receiptUrl, ref, symbol, verdict }: { receiptUrl?: string; ref: 
       </View>
 
       <View style={{ alignItems: 'flex-end', flexDirection: 'row', gap: 40, marginTop: 48 }}>
-        {/* Блок 240 при строке 280: макет задаёт line-height 240 < кегля, Android обрезал бы глиф. */}
+        {/* Box of 240 for a 280 line: a line-height below the font size would let Android clip the glyph. */}
         <View style={{ height: 240, justifyContent: 'center' }}>
           <T style={{ fontSize: 280, lineHeight: 280, letterSpacing: -11.2 }} variant="score">{String(verdict.score)}</T>
         </View>
@@ -108,17 +108,17 @@ function Card({ receiptUrl, ref, symbol, verdict }: { receiptUrl?: string; ref: 
   )
 }
 
-/** Кнопка «Share card»: оффскрин-карточка -> PNG -> системный share. receiptUrl — только если квитанция сохранена. */
+/** "Share card" button: off-screen card -> PNG -> system share. receiptUrl only if the receipt is saved. */
 export function ShareCardButton({ symbol, receiptUrl, verdict, compact }: { symbol: string; receiptUrl?: string; verdict: Verdict; compact?: boolean }) {
   const ref = useRef<ComponentRef<typeof View>>(null)
   const share = async () => {
     try {
       const uri = await captureRef(ref, { ...PX, format: 'png', result: 'tmpfile' })
-      // title — заголовок чузера (его ждёт e2e AC-26); text — ссылка на квитанцию, если сохранена (ADR-0020).
-      // PNG не удаляем: получатель читает URI асинхронно, снимки чистит сам view-shot.
+      // title is the chooser title (e2e looks for it); text is the receipt link, if saved (ADR-0020).
+      // The PNG is not deleted: the recipient reads the URI asynchronously, and view-shot cleans its own captures.
       await ScryNative.shareImage(uri, { title: t('xray.share.button'), text: receiptUrl ? t('xray.share.receipt', { url: receiptUrl }) : undefined })
     } catch (e) {
-      // В release причину видно только в logcat (ReactNativeJS): captureRef и shareImage отвечают разными кодами (scry-9t0.39).
+      // In release the cause shows only in logcat (ReactNativeJS): captureRef and shareImage fail with different codes.
       console.warn(`share card failed: ${e instanceof Error ? e.message : String(e)}`)
       Alert.alert(t('xray.share.failed'))
     }

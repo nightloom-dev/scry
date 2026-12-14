@@ -4,21 +4,21 @@ import { actionLayout } from './token-actions'
 const o = { canTrade: true, guardSupported: true, hasOriginal: false }
 
 describe('actionLayout', () => {
-  it('DANGER без оригинала: главная Close, «Buy anyway» текстом открывает Buy + Arm', () => {
+  it('DANGER without an original: Close is primary, the "Buy anyway" text button opens Buy + Arm', () => {
     expect(actionLayout('DANGER', o)).toEqual({ buy: [{ kind: 'buy_arm', style: 'text' }], close: true, devnetNote: false, original: null })
   })
-  it('DANGER клон с оригиналом: главная — переход к оригиналу, Close не нужен', () => {
+  it('DANGER clone with an original: the jump to the original is primary, no Close needed', () => {
     expect(actionLayout('DANGER', { ...o, hasOriginal: true })).toMatchObject({ close: false, original: 'primary' })
   })
-  it('DANGER без Escape Hatch: «Buy anyway» — обычный Buy; без onTrade покупки нет', () => {
+  it('DANGER without Escape Hatch: "Buy anyway" is a plain Buy; without onTrade there is no buy', () => {
     expect(actionLayout('DANGER', { ...o, guardSupported: false }).buy).toEqual([{ kind: 'buy', style: 'text' }])
     expect(actionLayout('DANGER', { ...o, canTrade: false }).buy).toEqual([])
   })
-  it('CAUTION: обе покупки вторичные, главной нет; клон — оригинал вторичный', () => {
+  it('CAUTION: both buys are secondary with no primary; for a clone the original is secondary', () => {
     expect(actionLayout('CAUTION', o)).toEqual({ buy: [{ kind: 'buy', style: 'secondary' }, { kind: 'buy_arm', style: 'secondary' }], close: false, devnetNote: false, original: null })
     expect(actionLayout('CAUTION', { ...o, hasOriginal: true }).original).toBe('secondary')
   })
-  it('CLEAN: Buy + Arm главная; без Escape Hatch главная — Buy', () => {
+  it('CLEAN: Buy + Arm is primary; without Escape Hatch the primary is Buy', () => {
     expect(actionLayout('CLEAN', o).buy).toContainEqual({ kind: 'buy_arm', style: 'primary' })
     expect(actionLayout('CLEAN', { ...o, guardSupported: false })).toMatchObject({ buy: [{ kind: 'buy', style: 'primary' }] })
   })

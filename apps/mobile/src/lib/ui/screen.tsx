@@ -8,21 +8,21 @@ import { BackHeader } from './page-header';
 import { color, space } from './tokens';
 
 /**
- * Страница экрана макета v2: фон bg-000, поля 24, контент растягивается на высоту (низ с `marginTop: 'auto'` прижимается к краю).
- * `back` — подпись: сверху BackHeader со сдвигом макета (−12 по бокам, −10 сверху) и переходом «назад» (нет истории — на главную).
+ * Screen page: bg-000 background, 24 margins, content stretches to full height (a bottom block with `marginTop: 'auto'` sticks to the edge).
+ * `back` is the label: a BackHeader on top, offset by -12 at the sides and -10 at the top, going "back" (with no history, to home).
  * `onBack` replaces the default «back» (for in-screen steps that are not routes).
- * `topGap` — отступ под статус-баром (вкладки — 16), `bottomInset: false` — без нижней зоны жестов (под таб-баром).
- * `scrollKey` — при смене прокрутка уходит наверх.
+ * `topGap` is the gap under the status bar (tabs use 16), `bottomInset: false` drops the bottom gesture area (under the tab bar).
+ * `scrollKey`: when it changes, scrolling returns to the top.
  * `scrollEndKey` — when it changes to a non-null value, scrolls to the end once (for example to the buy button below a long list).
- * `footer` — закреплён внизу вне прокрутки (с нижней зоной жестов).
- * Системную шапку маршрут скрывает.
+ * `footer` is pinned to the bottom outside the scroll (with the bottom gesture area).
+ * The route hides the system header.
  */
 export function Screen({ children, back, onBack, right, footer, testID, topGap = space[2], bottomInset = true, scrollKey, scrollEndKey }: { scrollEndKey?: string | null; children: ReactNode; back?: string; onBack?: () => void; right?: ReactNode; footer?: ReactNode; testID?: string; topGap?: number; bottomInset?: boolean; scrollKey?: string }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const reduced = useReducedMotion();
   const ref = useRef<ComponentRef<typeof ScrollView>>(null);
-  // Смена scrollKey (появился предпросмотр или итог подписи) возвращает к началу: иначе блок над списком остаётся за кадром.
+  // A scrollKey change (a preview or a sign result appeared) scrolls back to the start, otherwise the block above the list stays off-screen.
   useEffect(() => { if (scrollKey) ref.current?.scrollTo({ y: 0, animated: !reduced }); }, [scrollKey]);
   // The content grows after the key changes (the quote lays out), so scroll again on the next size change as well.
   const pendingEnd = useRef(false);
@@ -44,7 +44,7 @@ export function Screen({ children, back, onBack, right, footer, testID, topGap =
       {children}
     </ScrollView>
   );
-  // Подложка bg-000 высотой inset-top: при прокрутке контент не лезет под прозрачный статус-бар.
+  // bg-000 backing of inset-top height: when scrolling, content does not slide under the transparent status bar.
   const statusBackdrop = <View pointerEvents="none" style={{ backgroundColor: color.bg000, height: insets.top, left: 0, position: 'absolute', right: 0, top: 0 }} />;
   if (!footer) {
     return (

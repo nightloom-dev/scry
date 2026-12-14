@@ -12,10 +12,10 @@ import { color, radius, space } from '@/lib/ui/tokens'
 import { REVEAL_MS, revealOpacity } from '../util/sheet-state'
 import { SheetHeader } from './sheet-frame'
 
-/** Содержимое скелета ≈ 575-590 dp (с подвалом в 1-2 строки на 320 dp), поэтому 600, а не макетные 560: подвал не обрезается. */
+/** The skeleton content is about 575-590 dp (with a 1-2 line footer at 320 dp), hence 600: the footer is not clipped. */
 const BODY_H = 600
-const HEADER_H = 69 // 68 + линия
-/** Высота скелета целиком (макет SheetLoading: 560 + шапка, у нас 600, см. BODY_H). */
+const HEADER_H = 69 // 68 + 1 px line
+/** Whole skeleton height: header plus body (see BODY_H). */
 const SKELETON_H = HEADER_H + BODY_H
 
 const Bar = ({ w, h = 16 }: { w: number | `${number}%`; h?: number }) => <View style={{ backgroundColor: color.bg200, borderRadius: radius.sm, height: h, width: w }} />
@@ -32,7 +32,7 @@ function FactSkeleton({ label, w }: { label: string; w: number }) {
   )
 }
 
-/** Тело скелета (SheetLoading): блоки bg-200, линейка делений, строки фактов с «i», атрибуция внизу. 600 dp. */
+/** Skeleton body: bg-200 blocks, tick ruler, fact rows with an "i", attribution at the bottom. 600 dp. */
 function SkeletonBody() {
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={{ minHeight: BODY_H, paddingBottom: space[6], paddingHorizontal: space[6], paddingTop: 20 }}>
@@ -40,7 +40,7 @@ function SkeletonBody() {
         <Bar h={24} w={88} />
         <Bar w={104} />
       </View>
-      {/* Как настоящий ScoreBlock: две строки подписи (шкала и «Computed by SCRY») и полоса 20 dp, minHeight 56 — высота не прыгает при проявлении. */}
+      {/* Like the real ScoreBlock: two caption lines (scale and "Computed by SCRY") and a 20 dp bar, minHeight 56, so the height does not jump on reveal. */}
       <View style={{ flexDirection: 'row', gap: space[4], marginTop: space[3], minHeight: 56 }}>
         <Bar h={56} w={40} />
         <View style={{ flex: 1, justifyContent: 'space-between', minWidth: 0 }}>
@@ -78,14 +78,14 @@ function SkeletonBody() {
   )
 }
 
-/** Шапка скелета: подпись цели (если известна), справа «Scanning» (гаснет к концу проявления). */
+/** Skeleton header: the target label (if known), "Scanning" on the right. */
 function SkeletonHeader({ label, scanning }: { label: string | null; scanning?: ReactNode }) {
   return <SheetHeader glyph={label?.startsWith('$') ? label.charAt(1) : '–'} status={scanning} title={label ?? t('overlay.src.scan')} />
 }
 
 const Scanning = () => <Text tone="inkFaint" variant="label">{t('overlay.status.scanning')}</Text>
 
-/** Скелет ожидания (SheetLoading): шапка + блоки; линия скана k-scan идёт, пока ждём ответ. */
+/** Waiting skeleton: header plus blocks; the scan line loops while we wait for the response. */
 export function SheetSkeleton({ label }: { label: string | null }) {
   return (
     <View accessibilityLabel={t('overlay.loading')} accessibilityLiveRegion="polite" style={{ minHeight: SKELETON_H }}>
@@ -97,15 +97,15 @@ export function SheetSkeleton({ label }: { label: string | null }) {
 }
 
 /**
- * Проявление результата (s-scan): результат лежит под скелетом. Пока `ready` false — скелет со сканом в цикле (k-scan);
- * когда данные карточки готовы, линия идёт сверху вниз один проход (2.07 с, linear) и по пути открывает результат
- * (clip-path макета), сама гаснет к p=1 (revealOpacity.scanning). Reduced motion — результат сразу.
+ * Result reveal: the result sits under the skeleton. While `ready` is false the skeleton shows a looping scan line;
+ * once the card data is ready, the line makes one linear pass (2.07 s) from top to bottom and uncovers the result on the way
+ * by sliding the cover away. The 1 px reveal line fades out by p=1 (`revealOpacity.scanning`); the "Scanning" label does not fade, the sliding cover clips it. Reduced motion shows the result at once.
  */
 export function SheetReveal({ label, ready, children }: { label: string | null; ready: boolean; children: ReactNode }) {
   const reduced = useReducedMotion()
   const p = useSharedValue(0)
   const h = useSharedValue(SKELETON_H)
-  // minHeight держим до конца прохода, иначе высота прыгает, пока открывается результат.
+  // Keep minHeight until the pass ends, otherwise the height jumps while the result is uncovered.
   const [done, setDone] = useState(false)
   useEffect(() => {
     if (!ready) return

@@ -11,7 +11,7 @@ import { ageSec, tickMs } from '../util/updated-note'
 import { isProvisional, scoreNote, type XrayPhase } from '../util/xray-card'
 import { MARKER_W, markerLeft, tickCount } from '../util/score-strip'
 
-/** Полоса засечек 8 px снизу, маркер 2 px на score% (цвет — по уровню). Чисто декоративна (счёт уже озвучен). */
+/** 8 px tick strip at the bottom, a 2 px marker at score% (colored by level). Purely decorative: the score is already announced. */
 function TickStrip({ score, level, muted }: { score: number; level: Verdict['level']; muted: boolean }) {
   const [w, setW] = useState(0)
   return (
@@ -26,9 +26,9 @@ function TickStrip({ score, level, muted }: { score: number; level: Verdict['lev
   )
 }
 
-/** «Updated N s ago»: тикает только эта подпись (1 с до минуты, затем 30 с); таймер снимается при размонтировании. Текст не движение, reduced motion не мешает. */
+/** "Updated N s ago": only this label ticks (every 1 s up to a minute, then every 30 s); the timer is cleared on unmount. Text is not motion, so reduced motion does not apply. */
 function UpdatedNote({ asOf }: { asOf: string }) {
-  // Часы, а не возраст, в state: при часах устройства позади сервера возраст держится на 0, а таймер всё равно перезаводится.
+  // Keep the clock in state, not the age: if the device clock is behind the server, the age stays at 0 while the timer still re-arms.
   const [now, setNow] = useState(Date.now)
   const age = ageSec(asOf, now)
   useEffect(() => {

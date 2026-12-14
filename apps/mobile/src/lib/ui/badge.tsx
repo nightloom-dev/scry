@@ -11,7 +11,7 @@ import { color, radius, space } from './tokens';
 
 type Tone = keyof typeof color;
 
-/** Иконка 10x10 из макета: цвет дублируется формой (§11.5). */
+/** 10x10 icon: color is duplicated by shape. */
 export function Glyph({ shape, size = 10, tone }: { shape: Shape; size?: number; tone: Tone }) {
   const c = color[tone];
   return (
@@ -26,7 +26,7 @@ export function Glyph({ shape, size = 10, tone }: { shape: Shape; size?: number;
   );
 }
 
-/** Бейдж с заливкой: иконка + слово mono label. */
+/** Filled badge: icon + mono label word. */
 function FilledBadge({ view, testID }: { view: BadgeView; testID?: string }) {
   const label = t(view.labelKey);
   return (
@@ -42,7 +42,7 @@ function FilledBadge({ view, testID }: { view: BadgeView; testID?: string }) {
   );
 }
 
-/** Бейдж с рамкой, без заливки (атрибуция, DEVNET, статус токена). */
+/** Outlined badge without fill (attribution, DEVNET, token status). */
 export function OutlineBadge({ borderTone = 'line', children, testID }: { borderTone?: Tone; children: ReactNode; testID?: string }) {
   return (
     <View style={{ alignSelf: 'flex-start', borderColor: color[borderTone], borderRadius: radius.sm, borderWidth: 1, paddingHorizontal: 7, paddingVertical: 3 }} testID={testID}>
@@ -51,14 +51,14 @@ export function OutlineBadge({ borderTone = 'line', children, testID }: { border
   );
 }
 
-/** Вердикт §11.5: CLEAN/CAUTION/DANGER; null -> «Unrated». */
+/** Verdict CLEAN/CAUTION/DANGER; null -> "Unrated". */
 export const VerdictBadge = ({ level, checking = false }: { level: Level | null | undefined; checking?: boolean }) => <FilledBadge view={checking ? CHECKING_BADGE : verdictBadge(level)} />;
 export const GuardBadge = ({ status }: { status: GuardStatus }) => <FilledBadge view={GUARD_BADGE[status]} />;
 export const IncidentStatusBadge = ({ status }: { status: Incident['status'] }) => <FilledBadge view={INCIDENT_BADGE[status]} />;
 export const PriceCheckBadge = ({ check }: { check: PriceCheck }) => <FilledBadge view={CHECK_BADGE[check]} />;
 export const CallBadge = ({ status }: { status: CallStatus }) => <FilledBadge view={CALL_BADGE[status]} />;
 
-/** Статус токена; UNKNOWN — ничего. */
+/** Token status; UNKNOWN renders nothing. */
 export function TokenStatusBadge({ status }: { status: TokenStatus | null | undefined }) {
   const v = tokenBadge(status);
   if (!v) return null;
@@ -69,7 +69,7 @@ export function TokenStatusBadge({ status }: { status: TokenStatus | null | unde
   );
 }
 
-/** Вердикт со счётом: иконка + число mono. */
+/** Verdict with a score: icon + mono number. */
 export function ScoreMark({ level, score }: { level: Level; score: number }) {
   const v = verdictBadge(level);
   return (
@@ -80,7 +80,7 @@ export function ScoreMark({ level, score }: { level: Level; score: number }) {
   );
 }
 
-/** Плашка DEVNET (§3.4). */
+/** DEVNET badge. */
 export function DevnetBadge() {
   return (
     <OutlineBadge borderTone="lineStrong">

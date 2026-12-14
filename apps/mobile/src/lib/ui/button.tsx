@@ -10,28 +10,28 @@ import { color, font, radius, space } from './tokens';
 
 type ButtonProps = {
   label: string;
-  /** По умолчанию — label. */
+  /** Defaults to label. */
   accessibilityLabel?: string;
   onPress?: () => void;
   variant?: 'primary' | 'secondary' | 'text';
-  /** Рискованное или необратимое действие (продажа, «Buy anyway…»): подпись danger у любого варианта; у primary/secondary ещё и рамка danger (primary без заливки). */
+  /** A risky or irreversible action (sell, "Buy anyway…"): the label is danger in any variant; primary/secondary also get a danger border (primary without fill). */
   danger?: boolean;
-  /** small: 44 dp, body-sm (Components: «Small»); по умолчанию 48 dp, body. */
+  /** small: 44 dp, body-sm; the default is 48 dp, body. */
   small?: boolean;
   disabled?: boolean;
-  /** Выбранное состояние для a11y (например, поданный голос). */
+  /** Selected state for a11y (for example, a cast vote). */
   selected?: boolean;
-  /** Идёт запрос: вместо подписи индикатор, кнопка неактивна (a11y busy). */
+  /** A request is in flight: an indicator replaces the label and the button is disabled (a11y busy). */
   loading?: boolean;
   /** Fills its parent's height: paired buttons in a row stay equal when one label wraps. */
   fill?: boolean;
   testID?: string;
 };
 
-/** Ripple нажатия (Kotlin IncomingAlarmActivity: ink/inkInverse, альфа 0x33). */
+/** Press ripple (matches the Kotlin IncomingAlarmActivity: ink/inkInverse, alpha 0x33). */
 const ripple = (c: string) => ({ color: `${c}33` });
 
-/** Кнопки макета: Primary (заливка ink), Secondary (рамка line-strong), Disabled, Small, Text button. */
+/** Buttons: Primary (ink fill), Secondary (line-strong border), Disabled, Small, Text button. */
 export function Button({ label, accessibilityLabel, onPress, variant = 'primary', danger = false, small = false, disabled = false, selected, loading = false, fill = false, testID }: ButtonProps) {
   const off = disabled || loading;
   const a11y = { accessibilityLiveRegion: loading ? ('polite' as const) : ('none' as const), accessibilityLabel: accessibilityLabel ?? label, accessibilityRole: 'button' as const, accessibilityState: { disabled: off, selected, busy: loading }, disabled: off, onPress, testID };
@@ -75,8 +75,8 @@ export function Button({ label, accessibilityLabel, onPress, variant = 'primary'
 }
 
 /**
- * «Hold to confirm»: рамка caution, заливка caution-dim слева направо за 1.5 с (HOLD_MS), отпустил раньше — откат.
- * Reduced motion: заливка ступенями 1/3 за 500 мс без анимации, удержание 1.5 с сохраняется.
+ * "Hold to confirm": caution border, caution-dim fill left to right over 1.5 s (HOLD_MS); releasing earlier rolls it back.
+ * Reduced motion: the fill steps by thirds over 500 ms with no animation; the 1.5 s hold stays.
  */
 export function HoldButton({ label, onConfirm, disabled = false, neutral = false, testID }: { neutral?: boolean; label?: string; onConfirm: () => void; disabled?: boolean; testID?: string }) {
   const reduced = useReducedMotion();
