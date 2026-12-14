@@ -10,13 +10,13 @@ commit (`.git/scry-deploy-rejected`) so it is not rebuilt every minute; a newer 
 First run on the server (as root, needs Docker with the compose plugin, git, flock, openssl):
 
 ```
-git clone https://github.com/<owner>/scry.git /opt/scry && cd /opt/scry
+git clone https://github.com/nightloom-dev/scry.git /opt/scry && cd /opt/scry
 install -m 600 infra/.env.example infra/.env   # then fill in DOMAIN, POSTGRES_USER, POSTGRES_DB, REDIS_URL as KEY=value; leave POSTGRES_PASSWORD, DATABASE_URL, JWT_PRIVATE_KEY empty to have them generated
 infra/deploy.sh --install                                  # writes scry-deploy.service and .timer into /etc/systemd/system and enables the timer
 ```
 
 Before every `up` the script checks `infra/.env` against the `${VAR:?...}` markers of the compose file and names missing variables (never values).
-Empty `POSTGRES_PASSWORD` (with empty `DATABASE_URL`) and empty `JWT_PRIVATE_KEY` are generated into `infra/.env` (mode 600). Keeper keys stay in `infra/secrets/`, untouched.
+Empty `POSTGRES_PASSWORD` (with empty `DATABASE_URL`) and empty `JWT_PRIVATE_KEY` are generated into `infra/.env` (mode 600). Only `infra/deploy.sh` does this: a plain `docker compose up` refuses to start while they are empty. Keeper keys stay in `infra/secrets/`, untouched.
 
 The generated database password works on a first start only: if the Postgres volume already exists with another password, put that password into `POSTGRES_PASSWORD` and `DATABASE_URL` by hand.
 The compose project is named `scry` (`name:` in the compose file), so `--remove-orphans` only touches this stack. The script never prunes: old images pile up with every deploy,
