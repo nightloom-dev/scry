@@ -1,50 +1,50 @@
-# Модуль drill
+# Module drill
 
-- Владелец: artem (см. OWNERS)
-- Пути: `tools/drill-capture/`, `drill-packs/`
-- Контракты: формат drill pack (manifest.json + сырые ответы CoinGecko) — с модулем `server`
-- Связанные ADR: ADR-0003
+- Owner: artem (see OWNERS)
+- Paths: `tools/drill-capture/`, `drill-packs/`
+- Contracts: the drill pack format (manifest.json + raw CoinGecko responses), shared with module `server`
+- Related ADRs: ADR-0003
 
-## Назначение
+## Purpose
 
-CLI `drill-capture find | capture | replay`: поиск и запись реальных инцидентов с CoinGecko в drill packs,
-прогон детектора на записях. SPEC: §8.3 (899–907), §8.4 (909–914), §12.1 (1037–1049).
+The CLI `drill-capture find | capture | replay`: finds and records real CoinGecko incidents into drill packs
+and runs the detector over the recordings. SPEC: §8.3 (899–907), §8.4 (909–914), §12.1 (1037–1049).
 
-## Публичный API
+## Public API
 
-`pnpm --filter @scry/drill-capture exec tsx src/cli.ts <find|capture|replay> ...` (README пакета); `drill-packs/<id>/manifest.json` (sha256 файлов).
+`pnpm --filter @scry/drill-capture exec tsx src/cli.ts <find|capture|replay> ...` (package README); `drill-packs/<id>/manifest.json` (sha256 of the files).
 
-## Зависит от
+## Depends on
 
-CoinGecko Pro; детектор `apps/server` (replay — тот же код, что на mainnet).
+CoinGecko Pro; the `apps/server` detector (replay runs the same code as on mainnet).
 
-## Заметки для воркера
+## Notes for contributors
 
-Только сырые ответы CoinGecko, без правок (правило честности §8.3, хакатон: без фейковых данных).
+Only raw CoinGecko responses, without edits (the honesty rule of §8.3, hackathon: no fake data).
 
-## Требования к пакету для сервера (scry-0ow.39)
+## Pack requirements for the server (scry-0ow.39)
 
-`apps/server/src/drill/packs.ts` берёт пакет в работу, только если:
-- `loadPack` читает его без ошибок (sha256 каждого файла из manifest сходится); `"synthetic": true` принимается лишь при `DRILL_ALLOW_SYNTHETIC=1` (тесты, локальная разработка; на проде только записи реальных инцидентов, §8.3);
-- есть `liquidity_events` с `kind=remove` и известной долей резерва (нужен `pools` со снимком `reserve_in_usd`), главное снятие (наибольшая доля) не меньше `THRESHOLDS.s1.insiderL3Drop` (15%) в целых процентах вниз: так S1 доходит до уровня 3, потому что drill authority регистрируется как инсайдер; доля из пакета — доля, которую сервер снимает с пула;
-- `tokens/info` содержит `name` и `symbol`, `pools` — `data.relationships.dex.data.id`;
-- для суммы «saved per $100» нужны свечи `ohlcv/second` вокруг главного снятия (минимум за 5 минут после него); без них сумма `null`.
-Название (`<name> $<symbol> LP drain`), `sourceSymbol`, `dex` и `incidentDate` (время главного снятия) берутся только из этих файлов, руками ничего не пишется.
+`apps/server/src/drill/packs.ts` accepts a pack only if:
+- `loadPack` reads it without errors (the sha256 of every file matches the manifest); `"synthetic": true` is accepted only with `DRILL_ALLOW_SYNTHETIC=1` (tests, local development; production uses only recordings of real incidents, §8.3);
+- it has `liquidity_events` with `kind=remove` and a known reserve share (this needs `pools` with a `reserve_in_usd` snapshot), and the main removal (the largest share) is at least `THRESHOLDS.s1.insiderL3Drop` (15%), with the share rounded down to a whole percent: this way S1 reaches level 3, because the drill authority is registered as an insider; the share from the pack is the share the server removes from the pool;
+- `tokens/info` contains `name` and `symbol`, and `pools` contains `data.relationships.dex.data.id`;
+- for the "saved per $100" amount, `ohlcv/second` candles around the main removal are needed (at least 5 minutes after it); without them the amount is `null`.
+The title (`<name> $<symbol> LP drain`), `sourceSymbol`, `dex` and `incidentDate` (the time of the main removal) come only from these files; nothing is written by hand.
 
 ## tools/drill-capture (scry-0ow.68)
 
-- Код: `src/cli.ts` (parseArgs, коды выхода), `api.ts` (обёртка над `CgClient` сервера: без кэша, пауза 300 мс между вызовами, таймаут 20 с), `find.ts`, `capture.ts`, `replay.ts`. Парсеры, `loadPack`, `SignalEngine`, `loadDrillPacks` — импортом из `apps/server/src`, копий нет.
-- Сырое тело: `CgGetOptions.raw` в `cg/client.ts` — клиент отдаёт `Buffer` из `arrayBuffer()` (байты без декодирования, BOM и невалидный UTF-8 сохраняются; sha256 по этим байтам), мимо кэша и мимо кэша при отказе governor; повторы, счёт кредитов и таймаут те же. Ключ — `COINGECKO_API_KEY`; без него `find` и `capture` выходят с кодом 2. Базовый URL — константа клиента (своей переменной в конфиге сервера нет).
-- `capture`: пул, затем `ohlcv/second` (агрегат 1, лимит 1000, `before_timestamp` назад до начала окна, `token=<mint>`), `trades/range` (курсор до конца окна), `liquidity_events` (все виды, 50 на страницу, назад до начала окна), `info`, `top_holders` (20), `top_traders` (50). Страниц не больше `--max-pages` (30) на эндпоинт; если лимит достигнут, а окно не покрыто (остался курсор / самое старое ещё внутри окна), `capture` падает: код 1, сообщение с эндпоинтом и самым старым достигнутым временем, папка пакета не создаётся. Файл на страницу: `<endpoint>_<n>.json`; `loadPack` склеивает страницы. Минт берётся из `relationships` пула (не wSOL/USDC), иначе `--mint`.
-- 10-минутное окно: минимум 7 вызовов (пул, свечи, сделки, события, info, holders, traders), обычно 8–12 (страницы сделок).
-- Защита: `--pool` и `--mint` проверяются как base58-адреса (32–44 знака), иначе код 2; `--out` обязателен; внутри git-репозитория отказ без `--allow-repo`; непустой `<out>/<slug>` не перезаписывается.
-- `find`: 2 списка megafilter (трендовые, `pool_created_hour_max=24`; `sort=h1_trending`) + 2 вызова на пул (`liquidity_events kind=remove`, `ohlcv/second` агрегат 30, лимит 1000, около 8 ч). По умолчанию до 30 пулов: до 62 вызовов. Серия = выводы с интервалом до 5 мин; доля = вывод серии / (резерв сейчас + все выводы с начала серии) (добавления не читаются). Падение цены — по закрытиям свечей за 10 мин. Пул, на котором вызов упал (400 для DEX без событий), пропускается и считается.
-- `replay`: `loadPack` + `SignalEngine` + `replayPack`; тревога = уровень 3, код выхода 0 только при ней. Расписание Rug Drill берёт `readOne` из `packs.ts` для этой папки (синтетика разрешена; соседние пакеты не читаются): сейчас оно одно, вывод `min(доля, 80%)` на 12-й секунде; записанные выводы пакета печатаются отдельно (смещение от первого и доля). Причина отказа пакета — строка warn из `packs.ts`.
-- Не проверено на живых ответах: порядок `liquidity_events` (новые первыми — по S4 для сделок и свечей, для событий предполагается), `meta.next_cursor` у `liquidity_events` и `trades/range` есть в образцах S4; `top_holders`/`top_traders` — обёртки `holders`/`traders` остаются допущением `cgshapes.ts`.
+- Code: `src/cli.ts` (parseArgs, exit codes), `api.ts` (a wrapper over the server's `CgClient`: no cache, a 300 ms pause between calls, a 20 s timeout), `find.ts`, `capture.ts`, `replay.ts`. The parsers, `loadPack`, `SignalEngine` and `loadDrillPacks` are imported from `apps/server/src`; there are no copies.
+- Raw body: `CgGetOptions.raw` in `cg/client.ts` — the client returns a `Buffer` from `arrayBuffer()` (bytes without decoding, a BOM and invalid UTF-8 are preserved; the sha256 is over these bytes), bypassing the cache, including the cache fallback when the governor refuses; retries, credit counting and the timeout are the same. The key is `COINGECKO_API_KEY`; without it `find` and `capture` exit with code 2. The base URL is a client constant (the server config has no variable of its own for it).
+- `capture`: the pool, then `ohlcv/second` (aggregate 1, limit 1000, `before_timestamp` going back to the start of the window, `token=<mint>`), `trades/range` (the cursor to the end of the window), `liquidity_events` (all kinds, 50 per page, going back to the start of the window), `info`, `top_holders` (20), `top_traders` (50). At most `--max-pages` (30) pages per endpoint; if the limit is reached and the window is not covered (a cursor remains / the oldest item is still inside the window), `capture` fails: exit code 1, a message with the endpoint and the oldest time reached, and the pack folder is not created. One file per page: `<endpoint>_<n>.json`; `loadPack` joins the pages. The mint is taken from the pool's `relationships` (not wSOL/USDC), otherwise from `--mint`.
+- A 10-minute window: at least 7 calls (pool, candles, trades, events, info, holders, traders), usually 8–12 (trade pages).
+- Safeguards: `--pool` and `--mint` are checked as base58 addresses (32–44 characters), otherwise code 2; `--out` is required; inside a git repository it refuses without `--allow-repo`; a non-empty `<out>/<slug>` is not overwritten.
+- `find`: 2 megafilter lists (trending, `pool_created_hour_max=24`; `sort=h1_trending`) + 2 calls per pool (`liquidity_events kind=remove`, `ohlcv/second` aggregate 30, limit 1000, about 8 h). By default up to 30 pools: up to 62 calls. A series = removals at intervals of up to 5 min; the share = a series removal / (the reserve now + all removals since the start of the series) (additions are not read). The price drop is taken from candle closes over 10 min. A pool on which a call failed (400 for a DEX without events) is skipped and counted.
+- `replay`: `loadPack` + `SignalEngine` + `replayPack`; an alarm = level 3, and exit code 0 only with it. The Rug Drill schedule comes from `readOne` in `packs.ts` for this folder (synthetic is allowed; neighbouring packs are not read): currently it has a single step, a removal of `min(share, 80%)` at the 12th second; the pack's recorded removals are printed separately (the offset from the first and the share). The reason a pack is rejected is a warn line from `packs.ts`.
+- Not verified on live responses: the order of `liquidity_events` (newest first holds for trades and candles per S4, and is assumed for events); `meta.next_cursor` on `liquidity_events` and `trades/range` is present in the S4 samples; `top_holders`/`top_traders` — the `holders`/`traders` wrappers remain an assumption of `cgshapes.ts`.
 
-## Пакеты в репозитории (scry-0ow.79)
+## Packs in the repository (scry-0ow.79)
 
-- `drill-packs/ice-20261205/`: ICE / SOL, PumpSwap, вывод 99% ликвидности 2026-12-05 05:29:25Z; окно 05:09–05:40Z, 14 сырых файлов + manifest, 1709 событий. Снят 13.12 командой `capture` вне репозитория, скопирован каталогом без правок (sha256 сверяет `loadPack`; тест `packs.test.ts` грузит все пакеты так же, как прод).
-- `replay`: S3 уровень 3 в 05:09:18Z, S1 уровень 3 в 05:29:25Z (в секунду вывода); расписание Rug Drill: +12 с, pull 80%.
-- Наружу цифру «опережение» по этому пакету не давать: набор инсайдеров в replay строится из `top_holders`/`top_traders`, снятых после инцидента, а окно сделок (`trades/range` с 05:09:00Z) начинается за 5 с до S3 уровня 2 (05:09:05Z) и за 18 с до уровня 3, так что более раннее срабатывание S3 окно обрезает; минимум цены 04:55:48Z лежит до окна сделок, поэтому «lead −810 s» не имеет смысла. Честный сигнал пакета — S1.
-- Сканер секретов пропускает `drill-packs/**/*.json` (публичные адреса в сырых ответах); ключей и заголовков в файлах нет (проверка по шаблонам, 0 совпадений).
+- `drill-packs/ice-20261205/`: ICE / SOL, PumpSwap, a removal of 99% of the liquidity on 2026-12-05 05:29:25Z; window 05:09–05:40Z, 14 raw files + manifest, 1709 events. Captured on 2026-12-13 with the `capture` command outside the repository and copied as a directory without edits (`loadPack` checks the sha256; the test `packs.test.ts` loads all packs the same way as production).
+- `replay`: S3 level 3 at 05:09:18Z, S1 level 3 at 05:29:25Z (in the second of the removal); Rug Drill schedule: +12 s, pull 80%.
+- Do not publish a "lead time" figure for this pack: in replay the insider set is built from `top_holders`/`top_traders` captured after the incident, and the trades window (`trades/range` from 05:09:00Z) starts 5 s before S3 level 2 (05:09:05Z) and 18 s before level 3, so the window truncates any earlier S3 trigger; the price minimum at 04:55:48Z lies before the trades window, so "lead −810 s" is meaningless. The honest signal of the pack is S1.
+- The secret scanner skips `drill-packs/**/*.json` (public addresses in raw responses); there are no keys or headers in the files (checked by patterns, 0 matches).
