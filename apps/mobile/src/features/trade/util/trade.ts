@@ -27,6 +27,10 @@ export function buttonMode(q: Pick<TradeQuoteResponse, 'check' | 'bundle' | 'exp
   return q.check === 'WARN' ? 'hold' : 'press';
 }
 
+/** WARN only because there is no reference price: on the devnet training token that is expected, not a risk. */
+export const isNoReferenceOnly = (q: Pick<TradeQuoteResponse, 'check' | 'checkReasons'>) =>
+  q.check === 'WARN' && q.checkReasons.length > 0 && q.checkReasons.every((r) => r.key === 'check.no_reference');
+
 /** Тон значений проверки цены (§11.5: цвет дублируется бейджем и текстом). */
 export const CHECK_TONE: Record<Check, 'ink' | 'caution' | 'danger'> = { OK: 'ink', WARN: 'caution', BLOCK: 'danger' };
 

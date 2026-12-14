@@ -32,7 +32,7 @@ export function Button({ label, accessibilityLabel, onPress, variant = 'primary'
   const a11y = { accessibilityLabel: accessibilityLabel ?? label, accessibilityRole: 'button' as const, accessibilityState: { disabled, selected }, disabled, onPress, testID };
   if (variant === 'text') {
     return (
-      <Pressable {...a11y} android_ripple={ripple(color.ink)} style={{ alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', height: 48 }}>
+      <Pressable {...a11y} android_ripple={ripple(color.ink)} style={{ alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', height: 48, justifyContent: 'center', minWidth: 48 }}>
         <Text tone={disabled ? 'inkFaint' : danger ? 'danger' : 'inkMuted'} variant="label">{label}</Text>
       </Pressable>
     );
