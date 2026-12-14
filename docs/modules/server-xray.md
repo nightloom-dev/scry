@@ -31,5 +31,5 @@ Supplements `server.md`: that file is over the size limit and does not grow.
 ## Verdict behaviour (rules versions `r1-fast`, `r2`)
 - The fast route always answers `partial: true` (the deep verdict replaces it); `buildXray` keeps `partial` for "a source failed or a rule could not run", which Discover relies on.
 - R22 (critical, `fact.no_liquidity_pool`): the market document arrived and names no top pool. Fast and deep; a missing market document makes no claim.
-- Established tokens (`coingecko_coin_id`, `gt_verified`, market cap >= `ESTABLISHED.minMarketCapUsd`): warn and critical facts of `ESTABLISHED.softRules` are recorded as `info` with no penalty, in `Sink.add`. Other rules are unchanged.
+- Established tokens (`coingecko_coin_id`, `gt_verified`, market cap >= `ESTABLISHED.minMarketCapUsd`): warn and critical facts of `ESTABLISHED.softRules` are recorded as `info` with no penalty, in `Sink.add`. A skip or failed slot that serves only these rules (and R05, R06 when no creator is on record) is logged but does not make the verdict partial (`Sink.quiet`); other rules are unchanged.
 - R14 fires only with at least `RULE.R14.minTraders` buyers plus sellers in 5 minutes; a smaller known sample is decided, not skipped.

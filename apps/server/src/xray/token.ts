@@ -75,6 +75,10 @@ export function buildXray(mint: string, info: Src, market0: Src | undefined, dex
   const rwa = ext.rwa ?? null;
   const cap = num(ma.market_cap_usd);
   s.established = !!str(ia.coingecko_coin_id) && ia.gt_verified === true && cap !== null && cap >= ESTABLISHED.minMarketCapUsd;
+  if (s.established) {
+    ESTABLISHED.softRules.forEach((r) => s.quiet.add(r));
+    if (!addrOf(ia.developer_address)) { s.quiet.add('R05'); s.quiet.add('R06'); } // no creator on record: the creator rules do not apply
+  }
   coreRules(s, { ia, ma, infoAt: info.fetchedAt, marketAt: market?.fetchedAt, rwa, mint22: deep?.mint22 }, !!deep);
   const lp = ia.launchpad_details ?? ma.launchpad_details;
   const completed = (lp as { completed?: unknown } | undefined)?.completed;
@@ -87,7 +91,7 @@ export function buildXray(mint: string, info: Src, market0: Src | undefined, dex
   let cloneStatus: 'CLONE' | 'ORIGINAL' | null = null;
   if (deep) {
     const dev = addrOf(ia.developer_address);
-    if (!dev) s.skip('no_creator_address'); // no (valid) creator address: R06 and R16 cannot run
+    if (!dev) s.skip('no_creator_address', 'R06'); // no (valid) creator address: R06 and R16 cannot run
     if (market && !poolAddr) s.skip('no_top_pool'); // no top pool in the market document: every pool rule is unevaluated
     const created = ms(pa.pool_created_at);
     chainRules(s, rwa, deep.mint22);
@@ -105,7 +109,7 @@ export function buildXray(mint: string, info: Src, market0: Src | undefined, dex
       };
       const top10 = isObj(h.distribution_percentage) ? num(h.distribution_percentage.top_10) : null;
       cloneStatus = cloneRule(s, deep.clones, self, deep.nowMs, { top10 });
-    } else s.take(deep.clones); // nothing to search by
+    } else s.take(deep.clones, 'R11'); // nothing to search by
   }
   if (ext.lp && !deep) { // the feed's own level and percentage, no thresholds of ours
     const crit = ext.lp.level === 'DANGER';
