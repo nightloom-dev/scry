@@ -19,6 +19,8 @@ type ButtonProps = {
   disabled?: boolean;
   /** Выбранное состояние для a11y (например, поданный голос). */
   selected?: boolean;
+  /** Красный контур и текст: необратимое действие (продажа). */
+  danger?: boolean;
   testID?: string;
 };
 
@@ -26,7 +28,7 @@ type ButtonProps = {
 const ripple = (c: string) => ({ color: `${c}33` });
 
 /** Кнопки макета: Primary (заливка ink), Secondary (рамка line-strong), Disabled, Small, Text button. */
-export function Button({ label, accessibilityLabel, onPress, variant = 'primary', small = false, disabled = false, selected, testID }: ButtonProps) {
+export function Button({ label, accessibilityLabel, onPress, variant = 'primary', small = false, disabled = false, selected, danger = false, testID }: ButtonProps) {
   const a11y = { accessibilityLabel: accessibilityLabel ?? label, accessibilityRole: 'button' as const, accessibilityState: { disabled, selected }, disabled, onPress, testID };
   if (variant === 'text') {
     return (
@@ -43,16 +45,17 @@ export function Button({ label, accessibilityLabel, onPress, variant = 'primary'
       style={{
         alignItems: 'center',
         backgroundColor: disabled ? color.bg200 : primary ? color.ink : 'transparent',
-        borderColor: disabled ? color.line : primary ? color.ink : color.lineStrong,
+        borderColor: disabled ? color.line : danger ? color.danger : primary ? color.ink : color.lineStrong,
         borderRadius: radius.md,
         borderWidth: 1,
         flexDirection: 'row',
-        height: small ? 44 : 48,
         justifyContent: 'center',
+        minHeight: small ? 44 : 48,
         paddingHorizontal: small ? space[4] : space[3],
+        paddingVertical: space[1],
       }}
     >
-      <Text numberOfLines={1} style={{ fontFamily: font.semibold }} tone={disabled ? 'inkFaint' : primary ? 'inkInverse' : 'ink'} variant={small ? 'bodySm' : 'body'}>
+      <Text numberOfLines={2} style={{ fontFamily: font.semibold, textAlign: 'center' }} tone={disabled ? 'inkFaint' : primary ? 'inkInverse' : danger ? 'danger' : 'ink'} variant={small ? 'bodySm' : 'body'}>
         {label}
       </Text>
     </Pressable>

@@ -1,7 +1,7 @@
 import type { Guard, Verdict } from '@scry/shared';
 import { describe, expect, it } from 'vitest';
 
-import { buildShields, monitoringOn, protectedTotal, savedTotal } from './shield-rows';
+import { armedCount, buildShields, monitoringOn, needsAction, protectedTotal, savedTotal, shortMint } from './shield-rows';
 
 const g = (mint: string, status: Guard['status'], extra: Partial<Guard> = {}) => ({ id: `${mint}-${status}`, mint, status, armedAt: '2026-12-01T00:00:00Z', savedUsd: null, ...extra }) as Guard;
 const v = (level: Verdict['level'], score: number) => ({ level, score, status: 'ORIGINAL' }) as Verdict;
@@ -47,5 +47,31 @@ describe('monitoringOn', () => {
   it('свежий — да, старше 60 с — нет', () => {
     expect(monitoringOn('2026-12-12T09:59:30Z', now)).toBe(true);
     expect(monitoringOn('2026-12-12T09:58:59Z', now)).toBe(false);
+  });
+});
+
+describe('сортировка по риску', () => {
+  const rated = (mint: string, level: Verdict['level'], amount: number) => ({ mint, amount, verdict: v(level, 50) });
+  const out = buildShields({
+    guards: [g('D2', 'ARMED'), g('X', 'EXECUTED')],
+    pending: [{ mint: 'P', amount: 1 }],
+    rated: [rated('C1', 'CLEAN', 100), rated('K1', 'CAUTION', 1), rated('D1', 'DANGER', 1), rated('D2', 'DANGER', 50), rated('D3', 'DANGER', 3)],
+    spam: [],
+    tokens: { D1: { symbol: 'd', priceUsd: 1 }, D2: { symbol: 'd', priceUsd: 1 }, D3: { symbol: 'd', priceUsd: 10 } },
+  });
+  it('DANGER, CAUTION, грузящиеся, CLEAN, Guard без позиции', () => {
+    expect(out.rows.map((r) => r.mint)).toEqual(['D3', 'D1', 'D2', 'K1', 'P', 'C1', 'X']);
+  });
+  it('внутри уровня без защиты выше защищённого, потом по стоимости', () => {
+    expect(out.rows.slice(0, 3).map((r) => [r.mint, needsAction(r)])).toEqual([['D3', true], ['D1', true], ['D2', false]]);
+  });
+  it('чипы только у DANGER/CAUTION без живого Guard', () => {
+    expect(needsAction({ level: 'CLEAN', guard: null })).toBe(false);
+    expect(needsAction({ level: 'CAUTION', guard: g('K', 'CANCELLED') })).toBe(true);
+    expect(needsAction({ level: 'DANGER', guard: g('K', 'NEEDS_RESIGN') })).toBe(false);
+  });
+  it('armedCount и shortMint', () => {
+    expect(armedCount([g('a', 'ARMED'), g('b', 'NEEDS_RESIGN'), g('c', 'ARMED')])).toBe(2);
+    expect(shortMint('7xKpAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA9fQa')).toBe('7xKp…9fQa');
   });
 });

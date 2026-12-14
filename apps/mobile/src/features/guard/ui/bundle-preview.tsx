@@ -16,6 +16,7 @@ export function BundlePreview({ p, armParams, busy, onConfirm, onBack }: { p: Pr
       <Text tone="inkFaint" variant="label">{t('guard.tx_list')}</Text>
       {p.bundle.transactions.map((x, i) => <Text key={`${x.purpose}${i}`} variant="bodySm">{`${i + 1}. ${t(x.description)}`}</Text>)}
       {p.kind === 'arm' && armParams ? <Text variant="data">{t('guard.params', { pct: floorView(armParams.floorPct, p.floorPct).pct ?? '—', b: t(armParams.stageB ? 'guard.on' : 'guard.off'), sens: t(`guard.sensitivity.${armParams.sensitivity}`) })}</Text> : null}
+      {p.kind === 'cancel' ? <Text tone="inkMuted" variant="bodySm">{t('guard.cancel_hint')}</Text> : null}
       {p.kind === 'exit' && p.expectedOutUsd != null ? <Text variant="data">{t('guard.expected_out', { usd: formatUsd(p.expectedOutUsd) })}</Text> : null}
       <Button accessibilityLabel={t('guard.review_sign')} disabled={busy} label={t('guard.review_sign')} onPress={onConfirm} />
       <Button disabled={busy} label={t('guard.review_back')} onPress={onBack} variant="text" />

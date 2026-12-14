@@ -29,6 +29,21 @@ export const monitoringOn = (heartbeatAt: string | null | undefined, now: number
 
 const valueOf = (amount: number, token?: TokenInfo) => (token?.priceUsd != null ? amount * token.priceUsd : null);
 
+const LEVEL_RANK = { DANGER: 0, CAUTION: 1, CLEAN: 3 } as const;
+
+/** Меньше — выше в списке: DANGER, CAUTION, грузящиеся, CLEAN, в конце Guard без позиции (Executed/Cancelled). */
+const riskRank = (r: ShieldRow) => (r.level ? LEVEL_RANK[r.level] : r.pending ? 2 : r.amount === null ? 4 : 2);
+
+/** Действие нужно: DANGER/CAUTION без живого Guard (чипы Sell / Arm). */
+export const needsAction = (r: Pick<ShieldRow, 'level' | 'guard'>) => (r.level === 'DANGER' || r.level === 'CAUTION') && !(r.guard && canCancel(r.guard));
+
+/** Сортировка по риску: уровень, внутри — без защиты выше, затем по стоимости. Стабильная. */
+export const sortByRisk = (rows: ShieldRow[]) =>
+  rows
+    .map((r, i) => ({ r, i }))
+    .sort((a, b) => riskRank(a.r) - riskRank(b.r) || Number(needsAction(b.r)) - Number(needsAction(a.r)) || (b.r.value ?? 0) - (a.r.value ?? 0) || a.i - b.i)
+    .map((x) => x.r);
+
 /** Живой Guard важнее, дальше — свежее по armedAt. ponytail: один Guard на минт в строке; несколько — показываем главный. */
 function guardByMint(guards: Guard[]) {
   const by = new Map<string, Guard>();
@@ -75,8 +90,14 @@ export function buildShields({ guards, pending, rated, spam, tokens, loaded = fa
   }
   const held = new Set([...pending, ...rated, ...spam].map((p) => p.mint));
   for (const g of guardOf.values()) if (!held.has(g.mint)) rows.push({ mint: g.mint, amount: null, value: loaded ? 0 : null, level: null, score: null, guard: g, pending: false });
-  return { rows, notRated, hidden };
+  return { rows: sortByRisk(rows), notRated, hidden };
 }
+
+/** Взведённые Guard (мониторинг: «Monitoring on · N armed»). */
+export const armedCount = (guards: Pick<Guard, 'status'>[]) => guards.filter((g) => g.status === 'ARMED').length;
+
+/** Сокращённый mint: `7xKp…9fQa`. */
+export const shortMint = (mint: string) => (mint.length > 9 ? `${mint.slice(0, 4)}…${mint.slice(-4)}` : mint);
 
 /** «Saved» — сумма известных savedUsd. */
 export const savedTotal = (guards: Pick<Guard, 'savedUsd'>[]) => guards.reduce((s, g) => s + (g.savedUsd ?? 0), 0);
