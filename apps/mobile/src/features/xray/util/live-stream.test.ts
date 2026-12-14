@@ -76,7 +76,7 @@ describe('openLive', () => {
     live.close(); vi.advanceTimersByTime(LIVE_KEEPALIVE_MS); live.touch()
     expect(send).toHaveBeenCalledTimes(2)
   })
-  it('касание внутри минуты после кадра: кадр уходит ровно в sentAt+минуту', () => {
+  it('касание внутри минуты от открытия или кадра: кадр уходит ровно через минуту от него', () => {
     const send = vi.fn()
     const live = openLive(() => () => {}, LIVE_IDLE_MS, send)
     vi.advanceTimersByTime(20_000)
@@ -88,6 +88,12 @@ describe('openLive', () => {
     expect(send).toHaveBeenCalledTimes(1)
     vi.advanceTimersByTime(LIVE_KEEPALIVE_MS)
     expect(send).toHaveBeenCalledTimes(1) // без новых касаний больше не шлём
+  })
+  it('без касаний кадров нет', () => {
+    const send = vi.fn()
+    openLive(() => () => {}, LIVE_IDLE_MS, send)
+    vi.advanceTimersByTime(LIVE_KEEPALIVE_MS * 3)
+    expect(send).not.toHaveBeenCalled()
   })
   it('close() отменяет отложенный кадр', () => {
     const send = vi.fn()

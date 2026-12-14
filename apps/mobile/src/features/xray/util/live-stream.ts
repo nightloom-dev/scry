@@ -59,10 +59,13 @@ export function openLive(connect: () => () => void, idleMs = LIVE_IDLE_MS, send?
     clearTimeout(pending)
     disconnect()
   }
-  const touch = () => {
-    if (done) return
+  const arm = () => {
     clearTimeout(timer)
     timer = setTimeout(close, idleMs)
+  }
+  const touch = () => {
+    if (done) return
+    arm()
     if (!send || pending) return
     const wait = sentAt + LIVE_KEEPALIVE_MS - Date.now()
     const fire = () => {
@@ -74,7 +77,7 @@ export function openLive(connect: () => () => void, idleMs = LIVE_IDLE_MS, send?
     if (wait <= 0) fire()
     else pending = setTimeout(fire, wait)
   }
-  touch()
+  arm() // открытие — не касание: кадров без касаний нет
   return { touch, close }
 }
 
