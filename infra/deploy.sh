@@ -204,10 +204,11 @@ if [ -s "$GOOD" ]; then
   fi
 fi
 
-stuck() { # exit 0: a unit failure per minute would only hide the reminder
+stuck() { # a down stack fails the unit (visible in systemctl --failed); an up stack only reminds
   local state=down
   ! api_healthy || state=up
   remind stuck "the checkout is on the rejected commit $(git rev-parse --short HEAD) (stack $state): needs a person"
+  [ "$state" = up ] || exit 1
   exit 0
 }
 
@@ -226,24 +227,30 @@ target=$remote
 if [ "$remote" = "$rejected" ] || [ "$ff" = 0 ]; then target=$head; fi
 [ "$ff" = 0 ] || rm -f "$LOCK.diverged"
 
+merge=1
 if [ "$head" = "$target" ]; then
   if api_healthy; then
     [ "$head" != "$rejected" ] || stuck
-    [ -n "$good" ] || git rev-parse HEAD >"$GOOD"
-    [ "$ff" = 1 ] || remind diverged "origin/main is not a fast-forward of this checkout: deploys are paused until it is"
+    [ -n "$good" ] || { git rev-parse HEAD >"$GOOD"; good=$head; } # first run with the old script: trust the healthy stack once
+    if [ "$head" = "$good" ]; then
+      [ "$ff" = 1 ] || remind diverged "origin/main is not a fast-forward of this checkout: deploys are paused until it is"
+      exit 0
+    fi
+    # HEAD was never verified (a run was killed in the middle of `up`): deploy it like a new commit
+    remote=$head merge=0
+  else
+    [ "$head" != "$rejected" ] || stuck
+    [ "$remote" = "$head" ] || echo "origin/main is not a fast-forward of this checkout (or was rejected): starting the current commit" >&2
+    check_env
+    bring_up || { echo "stack on $(git rev-parse --short HEAD) is not healthy" >&2; exit 1; }
+    up_ok
     exit 0
   fi
-  [ "$head" != "$rejected" ] || stuck
-  [ "$remote" = "$head" ] || echo "origin/main is not a fast-forward of this checkout (or was rejected): starting the current commit" >&2
-  check_env
-  bring_up || { echo "stack on $(git rev-parse --short HEAD) is not healthy" >&2; exit 1; }
-  up_ok
-  exit 0
 fi
 
-prev=$head
+prev=${good:-$head}
 check_env
-git merge --ff-only origin/main
+[ "$merge" = 0 ] || git merge --ff-only origin/main
 if ! check_env; then # the new commit may need a variable the old one did not
   rollback "$prev" "$remote"
   exit 1
