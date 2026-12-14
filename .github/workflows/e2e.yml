@@ -4,6 +4,13 @@ name: e2e
 # Локальная машина не нагружается (сборка RN на 15 ГБ ОЗУ упиралась в своп).
 on:
   workflow_dispatch:
+    inputs:
+      # ux — ревью UX и анимаций (scry-9t0.108): e2e/ux, эмулятор pixel_3a (~393 dp, как макеты 390), анимации
+      # включены, видео сценариев, затем прогон с выключенными анимациями (reduced motion); артефакт maestro-ux, 30 дней.
+      suite:
+        type: choice
+        options: [e2e, ux]
+        default: e2e
   # Правка сценариев или самого workflow — прогон на PR.
   pull_request:
     paths: [.github/workflows/e2e.yml, e2e/maestro/**]
@@ -78,7 +85,8 @@ jobs:
           api-level: 35
           arch: x86_64
           target: google_apis
-          disable-animations: true
+          disable-animations: ${{ inputs.suite != 'ux' }}
+          profile: ${{ inputs.suite == 'ux' && 'pixel_3a' || '' }}
           # По умолчанию 2 ядра и 2,5 ГБ: с Fake Wallet, приложением и драйвером Maestro эмулятор уходил в offline.
           cores: 4
           ram-size: 4096M
@@ -86,16 +94,18 @@ jobs:
           script: |
             adb install "$RUNNER_TEMP/fakewallet.apk"
             adb install "$RUNNER_TEMP/scry.apk"
-            maestro test e2e/maestro --format junit --output "$RUNNER_TEMP/out/report.xml" --debug-output "$RUNNER_TEMP/out/debug" || touch "$RUNNER_TEMP/out/FAILED"
-            maestro test e2e/maestro/ac-3.yaml --debug-output "$RUNNER_TEMP/out/ac-3-cache" || touch "$RUNNER_TEMP/out/FAILED"
-            adb root && adb wait-for-device && adb shell ls /data/data/dev.nightloom.scry/cache > "$RUNNER_TEMP/out/ac-3-cache.txt" && ! grep scry-share "$RUNNER_TEMP/out/ac-3-cache.txt" || touch "$RUNNER_TEMP/out/FAILED"
+            if [ "${{ inputs.suite }}" = ux ]; then mkdir -p "$RUNNER_TEMP/out/ux" && cd "$RUNNER_TEMP/out/ux" && for f in ux-screens ux-motion; do maestro test "$GITHUB_WORKSPACE/e2e/ux/$f.yaml" --debug-output "$RUNNER_TEMP/out/ux/$f" || touch "$RUNNER_TEMP/out/FAILED"; done; fi
+            if [ "${{ inputs.suite }}" = ux ]; then for k in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $k 0; done; cd "$RUNNER_TEMP/out/ux" && maestro test "$GITHUB_WORKSPACE/e2e/ux/ux-reduced.yaml" --debug-output "$RUNNER_TEMP/out/ux/ux-reduced" || touch "$RUNNER_TEMP/out/FAILED"; fi
+            [ "${{ inputs.suite }}" = ux ] || maestro test e2e/maestro --format junit --output "$RUNNER_TEMP/out/report.xml" --debug-output "$RUNNER_TEMP/out/debug" || touch "$RUNNER_TEMP/out/FAILED"
+            [ "${{ inputs.suite }}" = ux ] || maestro test e2e/maestro/ac-3.yaml --debug-output "$RUNNER_TEMP/out/ac-3-cache" || touch "$RUNNER_TEMP/out/FAILED"
+            [ "${{ inputs.suite }}" = ux ] || { adb root && adb wait-for-device && adb shell ls /data/data/dev.nightloom.scry/cache > "$RUNNER_TEMP/out/ac-3-cache.txt" && ! grep scry-share "$RUNNER_TEMP/out/ac-3-cache.txt" || touch "$RUNNER_TEMP/out/FAILED"; }
             adb logcat -d > "$RUNNER_TEMP/out/logcat.txt" || true
             test ! -e "$RUNNER_TEMP/out/FAILED"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: maestro
+          name: ${{ inputs.suite == 'ux' && 'maestro-ux' || 'maestro' }}
           path: ${{ runner.temp }}/out
           # Скриншоты и логи Maestro лежат в скрытых каталогах (.maestro) — без этого не попадают в артефакт.
           include-hidden-files: true
-          retention-days: 7
+          retention-days: ${{ inputs.suite == 'ux' && 30 || 7 }}
