@@ -57,7 +57,7 @@
   явно бесконечных (`k-blink`, `k-scan`, `r-ring`, `r-v` пока идёт речь). Общие анимации — в `lib/ui`
   (`Blink`, `ScanLine`), без копий по экранам.
 - **Анимации Kotlin** — `ValueAnimator`/`ObjectAnimator` платформы, без библиотек.
-- **Reduced motion** — RN: `useReducedMotion()` reanimated; Kotlin: `ValueAnimator.areAnimatorsEnabled()`.
+- **Reduced motion** — RN: `useReducedMotion()` reanimated; Kotlin: `ScryUi.motionOk()` — анимации выключены, если `ANIMATOR_DURATION_SCALE` или `TRANSITION_ANIMATION_SCALE` равна 0 (Reanimated смотрит вторую, системный тумблер «убрать анимации» ставит обе). Статичный признак состояния (обводка, цвет, текст) есть всегда, анимация — только поверх него; таймеры и счётчики тикают и без анимаций.
   При выключенных анимациях сразу показывается конечное состояние.
 - **Тексты** макета — ключи i18n en + ru (`SheetRu` — образец русского), не строки в коде. Данные макета —
   примеры: экран берёт поля контракта; поле, которого нет в `@scry/shared`, не выдумывается — задача `decision`.
