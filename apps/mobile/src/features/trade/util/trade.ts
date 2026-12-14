@@ -2,7 +2,7 @@
 import type { ArmRequest, TradeQuoteResponse } from '@scry/shared';
 import type { Fill } from '../../wallet/util/sign-bundle';
 import { ApiClientError } from '../../../lib/api/client';
-import { apiErrorKey, formatError, formatPct, formatUsd } from '../../../lib/format';
+import { apiErrorKey, formatPct, formatUsd } from '../../../lib/format';
 import { t } from '../../../lib/i18n';
 
 type Check = TradeQuoteResponse['check'];
@@ -91,7 +91,7 @@ export const retryWaitSec = (error: unknown, errorUpdatedAt: number, now: number
 };
 
 /** Причина сбоя для UI: только лимит (с Retry-After); общий «не удалось» не дублируем. */
-export const rateLimitText = (e: unknown) => (apiErrorKey(e) === 'error.rate_limited' ? formatError(e) : null);
+export const rateLimitText = (e: unknown) => (apiErrorKey(e) === 'error.rate_limited' ? t('error.rate_limited') : null);
 
-/** Текст сбоя котировки: на 429 — про лимит (с Retry-After), иначе общий. */
-export const quoteErrorText = (e: unknown) => (apiErrorKey(e) === 'error.rate_limited' ? formatError(e) : t('trade.quote_error'));
+/** Текст сбоя котировки: на 429 — про лимит (срок — отсчётом на кнопке Refresh), иначе общий. */
+export const quoteErrorText = (e: unknown) => (apiErrorKey(e) === 'error.rate_limited' ? t('error.rate_limited') : t('trade.quote_error'));

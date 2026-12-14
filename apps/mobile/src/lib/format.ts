@@ -22,12 +22,17 @@ export function ellipsify(value: string, length = 6) {
 /** Ключ `error.<код сервера>` для ApiClientError, если он есть в словаре, иначе null. */
 export const apiErrorKey = (e: unknown) => (e instanceof ApiClientError && `error.${e.code}` in en ? `error.${e.code}` : null);
 
+/** «Try again in N min», больше часа — «N h»: по оставшимся секундам лимита. */
+export function retryInText(sec: number) {
+  const min = Math.ceil(sec / 60)
+  return min > 60 ? t('error.rate_limited_in_h', { h: String(Math.ceil(min / 60)) }) : t('error.rate_limited_in', { min: String(min) })
+}
+
 /** Текст ошибки (API, кошелёк) для показа пользователю. */
 export function formatError(error: unknown) {
   const key = apiErrorKey(error)
   if (key === 'error.rate_limited' && error instanceof ApiClientError && error.retryAfterSec) {
-    const min = Math.ceil(error.retryAfterSec / 60)
-    return min > 60 ? t('error.rate_limited_in_h', { h: String(Math.ceil(min / 60)) }) : t('error.rate_limited_in', { min: String(min) })
+    return retryInText(error.retryAfterSec)
   }
   if (key) {
     return t(key)

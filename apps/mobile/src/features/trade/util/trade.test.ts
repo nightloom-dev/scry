@@ -107,7 +107,7 @@ describe('quoteRefetchMs / quoteErrorText', () => {
     expect(quoteRefetchMs({ error: new Error('network') }, now)).toBe(false);
   });
   it('текст: 429 — про лимит, иначе trade.quote_error', () => {
-    expect(quoteErrorText(new ApiClientError('rate_limited', 'x', 429, 600))).toBe(t('error.rate_limited_in', { min: '10' }));
+    expect(quoteErrorText(new ApiClientError('rate_limited', 'x', 429, 600))).toBe(t('error.rate_limited'));
     expect(quoteErrorText(new ApiClientError('rate_limited', 'x', 429))).toBe(t('error.rate_limited'));
     expect(quoteErrorText(new Error('boom'))).toBe(t('trade.quote_error'));
   });
@@ -135,7 +135,7 @@ describe('staleQuote / retryWaitSec / rateLimitText', () => {
     expect(retryWaitSec(new Error('x'), 0, 5)).toBe(0);
   });
   it('rateLimitText: только лимит, общий сбой — null', () => {
-    expect(rateLimitText(new ApiClientError('rate_limited', 'x', 429, 600))).toBe(t('error.rate_limited_in', { min: '10' }));
+    expect(rateLimitText(new ApiClientError('rate_limited', 'x', 429, 600))).toBe(t('error.rate_limited'));
     expect(rateLimitText(new Error('boom'))).toBeNull();
   });
 });

@@ -15,7 +15,7 @@ import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
 import { canResetOutcome, isPendingOutcome, outcomeKey } from '@/features/wallet/util/sign-bundle'
 import { CoinGeckoAttribution } from '@/lib/attribution'
 import { explorerTxUrl } from '@/lib/explorer'
-import { ellipsify, formatNum, formatPrice, formatUsd } from '@/lib/format'
+import { ellipsify, formatNum, formatPrice, formatUsd, retryInText } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { refreshGuards } from '@/lib/refresh-guards'
 import { GuardBadge, PriceCheckBadge } from '@/lib/ui/badge'
@@ -249,7 +249,7 @@ export function TradeCard({ mint, guardSupported, onArm, onDone }: { mint: strin
         </View>
       ) : null}
 
-      <ActionArea blocked={shown?.check === 'BLOCK'} buyLabel={buyLabel} hasQuote={!!account && !!shown} mode={mode} off={off} onConfirm={confirm} onRefresh={() => void quote.refetch()} refreshOnly={!!account && quote.isError && (!shown || !!stale)} refreshLabel={waitSec > 0 ? t('error.rate_limited_in', { min: String(Math.ceil(waitSec / 60)) }) : t('trade.refresh')} refreshOff={quote.isFetching || waitSec > 0}>
+      <ActionArea blocked={shown?.check === 'BLOCK'} buyLabel={buyLabel} hasQuote={!!account && !!shown} mode={mode} off={off} onConfirm={confirm} onRefresh={() => void quote.refetch()} refreshOnly={!!account && quote.isError && (!shown || !!stale)} refreshLabel={waitSec > 0 ? retryInText(waitSec) : t('trade.refresh')} refreshOff={quote.isFetching || waitSec > 0}>
         {exec.isPending ? <SignStatus body={t('sign.waiting_body')} kind="waiting" title={t('sign.waiting_title')} /> : null}
         {held ? (
           <SignStatus body={t('sign.sent_body')} kind="sent" title={t('sign.sent_title')}>
@@ -266,14 +266,15 @@ export function TradeCard({ mint, guardSupported, onArm, onDone }: { mint: strin
   )
 }
 
-/** Кнопки: сбой котировки — «Refresh price» (при устаревшей котировке рядом неактивная Buy); OK — Buy, WARN — удержание 1.5 с (§4.8 п.3), BLOCK — «Refresh price» + неактивная «Buy blocked»; ниже — состояния подписи. */
+/** Кнопки: сбой котировки — «Refresh price» и под ней неактивная Buy; OK — Buy, WARN — удержание 1.5 с (§4.8 п.3), BLOCK — «Refresh price» + неактивная «Buy blocked»; ниже — состояния подписи. */
 function ActionArea({ blocked, buyLabel, hasQuote, mode, off, onConfirm, onRefresh, refreshOnly, refreshLabel, refreshOff, children }: { refreshOnly: boolean; refreshLabel: string; refreshOff: boolean; blocked: boolean; buyLabel: string; hasQuote: boolean; mode: ReturnType<typeof buttonMode>; off: boolean; onConfirm: () => void; onRefresh: () => void; children: ReactNode }) {
   return (
     <View style={{ gap: space[3], marginTop: space[4] }}>
       {refreshOnly && !off ? (
+        // Refresh сверху, неактивная Buy снизу — на её месте: после успеха под пальцем, нажимавшим Refresh, не окажется активной Buy (шторка прижата к низу).
         <View style={{ gap: space[2] }}>
-          {hasQuote ? <Button disabled label={t(blocked ? 'trade.blocked' : 'trade.refresh_to_buy')} /> : null}
           <Button disabled={refreshOff} label={refreshLabel} onPress={onRefresh} />
+          <Button disabled label={t(blocked ? 'trade.blocked' : 'trade.refresh_to_buy')} />
         </View>
       ) : hasQuote && blocked ? (
         <View style={{ flexDirection: 'row', gap: space[2] }}>
