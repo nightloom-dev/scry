@@ -4,7 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 
-/** «Отбой» из уведомления звонка. */
+/** "Decline" button on the call notification. */
 class AlarmActionReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
     val id = intent.getStringExtra("incidentId") ?: return

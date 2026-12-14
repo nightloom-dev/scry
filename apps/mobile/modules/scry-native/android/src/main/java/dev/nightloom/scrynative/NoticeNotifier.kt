@@ -10,7 +10,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 
-/** Уведомление NoticePush (ADR-0022): L1 тихое в шторке, L2 heads-up с Exit 100%. Макет Notifications, токены ADR-0021. */
+/** NoticePush notification (ADR-0022): L1 is quiet in the shade, L2 is a heads-up with Exit 100%. Notifications layout, ADR-0021 tokens. */
 object NoticeNotifier {
   private const val FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
@@ -19,7 +19,7 @@ object NoticeNotifier {
     val nm = ctx.getSystemService(NotificationManager::class.java)
     ensureChannels(ctx, nm)
     val id = noticeId(n.incidentId)
-    // Кнопки идут через NoticeActionActivity: она снимает уведомление (действие само его не снимает).
+    // Buttons go through NoticeActionActivity: it clears the notification (the action does not clear it itself).
     fun action(pct: Int?, slot: Int) = PendingIntent.getActivity(
       ctx, id + slot,
       Intent(ctx, NoticeActionActivity::class.java).putExtra(NoticeActionActivity.EXTRA_INCIDENT, n.incidentId)
@@ -39,7 +39,7 @@ object NoticeNotifier {
       .setContentText(noticeText(n, ctx.getString(R.string.scry_data_source)))
       .setPriority(if (headsup) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_LOW)
       .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-      .setOnlyAlertOnce(true) // повторный notice по инциденту обновляет, но не звенит
+      .setOnlyAlertOnce(true) // a repeated notice for an incident updates it without ringing
       .setAutoCancel(true)
       .setContentIntent(open)
     for (a in noticeActions(n)) when (a) {

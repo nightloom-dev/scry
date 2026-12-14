@@ -2,7 +2,7 @@ package dev.nightloom.scrynative
 
 import java.net.URLEncoder
 
-/** Тревога Red Phone; поля как у `AlarmPush` из @scry/shared (все значения — строки FCM data). */
+/** Red Phone alarm; fields mirror `AlarmPush` from @scry/shared (all values are FCM data strings). */
 data class AlarmPayload(
   val incidentId: String,
   val level: String,
@@ -26,11 +26,11 @@ data class AlarmPayload(
   companion object {
     private val PUSH_KEYS = listOf("incidentId", "level", "mint", "symbol", "reason", "status", "statusText", "tts", "drill")
 
-    /** FCM data (`AlarmPush`): только `type=alarm` с полным набором полей; иначе null (без дефолтов тестовой тревоги). */
+    /** FCM data (`AlarmPush`): only `type=alarm` with the full field set; otherwise null (no test-alarm defaults). */
     fun fromPush(data: Map<String, String>): AlarmPayload? =
       if (data["type"] == "alarm" && PUSH_KEYS.all { !data[it].isNullOrEmpty() }) fromMap(data) else null
 
-    /** Недостающие поля берутся из значений тестовой тревоги (alarm.test принимает частичный payload). */
+    /** Missing fields fall back to the test-alarm values (alarm.test accepts a partial payload). */
     fun fromMap(m: Map<String, Any?>?, nowMs: Long = System.currentTimeMillis()): AlarmPayload {
       fun s(k: String, d: String) = m?.get(k)?.toString()?.takeIf { it.isNotEmpty() } ?: d
       return AlarmPayload(
@@ -49,20 +49,20 @@ data class AlarmPayload(
   }
 }
 
-/** `scry://exit?incident=<id>&pct=<n>` — открывает подпись выхода в приложении. */
+/** `scry://exit?incident=<id>&pct=<n>` opens the exit signing screen in the app. */
 fun exitDeepLink(incidentId: String, pct: Int) =
   "scry://exit?incident=${URLEncoder.encode(incidentId, "UTF-8")}&pct=$pct"
 
-/** `scry://incident/<id>` — экран инцидента («Open incident» в пропущенном звонке). */
+/** `scry://incident/<id>` opens the incident screen ("Open incident" on a missed call). */
 fun incidentDeepLink(incidentId: String) = "scry://incident/" + URLEncoder.encode(incidentId, "UTF-8").replace("+", "%20")
 
-/** Id уведомления звонка по инциденту (чистое правило, без Android). */
+/** Notification id of the call for an incident (pure rule, no Android). */
 fun callNotificationId(incidentId: String) = incidentId.hashCode()
 
-/** Локальный тест (`alarm.test`): инцидента на сервере нет, открывать нечего. */
+/** Local test (`alarm.test`): there is no incident on the server, nothing to open. */
 fun isLocalTest(incidentId: String) = incidentId.startsWith("test-")
 
-/** Логотип — только https с CDN CoinGecko/GeckoTerminal (A-53): без трекинг-пикселей и запросов в LAN. */
+/** Logo: https only, from the CoinGecko/GeckoTerminal CDN: no tracking pixels and no LAN requests. */
 fun isLogoUrlAllowed(url: String?): Boolean {
   val u = runCatching { java.net.URI(url ?: return false) }.getOrNull() ?: return false
   val host = u.host?.lowercase() ?: return false
@@ -72,7 +72,7 @@ fun isLogoUrlAllowed(url: String?): Boolean {
 
 const val LOGO_MAX_DIM = 4096
 
-/** inSampleSize (степень двойки) под сторону targetPx; null — размеры невалидны или > LOGO_MAX_DIM. */
+/** Power-of-two inSampleSize for targetPx; null if the dimensions are invalid or exceed LOGO_MAX_DIM. */
 fun logoSampleSize(w: Int, h: Int, targetPx: Int): Int? {
   if (w <= 0 || h <= 0 || w > LOGO_MAX_DIM || h > LOGO_MAX_DIM) return null
   var s = 1

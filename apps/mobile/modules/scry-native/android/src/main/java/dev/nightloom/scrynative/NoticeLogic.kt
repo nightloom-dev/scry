@@ -1,14 +1,14 @@
 package dev.nightloom.scrynative
 
-/** Чистая логика пуша без звонка (ADR-0022) и повторного alarm; без Android-классов. */
+/** Pure logic for a push without a call (ADR-0022) and for repeated alarms; no Android classes. */
 
-/** Каналы: `quiet` — IMPORTANCE_LOW без звука, `headsup` — IMPORTANCE_HIGH без full-screen. */
+/** Channels: `quiet` is IMPORTANCE_LOW without sound, `headsup` is IMPORTANCE_HIGH without full-screen. */
 enum class NoticeStyle(val wire: String, val channel: String) {
   QUIET("quiet", "scry_quiet"),
   HEADSUP("headsup", "scry_headsup"),
 }
 
-/** `NoticePush` из @scry/shared; значения FCM data недоверенные — длины ограничены, id проверен. */
+/** `NoticePush` from @scry/shared; FCM data values are untrusted: lengths are capped, the id is validated. */
 data class NoticePayload(
   val incidentId: String,
   val style: NoticeStyle,
@@ -27,7 +27,7 @@ data class NoticePayload(
     private val LEVELS = listOf("1", "2")
     private val FLAGS = listOf("0", "1")
 
-    /** Только `type=notice` с полным набором обязательных полей и допустимыми значениями; иначе null. */
+    /** Only `type=notice` with all required fields and valid values; otherwise null. */
     fun fromPush(data: Map<String, String>): NoticePayload? {
       if (data["type"] != TYPE || !PUSH_KEYS.all { !data[it].isNullOrEmpty() }) return null
       val id = data["incidentId"]!!
@@ -46,7 +46,7 @@ data class NoticePayload(
   }
 }
 
-/** Кнопки уведомления: Exit 100% — только у heads-up с позицией; Open (scry://incident/{id}) — у heads-up; quiet — только тап. */
+/** Notification buttons: Exit 100% only on a heads-up with a position; Open (scry://incident/{id}) on a heads-up; quiet has tap only. */
 enum class NoticeAction { EXIT_100, OPEN }
 
 fun noticeActions(n: NoticePayload): List<NoticeAction> = when {
@@ -55,21 +55,21 @@ fun noticeActions(n: NoticePayload): List<NoticeAction> = when {
   else -> listOf(NoticeAction.OPEN)
 }
 
-/** Макет Notifications: заголовок «$VESSEL · Insiders are selling now». */
+/** Notifications layout: title "$VESSEL · Insiders are selling now". */
 fun noticeTitle(n: NoticePayload) = "${tickerLabel(n.symbol)} · ${n.reason}"
 
-/** Вторая строка + суффикс источника (§4.13, A-81): «detail · Data: CoinGecko». */
+/** Second line + source suffix: "detail · Data: CoinGecko". */
 fun noticeText(n: NoticePayload, source: String) = if (n.detail == null) source else "${n.detail} · $source"
 
-/** Свой id у notice, не пересекается с id звонка и пропущенного (смещения 0 и 1_000_000). */
+/** Notice gets its own id, distinct from the call and missed-call ids (offsets 0 and 1_000_000). */
 const val NOTICE_OFFSET = 2_000_000
 
 fun noticeId(incidentId: String) = callNotificationId(incidentId) + NOTICE_OFFSET
 
-/** Состояние звонка по инциденту в этом процессе. */
+/** Call state per incident in this process. */
 enum class CallState { RINGING, ANSWERED }
 
-/** Что делать с пришедшим alarm: новый звонок, обновить звонящий, обновить отвеченный (уведомления нет). */
+/** What to do with an incoming alarm: new call, update the ringing one, update the answered one (no notification). */
 enum class AlarmAction { RING, UPDATE_RINGING, UPDATE_ANSWERED }
 
 fun alarmAction(existing: CallState?): AlarmAction = when (existing) {
@@ -78,11 +78,11 @@ fun alarmAction(existing: CallState?): AlarmAction = when (existing) {
   CallState.ANSWERED -> AlarmAction.UPDATE_ANSWERED
 }
 
-/** Куда ведут кнопки notice: без pct — экран инцидента, с pct — подпись выхода. */
+/** Where notice buttons lead: without pct the incident screen, with pct the exit signing screen. */
 fun noticeLink(incidentId: String, pct: Int?) = if (pct == null) incidentDeepLink(incidentId) else exitDeepLink(incidentId, pct)
 
-/** Notice по инциденту, который звонит или уже отвечен, не показываем: звонок важнее (решение лида к ADR-0022). */
+/** A notice for an incident that is ringing or already answered is not shown: the call takes priority (ADR-0022). */
 fun shouldShowNotice(call: CallState?): Boolean = call == null
 
-/** Остаток тайм-аута звонка: обновление уведомления не должно продлевать «45 с». */
+/** Remaining call timeout: a notification update must not extend the 45 s. */
 fun remainingRingMs(startMs: Long, nowMs: Long, timeoutMs: Long): Long = (timeoutMs - (nowMs - startMs)).coerceIn(1L, timeoutMs)

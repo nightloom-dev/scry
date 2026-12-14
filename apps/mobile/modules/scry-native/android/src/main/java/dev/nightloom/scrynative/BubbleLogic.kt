@@ -1,9 +1,9 @@
 package dev.nightloom.scrynative
 
-/** Закреплённый токен пузыря (§4.3.4): форма `Pin` из types.ts. */
+/** Pinned bubble token: the shape of `Pin` from types.ts. */
 data class BubblePin(val mint: String, val level: String?, val incidentLevel: Int, val symbol: String? = null)
 
-// Чистая логика пузыря (без android-классов, гоняется в JUnit).
+// Pure bubble logic (no android classes, runs in JUnit).
 object BubbleLogic {
   const val MAX_PINS = 5
 
@@ -12,31 +12,31 @@ object BubbleLogic {
     return BubblePin(mint, m["level"] as? String, (m["incidentLevel"] as? Number)?.toInt() ?: 0, m["symbol"] as? String)
   }
 
-  /** Мусор отбрасывается, дубли по mint схлопываются (первый выигрывает), не больше MAX_PINS. */
+  /** Invalid entries are dropped, duplicates by mint collapse (the first wins), at most MAX_PINS. */
   fun normalize(raw: List<Map<String, Any?>>): List<BubblePin> =
     raw.mapNotNull(::fromMap).distinctBy { it.mint }.take(MAX_PINS)
 
-  /** Статичный признак инцидента (виден и при reduced motion): L1 — caution, L2+ — danger; нет инцидента — null. */
+  /** Static incident marker (visible with reduced motion too): L1 is caution, L2+ is danger; no incident means null. */
   fun incidentTone(p: BubblePin): LevelTone? = when {
     p.incidentLevel >= 2 -> LevelTone.DANGER
     p.incidentLevel >= 1 -> LevelTone.CAUTION
     else -> null
   }
 
-  /** Подпись кружка: символ, иначе первые 4 символа mint. */
+  /** Circle label: the symbol, otherwise the first 4 characters of the mint. */
   fun label(p: BubblePin): String = (p.symbol?.takeIf { it.isNotBlank() } ?: p.mint).take(4).uppercase()
 
-  /** Буква в кружке (макет Bubble): первая буква символа без «$», иначе mint. */
+  /** Letter in the circle: the first letter of the symbol without "$", otherwise the mint. */
   fun initial(p: BubblePin): String = (p.symbol?.trimStart('$')?.takeIf { it.isNotBlank() } ?: p.mint).take(1).uppercase()
 
-  /** Имя в меню: «$SYMBOL»; символа нет — подпись из mint без «$». */
+  /** Menu name: "$SYMBOL"; without a symbol, the mint label without "$". */
   fun tokenName(p: BubblePin): String =
     p.symbol?.trimStart('$')?.takeIf { it.isNotBlank() }?.let { "$" + it.uppercase() } ?: label(p)
 
-  /** Ссылка X-Ray токена, разбирается LaunchParser (§4.3.5). */
+  /** X-Ray link for the token, parsed by LaunchParser. */
   fun xrayLink(mint: String) = "scry://xray/token/$mint"
 
-  /** Верхний левый угол окна внутри экрана: перетаскивание не уводит пузырь за край. */
+  /** Top-left corner of the window inside the screen: dragging cannot push the bubble off the edge. */
   fun clamp(x: Int, y: Int, w: Int, h: Int, screenW: Int, screenH: Int) =
     Pair(x.coerceIn(0, maxOf(0, screenW - w)), y.coerceIn(0, maxOf(0, screenH - h)))
 }

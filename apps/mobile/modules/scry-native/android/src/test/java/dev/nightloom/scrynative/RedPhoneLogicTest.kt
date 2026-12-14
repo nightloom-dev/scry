@@ -12,7 +12,7 @@ class RedPhoneLogicTest {
     assertEquals(RedPhoneTone.RED, redPhoneTone(payload("level" to "3")))
     assertEquals(RedPhoneTone.DARK, redPhoneTone(payload("level" to "2")))
     assertEquals(RedPhoneTone.DARK, redPhoneTone(payload("level" to "1")))
-    assertEquals(RedPhoneTone.RED, redPhoneTone(AlarmPayload.fromMap(null))) // тестовая тревога — level 3
+    assertEquals(RedPhoneTone.RED, redPhoneTone(AlarmPayload.fromMap(null))) // the test alarm is level 3
   }
 
   @Test fun glyphByStatus() {
@@ -64,7 +64,7 @@ class RedPhoneLogicTest {
     assertEquals(0, elapsedSeconds(1_000, 1_999))
     assertEquals(1, elapsedSeconds(1_000, 2_000))
     assertEquals(65, elapsedSeconds(0, 65_500))
-    assertEquals(0, elapsedSeconds(5_000, 1_000)) // часы назад — не отрицательное
+    assertEquals(0, elapsedSeconds(5_000, 1_000)) // clock went backwards: not negative
   }
 
   @Test fun fortyVoiceBars() {
@@ -73,7 +73,7 @@ class RedPhoneLogicTest {
 
   @Test fun onlyLocalTestIsTest() {
     assertEquals(AnsweredLayout.TEST, answeredLayout(AlarmPayload.fromMap(mapOf("incidentId" to "test-1", "drill" to "1"))))
-    // Drill с серверным id — боевой поток
+    // A Drill with a server id is the live flow
     assertEquals(AnsweredLayout.EXIT_PRIMARY, answeredLayout(AlarmPayload.fromMap(mapOf("incidentId" to "inc_7", "drill" to "1", "status" to "manual_needed"))))
     assertEquals(AnsweredLayout.EXIT_PRIMARY, answeredLayout(AlarmPayload.fromMap(mapOf("incidentId" to "inc_7", "drill" to "0"))))
   }
@@ -92,7 +92,7 @@ class RedPhoneLogicTest {
     assertEquals(1000L, nextTickDelayMs(5_000, 5_000))
     assertEquals(1L, nextTickDelayMs(5_000, 5_999))
     assertEquals(1000L, nextTickDelayMs(5_000, 6_000))
-    assertEquals(1000L, nextTickDelayMs(5_000, 1_000)) // часы назад
+    assertEquals(1000L, nextTickDelayMs(5_000, 1_000)) // clock went backwards
   }
 
   @Test fun motionOffWhenEitherScaleIsZero() {

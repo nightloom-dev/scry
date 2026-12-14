@@ -16,7 +16,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 
-/** §4.2 PermissionStatus / PermissionKind. */
+/** PermissionStatus / PermissionKind. */
 object Permissions {
   const val GRANTED = "granted"
   const val DENIED = "denied"
