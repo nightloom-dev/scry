@@ -98,7 +98,7 @@ export function pickFixture(name: RouteName, params?: Record<string, string>): u
   if (name === 'drillSetup') drillSetUp = true;
   if (name === 'discover') return discoverMock(params?.filter);
   if (name === 'drill') return drillMock();
-  // Buy + Arm does not work in the Drill mock (devnet): the drill token's guard is already armed, otherwise Start is locked.
+  // The mock cannot run Buy + Arm in Drill (that needs a real devnet wallet), so after setup the drill token's guard comes back already armed; otherwise Start stays locked.
   if (name === 'guards' && drillSetUp) {
     const g = fixtures.guards as { guards: object[] };
     return { ...g, guards: [...g.guards, { ...g.guards[0], id: 'drill-guard', mint: drillSetup.mint, symbol: drillSetup.symbol, pool: drillSetup.pool }] };

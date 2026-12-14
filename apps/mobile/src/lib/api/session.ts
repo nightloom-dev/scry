@@ -39,7 +39,7 @@ type DevicePrefs = Pick<z.infer<typeof DeviceRequest>, 'locale' | 'sensitivity'>
 
 let device: { prefs: DevicePrefs; token: string; ok: boolean; send: () => Promise<void> } | undefined;
 
-/** Device registration (POST /v1/devices): subscribe and getToken once per runtime (MainActivity and the sheet share JS), retried on a new token.
+/** Device registration (POST /v1/devices): subscribe and getToken once per runtime (MainActivity and the sheet share JS), re-sent when the token changes.
  *  An empty token or a getToken failure (FCM off) sends no request and raises no error. Needs installToken, so call after ensureInstall.
  *  A failed send is retried on the next call (every AppProviders mount); after success the call is a no-op. */
 export async function ensureDevice(api: Api, push: Push, appVersion: string, sensitivity: DevicePrefs['sensitivity'] = 'normal'): Promise<void> {

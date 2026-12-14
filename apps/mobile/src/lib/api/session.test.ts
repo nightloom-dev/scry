@@ -153,7 +153,7 @@ describe('ensureDevice (POST /v1/devices)', () => {
     return { push, api, f, bodies, emit: (t: string) => listener(t) };
   };
 
-  it('sends devices with the token, repeats on a new token and prefs change; the second call is a no-op', async () => {
+  it('posts /devices with the token, re-sends on a new token or a prefs change; the second call is a no-op', async () => {
     const { push, api, f, bodies, emit } = setup('tok1');
     await ensureDevice(api, push, '1.2');
     await ensureDevice(api, push, '1.2');

@@ -45,7 +45,7 @@ describe('session sync to native', () => {
     expect(await store.get('installToken')).toBe('t');
   });
 
-  it('start with a ready installToken: ensureInstall pushes the current session once', async () => {
+  it('start with an existing installToken: ensureInstall pushes the current session once', async () => {
     const setSession = vi.fn(async () => {});
     const inner = memoryStore();
     await inner.set('installToken', 'old');

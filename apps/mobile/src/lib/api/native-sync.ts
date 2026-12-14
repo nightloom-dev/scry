@@ -16,7 +16,7 @@ export function syncNativeSession(
     if (!installToken) return;
     const jwt = (await store.get(ACCESS_TOKEN_KEY)) ?? undefined;
     await setSession({ apiBase: apiBase(env), installToken, jwt, locale: lang }).catch(() => {
-      if (typeof __DEV__ !== 'undefined' && __DEV__) console.warn('setSession failed'); // no contents: they hold tokens
+      if (typeof __DEV__ !== 'undefined' && __DEV__) console.warn('setSession failed'); // do not log the session or error: they contain tokens
     });
   };
   return {

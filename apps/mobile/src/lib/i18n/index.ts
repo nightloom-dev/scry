@@ -24,7 +24,7 @@ export const lang: Lang = pickLang(deviceLocale());
 
 const dicts: Record<Lang, Record<string, string>> = { en, ru };
 
-/** ADR-0016: `ago` is whole seconds -> "4m", "2h", "3d"; under 1 min shows seconds. A string (transition period) is returned as is. No Intl.RelativeTimeFormat (Hermes). */
+/** ADR-0016: `ago` is whole seconds -> a short form from the `time.*` keys of the current language (en "4m", "2h", "3d"); under 1 min it shows seconds. A string (transition period) is returned as is. No Intl.RelativeTimeFormat (Hermes). */
 export function shortAgo(sec: number): string {
   const [unit, div] = sec < 60 ? ['s', 1] : sec < 3600 ? ['m', 60] : sec < 86400 ? ['h', 3600] : ['d', 86400];
   return t(`time.${unit}`, { n: Math.floor(Math.max(0, sec) / div) });

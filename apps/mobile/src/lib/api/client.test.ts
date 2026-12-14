@@ -51,7 +51,7 @@ describe('network client', () => {
     await expect(api('xrayTicker', { params: { symbol: 'SOL' } })).rejects.toMatchObject({ code: 'invalid_response' });
   });
 
-  it('query without undefined; a route with a body always has a JSON body', async () => {
+  it('query drops undefined values; a route with a body always sends a JSON body', async () => {
     const fetchMock = vi.fn(async () => json(200, {}));
     const api = createApi({ baseUrl: 'http://x', store: memoryStore(), fetch: fetchMock as unknown as typeof fetch });
     await api('guards', { query: { cluster: 'mainnet', wallet: undefined } as never }).catch(() => {});

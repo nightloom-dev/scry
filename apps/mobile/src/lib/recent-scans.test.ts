@@ -15,7 +15,7 @@ describe('recent scans', () => {
     expect(parseRecentScans(JSON.stringify([{ kind: 'nft', id: 'x', at: 1 }, { kind: 'token', id: 'm', at: 2 }]))).toEqual([{ kind: 'token', id: 'm', at: 2 }])
   })
 
-  it('newest first, a repeat raises the entry and does not duplicate it', () => {
+  it('newest first; a repeat moves the entry to the top without duplicating it', () => {
     recordScan({ kind: 'token', id: 'A' }, 1)
     recordScan({ kind: 'wallet', id: 'B' }, 2)
     recordScan({ kind: 'token', id: 'A' }, 3)
@@ -28,7 +28,7 @@ describe('recent scans', () => {
     expect(getRecentScans()).toHaveLength(2)
   })
 
-  it('the label is kept if the repeated open does not know it', () => {
+  it('the label is kept when a later open lacks it', () => {
     recordScan({ kind: 'token', id: 'A', symbol: 'QUILL', name: 'Quill' }, 1)
     recordScan({ kind: 'token', id: 'A' }, 2)
     expect(getRecentScans()[0]).toMatchObject({ symbol: 'QUILL', name: 'Quill', at: 2 })

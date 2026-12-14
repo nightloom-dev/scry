@@ -33,7 +33,7 @@ describe('attribution', () => {
     expect(Linking.openURL).toHaveBeenCalledWith(COINGECKO_ATTRIBUTION_URL);
   });
 
-  it('CoinGecko inline and footer: texts', async () => {
+  it('inline and footer render the CoinGecko attribution text', async () => {
     const { CoinGeckoAttribution } = await import('./index');
     expect(text(CoinGeckoAttribution({}))).toBe('Powered by CoinGecko API');
     expect(texts(CoinGeckoAttribution({ variant: 'footer' }))).toEqual(['Powered by CoinGecko API', '· Computed by SCRY']);
@@ -44,7 +44,7 @@ describe('attribution', () => {
     for (const variant of [undefined, 'badge', 'footer'] as const) expect(types(CoinGeckoAttribution({ variant }))).toContain('CoinGeckoLogo');
   });
 
-  it('logoSize: numeric height and width by the asset proportions', async () => {
+  it('logoSize: numeric height and width from the asset's aspect ratio', async () => {
     const { logoSize } = await import('./index');
     expect(logoSize(16)).toEqual({ height: 16, width: Math.round((16 * 2000) / 438) });
   });
