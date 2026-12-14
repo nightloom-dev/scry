@@ -17,9 +17,12 @@ const TOOLS = ['bash', 'cat', 'grep', 'sed', 'awk', 'cmp', 'install', 'mktemp', 
 const FAKES: Record<string, string> = {
   git: `
 echo "git $*" >> "$ST/calls"
+while [ "$1" = -c ]; do shift 2; done
 val() { case "$1" in HEAD) cat "$ST/HEAD";; origin/main) cat "$ST/ORIGIN";; *) echo "$1";; esac; }
 case "$1" in
-  fetch) case "$*" in *" -q "*) ;; *) echo "fetch noise" >&2;; esac ;;
+  fetch) [ -f "$ST/fetch_fail" ] && { echo "fatal: Recv failure: Connection reset by peer" >&2; exit 128; }
+         case "$*" in *" -q "*) ;; *) echo "fetch noise" >&2;; esac ;;
+  cat-file) [ ! -f "$ST/cat_file_fail" ] ;;
   merge-base) [ ! -f "$ST/diverged" ] && [ "$3" = "$(cat "$ST/HEAD")" ] && [ "$4" = "$(cat "$ST/ORIGIN")" ] ;;
   rev-parse) if [ "$2" = --short ]; then val "$3" | cut -c1-7; else val "$2"; fi ;;
   merge) cp "$ST/ORIGIN" "$ST/HEAD"; [ -f "$ST/merge_needs_var" ] && echo '  x: \${NEWVAR:?set}' >> "$ST/../checkout/infra/docker-compose.yml"; true ;;
@@ -30,11 +33,14 @@ esac`,
   docker: `
 shift; fs=; while [ "$1" = -f ]; do fs="$fs,$(basename "$2")"; shift 2; done
 echo "docker$fs $1" >> "$ST/calls"
-h=$(cat "$ST/HEAD")
+if [ -f "$ST/HEAD" ]; then h=$(cat "$ST/HEAD"); else h=$(git -C "$ST/../checkout" rev-parse HEAD); fi
 case "$1" in
   up) echo "up@$h $*" >> "$ST/calls"
-      grep -qx "$h" "$ST/build_fail" 2>/dev/null && exit 1
+      [ -f "$ST/config_fail" ] && exit 1
+      if grep -qx "$h" "$ST/build_fail" 2>/dev/null; then [ -f "$ST/on_build_fail" ] && bash "$ST/on_build_fail"; exit 1; fi
       if grep -qx "$h" "$ST/health_fail" 2>/dev/null; then printf 'healthy\\nunhealthy\\n' > "$ST/health"; else printf 'healthy\\nhealthy\\n' > "$ST/health"; fi ;;
+  config) [ -f "$ST/config_fail" ] || exit 0 # content "main": the tracked file is broken; anything else: only with the override
+          [ "$(cat "$ST/config_fail")" = main ] && exit 1; case "$fs" in *override*) exit 1;; *) exit 0;; esac ;;
   ps) t=; [ "$2" = --format ] && t=$3
       [ -f "$ST/health" ] && while read -r l; do echo "$t" | sed "s/{{.Service}}/api/;s/{{.Health}}/$l/;s/{{.State}}/running/"; done < "$ST/health"
       true ;;
@@ -43,6 +49,7 @@ esac`,
   systemctl: 'echo "systemctl $*" >> "$ST/calls"',
   flock: 'echo "flock $*" >> "$ST/calls"; [ -e "/proc/$$/fd/$2" ] || exit 2; [ ! -f "$ST/lock_busy" ]',
   sleep: 'true',
+  timeout: 'echo "timeout $*" >> "$ST/calls"; [ -f "$ST/timeout_fire" ] && exit 124; shift; exec "$@"',
   openssl: `m=$(cat "$ST/openssl_mode" 2>/dev/null || true)
 [ "$m" = fail ] && exit 1
 [ "$m" = empty ] && exit 0
@@ -91,14 +98,15 @@ const setup = (envText: string | null = ENV_OK) => {
   writeFileSync(join(st, 'ORIGIN'), A + '\n');
   const w = (f: string, v: string) => writeFileSync(join(st, f), v);
   const calls = () => (existsSync(join(st, 'calls')) ? readFileSync(join(st, 'calls'), 'utf8') : '');
+  const env: Record<string, string> = {};
   const run = (...args: string[]) => {
     const r = spawnSync('/bin/bash', [join(root, 'infra/deploy.sh'), ...args], {
       encoding: 'utf8',
-      env: { PATH: bin, SCRY_UNIT_DIR: join(base, 'units'), DEPLOY_HEALTH_TRIES: '3', HOME: base },
+      env: { PATH: bin, SCRY_UNIT_DIR: join(base, 'units'), DEPLOY_HEALTH_TRIES: '3', HOME: base, ...env },
     });
     return { code: r.status, out: r.stdout, err: r.stderr, all: r.stdout + r.stderr };
   };
-  return { base, bin, root, st, units: join(base, 'units'), w, calls, run, head: () => readFileSync(join(st, 'HEAD'), 'utf8').trim(), envFile: join(root, 'infra/.env') };
+  return { env, base, bin, root, st, units: join(base, 'units'), w, calls, run, head: () => readFileSync(join(st, 'HEAD'), 'utf8').trim(), envFile: join(root, 'infra/.env') };
 };
 
 const ups = (calls: string) => calls.split('\n').filter((l) => l.startsWith('up@'));
@@ -217,9 +225,8 @@ describe('infra/deploy.sh', () => {
     expect(quiet.code).toBe(0);
     expect(quiet.out).toBe('');
     expect(quiet.err).toContain('not a fast-forward');
-    expect(t.run().all).toBe(''); // once per boot, not per minute
-    writeFileSync(join(t.root, '.git/scry-deploy.lock.diverged'), 'an-older-boot\n');
-    expect(t.run().err).toContain('not a fast-forward');
+    for (let i = 2; i < 10; i++) expect(t.run().all).toBe(''); // not one line per minute
+    expect(t.run().err).toContain('not a fast-forward'); // but a reminder on the 10th
     expect(t.calls()).not.toMatch(/git merge --ff-only|git reset|up@/);
     rmSync(join(t.st, 'health'));
     const down = t.run();
@@ -257,7 +264,7 @@ describe('infra/deploy.sh', () => {
     expect(readFileSync(join(t.root, '.git/scry-deploy-rejected'), 'utf8').trim()).toBe(B);
     rmSync(join(t.st, 'health')); // the stack is down, the checkout is on the bad commit
     const built = ups(t.calls()).length;
-    for (let i = 0; i < 2; i++) expect(t.run().code).not.toBe(0);
+    for (let i = 0; i < 2; i++) expect(t.run().code).toBe(0); // reported once, then quiet and not a unit failure
     expect(ups(t.calls()).length).toBe(built);
   });
 
@@ -274,6 +281,256 @@ describe('infra/deploy.sh', () => {
     expect(t.calls()).not.toContain('--hard');
     expect(readFileSync(join(t.root, 'local-edit'), 'utf8')).toBe('by hand\n');
     expect(ups(t.calls())).toEqual([]);
+  });
+
+  it('limits the time of git network commands and treats a failed fetch as a quiet no-op', () => {
+    const t = setup();
+    t.w('health', 'healthy\nhealthy\n');
+    t.w('fetch_fail', '');
+    const first = t.run();
+    expect(first.code).toBe(0);
+    expect(first.err.trim()).toMatch(/^git fetch failed or timed out \(.*Recv failure.*\); the next run retries$/);
+    expect(t.calls()).toMatch(/timeout 60 git -c http\.lowSpeedLimit=\d+ -c http\.lowSpeedTime=\d+ fetch -q origin main/);
+    for (let i = 2; i < 10; i++) expect(t.run().all).toBe('');
+    const tenth = t.run();
+    expect(tenth.code).toBe(0);
+    expect(tenth.err).toMatch(/\[10 runs in a row, since \d{4}-\d\d-\d\dT[\d:]+Z\]/);
+    expect(ups(t.calls())).toEqual([]);
+    rmSync(join(t.st, 'fetch_fail'));
+    expect(t.run().all).toBe('');
+    t.w('fetch_fail', '');
+    expect(t.run().err).toContain('git fetch failed'); // the count started over
+  });
+
+  it('exits 0 when the fetch times out', () => {
+    const t = setup();
+    t.w('timeout_fire', '');
+    const r = t.run();
+    expect(r.code).toBe(0);
+    expect(r.err).toContain('timed out');
+    expect(r.err.trim().split('\n')).toHaveLength(1);
+  });
+
+  it('rolls back to the last healthy commit, not to a HEAD left on a rejected one', () => {
+    const t = setup();
+    t.w('health', 'healthy\nhealthy\n');
+    expect(t.run().code).toBe(0); // records A as healthy
+    t.w('ORIGIN', B + '\n');
+    t.w('build_fail', B + '\n');
+    t.w('reset_fail', '');
+    expect(t.run().code).not.toBe(0); // rollback refused: HEAD stays on B, the old stack still runs
+    expect(t.head()).toBe(B);
+    rmSync(join(t.st, 'reset_fail'));
+    t.w('ORIGIN', C + '\n');
+    t.w('health_fail', C + '\n');
+    expect(t.run().code).not.toBe(0);
+    expect(t.calls()).toContain(`git reset --keep ${A}`);
+    expect(t.head()).toBe(A);
+    expect(ups(t.calls()).map((l) => l.split(' ')[0]).slice(-2)).toEqual([`up@${C}`, `up@${A}`]);
+  });
+
+  it('removes the divergence marker when the condition is gone, so a second one is reported', () => {
+    const t = setup();
+    t.w('health', 'healthy\nhealthy\n');
+    t.w('diverged', '');
+    t.w('ORIGIN', B + '\n');
+    expect(t.run().err).toContain('not a fast-forward');
+    expect(t.run().all).toBe('');
+    rmSync(join(t.st, 'diverged'));
+    t.w('ORIGIN', A + '\n');
+    expect(t.run().all).toBe('');
+    expect(existsSync(join(t.root, '.git/scry-deploy.lock.diverged'))).toBe(false);
+    t.w('diverged', '');
+    t.w('ORIGIN', B + '\n');
+    expect(t.run().err).toContain('not a fast-forward');
+  });
+
+  it('the stuck state is reminded now and then, exits 0, and loses its marker once HEAD has left the rejected commit', () => {
+    const t = setup();
+    t.w('health', 'healthy\nhealthy\n');
+    t.w('ORIGIN', B + '\n');
+    t.w('build_fail', B + '\n');
+    t.w('reset_fail', '');
+    t.run();
+    rmSync(join(t.st, 'health'));
+    const first = t.run();
+    expect(first.code).toBe(0);
+    expect(first.err).toContain('needs a person');
+    for (let i = 2; i < 10; i++) expect(t.run().all).toBe('');
+    expect(t.run().err).toMatch(/needs a person \[10 runs in a row/);
+    t.w('ORIGIN', C + '\n');
+    expect(t.run().out).toBe('scry up on ccccccc\n');
+    t.run();
+    expect(existsSync(join(t.root, '.git/scry-deploy.lock.stuck'))).toBe(false);
+  });
+
+  it('never records a rejected HEAD as the good commit, and reminds while the old stack serves', () => {
+    const t = setup();
+    t.w('HEAD', B + '\n');
+    t.w('ORIGIN', B + '\n');
+    writeFileSync(join(t.root, '.git/scry-deploy-rejected'), B + '\n');
+    t.w('health', 'healthy\nhealthy\n');
+    const r = t.run();
+    expect(r.code).toBe(0);
+    expect(r.err).toContain('needs a person');
+    expect(existsSync(join(t.root, '.git/scry-deploy-good'))).toBe(false);
+  });
+
+  it('records the commit that passed the health check as the good one', () => {
+    const t = setup();
+    t.w('health', 'healthy\nhealthy\n');
+    t.w('ORIGIN', B + '\n');
+    expect(t.run().code).toBe(0);
+    expect(readFileSync(join(t.root, '.git/scry-deploy-good'), 'utf8').trim()).toBe(B);
+  });
+
+  it.each([['garbage', null], ['', null], [B, 'cat_file_fail']])('ignores a good-sha file that is %j and says so', (content, flag) => {
+    const t = setup();
+    t.w('health', 'healthy\nhealthy\n');
+    t.w('ORIGIN', C + '\n');
+    t.w('health_fail', C + '\n');
+    writeFileSync(join(t.root, '.git/scry-deploy-good'), content + '\n');
+    if (flag) t.w(flag, '');
+    const r = t.run();
+    expect(r.err).toContain('does not name a commit');
+    expect(r.err).not.toMatch(/rolling back to \s*$/m);
+    expect(t.head()).toBe(A); // rolled back to HEAD as it was
+    expect(t.calls()).toContain(`git reset --keep ${A}`);
+  });
+
+  it('survives a fetch counter file with garbage in it', () => {
+    const t = setup();
+    t.w('fetch_fail', '');
+    writeFileSync(join(t.root, '.git/scry-deploy.lock.fetchfail'), 'what is this 12x\n');
+    const r = t.run();
+    expect(r.code).toBe(0);
+    expect(r.err).toContain('git fetch failed');
+    expect(readFileSync(join(t.root, '.git/scry-deploy.lock.fetchfail'), 'utf8')).toMatch(/^1 \d+\n$/);
+  });
+
+  it('rejects nothing when the compose files do not parse, and deploys once they do', () => {
+    const t = setup();
+    t.w('health', 'healthy\nhealthy\n');
+    t.w('ORIGIN', B + '\n');
+    t.w('config_fail', 'override');
+    writeFileSync(join(t.root, 'infra/docker-compose.override.yml'), 'services: {}\n');
+    const r = t.run();
+    expect(r.code).toBe(0);
+    expect(r.err).toContain('override does not parse');
+    expect(existsSync(join(t.root, '.git/scry-deploy-rejected'))).toBe(false);
+    expect(t.head()).toBe(A);
+    expect(t.calls()).toContain(`git reset --keep ${A}`);
+    expect(ups(t.calls())).toEqual([]);
+    expect(t.run().all).toBe(''); // a reminder, not a line per minute
+    rmSync(join(t.st, 'config_fail'));
+    expect(t.run().out).toBe('scry up on bbbbbbb\n');
+    expect(existsSync(join(t.root, '.git/scry-deploy.lock.compose'))).toBe(false); // re-armed
+    t.w('ORIGIN', C + '\n');
+    t.w('config_fail', 'override');
+    expect(t.run().err).toContain('override does not parse');
+  });
+
+  it('rejects a commit whose tracked compose file does not parse, like a failed build', () => {
+    const t = setup();
+    t.w('health', 'healthy\nhealthy\n');
+    t.w('ORIGIN', B + '\n');
+    t.w('config_fail', 'main');
+    writeFileSync(join(t.root, 'infra/docker-compose.override.yml'), 'services: {}\n');
+    const r = t.run();
+    expect(r.code).not.toBe(0);
+    expect(r.err).toContain('rolling back to aaaaaaa');
+    expect(readFileSync(join(t.root, '.git/scry-deploy-rejected'), 'utf8').trim()).toBe(B);
+    expect(t.head()).toBe(A);
+  });
+
+  it('with a real git repository: an obstruction that blocks the rollback keeps newer commits from replacing the stack', () => {
+    const t = setup();
+    const git = which('git');
+    rmSync(join(t.bin, 'git'));
+    symlinkSync(git, join(t.bin, 'git'));
+    rmSync(join(t.st, 'HEAD'));
+    rmSync(join(t.st, 'ORIGIN'));
+    const g = (cwd: string, ...a: string[]) => {
+      const r = spawnSync(git, ['-c', 'user.name=t', '-c', 'user.email=t@example.test', ...a], { cwd, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', HOME: t.base, GIT_CONFIG_NOSYSTEM: '1' } });
+      if (r.status !== 0) throw new Error(a.join(' ') + ': ' + r.stderr);
+      return r.stdout.trim();
+    };
+    const origin = join(t.base, 'origin.git');
+    const work = join(t.base, 'work');
+    mkdirSync(origin);
+    g(origin, 'init', '-q', '--bare', '-b', 'main');
+    mkdirSync(join(work, 'infra'), { recursive: true });
+    g(work, 'init', '-q', '-b', 'main');
+    copyFileSync(join(t.root, 'infra/deploy.sh'), join(work, 'infra/deploy.sh'));
+    copyFileSync(join(t.root, 'infra/docker-compose.yml'), join(work, 'infra/docker-compose.yml'));
+    writeFileSync(join(work, '.gitignore'), 'infra/.env\ninfra/docker-compose.override.yml\n');
+    writeFileSync(join(work, 'f'), 'tracked in A\n');
+    g(work, 'add', '-A');
+    g(work, 'commit', '-qm', 'A');
+    g(work, 'remote', 'add', 'origin', origin);
+    g(work, 'push', '-q', 'origin', 'main');
+    const shaA = g(work, 'rev-parse', 'HEAD');
+    // the server checkout: a clone of origin (it carries the same deploy.sh) with the test's .env
+    rmSync(join(t.root, '.git'), { recursive: true });
+    rmSync(t.root, { recursive: true });
+    g(t.base, 'clone', '-q', origin, t.root);
+    writeFileSync(join(t.root, 'infra/.env'), ENV_OK);
+    const next = (name: string, change: () => void) => {
+      change();
+      g(work, 'add', '-A');
+      g(work, 'commit', '-qm', name);
+      g(work, 'push', '-q', 'origin', 'main');
+      return g(work, 'rev-parse', 'HEAD');
+    };
+    t.w('health', 'healthy\nhealthy\n');
+    expect(t.run().code).toBe(0); // A is healthy and recorded as good
+    expect(readFileSync(join(t.root, '.git/scry-deploy-good'), 'utf8').trim()).toBe(shaA);
+    // B deletes f; its build fails; meanwhile somebody puts an untracked file at that path, so going back to A is refused
+    const shaB = next('B', () => rmSync(join(work, 'f')));
+    t.w('build_fail', shaB + '\n');
+    writeFileSync(join(t.st, 'on_build_fail'), `echo mine > "${join(t.root, 'f')}"\n`);
+    const refused = t.run();
+    expect(refused.code).not.toBe(0);
+    expect(refused.err).toContain('needs a person');
+    const shaC = next('C', () => writeFileSync(join(work, 'g'), 'new\n'));
+    t.w('health_fail', shaC + '\n');
+    const built = ups(t.calls()).length;
+    for (let i = 0; i < 3; i++) expect(t.run().code).toBe(0);
+    expect(ups(t.calls()).length).toBe(built); // C never replaced the working stack
+    expect(g(t.root, 'rev-parse', 'HEAD')).toBe(shaB);
+    // the obstruction goes away: the checkout leaves B, then C is tried
+    rmSync(join(t.root, 'f'));
+    rmSync(join(t.st, 'health_fail'));
+    expect(t.run().out).toContain('scry up on ' + shaC.slice(0, 7));
+  });
+
+  it('reports a refused rollback after the env check failed on the new commit', () => {
+    const t = setup();
+    t.w('health', 'healthy\nhealthy\n');
+    t.w('ORIGIN', B + '\n');
+    t.w('merge_needs_var', '');
+    t.w('reset_fail', '');
+    const r = t.run();
+    expect(r.code).not.toBe(0);
+    expect(r.err).toContain('needs a person');
+    expect(readFileSync(join(t.root, '.git/scry-deploy-rejected'), 'utf8').trim()).toBe(B);
+  });
+
+  it('the compose file builds the server image in api only', () => {
+    const text = readFileSync(repo + 'infra/docker-compose.yml', 'utf8');
+    const lines = text.split('\n');
+    const block = (start: RegExp) => {
+      const i = lines.findIndex((l) => start.test(l));
+      expect(i).toBeGreaterThanOrEqual(0);
+      const out: string[] = [];
+      for (let j = i + 1; j < lines.length && !/^\S|^ {2}\S/.test(lines[j]!); j++) out.push(lines[j]!);
+      return out.join('\n');
+    };
+    expect(text.match(/^\s+build:/gm)).toHaveLength(1);
+    expect(block(/^ {2}api:/)).toMatch(/^\s+build:/m);
+    expect(block(/^ {2}worker:/)).toMatch(/^\s+pull_policy: never$/m);
+    expect(block(/^ {2}worker:/)).not.toMatch(/build:/);
+    expect(block(/^x-server:/)).not.toMatch(/build:/);
   });
 
   it('is not healthy while one api replica is unhealthy', () => {

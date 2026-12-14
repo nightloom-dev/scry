@@ -9,6 +9,7 @@ COMPOSE="$ROOT/infra/docker-compose.yml"
 ENVF="$ROOT/infra/.env"
 LOCK="$ROOT/.git/scry-deploy.lock"
 REJECTED="$ROOT/.git/scry-deploy-rejected"
+GOOD="$ROOT/.git/scry-deploy-good" # last commit that passed the health check: the rollback target
 # a local, untracked file (git-ignored) with site-specific compose settings, e.g. an external network for an outer reverse proxy
 OVERRIDE="$ROOT/infra/docker-compose.override.yml"
 UNIT_DIR=${SCRY_UNIT_DIR:-/etc/systemd/system}
@@ -73,14 +74,17 @@ dc() {
   docker compose "${f[@]}" "$@"
 }
 
-# one stderr line per boot of the machine, not one per minute (marker next to the lock)
-note_once() { # KIND MESSAGE
-  local id=none seen=
-  read -r id </proc/sys/kernel/random/boot_id 2>/dev/null || id=none
-  read -r seen <"$LOCK.$1" 2>/dev/null || true
-  [ "$seen" = "$id" ] && return 0
-  echo "$2" >&2
-  printf '%s\n' "$id" >"$LOCK.$1"
+# A state that is not an error but needs a look (marker "$LOCK.KIND": runs in a row, epoch of the first): one stderr line the first
+# time and every 10th run after, never one per minute. rm -f "$LOCK.KIND" when the state is gone.
+remind() { # KIND MESSAGE
+  local n=0 first=0 now
+  { read -r n first <"$LOCK.$1"; } 2>/dev/null || true
+  [[ $n =~ ^[0-9]+$ && $first =~ ^[0-9]+$ ]] || { n=0 first=0; }
+  printf -v now '%(%s)T' -1
+  n=$((n + 1))
+  [ "$first" != 0 ] || first=$now
+  echo "$n $first" >"$LOCK.$1"
+  if [ "$n" = 1 ]; then echo "$2" >&2; elif [ $((n % 10)) = 0 ]; then echo "$2 [$n runs in a row, since $(TZ=UTC printf '%(%FT%TZ)T' "$first")]" >&2; fi
 }
 
 # back to the remembered commit without touching local edits; if git refuses, the checkout needs a person and the bad commit is not rebuilt
@@ -106,6 +110,12 @@ wait_healthy() {
     sleep 5
   done
   return 1
+}
+
+# the stack is up and healthy on HEAD: remember it as the rollback target
+up_ok() {
+  git rev-parse HEAD >"$GOOD"
+  echo "scry up on $(git rev-parse --short HEAD)"
 }
 
 bring_up() { dc up -d --build --remove-orphans && wait_healthy; }
@@ -174,30 +184,60 @@ check_env() {
   fi
 }
 
-git fetch -q origin main
+# Network commands of git get a time limit. An unreachable remote is not a failed deploy: remind, exit 0, the next run retries.
+if ! ferr=$(timeout 60 git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=20 fetch -q origin main 2>&1); then
+  remind fetchfail "git fetch failed or timed out (${ferr##*$'\n'}); the next run retries"
+  exit 0
+fi
+rm -f "$LOCK.fetchfail"
 head=$(git rev-parse HEAD)
 remote=$(git rev-parse origin/main)
 rejected=$(cat "$REJECTED" 2>/dev/null || true)
+# the rollback target: the last commit that passed the health check, if the file still names a real commit
+good=
+if [ -s "$GOOD" ]; then
+  read -r good <"$GOOD" || true
+  if ! [[ $good =~ ^[0-9a-f]{40}$ ]] || ! git cat-file -e "$good^{commit}" 2>/dev/null; then
+    echo "ignoring $GOOD: it does not name a commit of this checkout" >&2
+    rm -f "$GOOD"
+    good=
+  fi
+fi
+
+stuck() { # exit 0: a unit failure per minute would only hide the reminder
+  local state=down
+  ! api_healthy || state=up
+  remind stuck "the checkout is on the rejected commit $(git rev-parse --short HEAD) (stack $state): needs a person"
+  exit 0
+}
+
+# HEAD on a rejected commit (a refused rollback): first try to get off it; if git refuses, deploy nothing and say so
+if [ "$head" = "$rejected" ] && [ -n "$good" ] && [ "$good" != "$head" ]; then
+  git reset --keep "$good" 2>/dev/null || stuck
+  head=$good
+fi
+[ "$head" = "$rejected" ] || rm -f "$LOCK.stuck"
+
 # a commit that already failed is not tried again; a newer origin/main is
 # nor is a checkout that origin/main cannot fast-forward (ahead or diverged): it is left alone
 ff=1
 git merge-base --is-ancestor "$head" "$remote" || ff=0
 target=$remote
 if [ "$remote" = "$rejected" ] || [ "$ff" = 0 ]; then target=$head; fi
+[ "$ff" = 0 ] || rm -f "$LOCK.diverged"
 
 if [ "$head" = "$target" ]; then
   if api_healthy; then
-    [ "$ff" = 1 ] || note_once diverged "origin/main is not a fast-forward of this checkout: deploys are paused until it is"
+    [ "$head" != "$rejected" ] || stuck
+    [ -n "$good" ] || git rev-parse HEAD >"$GOOD"
+    [ "$ff" = 1 ] || remind diverged "origin/main is not a fast-forward of this checkout: deploys are paused until it is"
     exit 0
   fi
-  if [ "$head" = "$rejected" ]; then # a rollback that git refused left us here
-    note_once stuck "the checkout is on the rejected commit $(git rev-parse --short HEAD) and the stack is down: needs a person"
-    exit 1
-  fi
+  [ "$head" != "$rejected" ] || stuck
   [ "$remote" = "$head" ] || echo "origin/main is not a fast-forward of this checkout (or was rejected): starting the current commit" >&2
   check_env
   bring_up || { echo "stack on $(git rev-parse --short HEAD) is not healthy" >&2; exit 1; }
-  echo "scry up on $(git rev-parse --short HEAD)"
+  up_ok
   exit 0
 fi
 
@@ -208,8 +248,16 @@ if ! check_env; then # the new commit may need a variable the old one did not
   rollback "$prev" "$remote"
   exit 1
 fi
+# The tracked compose file parses but it does not together with the local override: that says nothing about the commit.
+# Reject nothing, go back, retry next run. (A tracked file that does not parse falls through: the build fails and the commit is rejected.)
+if docker compose -f "$COMPOSE" config -q >/dev/null 2>&1 && ! dc config -q >/dev/null 2>&1; then
+  rollback "$prev" "$remote"
+  remind compose "the local compose override does not parse; not building, nothing rejected"
+  exit 0
+fi
+rm -f "$LOCK.compose"
 if bring_up; then
-  echo "scry up on $(git rev-parse --short HEAD)"
+  up_ok
   exit 0
 fi
 echo "$remote" >"$REJECTED"
