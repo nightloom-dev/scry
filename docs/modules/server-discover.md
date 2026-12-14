@@ -1,11 +1,11 @@
-# server: Discover и RWA, живые ответы CoinGecko
+# server: Discover and RWA, live CoinGecko responses
 
-Правки по спайку S4 (`docs/spikes/S4.md`): парсеры сверены с живыми ответами.
+The parsers were checked against live responses (spike S4, `docs/spikes/S4.md`).
 
-- Megafilter (все ленты Discover): запрос всегда с `include=base_token,quote_token,dex`. Без него в ответе нет `included`, и у карточек нет имени и логотипа.
-- Лента `stocks` (`quote_token_preset=rwa_stock`): акция это КОТИРУЕМЫЙ токен пула, база обычно мемкоин. `cg/parse.ts` `parsePools(doc, valid, side)`: для `stocks` читается `side='quote'` (решение по ленте, не по списку mint). Цена карточки `quote_token_price_usd`; `change24hPct` там `null`: 24-часовое изменение пула относится к базовому токену, у акции своего в этом ответе нет.
-- Остальные ленты читают базовый токен, как раньше.
-- `ENRICH_MAX_MINTS` = 50 (живой лимит `tokens/multi`; 80 адресов дают 400). `MULTI_BATCH` в `xray/rules.config.ts` остался 30 (вне задачи).
-- RWA, `xray/rwa.ts`: эмитент токена из `issuer_details.name`, иначе `issuer_details.id`, иначе пусто (раньше попадало название токена). График читается из `tokenized_prices`; старый ключ `prices` больше не читается. Адрес Solana: `platforms.solana` (как было, проверено живым ответом).
-- Поля, которых нет в живом ответе: `change24hPct` у карточки акции (см. выше).
-- Clean gainers и R19 (scry-9t0.52): `store.radarVotes` (необязательный метод `DiscoverStore`, в проде `pgStore` → `radarVotes`) читает голоса всех кандидатов одним чтением; токен с R19 не CLEAN и в ленту не попадает. Нет метода (нет БД) — R19 не спрашивается. Сбой или опоздание чтения (`FAST_PATH_BUDGET_MS`) = `failed` у каждого кандидата → вердикт partial → лента неполная и кэшируется на `INCOMPLETE_FEED_TTL_SEC` (60 с, не «не кэшируется»). Полная лента живёт 15 минут: токен, помеченный после сборки, уходит из кэшированной ленты через ≤ 15 минут; инвалидации нет.
+- Megafilter (all Discover feeds): the request always carries `include=base_token,quote_token,dex`. Without it the response has no `included`, and cards have no name and no logo.
+- The `stocks` feed (`quote_token_preset=rwa_stock`): the stock is the QUOTE token of the pool, and the base is usually a memecoin. In `cg/parse.ts`, `parsePools(doc, valid, side)` reads `side='quote'` for `stocks` (decided by the feed, not by a list of mints). The card price is `quote_token_price_usd`; `change24hPct` there is `null`: the pool's 24-hour change belongs to the base token, and the stock has none of its own in this response.
+- The other feeds read the base token.
+- `ENRICH_MAX_MINTS` = 50 (the live limit of `tokens/multi`; 80 addresses give 400). `MULTI_BATCH` in `xray/rules.config.ts` is 50.
+- RWA, `xray/rwa.ts`: the token issuer comes from `issuer_details.name`, otherwise `issuer_details.id`, otherwise empty. The chart is read from `tokenized_prices` (not `prices`). The Solana address is `platforms.solana` (checked against a live response).
+- Fields absent from the live response: `change24hPct` on a stock card (see above).
+- Clean gainers and R19 (scry-9t0.52): `store.radarVotes` (an optional method of `DiscoverStore`; in production `pgStore` -> `radarVotes`) reads the votes of all candidates in one read. A token flagged by R19 is not CLEAN and does not enter the feed. With no method (no database), R19 is not evaluated. A failed or late read (`FAST_PATH_BUDGET_MS`) gives `failed` for every candidate, so the verdict is partial and the feed is incomplete and cached for `INCOMPLETE_FEED_TTL_SEC` (60 s, not "uncached"). A complete feed lives 15 minutes: a token flagged after the feed was built leaves the cached feed within <= 15 minutes; there is no invalidation.
