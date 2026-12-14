@@ -192,6 +192,11 @@ name: UX screens (mock)
 - takeScreenshot: Incident-voicemail-4
 - launchApp:
     stopApp: true
+# Ссылку слать после того, как приложение поднялось: иначе expo-router её теряет и остаётся на «Щитах».
+- extendedWaitUntil:
+    visible: "(?i)shields"
+    timeout: 20000
+    optional: true
 - tapOn:
     text: "(?i)settings"
     optional: true
@@ -211,6 +216,11 @@ name: UX screens (mock)
 # Витрина компонентов
 - launchApp:
     stopApp: true
+# Ссылку слать после того, как приложение поднялось: иначе expo-router её теряет и остаётся на «Щитах».
+- extendedWaitUntil:
+    visible: "(?i)shields"
+    timeout: 20000
+    optional: true
 - openLink:
     link: "scry://design"
     optional: true
@@ -232,6 +242,11 @@ name: UX screens (mock)
 # Песочница и шторка X-Ray (цель в моке: GIGA, DANGER)
 - launchApp:
     stopApp: true
+# Ссылку слать после того, как приложение поднялось: иначе expo-router её теряет и остаётся на «Щитах».
+- extendedWaitUntil:
+    visible: "(?i)shields"
+    timeout: 20000
+    optional: true
 - openLink:
     link: "scry://sandbox"
     optional: true
@@ -331,6 +346,11 @@ name: UX screens (mock)
 # Взвод защиты (ArmGuard) из шторки
 - launchApp:
     stopApp: true
+# Ссылку слать после того, как приложение поднялось: иначе expo-router её теряет и остаётся на «Щитах».
+- extendedWaitUntil:
+    visible: "(?i)shields"
+    timeout: 20000
+    optional: true
 - openLink:
     link: "scry://sandbox"
     optional: true
@@ -371,6 +391,11 @@ name: UX screens (mock)
 # Полные X-Ray по deep link: токен clean/danger, RWA, тикер, кошелёк
 - launchApp:
     stopApp: true
+# Ссылку слать после того, как приложение поднялось: иначе expo-router её теряет и остаётся на «Щитах».
+- extendedWaitUntil:
+    visible: "(?i)shields"
+    timeout: 20000
+    optional: true
 - openLink:
     link: "scry://xray/token/BPSNNGDxoCyzDn29YgroS3MV4dqku18a2gAkKciiWyNL"
     optional: true
@@ -393,6 +418,11 @@ name: UX screens (mock)
 - takeScreenshot: TokenCard-clean-6
 - launchApp:
     stopApp: true
+# Ссылку слать после того, как приложение поднялось: иначе expo-router её теряет и остаётся на «Щитах».
+- extendedWaitUntil:
+    visible: "(?i)shields"
+    timeout: 20000
+    optional: true
 - openLink:
     link: "scry://xray/token/3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F"
     optional: true
@@ -415,6 +445,11 @@ name: UX screens (mock)
 - takeScreenshot: TokenCard-danger-6
 - launchApp:
     stopApp: true
+# Ссылку слать после того, как приложение поднялось: иначе expo-router её теряет и остаётся на «Щитах».
+- extendedWaitUntil:
+    visible: "(?i)shields"
+    timeout: 20000
+    optional: true
 - openLink:
     link: "scry://xray/rwa/4GEXWVv8JaqAAb63nNpXpLhVAbBp4bqCRhps7SE8Dw6w"
     optional: true
@@ -437,6 +472,11 @@ name: UX screens (mock)
 - takeScreenshot: XRayRwa-6
 - launchApp:
     stopApp: true
+# Ссылку слать после того, как приложение поднялось: иначе expo-router её теряет и остаётся на «Щитах».
+- extendedWaitUntil:
+    visible: "(?i)shields"
+    timeout: 20000
+    optional: true
 - openLink:
     link: "scry://xray/ticker/GIGA"
     optional: true
@@ -459,6 +499,11 @@ name: UX screens (mock)
 - takeScreenshot: XRayTicker-6
 - launchApp:
     stopApp: true
+# Ссылку слать после того, как приложение поднялось: иначе expo-router её теряет и остаётся на «Щитах».
+- extendedWaitUntil:
+    visible: "(?i)shields"
+    timeout: 20000
+    optional: true
 - openLink:
     link: "scry://xray/wallet/GV5TqxnZEY6L73DbejRPf8ZcGBq4rEEoh2Vqa9fqbmCc"
     optional: true
@@ -482,6 +527,11 @@ name: UX screens (mock)
 # Тикер: переход в RWA и в токен-клон
 - launchApp:
     stopApp: true
+# Ссылку слать после того, как приложение поднялось: иначе expo-router её теряет и остаётся на «Щитах».
+- extendedWaitUntil:
+    visible: "(?i)shields"
+    timeout: 20000
+    optional: true
 - openLink:
     link: "scry://xray/ticker/GIGA"
     optional: true
@@ -502,6 +552,11 @@ name: UX screens (mock)
 # Инцидент, выход, квитанция, учебная тревога
 - launchApp:
     stopApp: true
+# Ссылку слать после того, как приложение поднялось: иначе expo-router её теряет и остаётся на «Щитах».
+- extendedWaitUntil:
+    visible: "(?i)shields"
+    timeout: 20000
+    optional: true
 - openLink:
     link: "scry://incident/inc_1"
     optional: true
@@ -518,6 +573,11 @@ name: UX screens (mock)
 - takeScreenshot: Incident-5
 - launchApp:
     stopApp: true
+# Ссылку слать после того, как приложение поднялось: иначе expo-router её теряет и остаётся на «Щитах».
+- extendedWaitUntil:
+    visible: "(?i)shields"
+    timeout: 20000
+    optional: true
 - openLink:
     link: "scry://incident/inc_2"
     optional: true
@@ -532,6 +592,11 @@ name: UX screens (mock)
 - takeScreenshot: Incident-missed-4
 - launchApp:
     stopApp: true
+# Ссылку слать после того, как приложение поднялось: иначе expo-router её теряет и остаётся на «Щитах».
+- extendedWaitUntil:
+    visible: "(?i)shields"
+    timeout: 20000
+    optional: true
 - openLink:
     link: "scry://exit?incident=inc_1&pct=100"
     optional: true
@@ -546,6 +611,11 @@ name: UX screens (mock)
 - takeScreenshot: Exit-4
 - launchApp:
     stopApp: true
+# Ссылку слать после того, как приложение поднялось: иначе expo-router её теряет и остаётся на «Щитах».
+- extendedWaitUntil:
+    visible: "(?i)shields"
+    timeout: 20000
+    optional: true
 - openLink:
     link: "scry://receipt/rc_BPSNNGDx92"
     optional: true
@@ -562,6 +632,11 @@ name: UX screens (mock)
 - takeScreenshot: Receipt-5
 - launchApp:
     stopApp: true
+# Ссылку слать после того, как приложение поднялось: иначе expo-router её теряет и остаётся на «Щитах».
+- extendedWaitUntil:
+    visible: "(?i)shields"
+    timeout: 20000
+    optional: true
 - openLink:
     link: "scry://drill"
     optional: true

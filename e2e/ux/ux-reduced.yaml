@@ -40,6 +40,11 @@ name: UX reduced motion (mock)
     id: "onboarding-next"
 - launchApp:
     stopApp: true
+# Ссылку слать после того, как приложение поднялось: иначе expo-router её теряет и остаётся на «Щитах».
+- extendedWaitUntil:
+    visible: "(?i)shields"
+    timeout: 20000
+    optional: true
 - openLink:
     link: "scry://xray/token/BPSNNGDxoCyzDn29YgroS3MV4dqku18a2gAkKciiWyNL"
     optional: true
@@ -51,6 +56,11 @@ name: UX reduced motion (mock)
 - takeScreenshot: TokenCard-reduced
 - launchApp:
     stopApp: true
+# Ссылку слать после того, как приложение поднялось: иначе expo-router её теряет и остаётся на «Щитах».
+- extendedWaitUntil:
+    visible: "(?i)shields"
+    timeout: 20000
+    optional: true
 - openLink:
     link: "scry://sandbox"
     optional: true
@@ -73,6 +83,11 @@ name: UX reduced motion (mock)
 - takeScreenshot: SheetFound-reduced
 - launchApp:
     stopApp: true
+# Ссылку слать после того, как приложение поднялось: иначе expo-router её теряет и остаётся на «Щитах».
+- extendedWaitUntil:
+    visible: "(?i)shields"
+    timeout: 20000
+    optional: true
 - openLink:
     link: "scry://drill"
     optional: true
@@ -103,6 +118,11 @@ name: UX reduced motion (mock)
 - takeScreenshot: DrillResult-reduced
 - launchApp:
     stopApp: true
+# Ссылку слать после того, как приложение поднялось: иначе expo-router её теряет и остаётся на «Щитах».
+- extendedWaitUntil:
+    visible: "(?i)shields"
+    timeout: 20000
+    optional: true
 - tapOn:
     text: "(?i)discover"
     optional: true
