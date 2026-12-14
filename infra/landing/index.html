@@ -533,7 +533,7 @@ body{margin:0; background:var(--table); color:var(--ink); font-family:var(--sans
   <p class="rail"><b>Protected buy</b><span>Price checked against CoinGecko</span></p>
   <div class="sec-head">
     <h2 class="h2">The quote has <br>to agree.</h2>
-    <p class="blurb">Before a buy leaves your wallet, SCRY compares the quote with the CoinGecko price. If the quote gives you up to 1% fewer tokens than that price implies, the buy goes through. Between 1% and 5% fewer, you have to hold the button to confirm. Past 5%, the buy is blocked. A quote better than the price never trips this check. A DANGER verdict still needs a hold, and on devnet a buy over 5% of the pool is blocked. Price impact is checked the same way: held above 3%, blocked above 10%.</p>
+    <p class="blurb">Before a buy leaves your wallet, SCRY compares the quote with the CoinGecko price. If the quote gives you up to 1% fewer tokens than that price implies, the buy goes through. Between 1% and 5% fewer, you have to hold the button to confirm. Past 5%, the buy is blocked. A quote better than the price never trips this check. On mainnet a DANGER verdict still needs a hold; on devnet a buy over 5% of the pool is blocked. Price impact is checked the same way: held above 3%, blocked above 10%.</p>
   </div>
   <div class="pb" data-go="yes">
     <figure class="pb-plot" aria-label="Quote against the CoinGecko price over the last 60 seconds, simulated">
@@ -789,7 +789,7 @@ body{margin:0; background:var(--table); color:var(--ink); font-family:var(--sans
         <thead><tr><th scope="col">Endpoint</th><th scope="col">Used for</th></tr></thead>
         <tbody>
           <tr data-f="sec org"><th scope="row"><code>/onchain<wbr>/networks<wbr>/solana<wbr>/tokens<wbr>/{a}<wbr>/info</code></th><td>Security facts: mint and freeze authority, GT score, honeypot flag, developer holding, launchpad</td></tr>
-          <tr data-f="liq shl"><th scope="row"><code>/onchain<wbr>/networks<wbr>/solana<wbr>/tokens<wbr>/{a}?include=top_<wbr>pools</code></th><td>Market data and the top pool for the verdict card and X-Ray; the token supply, to work out the share of supply a wallet bought before a post in Shiller X-Ray</td></tr>
+          <tr data-f="liq shl"><th scope="row"><code>/onchain<wbr>/networks<wbr>/solana<wbr>/tokens<wbr>/{a}?include=top_<wbr>pools</code></th><td>Market data and the top pool for the verdict card and X-Ray; the token supply, to work out the share of supply a wallet bought around a post (from 24 hours before it) in Shiller X-Ray</td></tr>
           <tr data-f="org"><th scope="row"><code>/onchain<wbr>/networks<wbr>/solana<wbr>/tokens<wbr>/multi<wbr>/{a,b,...}</code></th><td>Resolving several tokens at once; look-alike check for Origin; Discover</td></tr>
           <tr data-f="price"><th scope="row"><code>/onchain<wbr>/simple<wbr>/networks<wbr>/solana<wbr>/token_<wbr>price<wbr>/{...}</code></th><td>Prices, 24h change, reserve; the protected-buy price check</td></tr>
           <tr data-f="liq"><th scope="row"><code>/onchain<wbr>/networks<wbr>/solana<wbr>/pools<wbr>/{p}</code></th><td>Pool reserve, locked liquidity, buy and sell volume breakdown</td></tr>
