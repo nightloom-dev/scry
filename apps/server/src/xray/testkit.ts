@@ -48,8 +48,18 @@ export function fake(table: Table) {
   return { fetch, urls };
 }
 
+/** The slice of Redis the limiters use (incr+expire in a transaction, get, ttl), in memory; windows never elapse. `counts` is readable and writable by tests. */
+export function memRedis(counts: Map<string, number> = new Map()) {
+  return {
+    counts,
+    get: async (k: string) => (counts.has(k) ? String(counts.get(k)) : null),
+    ttl: async () => 30,
+    multi: () => { let key = ''; const q = { incr: (k: string) => { key = k; return q; }, expire: () => q, exec: async () => { counts.set(key, (counts.get(key) ?? 0) + 1); return [[null, counts.get(key)], [null, 1]]; } }; return q; },
+  };
+}
+
 const jwtKey = generateKeyPairSync('ed25519').privateKey;
-const auth = { installExists: async (t: string) => t === TOKEN, jwtKey, redis: {}, prefix: 't:' } as unknown as AuthDeps;
+const authOf = () => ({ installExists: async (t: string) => t === TOKEN, jwtKey, redis: memRedis(), prefix: 't:' } as unknown as AuthDeps); // one counter set per app: the X-Ray limit must not carry over between tests
 /** `Authorization` header of a session JWT for `wallet` (accepted by the apps of `appWith`). */
 export const bearer = async (wallet: string) => `Bearer ${await new SignJWT({}).setProtectedHeader({ alg: 'EdDSA' }).setSubject(wallet).setExpirationTime('5m').sign(jwtKey)}`;
 export function appWith(table: Table, xray: { db?: PostgresJsDatabase; rwa?: RwaStore; mintAccount?: MintAccount; budgetMs?: number; deepBudgetMs?: number } = {}, withKey = true, cache: CgCache = nocache, clock: () => number = () => NOW, fetchDelayMs = 0, logs?: string[]) {
@@ -57,7 +67,7 @@ export function appWith(table: Table, xray: { db?: PostgresJsDatabase; rwa?: Rwa
   const inner = f.fetch;
   if (fetchDelayMs) f.fetch = async (...a) => { await new Promise((r) => setTimeout(r, fetchDelayMs)); return inner(...a); }; // the upstream answers after the session check
   const cg = new CgClient({ apiKey: withKey ? 'k' : undefined, cache, governor: new CreditGovernor(100_000), fetch: f.fetch, sleep: async () => {}, now: clock });
-  const app: FastifyInstance = buildApp({ pingDb: async () => 1, pingRedis: async () => 1, auth, cg, xray: { now: clock, ...xray } }, logs ? { logger: { level: 'info', stream: { write: (m: string) => { logs.push(m); } } } } : undefined);
+  const app: FastifyInstance = buildApp({ pingDb: async () => 1, pingRedis: async () => 1, auth: authOf(), cg, xray: { now: clock, ...xray } }, logs ? { logger: { level: 'info', stream: { write: (m: string) => { logs.push(m); } } } } : undefined);
   return { app, urls: f.urls };
 }
 export const getJson = async (app: FastifyInstance, url: string, token: string | null = TOKEN, headers: Record<string, string> = {}) => {

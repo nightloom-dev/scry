@@ -1,4 +1,4 @@
-import { topCalls } from './testkit.js';
+import { topCalls, memRedis } from './testkit.js';
 import { generateKeyPairSync } from 'node:crypto';
 import { ApiError, routes } from '@scry/shared';
 import { describe, expect, it } from 'vitest';
@@ -11,7 +11,7 @@ import type { DexIds } from './rules.config.js';
 import { buildXray } from './token.js';
 
 const TOKEN = 'known-install-token';
-const auth = { installExists: async (t: string) => t === TOKEN, jwtKey: generateKeyPairSync('ed25519').privateKey } as unknown as AuthDeps;
+const auth = { installExists: async (t: string) => t === TOKEN, jwtKey: generateKeyPairSync('ed25519').privateKey, redis: memRedis() as never, prefix: 't:' } as unknown as AuthDeps;
 const nocache: CgCache = { get: async () => null, set: async () => {} };
 const poolOf = (dex: string) => ({ type: 'pool', attributes: { address: 'Cb5WLA8BdUNvXxML7cFzWvWnSFFC9pc6x3xyTZxmyRHH', reserve_in_usd: '43000', pool_created_at: '2026-12-11T19:30:00Z' }, relationships: { dex: { data: { id: dex } } } });
 const marketOf = (dex = 'meteora-damm-v2', extra: Record<string, unknown> = {}) => ({

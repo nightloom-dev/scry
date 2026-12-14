@@ -9,10 +9,10 @@ import { LP_WINDOW_SEC } from '../discover/discover.config.js';
 import { lpDumps } from '../discover/filters.js';
 import { liqDoc, pool, poolsDoc, tokenInc } from '../discover/fixtures.js';
 import { emptyStore } from '../discover/store.js';
-import { topCalls, MINT, NOW, POOL, TOKEN, fake, healthy, infoDoc, iso, marketDoc, memRwa, splMint, withOver, type Table } from './testkit.js';
+import { topCalls, MINT, NOW, POOL, TOKEN, fake, healthy, infoDoc, iso, marketDoc, memRwa, splMint, withOver, type Table, memRedis } from './testkit.js';
 
 const OTHER_POOL = 'Cb5WLA8BdUNvXxML7cFzWvWnSFFC9pc6x3xyTZxmyRHH';
-const auth = { installExists: async (t: string) => t === TOKEN, jwtKey: generateKeyPairSync('ed25519').privateKey, redis: {}, prefix: 't:' } as unknown as AuthDeps;
+const auth = { installExists: async (t: string) => t === TOKEN, jwtKey: generateKeyPairSync('ed25519').privateKey, redis: memRedis(), prefix: 't:' } as unknown as AuthDeps;
 const min = 60_000;
 
 function world(table: Table, o: { hangNoteWrites?: boolean } = {}) {

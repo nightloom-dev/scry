@@ -5,7 +5,7 @@ import { prefetchTopTraders, topTradersRequest } from './prefetch.js';
 import { memoMintAccount } from './mint-memo.js';
 import { DEEP_SOURCE_TIMEOUT_MS } from './rules.config.js';
 import type { AuthDeps } from '../auth/index.js';
-import { MINT, TOKEN, getJson, infoDoc, res, splMint, withOver, fake, tradersDoc, type Table } from './testkit.js';
+import { MINT, OTHER, TOKEN, searchDoc, getJson, infoDoc, res, splMint, withOver, fake, tradersDoc, type Table, memRedis } from './testkit.js';
 import { generateKeyPairSync } from 'node:crypto';
 
 // scry-9t0.105: a deep source slower than the 4 s answer budget keeps running and lands in the cache; top_traders is asked ahead of time.
@@ -32,7 +32,7 @@ function harness(over: Table = [], slow: { re: RegExp; ms: number; status?: numb
   };
   const cg = new CgClient({ apiKey: 'k', cache: mapCache(), governor, fetch, sleep: async () => {} });
   const key = generateKeyPairSync('ed25519').privateKey;
-  const auth = { installExists: async (t: string) => t === TOKEN, jwtKey: key, redis: {}, prefix: 't:' } as unknown as AuthDeps;
+  const auth = { installExists: async (t: string) => t === TOKEN, jwtKey: key, redis: memRedis(), prefix: 't:' } as unknown as AuthDeps;
   const logs: string[] = [];
   const app = buildApp({ pingDb: async () => 1, pingRedis: async () => 1, auth, cg, xray: { mintAccount: splMint } }, { logger: { level: 'info', stream: { write: (m: string) => { logs.push(m); } } } });
   const line = () => logs.map((l) => JSON.parse(l) as Record<string, any>).filter((l) => l.msg === 'xray sources').at(-1); // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -98,22 +98,28 @@ describe('deep: a late source lands in the cache', () => {
 });
 
 describe('the 15 s limit and no timeout retry', () => {
-  const cases: Array<[string, RegExp, (h: ReturnType<typeof harness>) => Promise<unknown>]> = [
+  const cand: Table = [[/search\/pools/, searchDoc([{ a: OTHER }])]]; // one clone candidate: tokens/multi and its info are asked
+  const cases: Array<[string, RegExp, (h: ReturnType<typeof harness>) => Promise<unknown>, Table?]> = [
     ['fetchDoc (token info)', /\/tokens\/[^/]+\/info/, (h) => getJson(h.app, deepUrl)],
     ['readRange (trades/range)', /trades\/range/, (h) => getJson(h.app, deepUrl)],
     ['clones (search pages)', /search\/pools/, (h) => getJson(h.app, deepUrl)],
+    ['clones (tokens/multi)', /tokens\/multi/, (h) => getJson(h.app, deepUrl), cand],
+    ['clones (candidate info)', new RegExp(`/tokens/${OTHER}/info`), (h) => getJson(h.app, deepUrl), cand],
     ['the prefetch', /top_traders/, async (h) => prefetchTopTraders(h.cg, [MINT])],
   ];
-  it.each(cases)('%s gives up after 15 s and is not repeated', async (_n, rx, go) => {
+  it.each(cases)('%s gives up after 15 s and is not repeated', async (_n, rx, go, over = []) => {
     vi.useFakeTimers();
-    const h = harness([], { re: rx, ms: 1_000_000 });
+    const h = harness(over, { re: rx, ms: 1_000_000 });
     const p = go(h);
     await vi.advanceTimersByTimeAsync(4100);
     await p;
     await vi.advanceTimersByTimeAsync(60_000);
     expect(h.aborts.length).toBeGreaterThan(0);
     for (const a of h.aborts) expect(a.afterMs).toBe(15_000);
-    expect(h.calls.filter((u) => rx.test(u))).toHaveLength(h.aborts.length); // none started again after its timeout
+    // exactly one call per URL: a repeated call would be aborted at 15 s too, so comparing the counts of calls and aborts caught nothing
+    const urls = h.calls.filter((u) => rx.test(u));
+    expect(new Set(urls).size).toBe(urls.length);
+    expect(h.aborts.map((a) => a.url).sort()).toEqual([...urls].sort());
   });
 });
 
@@ -200,6 +206,20 @@ describe('mint account memo: limits', () => {
 });
 
 describe('mint account memo', () => {
+  it('a late "no account" answer does not drop the entry a newer call made meanwhile', async () => {
+    let t = 0, n = 0;
+    const gates: Array<(v: null | { owner: string; dataB64: string }) => void> = [];
+    const m = memoMintAccount(() => { n++; return new Promise((ok) => { gates.push(ok); }); }, { now: () => t, ttlMs: 1000 });
+    const first = m('a'); // pending
+    t = 2000; // its entry is stale: the next call starts a new read and replaces it
+    const second = m('a');
+    expect(n).toBe(2);
+    gates[0]!(null); // the old read ends with "no account": the newer entry must stay
+    await first;
+    expect(m('a')).toBe(second);
+    expect(n).toBe(2);
+    gates[1]!({ owner: 'o', dataB64: 'd' });
+  });
   it('shares concurrent calls, remembers a good answer, retries once, forgets a failure', async () => {
     let n = 0, fail = 0, t = 0;
     const read = vi.fn(async () => { n++; if (fail-- > 0) throw new Error('rpc'); return { owner: 'o', dataB64: 'd' }; });
