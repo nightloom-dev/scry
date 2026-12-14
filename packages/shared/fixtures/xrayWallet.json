@@ -107,5 +107,11 @@
       "txHash": "2yX4QmtfumodxpP2jYXSargPKTSa3gHJ8SZdXxhBKu2gEKQhaSXt4MAaukX6B1Bi",
       "at": "2026-12-11T19:40:00.000Z"
     }
-  ]
+  ],
+  "fundedBy": {
+    "address": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+    "kind": "unknown",
+    "label": null,
+    "at": "2026-11-20T10:00:00.000Z"
+  }
 }
