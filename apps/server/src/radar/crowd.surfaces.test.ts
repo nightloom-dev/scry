@@ -20,7 +20,7 @@ const TOKEN = 'known-install-token';
 const FLAGGED = M1, FINE = M2;
 const voter = (i: number) => `V${String(i).padStart(2, '0')}${'1'.repeat(40)}`;
 const info = { data: { attributes: { ...tokenInfo.data.attributes } } };
-const market = { data: { attributes: { name: 'T', symbol: 'T', price_usd: '1' } }, included: [] };
+const market = { data: { attributes: { name: 'T', symbol: 'T', price_usd: '1' } }, included: [{ type: 'pool', attributes: { address: 'Cb5WLA8BdUNvXxML7cFzWvWnSFFC9pc6x3xyTZxmyRHH' }, relationships: { dex: { data: { id: 'other-dex' } } } }] };
 const mega = poolsDoc([pool(FLAGGED), pool(FINE, { name: 'ABC / SOL', address: 'BPSNNGDxoCyzDn29YgroS3MV4dqku18a2gAkKciiWyNL' })], [tokenInc(FLAGGED, 'GIGA'), tokenInc(FINE, 'ABC')]);
 
 describe.skipIf(!DB)('R19 in the overlay and in Clean gainers (Postgres)', () => {

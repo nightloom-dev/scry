@@ -1,6 +1,6 @@
 // Fact bookkeeping shared by the fast and the deep verdict: penalties, partial flag, score, level, headline, ordering.
 import type { Fact, I18n } from '@scry/shared';
-import { LEVEL_CAUTION_BELOW, LEVEL_DANGER_BELOW } from './rules.config.js';
+import { ESTABLISHED, LEVEL_CAUTION_BELOW, LEVEL_DANGER_BELOW } from './rules.config.js';
 
 export type SrcRef = { endpoint: string; fetchedAt: string };
 export type Params = Record<string, string | number>;
@@ -14,14 +14,17 @@ type Add = Omit<Fact, 'title' | 'sources'> & { key: string; params?: Params; det
 export class Sink {
   readonly facts: Fact[] = [];
   partial = false;
+  /** An established token: facts of `ESTABLISHED.softRules` are recorded as info without penalty. Set once before any rule runs. */
+  established = false;
   /** Why each skip happened (rule or source codes), for the request log only. */
   readonly skips: string[] = [];
   private readonly meta = new Map<Fact, { pts: number; at: number }>(); // kept off the wire object
 
   add({ key, params = {}, pts = 0, at = null, ...f }: Add): Fact {
-    const fact: Fact = { ...f, title: { key, params } };
+    const soft = this.established && (ESTABLISHED.softRules as readonly string[]).includes(f.rule) && (f.severity === 'warn' || f.severity === 'critical');
+    const fact: Fact = { ...f, ...(soft ? { severity: 'info' as const } : {}), title: { key, params } };
     this.facts.push(fact);
-    this.meta.set(fact, { pts, at: at ?? -Infinity });
+    this.meta.set(fact, { pts: soft ? 0 : pts, at: at ?? -Infinity });
     return fact;
   }
 

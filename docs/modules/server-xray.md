@@ -27,3 +27,9 @@ Supplements `server.md`: that file is over the size limit and does not grow.
 - `rugDeployerTransfers`: creators of mints with `incidents.level = '3'`. A truncated page: a found value >0 is returned (a lower bound), 0 → `null`; a read or database failure → `null`.
 - `pastCalls`/`heldCalls`: table `wallet_calls` (0007); a row is written only if the alignment found a buy before the post (`firstBuyOffsetSec < 0`); SHILLER = "bought before the post at least once". Without balances `pastCalls` = `null`. `viewer.sharedTokens` excludes native SOL and cash tokens.
 - `verdict` (`wallet.rules.config.ts`): a CAUTION or DANGER found from incomplete data remains; a CLEAN level (without a penalty or with a light one) is sent only if `inputsComplete` (swaps and transfers not truncated, the creator lookup and the calls read succeeded, the alignment was built if requested, the free-token check is possible), otherwise `null`. The "dump" penalty requires a buy before the post. `pnl30d` compares what was bought over the whole window (not before the sale) with `total_buy_token_amount` of the PnL document: a repeat buy after a sale stays in the window.
+
+## Verdict behaviour (rules versions `r1-fast`, `r2`)
+- The fast route always answers `partial: true` (the deep verdict replaces it); `buildXray` keeps `partial` for "a source failed or a rule could not run", which Discover relies on.
+- R22 (critical, `fact.no_liquidity_pool`): the market document arrived and names no top pool. Fast and deep; a missing market document makes no claim.
+- Established tokens (`coingecko_coin_id`, `gt_verified`, market cap >= `ESTABLISHED.minMarketCapUsd`): warn and critical facts of `ESTABLISHED.softRules` are recorded as `info` with no penalty, in `Sink.add`. Other rules are unchanged.
+- R14 fires only with at least `RULE.R14.minTraders` buyers plus sellers in 5 minutes; a smaller known sample is decided, not skipped.

@@ -84,7 +84,7 @@ describe.skipIf(!DB)('X-Ray Crowd Radar (Postgres)', () => {
     const r = await fast();
     expect(rules(r.body)).not.toContain('R19');
     expect(r.body.radar.votes).toEqual({ danger: 0, clone: 0, safe: 0 });
-    expect(r.body.verdict.partial).toBe(false);
+    expect(r.body.verdict.partial).toBe(true);
   });
 
   it('SPEC 9.2: votes of the insider set (as the worker writes it: object + meta.creator) are excluded; with no set nobody is; nothing is fetched', async () => {
@@ -222,7 +222,7 @@ describe.skipIf(!DB)('X-Ray Crowd Radar (Postgres)', () => {
     build(healthy(), undefined, { radar: slow, budgetMs: 1000, delayMs: 300 });
     const t0 = Date.now();
     const ok = await fast();
-    expect([ok.status, rules(ok.body).includes('R19'), ok.body.verdict.partial]).toEqual([200, true, false]);
+    expect([ok.status, rules(ok.body).includes('R19'), ok.body.verdict.partial]).toEqual([200, true, true]);
     expect(Date.now() - t0).toBeLessThan(550); // 300 + 300 in parallel, not in sequence
     build(healthy(), undefined, { radar: () => new Promise(() => {}), budgetMs: 400 });
     const t1 = Date.now();

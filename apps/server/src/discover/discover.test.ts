@@ -57,7 +57,7 @@ const errOf = (r: { statusCode: number; json(): unknown }) => [r.statusCode, Api
 
 const megaDoc = poolsDoc([pool(M1), pool(M2, { name: 'ABC / SOL', price: '1.5' })], [tokenInc(M1, 'GIGA'), tokenInc(M2, 'ABC')]);
 const infoFor = (over: Record<string, unknown> = {}) => ({ data: { attributes: { ...tokenInfo.data.attributes, ...over } } });
-const marketFor = () => ({ data: { attributes: { name: 'T', symbol: 'T', price_usd: '1' } }, included: [] });
+const marketFor = () => ({ data: { attributes: { name: 'T', symbol: 'T', price_usd: '1' } }, included: [{ type: 'pool', attributes: { address: 'Cb5WLA8BdUNvXxML7cFzWvWnSFFC9pc6x3xyTZxmyRHH' }, relationships: { dex: { data: { id: 'other-dex' } } } }] });
 /** An incomplete feed is cached, but only for INCOMPLETE_FEED_TTL_SEC. */
 const expectShort = (c: ReturnType<typeof ttlCache>) => expect([...c.m.values()].map((e) => e.exp - NOW)).toEqual([60_000]);
 const isInfo = (u: string) => u.includes('/info');
