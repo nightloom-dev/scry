@@ -44,7 +44,9 @@ export function smartRules(s: Sink, c: SmartCtx): void {
 
   const price = s.take(deep.price, 'R13');
   const chart = s.take(deep.chart, 'R13');
-  if (price && price.v.change24hPct === null) s.skip('rule', 'R13'); // the price document arrived without the 24 h change
+  // The price document arrived without the 24 h change. CoinGecko has none for some established tokens (live: USDC answers a null price and an
+  // empty change), and R13 is a pump rule: for an established token the missing figure does not make the verdict partial.
+  if (price && price.v.change24hPct === null && !s.established) s.skip('rule', 'R13');
   if (price && chart && price.v.change24hPct !== null && price.v.change24hPct > RULE.R13.priceUpPct) {
     const pts = [...chart.v].sort((a, b) => a.t - b.t);
     const last = pts[pts.length - 1];
