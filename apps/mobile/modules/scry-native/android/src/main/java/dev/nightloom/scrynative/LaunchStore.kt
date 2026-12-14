@@ -62,7 +62,6 @@ object LaunchStore {
 
   /**
    * Waits for the background copy (call off the main thread; join outside the monitor).
-   * Limitation: blocks the whole runtime's AsyncFunction queue (including SecureStore) for up to 15 s; upgrade: an AsyncFunction with a Promise, resolved from publish.
    */
   fun awaitPending() { pending?.join(15_000) }
 

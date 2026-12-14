@@ -232,7 +232,6 @@ class BubbleService : Service() {
     }
   }
 
-  // Menu: 232 dp card (bg_100, line_strong border, radius 8), 56 dp header with the token name, 48 dp items separated by lines.
   // Price and 24h change are not shown: Pin has no such fields (the contract is unchanged).
   private fun menu(p: BubblePin): View = LinearLayout(this).apply {
     val mint = p.mint

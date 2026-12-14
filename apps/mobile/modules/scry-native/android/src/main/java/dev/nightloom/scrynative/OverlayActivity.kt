@@ -80,7 +80,7 @@ class OverlayActivity : ReactActivity() {
       override fun onPreDraw(): Boolean {
         if (rn is ViewGroup && rn.childCount > 0) {
           sk.viewTreeObserver.removeOnPreDrawListener(this)
-          rnReady = true // after the RN frame is drawn the skeleton goes on the next one (and after the entry)
+          rnReady = true // after the RN frame is drawn the skeleton is removed on the next frame (and after the entry)
           tryDrop()
         }
         return true

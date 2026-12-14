@@ -12,7 +12,7 @@ object BubbleLogic {
     return BubblePin(mint, m["level"] as? String, (m["incidentLevel"] as? Number)?.toInt() ?: 0, m["symbol"] as? String)
   }
 
-  /** Junk is dropped, duplicates by mint collapse (the first wins), at most MAX_PINS. */
+  /** Invalid entries are dropped, duplicates by mint collapse (the first wins), at most MAX_PINS. */
   fun normalize(raw: List<Map<String, Any?>>): List<BubblePin> =
     raw.mapNotNull(::fromMap).distinctBy { it.mint }.take(MAX_PINS)
 

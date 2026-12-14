@@ -65,7 +65,7 @@ const val BLINK_PERIOD_MS = 1000L
 const val VOICE_BAR_COUNT = 40
 
 /** A test is only the local `alarm.test` (`test-…`); a Drill with a server id is the live flow.
-  * Layout after the answer: test (only "Done"), Escape Hatch sold (Exit secondary), manual exit needed (Exit primary). */
+ * Layout the answer: test (only "Done"), Escape Hatch sold (Exit secondary), manual exit needed (Exit primary). */
 enum class AnsweredLayout { TEST, EXIT_SECONDARY, EXIT_PRIMARY }
 
 fun answeredLayout(p: AlarmPayload) = when {

@@ -59,7 +59,7 @@ class IncomingAlarmActivity : Activity() {
     super.onCreate(savedInstanceState)
     val ex = intent.extras
     p = AlarmPayload.fromMap(ex?.keySet()?.associateWith { ex.get(it) })
-    animate = ScryUi.motionOk(this) // reduced motion -> final state
+    animate = ScryUi.motionOk(this) // reduced motion → final state
     setContentView(R.layout.scry_red_phone)
     bindView()
     handler.postDelayed({ AlarmController.miss(this, p); finish() }, AlarmController.TIMEOUT_MS)
@@ -244,7 +244,7 @@ class IncomingAlarmActivity : Activity() {
     if (!animate) return
     for (i in 0 until bars.childCount) {
       voiceAnims.add(ObjectAnimator.ofFloat(bars.getChildAt(i), View.SCALE_Y, 0.3f, 1f).apply {
-        duration = voiceBarDurationMs(i) / 2 // one 0.3 → 1 → 0.3 cycle is there-and-back
+        duration = voiceBarDurationMs(i) / 2 // the 0.3 → 1 → 0.3 cycle is one forward plus one reverse leg, so each leg is half
         startDelay = voiceBarDelayMs(i)
         interpolator = PathInterpolator(0.42f, 0f, 0.58f, 1f) // CSS ease-in-out
         repeatMode = ValueAnimator.REVERSE; repeatCount = ValueAnimator.INFINITE
@@ -386,7 +386,7 @@ class IncomingAlarmActivity : Activity() {
     })
   }
 
-  /** New alarm while the screen is open (singleTask): same incident is updated in place, a different one shows fresh. */
+  /** New alarm while the screen is open (singleTask): same incident is updated in place, a different one recreates the screen. */
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
