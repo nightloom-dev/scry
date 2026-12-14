@@ -1,82 +1,62 @@
-# Модуль native (`scry-native`)
+# native: `scry-native`
 
-- Владелец: naezo (см. OWNERS)
-- Пути: `apps/mobile/modules/scry-native/`
-- Контракты: JS API `apps/mobile/modules/scry-native/index.ts` (SPEC §4.2); payload FCM — `@scry/shared`
-- Связанные ADR: ADR-0003 (компоненты в Android-библиотеке модуля, manifest merger), ADR-0004 (Gradle),
-  ADR-0005 (JUnit), ADR-0009 (`onOverlayBack`), ADR-0010 (INV-11: Kotlin-копии контракта), ADR-0013 (`onBubble`,
-  `Pin.symbol`); proposed — ADR-0007 (ack по installToken)
+Owner: naezo (see `OWNERS`). Path: `apps/mobile/modules/scry-native/`. An Expo Module in Kotlin that holds every Android system integration; the JS API is `index.ts` and `src/types.ts`.
 
-## Назначение
+Related ADRs: 0003 (components live in the module's Android library, manifest merger), 0004 and 0005 (Gradle and JUnit dependencies), 0007 (ack by install token), 0009 (sheet back event), 0010 (Kotlin contract copies, INV-11), 0013 (bubble events), 0020 (native share), 0022 (notice push), 0023 (widget, tile, clipboard probe).
 
-Поток A. Все системные интеграции Android в одном Expo Module (Kotlin): `OverlayActivity` (вторая
-RN-точка входа `ScryOverlay`, нативный скелет `scry_overlay_skeleton.xml` до первого кадра RN), точки входа
-(PROCESS_TEXT, SEND text/image, SEND_MULTIPLE image, VIEW `scry://xray/*` → шторка; `scry://{incident,drill,receipt,
-sign,exit}` → `MainActivity` — config plugin `app.plugin.js`, A-49; он же подключает `google-services.json`), OCR ML Kit,
-`ScryMessagingService` (FCM), Red Phone (`IncomingAlarmActivity`, канал `scry_red_phone`, TTS) и пуш без звонка `notice` (`NoticeNotifier`, ADR-0022),
-права, пузырь (`BubbleService`), ассистент (`ScryVoiceInteractionService`); плитка `ScryTileService` и `ClipboardProbeActivity` (ADR-0023, scry-edi.19).
-SPEC: §4.1 (178–196), §4.2 (198–231), §4.3 (233–266), §4.10 (345–360).
+## Components
 
-## Публичный API
+| Component | Role |
+| --- | --- |
+| `OverlayActivity` | Second React Native root (`ScryOverlay`) shown as a sheet over any app. A native skeleton (`scry_overlay_skeleton.xml`) covers the time until the first RN frame. Entry intents: `PROCESS_TEXT`, `SEND` text or image, `SEND_MULTIPLE` images, `scry://xray/*`. |
+| `ScryMessagingService` | FCM receiver. Routes `alarm`, `notice` and `widget` payloads. Without `google-services.json` the build has no FCM and `push.getToken` rejects. |
+| `IncomingAlarmActivity`, `AlarmController`, `AlarmActionReceiver` | Red Phone: full-screen call (channel `scry_red_phone`), TTS read-out, answer/decline/exit actions, missed-call notification (`scry_missed_call`). A repeated `alarm` for the same incident updates the screen in place: no second call, no repeated TTS. |
+| `NoticeNotifier`, `NoticeActionActivity` | Push without a call (ADR-0022). `quiet` goes to channel `scry_quiet` (low importance); `headsup` goes to `scry_headsup` (high, no full-screen) with `Exit 100%` and `Open` buttons that open `scry://exit?incident=<id>&pct=100` or `scry://incident/<id>`. A later `alarm` dismisses the notice, and a notice is not shown while the same incident rings or is answered. |
+| `BubbleService` | Foreground service (`specialUse`, `floating_token_monitor`): floating bubble with 1 to 5 pinned tokens, status badge by `level`, halo when `incidentLevel >= 1`. Tap opens `ClipboardProbeActivity`; long tap opens a menu (unpin, open Shields, hide). Needs the overlay permission and API 26+. |
+| `ScryVoiceInteractionService`, `ScrySession`, `AssistScreen`, `AssistChips`, `ChipLayer` | Digital-assistant role. See "Assistant". |
+| `ScryTileService`, `ClipboardProbeActivity`, `TilePreferencesAlias` | Quick Settings tile and clipboard check. See "Tile". |
+| `ScryWidgetProvider`, `WidgetLogic` | Home-screen widget. See "Widget". |
+| `Ocr` | ML Kit text recognition (bundled model), downscaled to 1600 px; removes its own `scry-share-*` copy. |
+| `ShareImage`, `ScryShareFileProvider` | System chooser for a PNG without waiting for a result. Accepts only `file://` `.png` inside the app's cache dirs, checked by canonical path. |
+| `SessionStore` | Session for native HTTP (API base, install token, JWT, locale) in `EncryptedSharedPreferences`. |
+| `LaunchStore`, `LaunchParser` | Turn an intent into a `LaunchPayload` for the sheet. |
 
-`ScryNative` (§4.2): `getLaunchPayload`, `addLaunchListener`, `finishOverlay`, `addOverlayBackListener` (ADR-0009: «назад» шторки, без подписчика Activity закрывается сама), `recognizeText`, `shareImage` (чузер PNG из кэша без ожидания результата: expo-sharing в песочнице зависал на onActivityResult, scry-9t0.39, ADR-0020; `opts.title/text`; путь — file:// только `.png` внутри cacheDir/externalCacheDir по canonicalFile, uri через `ScryShareFileProvider` с cache-path и external-cache-path),
-`permissions.status/request`, `bubble.show/update/hide/addListener` (ADR-0013), `alarm.test`, `push.getToken/addTokenListener`,
-`setSession`. Плоский нативный модуль `ScryNative` (`src/native.ts`) собирается во вложенный API в `index.ts`;
-типы `LaunchPayload`, `LaunchSource`, `PermissionKind`, `PermissionStatus`, `EntityRef`, `Pin`, `BubbleEvent`, `AlarmPayload`,
-`SessionInput` и списки `LAUNCH_SOURCES`, `PERMISSION_KINDS`, `PERMISSION_STATUSES` (для INV-11) — `src/types.ts` (A-33).
+`app.plugin.js` is the config plugin: it puts the `scry://` hosts `incident`, `drill`, `receipt`, `sign`, `exit`, `design`, `sandbox` on `MainActivity` and wires `google-services.json` when the file exists.
 
-Состояние после M1-задач в main: работают `getLaunchPayload`/`addLaunchListener`/`finishOverlay` (PROCESS_TEXT,
-SEND text), `permissions`, `setSession`, `alarm.test`, `recognizeText` (ML Kit, даунскейл 1600 px, удаление своей копии `scry-share-*`; ML Kit bundled отправляет Google анонимную статистику использования API — без изображений и текста); `push` (FCM; без google-services.json getToken отклоняется ошибкой); `bubble` — `BubbleService` (scry-9t0.10). Манифест: `OverlayActivity`, `IncomingAlarmActivity`, `AlarmActionReceiver`; в debug — `DebugAlarmReceiver`.
-Ассистент (scry-9t0.8): `ScrySession.onHandleAssist` → `AssistScreen` (чистый обход дерева; пароли и скрытое пропускаются) → `LaunchStore.pendingAssist` (только память) → `OverlayActivity` с action `ACTION_ASSIST`; payload `source=assist`, `screen.texts`, `entity` при ровно одной сущности; пустой экран/FLAG_SECURE → пустое состояние шторки.
-Чипы (scry-9t0.9): сущности ищутся по узлам, одинаковые схлопываются (первая остаётся); одна → сразу X-Ray, несколько → нативный слой `ChipLayer` (`onCreateContentView`): карточка снизу «SCRY assistant · N on this screen» с рядом чипов-сущностей (до 20; макет AssistChips, дизайн v2). Значок вердикта чипа (форма и цвет, `levelTone`) — из нативного `POST /v1/resolve/quick` (`AssistChips.fetchLevels`, заголовок `x-install-token`, таймаут 1 с; ошибка/таймаут → кольцо «нет вердикта»; на сервер уходят только сущности). Структура пуста → ждём скриншот 1 с от структуры (потолок 2,5 с от onShow) и OCR `Ocr.recognizeBitmap` в памяти, без файла на диске. Тап по чипу → `OverlayActivity` с `entity` этого чипа.
+## JS API (`ScryNative`)
 
-### Пузырь (`BubbleService`, §4.3.4)
+`getLaunchPayload`, `addLaunchListener`, `finishOverlay`, `addOverlayBackListener` (without a subscriber the sheet closes itself), `recognizeText`, `shareImage(fileUri, {title, text})`, `permissions.status/request`, `bubble.show/update/hide/addListener` (events `unpin` and `hidden`), `alarm.test`, `push.getToken/addTokenListener`, `setSession`.
 
-`bubble.show(pins)` (нужно право overlay, иначе промис отклоняется), `update(pins)` (пока пузырь скрыт — no-op),
-`hide()`, `addListener(cb)` — Expo-событие `onBubble` (ADR-0013): `{type:'unpin', mint}` | `{type:'hidden'}`. Ниже API 26 `show` отклоняется. 1–5 токенов (`BubbleLogic.normalize`),
-`Pin.symbol?` — подпись кружка (иначе 4 символа mint). Значок статуса в углу кружка — по `level` (круг/треугольник/квадрат/кольцо, цвет `@color/scry_*`), ореол caution/danger при `incidentLevel ≥ 1`, мигает с анимацией.
-Тап → `ClipboardProbeActivity` (§4.3.4): в буфере есть сущность → шторка с текстом (`source: clipboard`), иначе `OverlayActivity` по `scry://xray/token/{mint}` (`source: bubble`, extra `scry_origin`); долгий тап → меню: открепить, открыть щиты, скрыть.
-Foreground `specialUse`, subtype `floating_token_monitor`. ponytail: статусы из `update` + FCM; WS `/v1/live/pins`
-при видимом пузыре — позже.
+Permission kinds and launch sources are the lists in `src/types.ts`.
 
-### Плитка и буфер (ADR-0023, §4.3.4)
+## Assistant
 
-`ScryTileService` (`BIND_QUICK_SETTINGS_TILE`, иконка `scry_ic_notification`, подпись «X-Ray screen» / подзаголовок по макету Tile):
-нажатие → `ClipboardProbeActivity` (API 34+ `startActivityAndCollapse(PendingIntent)`, ниже — Intent; на заблокированном устройстве `unlockAndRun`),
-долгое → `activity-alias` `TilePreferencesAlias` (QS_TILE_PREFERENCES) на `MainActivity`. `ClipboardProbeActivity` — прозрачная,
-`noHistory`, `excludeFromRecents`; буфер читается только в `onWindowFocusChanged(true)`, не хранится и не логируется; выбор действия —
-чистая `ClipboardLogic.decide` (сущность → шторка `source: tile|clipboard` через PROCESS_TEXT; нет, но есть токен пузыря → X-Ray токена; иначе тост).
-Право `tile` (`PermissionKind`): `request` — `StatusBarManager.requestAddTileService` (API 33+, ниже — вручную); `status` — запоминаем
-`onTileAdded`/`onTileRemoved` и ответ запроса (системного геттера нет). Ограничение: плитка, добавленная до первого запуска, не видна как `granted`.
+`ScrySession.onHandleAssist` walks the view tree (`AssistScreen`: password and hidden nodes are skipped), keeps the result in memory only (`LaunchStore.pendingAssist`) and starts `OverlayActivity` with `source=assist`. One entity opens X-Ray directly. Several entities show the native `ChipLayer` card ("SCRY assistant", up to 20 chips, deduplicated). Each chip's verdict badge comes from a native `POST /v1/resolve/quick` (header `x-install-token`, 1 s timeout; on failure the chip shows "no verdict"). Only entities leave the device. If the structure is empty, the session waits up to 1 s for a screenshot (2.5 s cap) and runs OCR in memory. An empty screen or `FLAG_SECURE` shows the sheet's empty state.
 
-## Зависит от
+## Tile
 
-Шаблон `expo-kit-wallet` (`MainApplication`, общий `ReactHost`). Gradle — только по ADR-0004/0005: сейчас
-`androidx.appcompat`, `androidx.security:security-crypto`, `com.google.mlkit:text-recognition` 16.0.1, `firebase-messaging`, `junit` (test); `compileOnly react-android` — RN хоста
-для `OverlayActivity : ReactActivity` (ADR-0003), в APK не добавляет нового. Сервер — только нативный HTTP к
-`POST /v1/incidents/{id}/ack` и (M2, scry-9t0.9) `POST /v1/resolve/quick` (контракт `@scry/shared`).
+Tap on `ScryTileService` starts `ClipboardProbeActivity` (API 34+: `startActivityAndCollapse(PendingIntent)`; locked device: `unlockAndRun`). Long tap goes to `TilePreferencesAlias`, which targets `MainActivity`. The probe is transparent, `noHistory` and out of recents. It reads the clipboard only in `onWindowFocusChanged(true)` and never stores or logs it. `ClipboardLogic.decide`: an entity opens the sheet (`source` `tile` or `clipboard`); otherwise a pinned token opens its X-Ray; otherwise a toast. The `tile` permission asks `StatusBarManager.requestAddTileService` on API 33+ (manual below that). `status` tracks `onTileAdded`/`onTileRemoved` and the request result (the system has no getter), so a tile added before the first launch is not reported as `granted`.
 
-## Заметки для воркера
+## Widget
 
-- Сборка: `pnpm --filter @scry/mobile exec expo prebuild -p android` и `./gradlew assembleDebug`
-  в `apps/mobile/android` (локально — `~/Android/Sdk`, JDK 21). В CI — джоб `android` (Actions сейчас без минут,
-  scry-wisp-4mh); release APK — `.github/workflows/release.yml` (корень). Без `google-services.json` prebuild
-  собирает APK без FCM: Red Phone только по `alarm.test` (release — scry-ub6.4).
-- Скриншоты, буфер и текст не покидают устройство и не логируются (§11.3).
-- Пуш `notice` (ADR-0022): `quiet` → канал `scry_quiet` (LOW, только шторка), `headsup` → `scry_headsup` (HIGH, без full-screen) с кнопками `Exit 100%` (`exit=1`) и `Open`; тап → `scry://incident/<id>`; текст `detail · Data: CoinGecko`.
-  Кнопки `Exit 100%` и `Open` идут через `NoticeActionActivity` (прозрачная): снимают notice и открывают `noticeLink` — `exitDeepLink(id, 100)` (`scry://exit?incident=<id>&pct=100`) или `scry://incident/<id>`. `alarm` снимает notice инцидента; notice, пришедший пока тот же инцидент звонит или звонок отвечен (`AlarmController.callState`), не показывается (`shouldShowNotice`, решение лида к ADR-0022). Повторный `alarm` по звонящему/отвеченному инциденту: второго звонка нет, уведомление обновляется (`setOnlyAlertOnce`, таймер пропущенного не сбрасывается), открытый `IncomingAlarmActivity` обновляется на месте (в т.ч. тон `redPhoneTone` при росте level 2→3), TTS не перечитывается.
-- Видимые строки — только `res/values/strings.xml` + `values-ru/strings.xml` (одинаковый набор `<string>`; машинной
-  проверки паритета нет). Текст TTS Red Phone приходит в FCM (`tts`, язык — `prefs.locale` из `POST /v1/devices`),
-  голос — `Locale.getDefault()`; `Session.locale` хранится, но нативом пока не читается.
-- Kotlin дублирует контракт (без JS в рантайме). INV-11 (`contract.test.ts`), список копий = список кейсов:
-  `IncidentAck.kt` (заголовки, действия ack ← `auth.ts`, `incidents.ts`; путь ← `routes.incidentAck`), `AlarmPayload.kt`
-  (поля, `fromMap`, `PUSH_KEYS` ← `AlarmPush`; `"alarm"`, `"auto_executed"`), `AssistChips.kt` (путь resolve/quick, лимит 20, `Level` ← `routes.ts`, `xray.ts`), `ScryUi.kt` (`levelTone`: строки `Level`), `BubbleLogic.kt` (ключи `Pin`),
-  `NoticeLogic.kt` (`type`, ключи, значения `level/style/exit/drill` ← `NoticePush`; каналы по `style`), `Permissions.kt` (`KINDS` ← `PERMISSION_KINDS`, статусы ← `PERMISSION_STATUSES`), `Events(...)`, `sendEvent`/`OnStartObserving` и payload событий (`onPushToken`, `onBubble` ← `BubbleEvent`, `BubbleService.kt`) ↔ `addListener` в
-  `index.ts`/`native.ts`, ключи `setSession` (`ScryNativeModule.kt`, `Session.kt`) ← `SessionInput`, `LaunchParser.kt`
-  (source ⊂ `LAUNCH_SOURCES`, ключи ⊂ `LaunchPayload`, entity ⊂ `EntityInput`), `"ScryOverlay"` ↔ `overlay-entry.tsx`.
-  Мета-кейс: каждый `.kt` с `sendEvent(`/`Events(`/`fromMap`/`getString("…")` читается через `kt('<Имя>')` либо в списке
-  исключений теста с причиной. `EntityGrammar.kt` (← `packages/shared/src/entities.ts`) — паритет через
-  `test-vectors/entities.json`.
-  Меняешь одну сторону — меняй другую в той же ветке; новая копия — сразу кейс в `contract.test.ts`.
-- Порядок вех: M0 скелет; M1 overlay + PROCESS_TEXT/share + OCR + Red Phone; M2 ассистент, пузырь; M3 RU (`values-ru`),
-  release APK. Чипы ассистента (`resolve/quick`, scry-9t0.9) — в работе.
+`ScryWidgetProvider` is a 4x3 home-screen widget built from `RemoteViews`, with no JS (ADR-0023). It shows the number of ARMED guards, the monitoring link and the latest critical event. Tap opens the app.
+
+- Data: a `widget` FCM push (`WidgetPush`: `armed`, `heartbeatAt`, `lastEvent?`; parsed by `WidgetLogic.fromPush`) and, on `updatePeriodMillis` (30 min) and when the widget is added, `GET /v1/guards` for both clusters with the stored session (`WidgetLogic.combine`: sum of ARMED, oldest heartbeat among clusters that have guards). A failed or 401 refresh keeps the last data. Data lives in `SharedPreferences` `scry_widget`.
+- State (`WidgetLogic.monitoring`): "Monitoring on" if the heartbeat was at most 60 s old when received; "Heartbeat HH:mm" if older; "No heartbeat" if null; "Updated HH:mm" if the data is older than 90 min; "No data yet" with no data.
+- The server does not send `widget` pushes yet. The widget works from the periodic refresh alone; the last event line appears only with a push.
+
+## Native contract copies (INV-11)
+
+Kotlin cannot import `@scry/shared`, so `contract.test.ts` reads the sources as text and fails when a copy drifts or a new copy has no case. Covered: `IncidentAck` (headers, actions, path), `AlarmPayload`, `NoticeLogic` (keys, values, channels), `WidgetLogic` (`type`, keys, guards path, clusters), `AssistChips` (path, entity limit, levels), `levelTone`, `BubbleLogic` pin keys, permissions, event names and payloads, `setSession` keys, launch sources, and `"ScryOverlay"` against `overlay-entry.tsx`. A meta case requires every `.kt` that sends events, calls `Events(`, `fromMap` or `getString("...")` to be covered or listed with a reason. `EntityGrammar.kt` is checked through `packages/shared/test-vectors/entities.json`. Change both sides in one branch.
+
+## Constraints
+
+- Screenshots, clipboard and screen text never leave the device and are not logged; only entities go to `resolve/quick`.
+- Visible strings live in `res/values/strings.xml` and `values-ru/strings.xml` (same set of keys; no automated parity check). Red Phone TTS text arrives in the push (language from the device record); the voice uses `Locale.getDefault()`. `Session.locale` is stored but not read natively.
+- New Gradle dependencies need an ADR (0004, 0005); the host's React Native is `compileOnly`.
+
+## Build and tests
+
+- Build: `pnpm --filter @scry/mobile exec expo prebuild -p android`, then `./gradlew assembleDebug` in `apps/mobile/android` (JDK 21). CI job `android` also runs `:scry-native:testDebugUnitTest`; release APKs come from `.github/workflows/release.yml`.
+- JUnit tests in `android/src/test/java/dev/nightloom/scrynative/` cover the pure logic (Red Phone, notice, widget, bubble, clipboard, assistant, launch parsing, OCR, share paths, entity grammar, permissions, ack).
+- `contract.test.ts` runs in the root vitest run.
