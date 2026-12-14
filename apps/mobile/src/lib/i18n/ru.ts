@@ -456,7 +456,7 @@ export const ru: Record<keyof typeof en, string> = {
   'judge.desc': 'Два способа попробовать SCRY без реальных средств.',
   'judge.sandbox.label': '01 · Sandbox',
   'judge.sandbox.title': 'X-Ray готового чата.',
-  'judge.sandbox.desc': 'Четыре поста: токен с обрезанным адресом, кошелёк трейдера, скриншот и токенизированная акция.',
+  'judge.sandbox.desc': 'Пять постов: токен после rug pull (ждите DANGER), скриншот, токен с обрезанным адресом, кошелёк трейдера и токенизированная акция.',
   'judge.sandbox.time': '~30 с',
   'judge.drill.label': '02 · Drill',
   'judge.drill.title': 'Посмотрите, как работает выход.',
