@@ -1,4 +1,4 @@
-// Pool and flow rules: R06 creator sells, R07 liquidity removal, R08-R10 pool quality, R14 sell pressure (SPEC 5.5.3).
+// Pool and flow rules: R06 creator sells, R07 liquidity removal, R08-R10 pool quality, R14 sell pressure.
 import { PENALTY, RULE } from './rules.config.js';
 import { EP } from './endpoints.js';
 import { r1 } from './parse.js';

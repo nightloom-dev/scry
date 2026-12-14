@@ -246,7 +246,7 @@ describe('GET /v1/discover', () => {
     });
   });
 
-  // Shaped like the live megafilter answer (S4): memecoin base, tokenized stock quote, tokens and dex in `included`.
+  // Shaped like the live megafilter answer: memecoin base, tokenized stock quote, tokens and dex in `included`.
   const livePool = {
     id: `solana_${POOL1}`, type: 'pool',
     attributes: { address: POOL1, name: 'MEME / NVDAx', base_token_price_usd: '0.0172', quote_token_price_usd: '129.35', price_change_percentage: { h24: '17.8' }, reserve_in_usd: '486779.52' },

@@ -1,4 +1,4 @@
-// SKR (SPEC 9.5): GET /v1/skr/status, POST /v1/skr/tip/prepare and the tip check behind POST /v1/tx/confirm (purpose `tip`).
+// SKR: GET /v1/skr/status, POST /v1/skr/tip/prepare and the tip check behind POST /v1/tx/confirm (purpose `tip`).
 // The server never signs: it builds an unsigned transfer_checked + memo and, once the client reports the signature,
 // reads the transaction from the chain and records the tip only if it is exactly what was prepared.
 import { Address as AddressSchema, routes, type Cluster } from '@scry/shared';
@@ -21,7 +21,7 @@ export type SkrConfig = { mint: string; cluster: Cluster; premiumMin?: number };
 export const TIP_AMOUNTS = [10, 50, 100] as const;
 export const TIP_PREPARES_PER_HOUR = 60;
 export const MEMO_PROGRAM = address('MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr');
-/** SPEC 9.5 tiers. */
+/** SKR tiers. */
 export const LIMITS = {
   free: { deepXrayPerDay: 20, guards: 1, watches: 3 },
   premium: { deepXrayPerDay: null, guards: 20, watches: 50 },
@@ -46,7 +46,7 @@ async function mintInfo(rpc: Rpc, mint: string, timed: Timed) {
 async function flagOf(db: PostgresJsDatabase, flagId: string) {
   const f = (await db.select({ author: votes.wallet, confirmedAt: votes.confirmedAt, mint: votes.mint }).from(votes)
     .where(and(eq(votes.id, flagId), notLike(votes.sgtMint, SYNTHETIC_SGT_KEY_LIKE))).limit(1))[0];
-  // SPEC 9.2: the flag of the token's creator or of an insider does not count: it is not a flag (same answer as an unknown id)
+  // The flag of the token's creator or of an insider does not count: it is not a flag (same answer as an unknown id)
   return f && (await excludedVoters(db, f.mint)).includes(f.author) ? undefined : f;
 }
 
@@ -126,7 +126,7 @@ export async function skrRoutes(app: FastifyInstance, o: SkrRoutesOpts) {
       const { decimals, program } = await mintInfo(rpc, o.cfg.mint, timed);
       const acc = (await timed(rpc.getAccountInfo(await ata(address(wallet), address(o.cfg.mint), program), { encoding: 'base64' }))).value;
       const balance = acc ? amountAt64(bytesOf(acc.data as unknown as [string, string])) : 0n;
-      // 'paid' needs the purchase flow (not built yet); the stake is not decoded (SPEC 9.5: no IDL), so `staked` is null
+      // 'paid' needs the purchase flow (not built yet); the stake is not decoded (no IDL), so `staked` is null
       const reason = sgt.mint !== null ? 'sgt' : o.cfg.premiumMin !== undefined && balance >= BigInt(Math.round(o.cfg.premiumMin * 10 ** decimals)) ? 'skr' : null;
       return reply.send(st.response.parse({
         balance: balance.toString(), decimals, staked: null, tier: reason ? 'premium' : 'free', premiumReason: reason, limits: LIMITS[reason ? 'premium' : 'free'],

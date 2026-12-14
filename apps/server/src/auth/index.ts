@@ -16,7 +16,7 @@ import { installLimited, ROUTE_CAPS } from '../xray/limit.js';
 import { deletedKey, deleteWallet, sha256, quoteLimitKeys, voteLimitKeys } from './delete-me.js';
 
 const JWT_TTL_S = 15 * 60;
-const REFRESH_TTL_MS = 30 * 24 * 3600 * 1000; // SPEC §4.7
+const REFRESH_TTL_MS = 30 * 24 * 3600 * 1000;
 const CHALLENGE_TTL_S = 5 * 60;
 const INSTALL_PER_IP_HOUR = 30;
 const SGT_RECHECK_TIMEOUT_MS = 3000;
@@ -105,7 +105,7 @@ export function createAuth(d: AuthDeps) {
   const jwtAuth = jwtGuard(false);
 
   /**
-   * The SGT a wallet votes with (SPEC 9.2): its lowest claimed mint, re-verified over RPC when the claim
+   * The SGT a wallet votes with: its lowest claimed mint, re-verified over RPC when the claim
    * is older than 24 h. `mint: null` = no SGT; `ok: false` = the check failed or timed out (never "no SGT").
    */
   async function resolveSgt(wallet: string, log: FastifyRequest['log']): Promise<{ ok: true; mint: string | null } | { ok: false }> {
@@ -127,7 +127,7 @@ export function createAuth(d: AuthDeps) {
     return { ok: true, mint: live[0]?.sgtMint ?? null };
   }
 
-  /** preHandler for `jwt_sgt`: a valid JWT whose wallet holds a verified SGT; sets `req.sgt` (SPEC 9.2). */
+  /** preHandler for `jwt_sgt`: a valid JWT whose wallet holds a verified SGT; sets `req.sgt`. */
   const jwtSgt = async (req: FastifyRequest, reply: FastifyReply) => {
     await jwtAuth(req, reply);
     if (reply.sent) return;
@@ -182,7 +182,7 @@ export function createAuth(d: AuthDeps) {
         const t = now();
         const input: SiwsInput = {
           domain: d.domain, statement: 'Sign in to SCRY', uri: d.uri, version: '1',
-          chainId: 'solana:mainnet', // A-37: always mainnet, whatever the `cluster` query says
+          chainId: 'solana:mainnet', // ASSUMED: always mainnet, whatever the `cluster` query says
           nonce: randomBytes(16).toString('hex'), issuedAt: t.toISOString(),
           expirationTime: new Date(t.getTime() + CHALLENGE_TTL_S * 1000).toISOString(),
         };

@@ -1,6 +1,6 @@
 # server: Discover and RWA
 
-`GET /v1/discover?filter=...` returns one of five feeds. The RWA allow-list is a table the worker fills so that X-Ray can tell a tokenized stock from a memecoin. Parsers were checked against live CoinGecko responses (spike S4).
+`GET /v1/discover?filter=...` returns one of five feeds. The RWA allow-list is a table the worker fills so that X-Ray can tell a tokenized stock from a memecoin. Parsers were checked against live CoinGecko responses.
 
 ## Discover feeds
 

@@ -73,7 +73,7 @@ Lookups of user-supplied mints ask for a negative cache: a 404 is remembered for
 
 ## Live-API facts
 
-Verified against live API responses (spike S4).
+Verified against live API responses.
 - `liquidity_events` answers 400 for pools of DEXes it does not track (pump.fun, DLMM, DBC, LaunchLab). The worker remembers such a pool until restart and does not ask again.
 - The `rwa_stock` preset of `megafilter` filters the quote token: a tokenized stock is the quote side of its pool.
 - `rwas/list` has no hint which assets have a Solana token (about 1900 assets). The Solana mint is in `tokens[].platforms.solana` of `rwas/{id}`. The job reads a bounded number of assets per pass and continues from a stored cursor.

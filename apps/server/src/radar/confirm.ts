@@ -1,4 +1,4 @@
-// Flag confirmation job (SPEC 9.4): a danger vote is confirmed when the token lost >= 30% of its liquidity
+// Flag confirmation job: a danger vote is confirmed when the token lost >= 30% of its liquidity
 // or fell >= 70% within 24 h after the vote. Runs every CONFIRM_INTERVAL_MS from the worker.
 import { isBase58Pubkey } from '@scry/shared';
 import { and, desc, eq, getTableColumns, gt, inArray, isNull, max, notLike, sql } from 'drizzle-orm';
@@ -71,7 +71,7 @@ export async function confirmFlags(d: { db: PostgresJsDatabase; cg: CgClient; no
   const micros = sql<string>`(extract(epoch from ${votes.updatedAt}) * 1000000)::bigint::text`;
   const open = await d.db.select({ ...getTableColumns(votes), micros }).from(votes).where(and(openFlags, inArray(votes.mint, mints)));
   const read = await readTokens(d.cg, mints);
-  // SPEC 9.2: a flag of the token's creator or of an insider is never confirmed (and so never offered for tips)
+  // A flag of the token's creator or of an insider is never confirmed (and so never offered for tips)
   const excluded = new Map(await Promise.all(mints.map(async (m) => [m, new Set(await excludedVoters(d.db, m))] as const)));
   let confirmed = 0;
   for (const v of open) {

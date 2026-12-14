@@ -56,7 +56,7 @@ export type Trader = { address: string; pnl: number; balance: number };
 export const parseTraders = (doc: unknown): Trader[] =>
   ((attrsList(doc)[0]?.traders ?? []) as Attrs[]).flatMap((t) => { const address = str(t.address); return address ? [{ address, pnl: num(t.realized_pnl_usd), balance: num(t.token_balance) }] : []; });
 
-/** `/info` has no supply (S4), but top_holders rows carry `amount` and `percentage` in the same normalised units as top_traders `token_balance`: supply = amount * 100 / percentage, from the row with the largest percentage (finest rounding). */
+/** `/info` has no supply (measured live), but top_holders rows carry `amount` and `percentage` in the same normalised units as top_traders `token_balance`: supply = amount * 100 / percentage, from the row with the largest percentage (finest rounding). */
 export function supplyFromHolders(holders: Holder[]): number | undefined {
   let best: Holder | undefined;
   for (const h of holders) if (h.pct && h.amount > 0 && (!best || h.pct > best.pct!)) best = h;
@@ -64,7 +64,7 @@ export function supplyFromHolders(holders: Holder[]): number | undefined {
 }
 
 export type InsiderSet = { insiders: Record<string, string>; topHolders: Record<string, number>; creator?: string; creatorBalance?: number; supply?: number };
-/** SPEC 7.2 point 3: developer + top-20 holders without pools/exchanges + traders with PnL > $1000 or a big balance + top-5 LPs by volume. */
+/** Developer + top-20 holders without pools/exchanges + traders with PnL > $1000 or a big balance + top-5 LPs by volume. */
 export function buildInsiderSet(a: { info: TokenFacts; holders: Holder[]; traders: Trader[]; lpAdds: CgLiquidity[] }): InsiderSet {
   const insiders: Record<string, string> = {};
   const { creator } = a.info;

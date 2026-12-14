@@ -1,4 +1,4 @@
-// X-Ray view recording (SPEC 9.2 "checked by Seeker owners"): one `xray_views` row per (viewer key, mint, clock hour).
+// X-Ray view recording ("checked by Seeker owners"): one `xray_views` row per (viewer key, mint, clock hour).
 // The row is a viewer-hour, not a request: the primary key makes a caller who refreshes a card count once per hour.
 // The write happens after the answer, is never awaited by the route, never calls RPC and never fails or delays it.
 import { createHash } from 'node:crypto';

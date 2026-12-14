@@ -4,7 +4,6 @@ import {
   bigint, boolean, doublePrecision, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid,
 } from 'drizzle-orm/pg-core';
 
-// SPEC §10.
 const ts = (name: string) => timestamp(name, { withTimezone: true });
 const id = () => uuid('id').defaultRandom().primaryKey();
 const created = () => ts('created_at').notNull().defaultNow();
@@ -67,7 +66,7 @@ export const receipts = pgTable('receipts', {
 export const votes = pgTable('votes', {
   sgtMint: text('sgt_mint').notNull(), mint: text('mint').notNull(), label: text('label').notNull(),
   wallet: text('wallet').notNull(), priceAtVote: text('price_at_vote'), createdAt: created(),
-  // public flag id (SKR tips, ADR-0011); liquidity_at_vote: USD reserve of the token when the vote was cast (SPEC 9.4)
+  // public flag id (SKR tips, ADR-0011); liquidity_at_vote: USD reserve of the token when the vote was cast
   id: text('id').notNull().unique().default(sql`gen_random_uuid()::text`), liquidityAtVote: doublePrecision('liquidity_at_vote'),
   updatedAt: ts('updated_at').notNull().defaultNow(), confirmedAt: ts('confirmed_at'),
 }, (t) => [primaryKey({ columns: [t.sgtMint, t.mint] })]);
@@ -87,13 +86,13 @@ export const watches = pgTable('watches', {
   armedSignature: text('armed_signature'),
   floorPct: doublePrecision('floor_pct'), armedAt: ts('armed_at'), // Guard.params.floorPct and Guard.armedAt of the API
 }, (t) => [
-  // active = not finished (SPEC §10, §4.9)
+  // active = not finished
   uniqueIndex('watches_active_uq').on(t.wallet, t.mint, t.cluster).where(sql`${t.status} not in ('EXECUTED', 'CANCELLED')`),
 ]);
 
 export const insiderSets = pgTable('insider_sets', {
   mint: text('mint').primaryKey(), addresses: jsonb('addresses').notNull(), computedAt: ts('computed_at').notNull().defaultNow(),
-  // beyond SPEC 10: what the detector needs again after a restart: { creator, creatorBalance, topHolders: {wallet: balance}, supply }
+  // beyond the spec: what the detector needs again after a restart: { creator, creatorBalance, topHolders: {wallet: balance}, supply }
   meta: jsonb('meta'),
 });
 
@@ -106,7 +105,7 @@ export const incidents = pgTable('incidents', {
   lastRingAt: ts('last_ring_at'), ringCount: integer('ring_count').notNull().default(0),
   savedUsdEst: text('saved_usd_est'), resolvedAt: ts('resolved_at'),
 }, (t) => [
-  // one open incident per watch (SPEC 5.1: survives a worker restart); the detector resolves a stale one before it opens the next
+  // one open incident per watch (survives a worker restart); the detector resolves a stale one before it opens the next
   uniqueIndex('incidents_open_watch_uq').on(t.watchId).where(sql`${t.resolvedAt} is null`),
 ]);
 

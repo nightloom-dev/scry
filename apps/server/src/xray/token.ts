@@ -1,4 +1,4 @@
-// GET /v1/xray/token/:mint (SPEC 5.5.1) and the one verdict builder shared with the deep path (deep.ts).
+// GET /v1/xray/token/:mint and the one verdict builder shared with the deep path (deep.ts).
 // Fast path: two CoinGecko calls in parallel, rules R01-R03, R20, R21. The deep path adds R04-R18 through the same builder.
 import { Address, routes, type TokenStatus, type XrayTokenResponse } from '@scry/shared';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
@@ -37,7 +37,7 @@ export function fastRequests(mint: string) {
   ] as const;
 }
 
-/** The two fast-path CoinGecko sources, in parallel; a source over `ms` counts as failed (SPEC 5.5.1). */
+/** The two fast-path CoinGecko sources, in parallel; a source over `ms` counts as failed. */
 export function fetchFastSources(cg: Pick<CgClient, 'get'>, mint: string, ms: number, priority: Priority = 1): Promise<[PromiseSettledResult<Src>, PromiseSettledResult<Src>]> {
   const late = () => new CgError('timeout', `fast path budget ${ms} ms`);
   const [i, m] = fastRequests(mint);
@@ -164,7 +164,7 @@ export function buildXray(mint: string, info: Src, market0: Src | undefined, dex
 function headlineOf(s: Sink, top: ReturnType<Sink['sorted']>[number] | undefined) {
   if (!top) return { key: 'headline.healthy', params: {} };
   const key = top.title.key.slice('fact.'.length);
-  // SPEC 5.5.4: a liquidity removal by the creator with top traders also exiting is the "insiders exiting" phrase
+  // A liquidity removal by the creator with top traders also exiting is the "insiders exiting" phrase
   const exited = s.facts.find((f) => f.rule === 'R12');
   if (top.rule === 'R07' && top.actors?.[0]?.role === 'creator' && exited) {
     return { key: 'headline.insiders_exiting', params: { usd: top.title.params.usd as number, ago: top.title.params.ago as number, k: exited.title.params.k as number, n: exited.title.params.n as number } };
@@ -197,7 +197,7 @@ export async function xrayRoutes(app: FastifyInstance, opts: CrowdOpts & { cg?: 
     const late = () => new CgError('timeout', `fast path budget ${ms} ms`);
     const t0 = Date.now();
     const sources = fetchFastSources(opts.cg, mint.data, ms);
-    // SPEC 5.5.1: the radar is a database read that starts at once, in parallel with the CoinGecko calls, under the same one budget
+    // The radar is a database read that starts at once, in parallel with the CoinGecko calls, under the same one budget
     const radarP = opts.radar && within(Promise.resolve(opts.radar(mint.data, ms, t0)), ms, late).catch(() => 'failed' as const); // never longer than the one budget
     const [[info0, market0], rwa] = await Promise.all([
       sources,
@@ -219,7 +219,7 @@ export async function xrayRoutes(app: FastifyInstance, opts: CrowdOpts & { cg?: 
     const skips: string[] = [];
     const by: string[] = [];
     const built = buildXray(mint.data, info.value, market.status === 'fulfilled' ? market.value : undefined, opts.dexIds, { rwa: state, radar, lp, skips, by });
-    const body = { ...built, verdict: { ...built.verdict, partial: true } }; // SPEC 4.6: the fast verdict is provisional, the deep one replaces it
+    const body = { ...built, verdict: { ...built.verdict, partial: true } }; // the fast verdict is provisional, the deep one replaces it
     logSources(req.log, 'fast', built.verdict.partial, [
       ...(market.status === 'rejected' ? [['market', codeOf(market.reason)] as const] : []),
       ...(rwa.status === 'rejected' ? [['rwa', codeOf(rwa.reason)] as const] : []),

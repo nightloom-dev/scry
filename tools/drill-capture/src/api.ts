@@ -12,8 +12,8 @@ export interface Api {
 }
 
 export const SOL = '/onchain/networks/solana';
-export const TIMEOUT_MS = 20_000; // trades/range answers in up to 6 s cold (S4); the server's 4 s is for requests of users
-const PAUSE_MS = 300; // S4 stayed at 2 calls a second without a 429
+export const TIMEOUT_MS = 20_000; // trades/range answers in up to 6 s cold (measured live); the server's 4 s is for requests of users
+const PAUSE_MS = 300; // measured live: 2 calls a second without a 429
 
 export function makeApi(o: { key: string; fetch?: CgFetch; pauseMs?: number; sleep?: (ms: number) => Promise<void> }): Api {
   const governor = new CreditGovernor(1e9); // a tool run is bounded by its own limits, not by the server's daily budget

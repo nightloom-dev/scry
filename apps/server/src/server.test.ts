@@ -136,7 +136,7 @@ describe.skipIf(!DB || !REDIS)('integration (Postgres + Redis)', () => {
     redis.disconnect();
   });
 
-  it('migrations apply (twice, concurrently) and create the §10 tables', async () => {
+  it('migrations apply (twice, concurrently) and create the tables', async () => {
     await Promise.all([runMigrations(url), runMigrations(url)]);
     const rows = await pg`select table_name from information_schema.tables where table_schema = 'public'`;
     const names = rows.map((r) => r.table_name);

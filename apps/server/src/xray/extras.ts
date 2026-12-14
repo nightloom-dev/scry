@@ -1,4 +1,4 @@
-// Deep-path extras (SPEC 5.5.2): the latest CoinGecko news and insight of a listed coin, and the personal context of a wallet.
+// Deep-path extras: the latest CoinGecko news and insight of a listed coin, and the personal context of a wallet.
 // Both are optional: a failure leaves the field empty and never touches the verdict's partial flag.
 import type { XrayTokenResponse } from '@scry/shared';
 import { ms, rowsAt, str } from './parse.js';
@@ -38,7 +38,7 @@ export function parseHeadline(doc: unknown): Headline | null {
 }
 
 /**
- * SPEC 4.6 p.3: what the wallet holds of this token. Needs the balances (the holding); the entry price and PnL come from the
+ * What the wallet holds of this token. Needs the balances (the holding); the entry price and PnL come from the
  * wallet PnL document and stay null when it is missing. Holding of a token the wallet does not list is 0.
  */
 export function personalOf(mint: string, balances: Balance[] | null, pnl: Pnl | null): Personal | null {

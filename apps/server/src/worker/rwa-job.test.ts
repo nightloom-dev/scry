@@ -13,7 +13,7 @@ const M1 = 'ScrySynth1111111111111111111111111111111111';
 const M2 = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
 const M3 = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb';
 
-// Live shape (S4): `rwas/list` is a bare array; `rwas/{id}` is a flat object with `tokens[].platforms` and `tokens[].issuer_details`.
+// Live shape: `rwas/list` is a bare array; `rwas/{id}` is a flat object with `tokens[].platforms` and `tokens[].issuer_details`.
 const asset = (id: string, tokens: { symbol: string; platforms: Record<string, string>; issuer?: string }[]) => ({
   id, symbol: id, name: id, asset_type: 'stock',
   tokens: tokens.map((t, i) => ({ id: `${id}-${i}`, symbol: t.symbol, name: t.symbol, platforms: t.platforms, issuer_details: { id: t.issuer ?? 'issuer-a', name: 'Issuer A' } })),

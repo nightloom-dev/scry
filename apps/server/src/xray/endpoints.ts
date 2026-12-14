@@ -1,4 +1,4 @@
-// Endpoint templates used as `sources[].endpoint` (SPEC 5.3). Requests are built from the same paths with real addresses.
+// Endpoint templates used as `sources[].endpoint`. Requests are built from the same paths with real addresses.
 export const EP = {
   info: 'onchain/networks/solana/tokens/{a}/info',
   market: 'onchain/networks/solana/tokens/{a}?include=top_pools',

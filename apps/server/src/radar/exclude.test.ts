@@ -1,4 +1,4 @@
-// SPEC 9.2: one exclusion rule for every reader of votes: confirmation, tips (the summary is covered in xray/crowd.test.ts).
+// One exclusion rule for every reader of votes: confirmation, tips (the summary is covered in xray/crowd.test.ts).
 import { randomBytes } from 'node:crypto';
 import { getAddressDecoder } from '@solana/kit';
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';

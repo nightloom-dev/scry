@@ -1,4 +1,4 @@
-// GET /v1/discover (SPEC 5.10): five feeds, one cached answer per filter shared by all users, single-flight on a miss.
+// GET /v1/discover: five feeds, one cached answer per filter shared by all users, single-flight on a miss.
 import { routes, type DiscoverResponse } from '@scry/shared';
 import type { FastifyInstance, preHandlerAsyncHookHandler } from 'fastify';
 import { fail, within } from '../api/errors.js';

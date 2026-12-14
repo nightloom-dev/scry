@@ -101,7 +101,7 @@ describe.skipIf(!DB)('restart (Postgres)', () => {
   });
 });
 
-describe('live answer shapes (S4)', () => {
+describe('live answer shapes', () => {
   it('supply comes from the top_holders amount and percentage, in the units of the trader balances', async () => {
     const holders = { data: { attributes: { holders: [
       { address: 'LP1', label: 'LP', amount: '600000000.5', percentage: '60.0000', value: '1' },

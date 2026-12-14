@@ -1,4 +1,4 @@
-// Daily refresh of the RWA allow-list (table `rwa_mints`, SPEC 5.8 p.1): `rwas/list`, then `rwas/{id}` per asset, Solana mint at `tokens[].platforms.solana` (S4, live).
+// Daily refresh of the RWA allow-list (table `rwa_mints`): `rwas/list`, then `rwas/{id}` per asset, Solana mint at `tokens[].platforms.solana` (live).
 import { gte, inArray, lt, sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { Redis } from 'ioredis';

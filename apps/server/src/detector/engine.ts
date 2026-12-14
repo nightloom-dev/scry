@@ -1,4 +1,4 @@
-// Pure signal engine (SPEC 7.3): typed events in, signals S1-S8 out. No I/O, no timers: time is the `at` of the events.
+// Pure signal engine: typed events in, signals S1-S8 out. No I/O, no timers: time is the `at` of the events.
 // Rolling windows per watched object. "State at the window start" (Series.ref) is the reference for every drop, because
 // on-chain streams only emit on change: a reserve that sat still for an hour is the reference of the last 2 minutes.
 import { EPS, S7_L3_CONFIRM_SAMPLES, THRESHOLDS as T } from './detector.config.js';

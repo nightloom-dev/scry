@@ -1,4 +1,4 @@
-// POST /v1/resolve and /v1/resolve/quick: extracted entities -> targets (SPEC 5.4, 4.4).
+// POST /v1/resolve and /v1/resolve/quick: extracted entities -> targets.
 // OCR variants are generated on the device (`ocrVariants` in @scry/shared, capped at 64 and 3 substitutions);
 // the server only checks which of the sent strings exist on chain, in one getMultipleAccounts pass per request.
 import { Address, Candidate, DAMM_V2_PROGRAM_ID, isBase58Pubkey, PUMPSWAP_PROGRAM_ID, routes, USDC_MINT, WSOL_MINT, type EntityInput, type I18n, type Level, type ResolveResponse } from '@scry/shared';
@@ -28,7 +28,7 @@ import type { Slot } from '../xray/sink.js';
 import { errName } from '../api/log.js';
 
 export const RPC_BATCH = 100; // getMultipleAccounts key limit
-export const MULTI_BATCH = 50; // tokens/multi address limit (SPEC 5.3)
+export const MULTI_BATCH = 50; // tokens/multi address limit
 export const MAX_CHOICES = 8; // candidates offered when several OCR variants / index rows match
 /** Per-request budgets: entities past them come back `unknown` with `resolve.limit_reached`. */
 export const MAX_RPC_KEYS = 400;
@@ -45,7 +45,7 @@ export const RESOLVE_BODY_LIMIT = 192 * 1024;
 export const QUICK_BODY_LIMIT = 80 * 1024;
 const SLICE = 166; // enough to see a mint's size (82) and the Token-2022 account type byte at offset 165
 
-/** AMM programs (SPEC 5.4.1); PumpSwap and DAMM v2 come from @scry/shared. */
+/** AMM programs; PumpSwap and DAMM v2 come from @scry/shared. */
 const POOL_PROGRAMS = new Set([
   PUMPSWAP_PROGRAM_ID, DAMM_V2_PROGRAM_ID,
   '675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8', 'CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C',
@@ -75,7 +75,7 @@ export type ResolveOpts = {
   db?: PostgresJsDatabase;
   dexIds?: DexIds;
   budgetMs?: number;
-  /** RWA allow-list: the Solana mints of a tokenized asset (SPEC 5.4.2 p.1). */
+  /** RWA allow-list: the Solana mints of a tokenized asset. */
   rwa?: RwaStore;
 };
 
@@ -102,7 +102,7 @@ export function parseLink(url: string): { tx: string | true } | { address: strin
 const isMint = (a: NonNullable<Acct>) =>
   (a.owner === TOKEN_PROGRAM && a.data.length === 82) || (a.owner === TOKEN_2022_PROGRAM && (a.data.length === 82 || (a.data.length === SLICE && a.data[165] === 1)));
 const kindOf = (a: Acct): Kind | 'none' => !a ? 'none' : isMint(a) ? 'token' : a.owner === SYSTEM_PROGRAM ? 'wallet' : POOL_PROGRAMS.has(a.owner) ? 'pool' : 'unknown';
-/** A wallet when the balances answer (live: `data.attributes.balances`, S4) holds a non-zero amount; the xray parser reads both shapes. */
+/** A wallet when the balances answer (live: `data.attributes.balances`) holds a non-zero amount; the xray parser reads both shapes. */
 const hasBalance = (doc: unknown) => (parseBalances(doc) ?? []).some((b) => (b.amount ?? 0) > 0);
 
 export async function resolveRoutes(app: FastifyInstance, opts: ResolveOpts) {
@@ -178,7 +178,7 @@ export async function resolveRoutes(app: FastifyInstance, opts: ResolveOpts) {
     return [...out.values()].sort((a, b) => (b.reserveUsd ?? 0) - (a.reserveUsd ?? 0)); // the whole list: callers filter first, then take MAX_CHOICES
   };
 
-  /** An address known to exist (or not) on chain -> type + candidates (SPEC 5.4.1). */
+  /** An address known to exist (or not) on chain -> type + candidates. */
   async function classify(s: Session, addr: string, acct: Acct, enrich: boolean): Promise<Res> {
     const k = kindOf(acct);
     if (k === 'token') return { type: 'token', confidence: 'high', candidates: [blank(addr)] };
@@ -230,7 +230,7 @@ export async function resolveRoutes(app: FastifyInstance, opts: ResolveOpts) {
 
   /** `matched`: the symbol is an RWA (`mints` may be empty); `none`: `rwas/list` answered and does not have it; `unknown`: the lookup did not complete. */
   type RwaLookup = { state: 'matched' | 'none'; mints: string[] };
-  /** SPEC 5.4.2 p.1: the Solana mints of the RWA whose symbol equals `symbol` (`rwas/list`, then the allow-list, else `rwas/{id}`). */
+  /** The Solana mints of the RWA whose symbol equals `symbol` (`rwas/list`, then the allow-list, else `rwas/{id}`). */
   async function rwaLookup(s: Session, symbol: string): Promise<RwaLookup> {
     const id = rwaIdOf((await s.cgGet<unknown>('/rwas/list', {}, CG_TTL.rwa)).data, symbol);
     if (id === undefined) throw new Error('unexpected rwas/list shape');
@@ -267,7 +267,7 @@ export async function resolveRoutes(app: FastifyInstance, opts: ResolveOpts) {
     return pools.reason instanceof LimitError ? unknown('resolve.limit_reached') : { type: 'ticker', confidence: 'low', candidates: [], hint: hint('resolve.market_data_unavailable') };
   }
 
-  /** Mints a transaction touched, from its parsed token balances; empty on any failure (SPEC 5.4.4). */
+  /** Mints a transaction touched, from its parsed token balances; empty on any failure. */
   async function txMints(sig: string): Promise<Cand[]> {
     try {
       const tx = await opts.rpc!('mainnet').getTransaction(signature(sig), { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0 }).send();

@@ -23,7 +23,7 @@ export const deletedDrillWallet = (wallet: string) => `deleted:${sha256(wallet)}
 export const DELETED_WALLET = 'deleted';
 
 /**
- * DELETE /v1/me (SPEC 11.3): everything tied to `wallet`, one transaction (FK order); returns the SGT mints it held.
+ * DELETE /v1/me: everything tied to `wallet`, one transaction (FK order); returns the SGT mints it held.
  * Idempotent. The chain is never touched: an armed Guard stays on chain and is the user's to cancel.
  */
 export async function deleteWallet(db: PostgresJsDatabase, wallet: string): Promise<string[]> {

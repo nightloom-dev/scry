@@ -1,4 +1,4 @@
-// GET /v1/xray/token/:mint/deep (SPEC 5.5.2): every source runs in parallel inside one time budget; a source that failed or
+// GET /v1/xray/token/:mint/deep: every source runs in parallel inside one time budget; a source that failed or
 // was late means the rules that need it are skipped and the verdict is `partial`. The verdict itself comes from buildXray.
 import { Address, routes } from '@scry/shared';
 import type { FastifyInstance, preHandlerAsyncHookHandler } from 'fastify';
@@ -95,7 +95,7 @@ export async function xrayDeepRoutes(app: FastifyInstance, opts: DeepOpts) {
       }),
     ]);
     // the personal context of `?wallet=`: two wallet documents, both cached; a failure leaves `personal` null
-    // SPEC 4.6 p.3: only the connected wallet's own context: a valid session JWT whose wallet equals `?wallet=`; otherwise no call at all
+    // Only the connected wallet's own context: a valid session JWT whose wallet equals `?wallet=`; otherwise no call at all
     const wallet = query.data.wallet && query.data.wallet === (await opts.wallet?.(req)) ? query.data.wallet : undefined;
     const personalP = wallet ? Promise.all([
       slot('wallet_balances', () => get(`/onchain/wallets/${wallet}/balances`, { networks: 'solana' }, CG_TTL.wallet), parseBalances),

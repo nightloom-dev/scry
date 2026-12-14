@@ -22,7 +22,7 @@ import {
   transferSol, type Blockhash,
 } from '../trade/tx.js';
 
-// Devnet half of the judge-mode Rug Drill (SPEC 8.2, 8.4): mint a training token, open a DAMM v2 pool, fund the judge,
+// Devnet half of the judge-mode Rug Drill: mint a training token, open a DAMM v2 pool, fund the judge,
 // pull liquidity, clean up. The interface and its result type come from drill/chain.ts (the contract of the drill job).
 
 /** What the chain part needs from a cluster; backed by LiteSVM in tests and by RPC in production. */
@@ -58,9 +58,9 @@ export class DrillSetupError extends Error {
 
 export const DRILL_SYMBOL = 'DRILL';
 export const DRILL_DECIMALS = 6;
-export const POOL_LAMPORTS = 5_000_000_000n; // SPEC 8.4: 5 devnet SOL of starting liquidity
+export const POOL_LAMPORTS = 5_000_000_000n; // 5 devnet SOL of starting liquidity
 export const DRILL_SUPPLY = 1_000_000_000n * 10n ** BigInt(DRILL_DECIMALS); // 1e9 tokens; the whole supply goes into the pool
-export const DRIP_LAMPORTS = 50_000_000n; // SPEC 8.4: 0.05 SOL to the judge
+export const DRIP_LAMPORTS = 50_000_000n; // 0.05 SOL to the judge
 export const POOL_FEE_NUMERATOR = 10_000_000n; // 1% base fee over 1e9
 /** Above what `setup` spends outside the pool and the drip: rent of the mint, accounts, pool, vaults, position NFT (about 0.03 SOL) and fees. */
 export const SETUP_OVERHEAD_LAMPORTS = 50_000_000n;

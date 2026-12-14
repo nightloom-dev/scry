@@ -1,4 +1,4 @@
-// Crowd Radar: POST /v1/radar/votes, GET /v1/radar/token/:mint (SPEC 9.2, AC-24).
+// Crowd Radar: POST /v1/radar/votes, GET /v1/radar/token/:mint (AC-24).
 import { Address, routes } from '@scry/shared';
 import type { z } from 'zod';
 import { and, count, desc, eq, gte, isNotNull, notInArray, notLike, or, sql } from 'drizzle-orm';
@@ -20,7 +20,7 @@ const publicVotes = (mint: string, excluded: string[] = []) =>
  * Public summary of a token: only real SGTs count. Every key containing ':' is excluded: unweighted
  * votes (UNWEIGHTED_PREFIX) and the old development rows (`DEV_KEY_PREFIX`), which need no migration
  * (development data only). Votes of the token's insider set and creator (`insider_sets`, database only) are
- * left out (SPEC 9.2 anti-abuse); with no insider set nothing is excluded.
+ * left out (anti-abuse); with no insider set nothing is excluded.
  */
 export async function radarSummary(db: PostgresJsDatabase, mint: string): Promise<z.infer<typeof routes.radarToken.response>> {
   const excluded = await excludedVoters(db, mint);
@@ -71,7 +71,7 @@ export type RadarOpts = {
   resolveSgt: (wallet: string, log: FastifyRequest['log']) => Promise<{ ok: true; mint: string | null } | { ok: false }>;
   /** Absent = no database wired: both routes refuse everything. */
   deps?: { db: PostgresJsDatabase; redis: Redis; prefix?: string };
-  /** Optional: with it a danger vote stores the token's price and liquidity at vote time (SPEC 9.4 baseline). */
+  /** Optional: with it a danger vote stores the token's price and liquidity at vote time (confirmation baseline). */
   cg?: CgClient;
 };
 
@@ -101,7 +101,7 @@ export async function radarRoutes(app: FastifyInstance, opts: RadarOpts) {
       }
       const k = `${deps.prefix ?? 'scry:'}rl:vote:${sgtMint ?? `${UNWEIGHTED_PREFIX}${wallet}`}`;
       if (await hourlyHit(deps.redis, k) > VOTES_PER_SGT_HOUR) return fail(reply, 429, 'rate_limited', 'too many votes');
-      // SPEC 9.2: the token's creator votes as an unweighted wallet (never counted, confirmed or tipped); an unreadable info = accepted as usual.
+      // The token's creator votes as an unweighted wallet (never counted, confirmed or tipped); an unreadable info = accepted as usual.
       // Asked after the rate limit, so a refused vote costs no token info call. An older weighted vote of the creator is removed.
       const heldSgt = sgtMint;
       if (heldSgt && await isCreator(opts.cg, body.data.mint, wallet)) {

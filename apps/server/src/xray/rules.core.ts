@@ -26,7 +26,7 @@ export function coreRules(s: Sink, c: Core, deep: boolean): void {
   const infoSrc = ref(EP.info, c.infoAt);
   const rwa = c.rwa !== 'unknown' ? c.rwa : null;
   if (c.rwa === 'unknown') s.skip('rwa_unreadable');
-  // SPEC 5.5.3: for allow-listed RWA mints R01, R02, R17 are replaced by an info fact.
+  // For allow-listed RWA mints R01, R02, R17 are replaced by an info fact.
   if (rwa) s.add({ rule: 'RWA', severity: 'info', group: 'context', key: 'fact.rwa_issuer_rights', sources: ref(EP.rwa, rwa.updatedAt) });
   else {
     // Deep path: the mint account (fetched for R17) is the truth; without it the CoinGecko field, where only 'yes' / an address
@@ -44,7 +44,7 @@ export function coreRules(s: Sink, c: Core, deep: boolean): void {
     const f = present('freeze');
     if (!f) s.skip('rule', 'R02'); else if (f.set) s.add({ rule: 'R02', severity: 'critical', group: 'creator', key: 'fact.freeze_authority_active', pts: PENALTY.critical, sources: f.src });
   }
-  // Live CoinGecko sends a string ("unknown" on every token seen, spike S4); a boolean is accepted too. "unknown" is an answer
+  // Live CoinGecko sends a string ("unknown" on every token seen); a boolean is accepted too. "unknown" is an answer
   // ("no data for this token"): R03 cannot fire, the verdict stays complete (else every deep verdict would be partial forever).
   // A missing, null or unrecognised value is a source defect: skip, partial.
   const honey = honeypotOf(ia.is_honeypot);

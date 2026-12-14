@@ -509,7 +509,7 @@ describe('a null input never reads as "no problem" (rule skipped, verdict partia
       expect(await partial([[re('/info'), infoDoc(own)], [re('search/pools'), searchDoc([{ a: MINT }, { a: OTHER, reserve: 9_000_000, ageSec: 86_400 * 80 }])]])).toBe(true);
     }
   });
-  it('clone search: a full five-page search is the whole SPEC 5.4.2 depth: complete, not partial (live: full pages for nearly every symbol)', async () => {
+  it('clone search: a full five-page search is the whole specified depth: complete, not partial (live: full pages for nearly every symbol)', async () => {
     const full = Array.from({ length: 20 }, (_, i) => ({ a: i ? addr(i % 10) : MINT, symbol: i ? 'FILL' : 'GIGA' }));
     expect(await partial([[re('search/pools'), searchDoc(full)]])).toBe(false);
     expect(await partial([[re('page=[3-5]'), 500], [re('search/pools'), searchDoc(full)]])).toBe(true); // a failed page: the list is incomplete
@@ -688,7 +688,7 @@ describe('skip only when the outcome depends on the missing data', () => {
 const partialOf = async (over: Table) => (await run(over)).v.partial;
 const ADDR_ANY = addr(1);
 
-describe('live CoinGecko shapes (spike S4)', () => {
+describe('live CoinGecko shapes', () => {
   it('honeypot read from a string: "unknown" (live) is complete and silent, "yes" fires R03, "no" is silent, a boolean still works', async () => {
     const hp = (v: unknown) => run([[re('/info'), infoDoc({ is_honeypot: v })]]);
     const unknown = await hp('unknown');

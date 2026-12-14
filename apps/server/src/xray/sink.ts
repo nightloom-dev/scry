@@ -51,7 +51,7 @@ export class Sink {
     return sev('critical') || this.score < LEVEL_DANGER_BELOW ? 'DANGER' : this.score < LEVEL_CAUTION_BELOW || sev('warn') ? 'CAUTION' : 'CLEAN';
   }
 
-  /** SPEC 5.5.4: critical first, freshest event first; then by penalty. Facts without a time keep insertion order. */
+  /** Critical first, freshest event first; then by penalty. Facts without a time keep insertion order. */
   sorted(): Fact[] {
     const m = (f: Fact) => this.meta.get(f)!;
     return [...this.facts].sort((a, b) =>

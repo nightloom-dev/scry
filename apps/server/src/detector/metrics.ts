@@ -1,4 +1,4 @@
-/** In-process timing metrics (SPEC 7.7: detector_event_to_decision_ms, keeper_decision_to_confirm_ms, alarm_send_to_ack_ms). */
+/** In-process timing metrics (detector_event_to_decision_ms, keeper_decision_to_confirm_ms, alarm_send_to_ack_ms). */
 export class Metrics {
   private h = new Map<string, number[]>();
   observe(name: string, ms: number): void {

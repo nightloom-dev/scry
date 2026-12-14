@@ -1,4 +1,4 @@
-// capture: raw CoinGecko bodies of one incident window, byte for byte, plus manifest.json in the format replay.ts reads (SPEC 8.3).
+// capture: raw CoinGecko bodies of one incident window, byte for byte, plus manifest.json in the format replay.ts reads.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
@@ -9,8 +9,8 @@ import { SOL, type Api, type Query } from './api.js';
 const WSOL = 'So11111111111111111111111111111111111111112';
 const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 export const DEFAULT_MAX_PAGES = 30; // a window that needs more fails (see CutError) instead of being silently cut
-const OHLCV_LIMIT = 1000; // S4: the maximum
-const LIQ_PER_PAGE = 50; // S4: the maximum
+const OHLCV_LIMIT = 1000; // the maximum (measured live)
+const LIQ_PER_PAGE = 50; // the maximum (measured live)
 
 export type CaptureOpts = { pool: string; from: number; to: number; slug: string; out: string; mint?: string; allowRepo?: boolean; maxPages?: number; now?: () => number };
 /** A paging loop hit the page cap with the window not yet covered: the pack would be cut, so nothing is written. */
@@ -50,7 +50,7 @@ export async function capture(api: Api, o: CaptureOpts): Promise<CaptureResult> 
   const mint = o.mint ?? mintOf(parse(poolText));
   if (!mint) throw new Error('cannot tell the token of the pool from its answer: pass --mint');
 
-  // ohlcv/second: newest first; page back with before_timestamp (inclusive, S4) until a candle at or before the window start
+  // ohlcv/second: newest first; page back with before_timestamp (inclusive) until a candle at or before the window start
   let before = toSec;
   for (let n = 1; n <= maxPages; n++) {
     const q: Query = { aggregate: 1, limit: OHLCV_LIMIT, before_timestamp: before, currency: 'usd', token: mint };

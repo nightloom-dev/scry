@@ -98,7 +98,7 @@ describe('DAMM v2 and IDL encoder (no services)', () => {
     expect(readGuard(idl, new Uint8Array(200))).toBeNull();
   });
 
-  it('priceCheck follows SPEC 5.7', () => {
+  it('priceCheck follows its thresholds', () => {
     const base = { deviationBps: 10, impactPct: 0.5, poolSharePct: 1, verdictLevel: null } as const;
     expect(priceCheck(base)).toEqual({ check: 'OK', reasons: [] });
     expect(priceCheck({ ...base, deviationBps: null })).toEqual({ check: 'WARN', reasons: [{ key: 'check.no_reference', params: {} }] });
