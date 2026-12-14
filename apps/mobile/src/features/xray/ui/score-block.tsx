@@ -8,7 +8,7 @@ import { verdictBadge } from '@/lib/ui/badge-view'
 import { Text } from '@/lib/ui/text'
 import { color, space } from '@/lib/ui/tokens'
 import { ageSec, tickMs } from '../util/updated-note'
-import { scoreNote } from '../util/xray-card'
+import { isProvisional, scoreNote } from '../util/xray-card'
 import { MARKER_W, markerLeft, tickCount } from '../util/score-strip'
 
 /** Полоса засечек 8 px снизу, маркер 2 px на score% (цвет — по уровню). Чисто декоративна (счёт уже озвучен). */
@@ -40,18 +40,19 @@ function UpdatedNote({ asOf }: { asOf: string }) {
 
 /** Verdict badge + note («Updated N s ago» / «Quick check · refining…»), score 56 mono, «Safety / 100», the «Computed by SCRY» plate and a tick strip. While `refining` the verdict is provisional: neutral «Checking» badge, muted score and marker, no age. */
 export function ScoreBlock({ verdict, refined = false, refining = false }: { verdict: Pick<Verdict, 'level' | 'score'> & { partial?: boolean; dataAsOf?: string }; refined?: boolean; refining?: boolean }) {
+  const provisional = isProvisional(refined, refining)
   const note = scoreNote(verdict, refined, refining)
-  const scoreLabel = refining
+  const scoreLabel = provisional
     ? t('xray.score_provisional', { score: verdict.score })
     : t('badge.score_label', { level: t(verdictBadge(verdict.level).labelKey), score: verdict.score })
   return (
     <View style={{ gap: space[3] }}>
-      <View style={{ alignItems: 'center', columnGap: space[3], flexDirection: 'row', justifyContent: 'space-between', minHeight: 24 }}>
-        <VerdictBadge checking={refining} level={verdict.level} />
-        {note === 'updated' ? <UpdatedNote asOf={verdict.dataAsOf!} /> : note ? <Text accessibilityLiveRegion="polite" style={{ flexShrink: 1, textAlign: 'right' }} tone="inkMuted" variant="label">{t(note)}</Text> : null}
+      <View style={{ alignItems: 'center', columnGap: space[3], flexDirection: 'row', justifyContent: 'space-between', minHeight: 32 }}>
+        <VerdictBadge checking={provisional} level={verdict.level} />
+        {note === 'updated' ? <UpdatedNote asOf={verdict.dataAsOf!} /> : note ? <Text style={{ flexShrink: 1, textAlign: 'right' }} tone="inkMuted" variant="label">{t(note)}</Text> : null}
       </View>
       <View style={{ flexDirection: 'row', gap: space[4], minHeight: 56 }}>
-        <Text accessibilityLabel={scoreLabel} style={{ minWidth: 40 }} tone={refining ? 'inkMuted' : 'ink'} variant="score">{verdict.score}</Text>
+        <Text accessibilityLabel={scoreLabel} accessibilityLiveRegion="polite" style={{ minWidth: 40 }} tone={provisional ? 'inkMuted' : 'ink'} variant="score">{verdict.score}</Text>
         <View style={{ flex: 1, justifyContent: 'space-between', minWidth: 0 }}>
           {/* Two nodes so «Computed by SCRY…» stays a separate element: e2e finds it by text. */}
           <View>
@@ -59,7 +60,7 @@ export function ScoreBlock({ verdict, refined = false, refining = false }: { ver
             <Text accessibilityElementsHidden importantForAccessibility="no" tone="inkFaint" variant="label">{t('score.safety_scale')}</Text>
             <Text tone="inkFaint" variant="label">{t('attribution.computed_by_scry')}</Text>
           </View>
-          <TickStrip level={verdict.level} muted={refining} score={verdict.score} />
+          <TickStrip level={verdict.level} muted={provisional} score={verdict.score} />
         </View>
       </View>
     </View>

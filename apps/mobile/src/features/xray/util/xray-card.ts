@@ -43,16 +43,19 @@ export function deepRefining(r: { isPending: boolean; isFetching: boolean }, s: 
   return isPending || isFetching || (!!s && deepPolling(s));
 }
 
-export type ScoreNote = 'xray.partial' | 'xray.partial_done' | 'updated' | null;
+export type ScoreNote = 'xray.refining' | 'xray.partial' | 'xray.partial_done' | 'updated' | null;
+
+/** No deep verdict yet and one is on its way: the fast verdict is provisional whatever its `partial` says. */
+export const isProvisional = (refined: boolean, refining: boolean) => refining && !refined;
 
 /**
- * Note next to the verdict badge. While deep is loading the verdict is provisional whatever `partial` says:
- * the server may send a fast CLEAN 100 as partial:false, and the sheet must not show it as final.
+ * Note next to the verdict badge. The server may send a fast CLEAN 100 as partial:false, so a fast verdict
+ * (provisional, or deep failed) is never shown without a note; a real deep verdict keeps its own state.
  */
 export function scoreNote(v: { partial?: boolean; dataAsOf?: string }, refined: boolean, refining: boolean): ScoreNote {
-  if (refining) return 'xray.partial';
-  if (v.partial) return 'xray.partial_done';
-  return refined && v.dataAsOf ? 'updated' : null;
+  if (!refined) return refining ? 'xray.refining' : 'xray.partial_done';
+  if (v.partial) return refining ? 'xray.partial' : 'xray.partial_done';
+  return v.dataAsOf ? 'updated' : null;
 }
 
 /**

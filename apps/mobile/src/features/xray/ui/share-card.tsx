@@ -15,6 +15,7 @@ import { Text, type TextProps } from '@/lib/ui/text'
 import { color, font, radius, space } from '@/lib/ui/tokens'
 import { topFacts } from '../util/xray-card'
 import { factTone, formatCheckedAt, receiptPath } from '../util/share-card'
+import { tokenTitle } from '../util/xray-views'
 
 // §4.11, ShareImage.dc.html: PNG 1080x1350. Карточка 1:1 по макету (размеры = px) масштабируется в обёртке
 // одним коэффициентом 1/PixelRatio: обёртка занимает ровно 1080x1350 физ. px, снимок без гигантского bitmap и даунскейла.
@@ -48,7 +49,7 @@ function Card({ receiptUrl, ref, symbol, verdict }: { receiptUrl?: string; ref: 
       </View>
 
       <View style={{ alignItems: 'center', flexDirection: 'row', gap: 24, marginTop: 96 }}>
-        <T numberOfLines={1} style={{ fontSize: 56, lineHeight: 64, letterSpacing: -1.12, flexShrink: 1 }} variant="title">{`$${symbol}`}</T>
+        <T numberOfLines={1} style={{ fontSize: 56, lineHeight: 64, letterSpacing: -1.12, flexShrink: 1 }} variant="title">{tokenTitle({ symbol, name: '', mint: verdict.mint })}</T>
         {token ? <Outline border={token.fg === 'ink' ? 'lineStrong' : token.fg} tone={token.fg}>{t(token.labelKey)}</Outline> : null}
         <View style={{ flex: 1 }} />
         <T style={{ fontFamily: font.monoRegular, fontSize: 32, lineHeight: 40 }} tone="inkMuted" variant="data">{ellipsify(verdict.mint)}</T>

@@ -42,8 +42,8 @@ export function SheetFrame({ onClose, header, children }: { onClose: () => void;
         {...swipe.panHandlers}
         style={{ backgroundColor: color.bg100, borderColor: color.line, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, borderTopWidth: 1, maxHeight: '85%', overflow: 'hidden' }}
       >
-        {/* The handle is the sheet's own Close for TalkBack (the scrim is hidden from it): a 48 dp target, pulled up under the header's empty top padding. */}
-        <Pressable accessibilityLabel={t('overlay.close')} accessibilityRole="button" onPress={onClose} style={{ alignItems: 'center', height: 48, justifyContent: 'center', marginBottom: -space[4] }}>
+        {/* The handle is the sheet's own Close for TalkBack (the scrim is hidden from it): a 48 dp node whose negative margin keeps the old 16 dp footprint. */}
+        <Pressable accessibilityLabel={t('overlay.close')} accessibilityRole="button" onPress={onClose} style={{ alignItems: 'center', height: 48, marginBottom: -32, paddingTop: space[2] }}>
           <View style={{ backgroundColor: color.lineStrong, borderRadius: 2, height: 4, width: 36 }} />
         </Pressable>
         {header}
