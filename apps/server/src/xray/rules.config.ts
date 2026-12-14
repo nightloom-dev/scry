@@ -10,7 +10,7 @@ export const FAST_PATH_BUDGET_MS = 2000; // SPEC 5.5.1: a source slower than thi
  *  looks at the first RULE.R18.slots slots after the earliest buy, so only the first RANGE_WINDOW_SEC seconds of the pool are requested:
  *  10 s: block_number advances about 46 per 10 s (live pages), a margin over the 2 slots read in case the first buy comes a few seconds after the pool is created.
  *  A normal launch fits in one page = 1 credit (the whole 600 s window needed 12-26 pages). A busier window follows the cursor up to
- *  RANGE_MAX_PAGES (worst case 3 credits per X-Ray, ~+2 on the ~17 calls of a deep X-Ray); a window not exhausted by then, or by the
+ *  RANGE_MAX_PAGES (worst case 3 credits per X-Ray, ~+2 on the ~21 calls of a deep X-Ray (5 search pages, 1 tokens/multi, 3 candidate infos)); a window not exhausted by then, or by the
  *  end of the deep budget, is a failed source (partial): R18 must never judge the newest trades as if they were the earliest. */
 export const RANGE_WINDOW_SEC = 10;
 export const RANGE_MAX_PAGES = 3;
@@ -53,7 +53,9 @@ export const CLONE_SCORE = {
   coinId: 40, gtVerified: 20, reserve: 15, age: 15, holders: 10,
   reserveCapUsd: 10_000_000, ageCapHours: 24 * 90, holdersCap: 100_000,
   searchPages: 5, // SPEC 5.4.2: pages 1-5 (ticker route)
-  searchPagesDeep: 2, // the clone rule of the deep verdict reads at most this many pages (credits)
+  // SPEC 5.4.2: the canonical token is defined on pages 1-5, so the deep clone rule reads them all. Measured on the live server 14.12: symbol searches return full pages,
+  // so a smaller depth (it was 2, to save credits) left the candidate list cut and made every deep verdict partial.
+  searchPagesDeep: 5,
   searchPageSize: 20, // assumed: a page with fewer results is the last one, paging stops
   multiMax: 50, // = MULTI_MAX_ADDRESSES (declared above, live limit 50)
   infoTopN: 3, // assumed: gt_verified and holders cost one /info call per candidate; only the top by reserve get it

@@ -25,7 +25,7 @@ export function coreRules(s: Sink, c: Core, deep: boolean): void {
   const { ia } = c;
   const infoSrc = ref(EP.info, c.infoAt);
   const rwa = c.rwa !== 'unknown' ? c.rwa : null;
-  if (c.rwa === 'unknown') s.skip();
+  if (c.rwa === 'unknown') s.skip('rwa_unreadable');
   // SPEC 5.5.3: for allow-listed RWA mints R01, R02, R17 are replaced by an info fact.
   if (rwa) s.add({ rule: 'RWA', severity: 'info', group: 'context', key: 'fact.rwa_issuer_rights', sources: ref(EP.rwa, rwa.updatedAt) });
   else {

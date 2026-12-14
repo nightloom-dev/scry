@@ -57,7 +57,7 @@ export function dexOf(id: string | undefined, ids: DexIds) {
  * `crowd`: only the votes (R19), for the overlay and Discover, which read `radarVotes`; it is used for R19 before `radar`.
  * `personal`, `news` and `insight`: deep-path extras; they never change `partial`.
  */
-export type Ext = { rwa?: RwaState; price?: Slot<Price>; deep?: Deep; radar?: Slot<RadarSummary>; crowd?: Slot<CrowdVotes>; personal?: Personal | null; news?: Got<Headline>; insight?: Got<Headline>;
+export type Ext = { rwa?: RwaState; price?: Slot<Price>; deep?: Deep; radar?: Slot<RadarSummary>; crowd?: Slot<CrowdVotes>; personal?: Personal | null; news?: Got<Headline>; insight?: Got<Headline>; /** Filled with the reasons the verdict skipped rules (names only), for the request log. */ skips?: string[];
   /** Fast path only: the card the Discover feed `lp_dumps` showed for this mint (`readLpFlag`). Deep has its own R07 from fresh events. */
   lp?: LpFlag };
 
@@ -81,8 +81,8 @@ export function buildXray(mint: string, info: Src, market0: Src | undefined, dex
   let cloneStatus: 'CLONE' | 'ORIGINAL' | null = null;
   if (deep) {
     const dev = addrOf(ia.developer_address);
-    if (!dev) s.skip(); // no (valid) creator address: R06 and R16 cannot run
-    if (market && !poolAddr) s.skip(); // no top pool in the market document: every pool rule is unevaluated
+    if (!dev) s.skip('no_creator_address'); // no (valid) creator address: R06 and R16 cannot run
+    if (market && !poolAddr) s.skip('no_top_pool'); // no top pool in the market document: every pool rule is unevaluated
     const created = ms(pa.pool_created_at);
     chainRules(s, rwa, deep.mint22);
     poolRules(s, {
@@ -123,6 +123,7 @@ export function buildXray(mint: string, info: Src, market0: Src | undefined, dex
   const status: TokenStatus = rwaHit ? 'RWA' : cloneStatus === 'CLONE' ? 'CLONE' : completed === false ? 'LAUNCHPAD'
     : cloneStatus === 'ORIGINAL' ? 'ORIGINAL' : completed === true ? 'GRADUATED' : 'UNKNOWN';
   const top = s.top;
+  ext.skips?.push(...s.skips);
   const price = ext.price ?? deep?.price;
   const priceGot = price && price !== 'failed' ? price.v : null;
   const ats = [info.fetchedAt, market?.fetchedAt, deep ? undefined : ext.lp?.at, ...(deep ? Object.values(deep).map((v) => (isObj(v) && typeof v.at === 'string' ? v.at : undefined)) : [])];
@@ -199,9 +200,24 @@ export async function xrayRoutes(app: FastifyInstance, opts: CrowdOpts & { cg?: 
     const state: RwaState = rwa.status === 'fulfilled' ? (rwa.value ? { rwaId: rwa.value.rwaId, issuerId: rwa.value.issuerId, updatedAt: rwa.value.updatedAt } : null) : 'unknown';
     const radar = await radarP; // database only: the fast path gets no new CoinGecko call
     const lp = await readLpFlag(opts.cg, mint.data); // the feed's card for this mint, if it showed one (one cache read)
-    const body = buildXray(mint.data, info.value, market.status === 'fulfilled' ? market.value : undefined, opts.dexIds, { rwa: state, radar, lp });
+    const skips: string[] = [];
+    const body = buildXray(mint.data, info.value, market.status === 'fulfilled' ? market.value : undefined, opts.dexIds, { rwa: state, radar, lp, skips });
+    logSources(req.log, 'fast', body.verdict.partial, [
+      ...(market.status === 'rejected' ? [['market', codeOf(market.reason)] as const] : []),
+      ...(rwa.status === 'rejected' ? [['rwa', codeOf(rwa.reason)] as const] : []),
+      ...(radar === 'failed' ? [['radar', 'failed'] as const] : []),
+    ], skips);
     await reply.send(r.response.parse(await storeVerdict(opts.db, body, req.log)));
     opts.views?.record(req, mint.data);
     return reply;
   });
+}
+
+/** Reason code of a failed source: the CoinGecko error code, `parse` (the parser rejected the document), else `error`. Never the message. */
+export const codeOf = (e: unknown): string => (e instanceof CgError ? e.code : e === 'parse' ? 'parse' : 'error');
+
+/** One info line per X-Ray request that is partial or had something fail or skip: which sources failed, were late or were rejected by their parser (names and codes only) and which rules skipped, so a `partial` verdict is explained. */
+export function logSources(log: { info(o: object, m: string): void }, route: 'fast' | 'deep', partial: boolean, failed: ReadonlyArray<readonly [string, string]>, skips: string[]): void {
+  if (!partial && !failed.length && !skips.length) return; // everything arrived: no extra line
+  log.info({ route, partial, failed: failed.map(([source, code]) => ({ source, code })), skipped: [...new Set(skips)] }, 'xray sources');
 }
