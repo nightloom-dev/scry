@@ -54,7 +54,7 @@ describe('parseAmount', () => {
 });
 
 describe('floorView / DEFAULT_ARM', () => {
-  it('quota and arm default to Auto (null)', () => {
+  it('the arm threshold defaults to Auto (null)', () => {
     expect(DEFAULT_ARM.floorPct).toBeNull();
     expect(floorView(null, 27)).toEqual({ pct: 27, auto: true });
     expect(floorView(null, undefined)).toEqual({ pct: null, auto: true });
@@ -122,7 +122,7 @@ describe('quoteRefetchMs / quoteErrorText', () => {
     expect(quoteRefetchMs({ error: new ApiClientError('rate_limited', 'x', 429) }, now)).toBe(false);
     expect(quoteRefetchMs({ error: new Error('network') }, now)).toBe(false);
   });
-  it('text: a 429 gives the rate limit, otherwise trade.quote_error', () => {
+  it('text: a 429 gives the rate limit, pool_unsupported and mainnet_unsupported their own text, anything else trade.quote_error', () => {
     expect(quoteErrorText(new ApiClientError('rate_limited', 'x', 429, 600))).toBe(t('error.rate_limited'));
     expect(quoteErrorText(new ApiClientError('rate_limited', 'x', 429))).toBe(t('error.rate_limited'));
     expect(quoteErrorText(new ApiClientError('pool_unsupported', 'x', 409))).toBe(t('error.pool_unsupported'));

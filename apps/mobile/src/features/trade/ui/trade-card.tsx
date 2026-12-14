@@ -37,7 +37,7 @@ type Sign = ReturnType<typeof useSignBundle>
 /** Quote snapshot at confirmation time: the result is shown from it, not from the quote that keeps refreshing. */
 type Filled = { q: TradeQuoteResponse; unit: Unit; value: number }
 
-/** Amount unit switch (BuyReview): a 28 dp segment inside a 1 px frame. */
+/** Amount unit switch (USD/SOL). */
 function UnitToggle({ unit, onChange }: { unit: Unit; onChange: (u: Unit) => void }) {
   return (
     <View accessibilityLabel={t('trade.unit_label')} accessibilityRole="radiogroup" style={{ borderColor: color.line, borderRadius: radius.sm, borderWidth: 1, flexDirection: 'row', padding: 1 }}>
@@ -71,7 +71,7 @@ function TxPreview({ txs, feeUsd }: { txs: NonNullable<TradeQuoteResponse['bundl
   )
 }
 
-/** Signing result (BuyDone and signing states): the quote snapshot, the signature from the result, SignStatus for "status unknown". */
+/** Signing result (done and signing states): the quote snapshot, the signature from the result, SignStatus for "status unknown". */
 function TradeResult({ exec, filled, symbol, address, onArm, onDone, locked, guardSupported }: { exec: Sign; filled: Filled | null; symbol?: string; address?: string; onArm?: () => void; onDone?: () => void; locked: boolean; guardSupported: boolean }) {
   const r = exec.data!
   const rp = useRedPhoneGate()
@@ -135,7 +135,7 @@ function TradeResult({ exec, filled, symbol, address, onArm, onDone, locked, gua
 /** `fixed`: the caller sets the unit and presets (Drill: the 0.05 SOL drip); there is no unit switch, and Arm is on and cannot be turned off. */
 type FixedAmount = { unit: Unit; presets: readonly number[]; value: number }
 
-/** Trade frame: amount -> quote + price check (OK/WARN/BLOCK) -> Buy (+ Arm with one signature). */
+/** Trade card: amount -> quote + price check (OK/WARN/BLOCK) -> Buy (+ Arm with one signature). */
 export function TradeCard({ mint, guardSupported, onArm, onDone, onQuote, fixed }: { onQuote?: () => void; mint: string; guardSupported: boolean; onArm?: () => void; onDone?: () => void; fixed?: FixedAmount }) {
   const { account, busy: connecting, connect } = useWalletSession()
   const net = useNet()

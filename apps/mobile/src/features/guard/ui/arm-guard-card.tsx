@@ -46,7 +46,7 @@ export function GuardPermits({ address }: { address?: string }) {
   )
 }
 
-/** ArmGuard frame: threshold 15-60%, Stage B, sensitivity, trust model -> one signature. */
+/** Arm Guard card: threshold 15-60%, Stage B, sensitivity, trust model -> one signature. */
 export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => void }) {
   const { account, busy: connecting, connect } = useWalletSession()
   const [params, setParams] = useState<ArmRequest>(() => armDefaults(getSensitivity()))

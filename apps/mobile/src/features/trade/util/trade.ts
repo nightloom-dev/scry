@@ -35,13 +35,13 @@ export const isNoReferenceOnly = (q: Pick<TradeQuoteResponse, 'check' | 'checkRe
 export const isTrainingBuy = (q: Pick<TradeQuoteResponse, 'check' | 'checkReasons'>, fixed: boolean, net: 'devnet' | 'mainnet') =>
   fixed && net === 'devnet' && isNoReferenceOnly(q);
 
-/** Tone of the price check values (color is duplicated by a badge and text). */
+/** Tone of the price check values (color is never the only signal: a badge and text repeat it). */
 export const CHECK_TONE: Record<Check, 'ink' | 'caution' | 'danger'> = { OK: 'ink', WARN: 'caution', BLOCK: 'danger' };
 
 /** Signed deviation percent: `+3.8%`, `+0.07%`; null when there is no reference price. */
 export const deviationText = (bps: number | null) => (bps === null ? null : formatPct(Number((bps / 100).toFixed(2))));
 
-/** Note under the price check (BuyWarn/BuyBlocked): i18n key and params; null for OK and for WARN without a reference (the server gives those reasons). */
+/** Note under the price check: i18n key and params; null for OK and for WARN without a reference (the server gives those reasons). */
 export function priceNote(q: Pick<TradeQuoteResponse, 'check' | 'deviationBps' | 'lossUsd' | 'checkReasons'>): { key: string; params?: Record<string, string> } | null {
   if (q.check === 'OK' || !q.checkReasons.some((r) => r.key === 'check.deviation')) return null; // a note only when the reason is the deviation
   if (q.check === 'BLOCK') return q.lossUsd === null ? { key: 'trade.block' } : { key: 'trade.block_loss', params: { usd: formatUsd(q.lossUsd) } };
@@ -51,12 +51,12 @@ export function priceNote(q: Pick<TradeQuoteResponse, 'check' | 'deviationBps' |
   return q.lossUsd === null ? { key: 'trade.warn_over_pct', params: { pct } } : { key: 'trade.warn_over', params: { pct, usd: formatUsd(q.lossUsd) } };
 }
 
-/** Price per token from the USD amount and the received quantity; there is no SOL rate, so null. */
+/** Price per token from the USD amount and the received quantity; for a SOL amount there is no USD rate, so null. */
 export const paidPriceUsd = (unit: 'USD' | 'SOL', value: number, out: number) => (unit === 'USD' && out > 0 ? value / out : null);
 
 /**
- * Buy result (BuyDone): with `fill` from txConfirm (ADR-0024), the actually received amount and execution price;
- * otherwise (no field or no price), taken from the quote.
+ * Buy result: with `fill` from txConfirm (ADR-0024), the actually received amount and execution price;
+ * without `fill`, both come from the quote; a `fill` without a price keeps its amount and uses the quote price.
  */
 export function doneView(quotedOut: number, quotePrice: number | null, fill?: Fill | null) {
   return { out: fill ? fill.outUi : quotedOut, price: fill?.priceUsd ?? quotePrice, executed: fill?.priceUsd != null };

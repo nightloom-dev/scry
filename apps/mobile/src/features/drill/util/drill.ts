@@ -20,7 +20,7 @@ export const pollInterval = (d: DrillResponse | undefined, failed = false): numb
 export const isDone = (d: DrillResponse | undefined): d is DrillResponse & { executionTx: string } =>
   d?.status === 'executed' && !!d.executionTx
 
-/** "Saved per $100" result: null until the server has computed it. */
+/** The saved-per-$100 line: null until the server has computed it. */
 export const savedLine = (d: DrillResponse) => (d.savedPer100Usd === null ? null : t('drill.saved', { usd: formatUsd(d.savedPer100Usd) }))
 
 export type StepState = 'done' | 'active' | 'open' | 'todo' | 'failed'

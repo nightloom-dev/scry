@@ -19,7 +19,7 @@ export function Section({ title, right, children, testID }: { title: string; rig
 }
 
 
-/** 52 dp row: label on the left, mono value and chevron on the right. Without onPress it is not interactive and has no chevron. */
+/** Settings row. Without onPress it is not interactive and has no chevron. */
 export function ValueRow({ label, value, onPress, valueTestID, testID, accessibilityLabel }: { label: string; value?: string; onPress?: () => void; valueTestID?: string; testID?: string; accessibilityLabel?: string }) {
   const body = (
     <>

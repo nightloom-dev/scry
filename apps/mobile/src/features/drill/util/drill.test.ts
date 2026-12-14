@@ -62,7 +62,7 @@ describe('drill: status transitions', () => {
     expect(DRILL_AMOUNT.presets).toContain(DRILL_AMOUNT.value)
   })
 
-  it('Start opens only with an armed guard on the drill token (devnet)', () => {
+  it('Start is enabled only with an armed guard on the drill token (devnet)', () => {
     const g = GuardsResponse.parse(guardsFx).guards[0]!
     expect(isArmed(undefined, g.mint)).toBe(false)
     expect(isArmed([g], 'other')).toBe(false)

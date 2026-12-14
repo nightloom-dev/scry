@@ -31,7 +31,7 @@ vi.mock('../../../../../../node_modules/expo-asset/build/resolveAssetSource.js',
 beforeEach(() => h.native.mockClear())
 
 describe('sandbox image share: how the file:// URI is obtained (release/dev)', () => {
-  it('root cause regression: in release Asset.fromModule is "downloaded", downloadAsync does not copy, and localUri has no scheme', async () => {
+  it('pins the root cause: in release Asset.fromModule is "downloaded", downloadAsync does not copy, and localUri has no scheme', async () => {
     h.uri = 'src_assets_sandbox_jup_post'
     const a = await Asset.fromModule(1).downloadAsync()
     expect(h.native).not.toHaveBeenCalled()

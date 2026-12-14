@@ -47,7 +47,7 @@ function Frame({ children, footer, date, scrollEndKey }: { children: ReactNode; 
 
 const Title = ({ children }: { children: string }) => <Text accessibilityLiveRegion="polite" accessibilityRole="header" variant="title">{children}</Text>
 
-/** List step: mono number, title and description; on the right a state (check, blinking dot, label) or an action. */
+/** List step: number, title and description, plus a state label or a custom `right` action. */
 function Step({ n, total, title, desc, state, right, todoLabel }: { n: string; total: number; title: string; desc: string; state: StepState; right?: ReactNode; todoLabel?: string }) {
   const faint = state === 'todo'
   const stateText = state === 'todo' ? (todoLabel ?? t('drill.state.waiting')) : t(`drill.state.${state}`)
@@ -166,7 +166,7 @@ export function DrillScreen() {
   const [tradeKey, setTradeKey] = useState(0)
   const { setCluster } = useAppCluster()
   const [quotedId, setQuotedId] = useState<string | null>(null) // scroll to Buy once per drill, after the first quote has laid out
-  const rp = useRedPhoneGate() // the drill rings through Red Phone: ask for its setup before the drill starts (once per visit, Start is not gated), as with Test call
+  const rp = useRedPhoneGate() // the drill rings through Red Phone: ask for Red Phone setup before drill Setup (once per visit; Start is not gated), as with Test call
 
   if (s && start.isSuccess) {
     return (
