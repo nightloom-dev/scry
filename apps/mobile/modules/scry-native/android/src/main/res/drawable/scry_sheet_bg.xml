@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Лист по макету (SheetLoading, AssistChips): bg_100, радиус 20 сверху, верхняя линия 1dp line. -->
+<!-- Sheet background: bg_100, 20 radius on top, 1dp line on the top edge. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
   <item>
     <shape>

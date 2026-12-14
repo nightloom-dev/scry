@@ -43,7 +43,7 @@
   <string name="scry_bubble_unpin">Unpin %1$s</string>
   <string name="scry_bubble_open_shields">Open Shields</string>
   <string name="scry_bubble_hide">Hide bubbles</string>
-  <!-- Плитка Quick Settings и проверка буфера (ADR-0023, макет Tile) -->
+  <!-- Quick Settings tile and clipboard check (ADR-0023) -->
   <string name="scry_tile_label">X-Ray screen</string>
   <string name="scry_tile_subtitle">SCRY · tap to scan</string>
   <string name="scry_clip_empty">Clipboard is empty</string>
@@ -51,7 +51,7 @@
   <style name="Theme.Scry.Probe" parent="@android:style/Theme.Translucent.NoTitleBar">
     <item name="android:windowAnimationStyle">@null</item>
   </style>
-  <!-- Red Phone: фон макета сразу, без серого кадра и системного слайда после Answer. -->
+  <!-- Red Phone: the screen background right away, no grey frame or system slide after Answer. -->
   <style name="Theme.Scry.RedPhone" parent="@android:style/Theme.DeviceDefault.NoActionBar">
     <item name="android:windowBackground">@color/scry_bg_000</item>
     <item name="android:windowAnimationStyle">@null</item>
@@ -66,7 +66,7 @@
     <item name="android:statusBarColor">@android:color/transparent</item>
     <item name="android:navigationBarColor">@android:color/transparent</item>
   </style>
-  <!-- Виджет щитов (ADR-0023, SPEC §4.11) -->
+  <!-- Shield widget (ADR-0023) -->
   <string name="scry_widget_brand">SCRY</string>
   <string name="scry_widget_desc">Active guards, monitoring link and the latest critical event</string>
   <string name="scry_widget_on">Monitoring on</string>

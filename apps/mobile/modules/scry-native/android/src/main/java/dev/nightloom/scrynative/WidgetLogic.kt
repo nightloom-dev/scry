@@ -5,7 +5,7 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
 
-/** Данные виджета щитов (SPEC §4.11): число ARMED, heartbeat мониторинга, последнее критическое событие. */
+/** Shield widget data: ARMED count, monitoring heartbeat, last critical event. */
 data class WidgetData(
   val armed: Int,
   val heartbeatAtMs: Long?,
@@ -14,21 +14,21 @@ data class WidgetData(
   val lastEventAtMs: Long?,
 )
 
-/** NONE — данных нет; ON; HB_OLD — heartbeat старше 60 с; NO_HB — heartbeat null; STALE — данные старше 90 мин. */
+/** NONE: no data; ON; HB_OLD: heartbeat older than 60 s; NO_HB: heartbeat null; STALE: data older than 90 min. */
 enum class Monitoring { NONE, ON, HB_OLD, NO_HB, STALE }
 
-/** Чистая логика виджета: разбор WidgetPush и GET /v1/guards, расчёт состояния. Без org.json (на JVM его нет). */
+/** Pure widget logic: parsing WidgetPush and GET /v1/guards, state calculation. No org.json (the JVM has none). */
 object WidgetLogic {
   const val PUSH_TYPE = "widget"
 
-  /** routes.guards.path; сессия не знает кластер (SessionInput без cluster) → считаем по обоим. */
+  /** routes.guards.path; the session does not know the cluster (SessionInput has no cluster), so count both. */
   const val GUARDS_PATH = "/v1/guards"
   val CLUSTERS = listOf("mainnet", "devnet")
 
-  /** §11.6 надёжность: heartbeat старше 60 с на момент получения = предупреждение. */
+  /** Reliability: a heartbeat older than 60 s at receipt is a warning. */
   const val HEARTBEAT_MAX_MS = 60_000L
 
-  /** Три периода updatePeriodMillis без свежих данных: «Monitoring on» уже нельзя утверждать. */
+  /** Three updatePeriodMillis periods without fresh data: "Monitoring on" can no longer be claimed. */
   const val DATA_MAX_AGE_MS = 90 * 60_000L
   const val EVENT_MAX_CHARS = 80
   private const val ARMED_MAX = 9999
@@ -47,7 +47,7 @@ object WidgetLogic {
   private val GUARDS = Regex(""""guards"\s*:\s*\[""")
   private val HEARTBEAT = Regex(""""heartbeatAt"\s*:\s*(?:null|"([^"]*)")""")
 
-  /** GuardsResponse `{guards: Guard[], heartbeatAt: IsoTime|null}`. Не по форме / битое время → null. */
+  /** GuardsResponse `{guards: Guard[], heartbeatAt: IsoTime|null}`. Wrong shape or bad time gives null. */
   fun parseGuards(json: String): Snapshot? {
     if (!GUARDS.containsMatchIn(json)) return null
     val hb = HEARTBEAT.find(json) ?: return null
@@ -57,8 +57,8 @@ object WidgetLogic {
   }
 
   /**
-   * Сумма ARMED по кластерам. Heartbeat — самый старый среди кластеров с ARMED > 0 (живой не маскирует мёртвый;
-   * null у такого кластера = null); если щитов нет нигде — самый свежий из всех.
+      * ARMED sum over clusters. Heartbeat is the oldest among clusters with ARMED > 0 (a live one must not mask a dead one;
+      * null on such a cluster means null); if there are no shields anywhere, the freshest of all.
    */
   fun combine(parts: List<Snapshot>, nowMs: Long): WidgetData? {
     if (parts.isEmpty()) return null
@@ -70,7 +70,7 @@ object WidgetLogic {
     return WidgetData(armed, hb, nowMs, null, null)
   }
 
-  /** Событие приходит только в push: при обновлении из GET оставляем прежнее. */
+  /** The event arrives only in push: a refresh from GET keeps the previous one. */
   fun keepEvent(fresh: WidgetData, prev: WidgetData?): WidgetData =
     if (fresh.lastEvent != null || prev == null) fresh
     else fresh.copy(lastEvent = prev.lastEvent, lastEventAtMs = prev.lastEventAtMs)
@@ -91,7 +91,7 @@ object WidgetLogic {
 
   private val ISO = Regex("""^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d+))?(Z|[+-]\d\d:\d\d)$""")
 
-  /** ISO-8601 с зоной; дробная часть приводится к миллисекундам (.12 → .120, .123456 → .123). */
+  /** ISO-8601 with a zone; the fraction is normalised to milliseconds (.12 -> .120, .123456 -> .123). */
   fun parseIso(s: String?): Long? {
     val m = ISO.matchEntire(s ?: return null) ?: return null
     val frac = m.groupValues[2].padEnd(3, '0').take(3)

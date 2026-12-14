@@ -6,7 +6,7 @@ import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 
-/** §4.3.4 / ADR-0023: плитка Quick Settings. Нажатие → ClipboardProbeActivity; долгое — alias MainActivity (QS_TILE_PREFERENCES). */
+/** Quick Settings tile (ADR-0023). Tap opens ClipboardProbeActivity; long press opens the MainActivity alias (QS_TILE_PREFERENCES). */
 class ScryTileService : TileService() {
   override fun onTileAdded() = Permissions.setTileAdded(this, true)
 
@@ -14,7 +14,6 @@ class ScryTileService : TileService() {
 
   override fun onStartListening() {
     val t = qsTile ?: return
-    t.state = Tile.STATE_ACTIVE // макет Tile: светлая плитка
     t.label = getString(R.string.scry_tile_label)
     if (Build.VERSION.SDK_INT >= 29) t.subtitle = getString(R.string.scry_tile_subtitle)
     t.icon = Icon.createWithResource(this, R.drawable.scry_ic_notification)

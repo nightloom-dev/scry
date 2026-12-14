@@ -1,17 +1,17 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-  <!-- Red Phone (scry-0ow.5): права уведомлений и полноэкранного звонка. -->
+  <!-- Red Phone: notification and full-screen call permissions. -->
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
   <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
   <uses-permission android:name="android.permission.VIBRATE" />
-  <!-- Экран разрешений (§4.1, §4.12 шаг 3): батарея, оверлей, доступ к DND. -->
+  <!-- Permissions screen: battery, overlay, DND access. -->
   <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
   <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
   <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
-  <!-- Пузырь (§4.3.4): foreground specialUse. -->
+  <!-- Bubble: foreground specialUse. -->
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
   <application>
-    <!-- Share картинки песочницы (ShareImage): только cache-path приложения, без экспорта. -->
+    <!-- Sandbox image share (ShareImage): app cache-path only, not exported. -->
     <provider
       android:name="dev.nightloom.scrynative.ScryShareFileProvider"
       android:authorities="${applicationId}.ScryShareFileProvider"
@@ -19,7 +19,7 @@
       android:grantUriPermissions="true">
       <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/scry_share_paths" />
     </provider>
-    <!-- §4.1: шторка поверх любого приложения. Общий ReactHost с MainActivity (ADR-0003: manifest merger). -->
+    <!-- Sheet over any app. Shares the ReactHost with MainActivity (ADR-0003: manifest merger). -->
     <activity
       android:name="dev.nightloom.scrynative.OverlayActivity"
       android:exported="true"
@@ -35,7 +35,7 @@
         <category android:name="android.intent.category.DEFAULT" />
         <data android:mimeType="text/plain" />
       </intent-filter>
-      <!-- §4.3.3: поделиться текстом/картинкой -->
+      <!-- Share text/image -->
       <intent-filter>
         <action android:name="android.intent.action.SEND" />
         <category android:name="android.intent.category.DEFAULT" />
@@ -47,7 +47,7 @@
         <category android:name="android.intent.category.DEFAULT" />
         <data android:mimeType="image/*" />
       </intent-filter>
-      <!-- §4.3.5: только scry://xray/* открывает шторку; incident/drill остаются за MainActivity (expo-router). -->
+      <!-- Only scry://xray/* opens the sheet; incident/drill stay with MainActivity (expo-router). -->
       <intent-filter>
         <action android:name="android.intent.action.VIEW" />
         <category android:name="android.intent.category.DEFAULT" />
@@ -64,7 +64,7 @@
       android:showWhenLocked="true"
       android:turnScreenOn="true"
       android:theme="@style/Theme.Scry.RedPhone" />
-    <!-- §4.3.4 / ADR-0023: плитка и проверка буфера. Буфер читается только при фокусе окна. -->
+    <!-- ADR-0023: tile and clipboard check. The clipboard is read only when the window has focus. -->
     <activity
       android:name="dev.nightloom.scrynative.ClipboardProbeActivity"
       android:exported="false"
@@ -89,7 +89,7 @@
         <action android:name="android.service.quicksettings.action.QS_TILE" />
       </intent-filter>
     </service>
-    <!-- Долгое нажатие плитки: система ищет Activity с QS_TILE_PREFERENCES; alias ведёт на MainActivity (щиты). -->
+    <!-- Tile long press: the system looks for an Activity with QS_TILE_PREFERENCES; the alias leads to MainActivity (shields). -->
     <activity-alias
       android:name="dev.nightloom.scrynative.TilePreferencesAlias"
       android:targetActivity="${applicationId}.MainActivity"
@@ -111,7 +111,7 @@
         android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
         android:value="floating_token_monitor" />
     </service>
-    <!-- §4.1/§4.3.1: роль цифрового ассистента -->
+    <!-- Digital assistant role -->
     <service
       android:name="dev.nightloom.scrynative.ScryVoiceInteractionService"
       android:exported="true"
@@ -132,7 +132,7 @@
       </intent-filter>
     </service>
     <receiver android:name="dev.nightloom.scrynative.AlarmActionReceiver" android:exported="false" />
-    <!-- §4.11 / ADR-0023: виджет щитов (RemoteViews). -->
+    <!-- ADR-0023: shield widget (RemoteViews). -->
     <receiver
       android:name="dev.nightloom.scrynative.ScryWidgetProvider"
       android:exported="false"

@@ -2,7 +2,7 @@ import { requireNativeModule } from 'expo';
 
 import type { BubbleEvent, LaunchPayload, Pin, SessionInput, PermissionKind, PermissionStatus } from './types';
 
-// Плоский нативный модуль; index.ts собирает из него вложенный API §4.2.
+// Flat native module; index.ts builds the nested API from it.
 export type RawScryNative = {
   getLaunchPayload(): Promise<LaunchPayload | null>;
   finishOverlay(): void;

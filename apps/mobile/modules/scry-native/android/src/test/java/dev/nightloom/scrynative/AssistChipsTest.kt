@@ -70,8 +70,8 @@ class AssistChipsTest {
     assertEquals(listOf<String?>(null, "CAUTION"), AssistChips.parseLevels(pretty, 2))
   }
 
-  // Настоящий HTTP: минимальный loopback-сервер на ServerSocket (com.sun.net.httpserver нет в android.jar).
-  // Поведение таймаута/ошибки/успеха проверяем без моков.
+  // Real HTTP: a minimal loopback server on ServerSocket (com.sun.net.httpserver is not in android.jar).
+  // Timeout/error/success behaviour is checked without mocks.
   private fun readLine(i: InputStream): String? {
     val sb = StringBuilder()
     while (true) {
@@ -114,12 +114,12 @@ class AssistChipsTest {
             out.write(head.toByteArray(Charsets.US_ASCII))
             out.write(b)
             out.flush()
-          } catch (_: java.io.IOException) { // клиент уже ушёл по таймауту
+          } catch (_: java.io.IOException) { // the client already left on timeout
           } finally {
             s.close()
           }
         }
-      } catch (_: SocketException) { // srv закрыт
+      } catch (_: SocketException) { // srv is closed
       }
     }
     t.isDaemon = true

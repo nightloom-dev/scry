@@ -7,8 +7,8 @@ import android.content.Intent
 import android.widget.Toast
 
 /**
- * §4.3.4: плитка и тап пузыря. Прозрачная; буфер читается только в onWindowFocusChanged(true) (Android 10+
- * иначе отдаёт пустоту), не хранится и не логируется (§11.3): ни Log, ни исключения с текстом.
+  * Tile and bubble tap. Transparent; the clipboard is read only in onWindowFocusChanged(true) (Android 10+
+  * returns nothing otherwise), never stored or logged: no Log, no exceptions carrying text.
  */
 class ClipboardProbeActivity : Activity() {
   private var done = false
@@ -39,7 +39,7 @@ class ClipboardProbeActivity : Activity() {
   companion object {
     const val EXTRA_MINT = "scry_mint"
 
-    /** [origin] — `tile` или `clipboard` (пузырь); [mint] — запасной токен, если в буфере нет сущностей. */
+    /** [origin] is `tile` or `clipboard` (bubble); [mint] is a fallback token when the clipboard has no entities. */
     fun intent(c: Context, origin: String, mint: String? = null): Intent =
       Intent(c, ClipboardProbeActivity::class.java)
         .putExtra("scry_origin", origin)

@@ -9,14 +9,14 @@ import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 
-/** Тон вердикта для нативных поверхностей (пузырь, чипы): цвет из `@color/scry_*` + форма значка, не только цветом. */
+/** Verdict tone for native surfaces (bubble, chips): colour from `@color/scry_*` plus an icon shape, not colour alone. */
 enum class LevelTone { CLEAN, CAUTION, DANGER, NONE }
 
 fun levelTone(level: String?): LevelTone = when (level) {
   "CLEAN" -> LevelTone.CLEAN
   "CAUTION" -> LevelTone.CAUTION
   "DANGER" -> LevelTone.DANGER
-  else -> LevelTone.NONE // ещё не проверен / нет ответа
+  else -> LevelTone.NONE // not checked yet / no answer
 }
 
 fun LevelTone.colorRes(): Int = when (this) {
@@ -33,29 +33,29 @@ fun LevelTone.labelRes(): Int = when (this) {
   LevelTone.NONE -> R.string.scry_chip_unknown
 }
 
-/** Reduced motion: любая из шкал (аниматоры — нативные; переходы — Reanimated) равна 0 → без анимаций. */
+/** Reduced motion: if either scale (animators are native; transitions are Reanimated) is 0, no animations. */
 fun motionAllowed(animatorScale: Float, transitionScale: Float) = animatorScale != 0f && transitionScale != 0f
 
-// Общие помощники дизайна v2 для нативных экранов (шрифты Geist из assets).
+// Shared design helpers for native screens (Geist fonts from assets).
 object ScryUi {
-  /** Reduced motion → анимации макета не играем, сразу конечное состояние. */
+  /** Reduced motion: skip the animations and jump to the final state. */
   fun motionOk(c: Context): Boolean {
     val r = c.contentResolver
     val g = android.provider.Settings.Global.getFloat(r, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
     val t = android.provider.Settings.Global.getFloat(r, android.provider.Settings.Global.TRANSITION_ANIMATION_SCALE, 1f)
-    // areAnimatorsEnabled: OEM-энергосбережение обнуляет шкалу только для процесса
+    // areAnimatorsEnabled: OEM battery saving zeroes the scale for the process only
     return motionAllowed(g, t) && (android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled())
   }
 
   fun font(c: Context, file: String, fallback: Typeface): Typeface =
-    try { Typeface.createFromAsset(c.assets, "fonts/$file") } catch (e: Exception) { fallback } // шрифтов нет → системный
+    try { Typeface.createFromAsset(c.assets, "fonts/$file") } catch (e: Exception) { fallback } // no fonts: system one
 
   fun semi(c: Context) = font(c, "Geist-SemiBold.ttf", Typeface.create(Typeface.DEFAULT, Typeface.BOLD))
   fun regular(c: Context) = font(c, "Geist-Regular.ttf", Typeface.DEFAULT)
   fun mono(c: Context) = font(c, "GeistMono-Medium.ttf", Typeface.MONOSPACE)
 }
 
-/** Значок статуса из макетов: круг (чисто), треугольник (внимание), квадрат (опасно), кольцо (нет вердикта). */
+/** Status icon: circle (clear), triangle (warning), square (danger), ring (no verdict). */
 class ToneBadge(private val tone: LevelTone, color: Int) : Drawable() {
   private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
   private val path = Path()

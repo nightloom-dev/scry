@@ -4,9 +4,9 @@ import java.util.regex.Matcher
 import java.util.regex.Pattern
 
 /**
- * Kotlin-копия грамматики сущностей (SPEC §4.4) для нативной сессии ассистента без JS.
- * Эталон — packages/shared/src/entities.ts; паритет — общие векторы test-vectors/entities.json
- * (EntityGrammarTest). Меняешь одну сторону — меняй другую. Чистый Kotlin, без Android API.
+  * Kotlin copy of the entity grammar for the native assistant session without JS.
+  * Reference: packages/shared/src/entities.ts; parity via the shared vectors test-vectors/entities.json
+  * (EntityGrammarTest). Change one side, change the other. Pure Kotlin, no Android API.
  */
 sealed class ExtractedEntity {
   abstract val start: Int
@@ -17,7 +17,7 @@ sealed class ExtractedEntity {
   data class Ticker(override val start: Int, override val end: Int, val symbol: String, val dollar: Boolean) : ExtractedEntity()
   data class Link(override val start: Int, override val end: Int, val url: String) : ExtractedEntity()
 
-  /** Только подсказка для Post-Time Alignment; в EntityInput его нет. */
+  /** Hint for Post-Time Alignment only; it is not in EntityInput. */
   data class PostTime(override val start: Int, override val end: Int, val value: String) : ExtractedEntity()
 }
 
@@ -27,13 +27,13 @@ object EntityGrammar {
   private const val NO_ALNUM_BEFORE = "(?<![A-Za-z0-9])"
   private const val NO_ALNUM_AFTER = "(?![A-Za-z0-9])"
 
-  // Android: java.util.regex = ICU, \w\d\s там юникодные — только явные ASCII-классы.
-  // ponytail: CASE_INSENSITIVE на ICU сворачивает ſ->s, K(U+212A)->k (гомоглиф, сервер увидит другой хост);
-  // полный путь — LINK_RE без флага по ASCII-lowercase копии той же длины.
+  // Android: java.util.regex is ICU, \w\d\s are Unicode there, so use explicit ASCII classes only.
+  // CASE_INSENSITIVE on ICU folds ſ->s and K (U+212A)->k (homoglyphs, the server would see another host);
+  // the full fix is LINK_RE without the flag, run over an ASCII-lowercased copy of the same length.
   private const val WS = " \\t\\n\\u000b\\f\\r\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff"
   private const val NOT_WS = "[^$WS]"
 
-  /** Base58 -> ровно 32 байта (ведущие «1» = нулевые байты). */
+  /** Base58 -> exactly 32 bytes (leading "1" = zero bytes). */
   fun isBase58Pubkey(s: String): Boolean {
     if (s.length < 32 || s.length > 44) return false
     val bytes = ArrayList<Int>() // little-endian
@@ -59,7 +59,7 @@ object EntityGrammar {
   private const val MAX_VARIANTS = 64
   private const val MAX_SUBST = 3
 
-  /** Варианты строки 32–44 символов, не прошедшей base58->32 байта (§4.4); порядок как в TS. */
+  /** Variants of a 32-44 char string that failed base58->32 bytes; order as in TS. */
   fun ocrVariants(s: String): List<String> {
     if (s.length < 32 || s.length > 44 || isBase58Pubkey(s)) return emptyList()
     val pos = s.indices.filter { CONFUSABLE.containsKey(s[it]) }
@@ -75,7 +75,7 @@ object EntityGrammar {
   private const val HOSTS =
     "geckoterminal\\.com|coingecko\\.com|dexscreener\\.com|birdeye\\.so|solscan\\.io|explorer\\.solana\\.com|pump\\.fun|meteora\\.ag|raydium\\.io|jup\\.ag|dial\\.to"
 
-  // 1 — solana:/solana-action:; 2 — схема; 3 — хост; 4 — путь/запрос.
+  // 1 - solana:/solana-action:; 2 - scheme; 3 - host; 4 - path/query.
   private val LINK_RE = Pattern.compile(
     "((?<![A-Za-z0-9_.-])solana(?:-action)?:$NOT_WS+)|(?<![A-Za-z0-9_@.-])(https?://)?((?:[a-z0-9-]+\\.)*(?:$HOSTS))(?![A-Za-z0-9_-]|\\.[A-Za-z0-9_])([/?#]$NOT_WS*)?",
     Pattern.CASE_INSENSITIVE,
@@ -96,13 +96,13 @@ object EntityGrammar {
 
   private fun blank(s: String, a: Int, b: Int) = s.substring(0, a) + " ".repeat(b - a) + s.substring(b)
 
-  // Как matchAll в JS: итерация идёт по снимку строки, правки rest внутри цикла её не меняют.
+  // Like matchAll in JS: iteration runs over a snapshot of the string, edits to rest inside the loop do not change it.
   private inline fun Pattern.forEachMatch(s: String, f: (Matcher) -> Unit) {
     val m = matcher(s)
     while (m.find()) f(m)
   }
 
-  /** Тикер из ссылки (A-25): coingecko /coins/<slug>, query symbol=/ticker=. */
+  /** Ticker from a link: coingecko /coins/<slug>, query symbol=/ticker=. */
   private fun linkTickerHints(url: String): List<String> {
     val hints = ArrayList<String>()
     val sm = COINS_SLUG.matcher(url)
@@ -113,14 +113,14 @@ object EntityGrammar {
 
   fun extractEntities(text: String): List<ExtractedEntity> {
     val out = ArrayList<ExtractedEntity>()
-    var rest = text // потреблённые фрагменты затираются пробелами, позиции сохраняются
+    var rest = text // consumed fragments are blanked with spaces, positions are kept
     val hints = LinkedHashSet<String>()
 
     LINK_RE.forEachMatch(text) { m ->
       val g1 = m.group(1)
-      if (g1 != null && !g1.startsWith("solana")) return@forEachMatch // схемы — только строчные
+      if (g1 != null && !g1.startsWith("solana")) return@forEachMatch // schemes are lowercase only
       val raw = TRAIL.matcher(m.group()).replaceFirst("")
-      // Без схемы ссылка считается только с путём: голое «pump.fun» в тексте — не ссылка.
+      // Without a scheme a link counts only with a path: a bare "pump.fun" in text is not a link.
       if (g1 == null && m.group(2) == null && raw.length <= m.group(3)!!.length) return@forEachMatch
       val url = if (g1 != null || m.group(2) != null) raw else "https://$raw"
       out.add(ExtractedEntity.Link(m.start(), m.start() + raw.length, url))
@@ -135,7 +135,7 @@ object EntityGrammar {
       if (isBase58Pubkey(c)) {
         out.add(ExtractedEntity.Address(start, end, c))
       } else if (c.any { it in '0'..'9' }) {
-        // OCR-кандидат: ≥1 цифра отсекает длинные слова (ASSUMPTIONS A-28).
+        // OCR candidate: at least one digit rules out long words.
         val v = ocrVariants(c)
         if (v.isEmpty()) return@forEachMatch
         out.add(ExtractedEntity.Address(start, end, c, v))
@@ -146,7 +146,7 @@ object EntityGrammar {
     }
 
     TRUNC_RE.forEachMatch(rest) { m ->
-      // Проза вроде «wait...what» отсекается: нужна цифра или заглавная буква.
+      // Prose like "wait...what" is rejected: needs a digit or a capital letter.
       val p = m.group(1)!!
       val q = m.group(3)!!
       if ((p + q).none { it in '0'..'9' || it in 'A'..'Z' }) return@forEachMatch
@@ -161,7 +161,7 @@ object EntityGrammar {
       out.add(ExtractedEntity.Ticker(m.start(), m.end(), symbol, true))
       rest = blank(rest, m.start(), m.end())
     }
-    // Без «$» — только слово, совпадающее с тикером из ссылки в том же тексте (A-25).
+    // Without "$": only a word that matches a ticker from a link in the same text.
     for (h in hints) {
       if (h in seen) continue
       val m = Pattern.compile("(?<![A-Za-z0-9_$])$h(?![A-Za-z0-9_])", Pattern.CASE_INSENSITIVE).matcher(rest)
@@ -171,7 +171,7 @@ object EntityGrammar {
       }
     }
 
-    // суммы «$5m» — не время
+    // "$5m" amounts are not time
     val sb = StringBuffer()
     val am = AMOUNT.matcher(rest)
     while (am.find()) am.appendReplacement(sb, " ".repeat(am.group().length))

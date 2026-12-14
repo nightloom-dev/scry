@@ -4,15 +4,15 @@ import android.content.Context
 import java.net.HttpURLConnection
 import java.net.URL
 
-// §4.3.1 п.5–6: чипы-метки ассистента. Цвет — из POST /v1/resolve/quick (нативный HTTP ≤ 1 с), без ответа — серый.
-// §11.3: на сервер уходят только сущности (EntityInput), не текст экрана; в логи — ничего из экрана.
+// Assistant chips. The colour comes from POST /v1/resolve/quick (native HTTP, <= 1 s); no answer means grey.
+// Only entities (EntityInput) go to the server, never the screen text; nothing from the screen is logged.
 object AssistChips {
   const val MAX_ENTITIES = 20 // ResolveQuickRequest.entities.max (packages/shared/src/api/xray.ts)
   const val TIMEOUT_MS = 1000
   const val PATH = "/v1/resolve/quick" // routes.ts resolveQuick
   val LEVELS = listOf("CLEAN", "CAUTION", "DANGER") // Level (common.ts)
 
-  /** Подпись чипа (макет AssistChips): адрес `9hTw…kL3b`, усечённый `prefix…suffix`, тикер `$QUILL`, ссылка — хост. */
+  /** Chip label: address `9hTw…kL3b`, truncated `prefix…suffix`, ticker `$QUILL`, link host. */
   fun label(ref: Map<String, Any?>): String = when (ref["kind"]) {
     "address" -> shortMint(ref["value"] as String)
     "truncated" -> "${ref["prefix"]}…${ref["suffix"]}"
@@ -41,7 +41,7 @@ object AssistChips {
     else -> """{"kind":"link","url":${str(r["url"] as String)}}"""
   }
 
-  /** Тело ResolveQuickRequest: только сущности, не больше [MAX_ENTITIES]. */
+  /** ResolveQuickRequest body: entities only, at most [MAX_ENTITIES]. */
   fun requestBody(refs: List<Map<String, Any?>>): String =
     refs.take(MAX_ENTITIES).joinToString(",", prefix = """{"entities":[""", postfix = "]}") { entity(it) }
 
@@ -50,8 +50,8 @@ object AssistChips {
   private val LEVEL = Regex("\"level\"\\s*:\\s*\"(${LEVELS.joinToString("|")})\"")
 
   /**
-   * Уровни по индексу запроса из ResolveQuickResponse (`results[{index, mint, level}]`, все объекты плоские).
-   * Нет записи / level null / мусор → null (серый чип). Без org.json: на JVM его нет (как в EntityGrammarTest).
+    * Levels by request index from ResolveQuickResponse (`results[{index, mint, level}]`, all objects flat).
+    * Missing entry / null level / garbage gives null (grey chip). No org.json: the JVM has none (same as EntityGrammarTest).
    */
   fun parseLevels(json: String, n: Int): List<String?> {
     val out = arrayOfNulls<String>(n)
@@ -62,13 +62,13 @@ object AssistChips {
     return out.toList()
   }
 
-  /** Контекстная обёртка: сессия из SessionStore (нет сессии → все серые). Только с фонового потока. */
+  /** Context wrapper: session from SessionStore (no session means all grey). Background thread only. */
   fun fetchLevels(c: Context, refs: List<Map<String, Any?>>): List<String?> {
     val s = runCatching { SessionStore.load(c) }.getOrNull() ?: return List(refs.size) { null }
     return fetchLevels(s.apiBase, s.installToken, refs)
   }
 
-  /** Блокирующий вызов, только с фонового потока. Любая ошибка/таймаут/не-2xx → все серые. */
+  /** Blocking call, background thread only. Any error, timeout or non-2xx gives all grey. */
   fun fetchLevels(apiBase: String, installToken: String, refs: List<Map<String, Any?>>): List<String?> {
     val sent = refs.take(MAX_ENTITIES)
     val none = List(refs.size) { null }
@@ -86,7 +86,7 @@ object AssistChips {
         conn.outputStream.use { it.write(requestBody(sent).toByteArray()) }
         if (conn.responseCode !in 200..299) return none
         val body = conn.inputStream.use { it.readBytes() }.toString(Charsets.UTF_8)
-        if ((System.nanoTime() - t0) / 1_000_000 > TIMEOUT_MS) return none // позже 1 с — уже серые
+        if ((System.nanoTime() - t0) / 1_000_000 > TIMEOUT_MS) return none // later than 1 s: already grey
         parseLevels(body, sent.size) + List(refs.size - sent.size) { null }
       } finally {
         conn.disconnect()
