@@ -16,9 +16,6 @@
       "typedRoutes": true
     },
     "icon": "./assets/images/icon.png",
-    "ios": {
-      "icon": "./assets/expo.icon"
-    },
     "name": "SCRY",
     "orientation": "portrait",
     "plugins": [
@@ -57,10 +54,6 @@
     ],
     "scheme": "scry",
     "slug": "scry",
-    "userInterfaceStyle": "dark",
-    "web": {
-      "favicon": "./assets/images/favicon.png",
-      "output": "static"
-    }
+    "userInterfaceStyle": "dark"
   }
 }
