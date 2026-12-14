@@ -14,8 +14,8 @@ import type { MintAccount } from './deep.js';
 
 export const TOKEN = 'known-install-token';
 export const NOW = Date.parse('2026-12-12T12:00:00Z');
-/** The calls of the request itself: the fire-and-forget `top_traders` prefetch (scry-9t0.105) is not one of them. */
-export const notPrefetch = (u: string) => !u.includes('top_traders');
+/** The `top_traders` calls of a URL list (the fire-and-forget prefetch of scry-9t0.105 makes them): tests assert their number explicitly. */
+export const topCalls = (urls: string[]) => urls.filter((u) => u.includes('top_traders'));
 export const MINT = '3ssjFWv3QX4ni9GE4rkUV41yZk1AFeryJjQ36BdZRB5F';
 export const OTHER = 'BgQ41Gv6nrCpz69auVzW5PNFquYsJ6eon3gswgGVuavX';
 export const DEV = 'DgX9xEoN7RZGWevFVCy13JuzKsnmAx9B3VLfvoJxwqKn';

@@ -12,7 +12,7 @@ import type { RadarReader } from './crowd.js';
 import { insiderSets, sgtClaims, votes, xrayViews } from '../db/schema.js';
 import { UNWEIGHTED_PREFIX } from '../radar/config.js';
 import { createTestDb } from '../testdb.js';
-import { notPrefetch, DEV, MINT, NOW, TOKEN, WALLET, addr, ago, fake, healthy, infoDoc, insiderRow, memRwa, splMint, withOver, type Table } from './testkit.js';
+import { topCalls, DEV, MINT, NOW, TOKEN, WALLET, addr, ago, fake, healthy, infoDoc, insiderRow, memRwa, splMint, withOver, type Table } from './testkit.js';
 import { createViewRecorder, type ViewRecorder } from './views.js';
 
 const DB = process.env.SCRY_TEST_DATABASE_URL;
@@ -157,15 +157,17 @@ describe.skipIf(!DB)('X-Ray Crowd Radar (Postgres)', () => {
     expect(warned).toHaveLength(1);
   });
 
-  it('fast path: no new CoinGecko calls (with a coin id, a wallet query and the radar wired), personal stays null', async () => {
+  it('fast path: only info, market and the top_traders prefetch (with a coin id, a wallet query and the radar wired), personal stays null', async () => {
     build(withOver([[re('/info'), infoDoc({ coingecko_coin_id: 'giga' })]]));
     const r = await fast();
-    expect(urls.filter(notPrefetch)).toHaveLength(2);
+    expect(urls).toHaveLength(3);
+    expect(topCalls(urls)).toHaveLength(1);
     build(withOver([[re('/info'), infoDoc({ coingecko_coin_id: 'giga' })]]));
     const r2 = await get(`/v1/xray/token/${MINT}?wallet=${WALLET}`, { authorization: await bearer(WALLET) });
     expect([r.status, r2.status]).toEqual([200, 200]);
-    expect(urls.filter(notPrefetch)).toHaveLength(2); // info + market; no news, insights or wallet call
-    expect(urls.filter(notPrefetch).every((u) => !/news|insights|wallets/.test(u))).toBe(true);
+    expect(urls).toHaveLength(3); // info + market + the top_traders prefetch; no news, insights or wallet call
+    expect(topCalls(urls)).toHaveLength(1);
+    expect(urls.every((u) => !/news|insights|wallets/.test(u))).toBe(true);
     expect(r2.body.personal).toBeNull();
   });
 

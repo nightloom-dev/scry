@@ -9,7 +9,7 @@ import { LP_WINDOW_SEC } from '../discover/discover.config.js';
 import { lpDumps } from '../discover/filters.js';
 import { liqDoc, pool, poolsDoc, tokenInc } from '../discover/fixtures.js';
 import { emptyStore } from '../discover/store.js';
-import { notPrefetch, MINT, NOW, POOL, TOKEN, fake, healthy, infoDoc, iso, marketDoc, memRwa, splMint, withOver, type Table } from './testkit.js';
+import { topCalls, MINT, NOW, POOL, TOKEN, fake, healthy, infoDoc, iso, marketDoc, memRwa, splMint, withOver, type Table } from './testkit.js';
 
 const OTHER_POOL = 'Cb5WLA8BdUNvXxML7cFzWvWnSFFC9pc6x3xyTZxmyRHH';
 const auth = { installExists: async (t: string) => t === TOKEN, jwtKey: generateKeyPairSync('ed25519').privateKey, redis: {}, prefix: 't:' } as unknown as AuthDeps;
@@ -150,16 +150,17 @@ describe('fast X-ray reads the feed record', () => {
     const { body } = await w.fast();
     expect(r07(body)).toEqual([]);
     expect(body.verdict.level).toBe('CLEAN');
-    expect(w.urls.filter(notPrefetch)).toHaveLength(2);
+    expect(w.urls).toHaveLength(3); // info, market, top_traders prefetch
+    expect(topCalls(w.urls)).toHaveLength(1);
   });
 
   it('reading the record costs no CoinGecko call and no credit', async () => {
     const w = world(table());
     await w.feed();
-    const before = w.urls.filter(notPrefetch).length;
+    const before = w.urls.length;
     const spent = (w.cg as unknown as { o: { governor: CreditGovernor } }).o.governor.spent;
     await w.fast();
-    expect(w.urls.filter(notPrefetch).length - before).toBe(2); // info and market only, as without a record
+    expect(w.urls.length - before).toBe(3); // info, market and top_traders (prefetch), no record call
     expect((w.cg as unknown as { o: { governor: CreditGovernor } }).o.governor.spent - spent).toBe(3); // info, market and the top_traders prefetch
   });
 

@@ -1,3 +1,4 @@
+import { topCalls } from './testkit.js';
 import { generateKeyPairSync } from 'node:crypto';
 import { ApiError, routes } from '@scry/shared';
 import { describe, expect, it } from 'vitest';
@@ -24,8 +25,7 @@ const res = (status: number, body: unknown = {}) => ({ status, headers: { get: (
 const ADDR = 'BPSNNGDxoCyzDn29YgroS3MV4dqku18a2gAkKciiWyNL';
 function mk(handler: (url: string) => ReturnType<typeof res> | Error | Promise<never>, withKey = true, xray: { dexIds?: DexIds; budgetMs?: number } = {}) {
   const urls: string[] = [];
-  const fetch: CgFetch = async (url) => { if (!url.includes('top_traders')) urls.push(url); // the ahead-of-time prefetch has its own test
-    const r = await handler(url); if (r instanceof Error) throw r; return r; };
+  const fetch: CgFetch = async (url) => { urls.push(url); const r = await handler(url); if (r instanceof Error) throw r; return r; };
   const cg = new CgClient({ apiKey: withKey ? 'k' : undefined, cache: nocache, governor: new CreditGovernor(1000), fetch, sleep: async () => {} });
   return { app: buildApp({ pingDb: async () => 1, pingRedis: async () => 1, auth, cg, xray }), urls };
 }
@@ -46,7 +46,8 @@ describe('GET /v1/xray/token/:mint', () => {
     expect(body.verdict.facts[0]!.title.key).toBe('fact.listed_verified');
     expect(body.verdict.facts.every((f) => f.sources.length > 0)).toBe(true);
     expect(body.token).toMatchObject({ symbol: 'TEST', priceUsd: 151.2, guardSupported: true });
-    expect(urls).toHaveLength(2);
+    expect(urls).toHaveLength(3); // info, market and the ahead-of-time top_traders
+    expect(topCalls(urls)).toHaveLength(1);
   });
 
   it('R01-R03: active authorities and honeypot give facts, DANGER, headline from the top fact', async () => {

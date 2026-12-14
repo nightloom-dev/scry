@@ -33,7 +33,7 @@ describe.skipIf(!DB || !REDIS)('X-Ray verdict store (Postgres + Redis)', () => {
 
   const mk = (database: PostgresJsDatabase, opts: Parameters<typeof buildApp>[1] = {}) => {
     const f = fake(withOver([]));
-    const cg = new CgClient({ apiKey: 'k', cache, governor: new CreditGovernor(100_000), fetch: async (u, i) => { if (!u.includes('top_traders')) cgCalls.push(u); return f.fetch(u, i); }, sleep: async () => {}, now: () => NOW });
+    const cg = new CgClient({ apiKey: 'k', cache, governor: new CreditGovernor(100_000), fetch: async (u, i) => { cgCalls.push(u); return f.fetch(u, i); }, sleep: async () => {}, now: () => NOW });
     const auth = { db: database, redis, jwtKey: jwt, domain: 'd', uri: 'u', prefix, sgtMints: async () => [], installExists: async (t: string) => t === TOKEN };
     return buildApp({
       pingDb: async () => 1, pingRedis: async () => 1, auth: auth as never, cg, xray: { now: () => NOW, mintAccount: splMint },
@@ -64,7 +64,8 @@ describe.skipIf(!DB || !REDIS)('X-Ray verdict store (Postgres + Redis)', () => {
     const body = routes.xrayToken.response.parse(r.json());
     expect(body.verdict.id).toMatch(UUID);
     expect(inserts).toBe(1);
-    expect(cgCalls).toHaveLength(2); // info + market, as without the store
+    expect(cgCalls).toHaveLength(3); // info + market + the top_traders prefetch, as without the store
+    expect(cgCalls.filter((u) => u.includes('top_traders'))).toHaveLength(1);
     const [row] = await rows();
     expect(row!.id).toBe(body.verdict.id);
     const stored = { ...body.verdict, id: undefined };

@@ -2,7 +2,7 @@
 import type { CgClient } from '../cg/client.js';
 import { CG_TTL } from '../cg/ttl.js';
 import { NET } from './endpoints.js';
-import { DEEP_SOURCE_TIMEOUT_MS } from './rules.config.js';
+import { DEEP_CALL } from './rules.config.js';
 
 /** The one `top_traders` request: the deep slot and the prefetch use it, so both share one cache key and one in-flight call. */
 export const topTradersRequest = (mint: string) => ({
@@ -19,7 +19,7 @@ export function prefetchTopTraders(cg: Pick<CgClient, 'get'>, mints: Iterable<st
   for (const mint of new Set(mints)) {
     try {
       const q = topTradersRequest(mint);
-      void cg.get(q.path, q.query, { ttlSec: q.ttlSec, priority: 3, timeoutMs: DEEP_SOURCE_TIMEOUT_MS }).catch(() => {});
+      void cg.get(q.path, q.query, { ttlSec: q.ttlSec, priority: 3, ...DEEP_CALL }).catch(() => {});
     } catch { /* never affects the response it rides on */ }
   }
 }

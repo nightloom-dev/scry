@@ -13,7 +13,7 @@ import { parseChart, parseDevPnl, parseHolders, parseLiq, parsePool, parsePrice,
 import { NET } from './endpoints.js';
 import { liveFlowOf, price1hOf } from './flow.js';
 import { addrOf, attrsOf, iso, ms, poolOf, str, txt } from './parse.js';
-import { CLONE_SCORE, FLOW, DEEP_PATH_BUDGET_MS, DEEP_SOURCE_TIMEOUT_MS, RANGE_FROM_SLACK_SEC, RANGE_LAG_MARGIN_SEC, RANGE_MAX_PAGES, RANGE_WINDOW_SEC, RULE, TOP_HOLDERS_MAX, type DexIds } from './rules.config.js';
+import { CLONE_SCORE, FLOW, DEEP_PATH_BUDGET_MS, DEEP_CALL, RANGE_FROM_SLACK_SEC, RANGE_LAG_MARGIN_SEC, RANGE_MAX_PAGES, RANGE_WINDOW_SEC, RULE, TOP_HOLDERS_MAX, type DexIds } from './rules.config.js';
 import type { RwaState } from './rules.core.js';
 import type { RwaStore } from './rwa.store.js';
 import type { Slot } from './sink.js';
@@ -40,7 +40,7 @@ export async function xrayDeepRoutes(app: FastifyInstance, opts: DeepOpts) {
     const left = () => Math.max(1, deadline - Date.now());
     const late = () => new CgError('timeout', `deep path budget ${budget} ms`);
     const a = mint.data;
-    const get = (path: string, q: Record<string, string | number | boolean>, ttlSec: number) => within(cg.get(path, q, { ttlSec, priority: 1, timeoutMs: DEEP_SOURCE_TIMEOUT_MS }), left(), late);
+    const get = (path: string, q: Record<string, string | number | boolean>, ttlSec: number) => within(cg.get(path, q, { ttlSec, priority: 1, ...DEEP_CALL }), left(), late);
     /** A slot that never rejects: arrived, or 'failed' (error, late, unexpected shape). */
     const failed: Array<readonly [string, string]> = []; // source name and reason code of every slot that did not arrive, for the log line
     const slot = async <T>(name: string, p: () => Promise<{ data: unknown; fetchedAt: string }>, parse: (d: unknown) => T | null): Promise<Slot<T>> => {
@@ -59,7 +59,7 @@ export async function xrayDeepRoutes(app: FastifyInstance, opts: DeepOpts) {
       let cursor: string | undefined;
       for (let page = 0; page < RANGE_MAX_PAGES; page++) {
         if (deadline - Date.now() <= 0) throw late();
-        const res = await within(cg.get<{ data?: unknown; meta?: { next_cursor?: unknown } }>(path, { from, to, ...(cursor ? { cursor } : {}) }, { ttlSec, priority: 1, timeoutMs: DEEP_SOURCE_TIMEOUT_MS }), left(), late);
+        const res = await within(cg.get<{ data?: unknown; meta?: { next_cursor?: unknown } }>(path, { from, to, ...(cursor ? { cursor } : {}) }, { ttlSec, priority: 1, ...DEEP_CALL }), left(), late);
         if (!Array.isArray(res.data.data)) return res; // wrong container: the parser rejects it
         rows.push(...res.data.data);
         const next = res.data.meta?.next_cursor;
@@ -70,7 +70,7 @@ export async function xrayDeepRoutes(app: FastifyInstance, opts: DeepOpts) {
     };
     const base = `${NET}/tokens/${a}`;
     const [fi, fm] = fastRequests(a);
-    const fetchDoc = (q: typeof fi | typeof fm) => within(cg.get<Src['data']>(q.path, q.query, { ttlSec: q.ttlSec, priority: 1, timeoutMs: DEEP_SOURCE_TIMEOUT_MS }), left(), late)
+    const fetchDoc = (q: typeof fi | typeof fm) => within(cg.get<Src['data']>(q.path, q.query, { ttlSec: q.ttlSec, priority: 1, ...DEEP_CALL }), left(), late)
       .then((v) => { if (!attrsOf(v.data)) throw new CgError('http', 'unexpected document shape'); return v; });
     /** A started promise gets its handler here, at creation: the session check below awaits before the results are read, and a fast
      *  rejection in that gap would be an unhandled rejection (a crash under Node 24). The rejection still reaches whoever reads the promise later. */
@@ -134,7 +134,7 @@ export async function xrayDeepRoutes(app: FastifyInstance, opts: DeepOpts) {
         info && dev ? slot('dev_pnl', () => get(`/onchain/wallets/${dev}/pnl`, { networks: 'solana' }, CG_TTL.wallet), parseDevPnl) : undefined,
         poolAddr && created !== null && toSec !== null
           ? slot('trades_range', () => readRange(`${NET}/pools/${poolAddr}/trades/range`, Math.floor(created / 1000) - RANGE_FROM_SLACK_SEC, toSec, (toSec + RANGE_LAG_MARGIN_SEC) * 1000 < now() ? CG_TTL.poolTradesRange : 0), parseTrades) : undefined,
-        info && symbol ? slot('clones', () => within(loadCandidates(cg, symbol, now(), CLONE_SCORE.searchPagesDeep, a, DEEP_SOURCE_TIMEOUT_MS), left(), late).then((c) => ({ data: c, fetchedAt: c.at })), (c) => c as Awaited<ReturnType<typeof loadCandidates>>) : undefined,
+        info && symbol ? slot('clones', () => within(loadCandidates(cg, symbol, now(), CLONE_SCORE.searchPagesDeep, a, DEEP_CALL), left(), late).then((c) => ({ data: c, fetchedAt: c.at })), (c) => c as Awaited<ReturnType<typeof loadCandidates>>) : undefined,
         // ADR-0024 price1h: minute candles of the top pool, priced in USD for this token whichever side of the pool it is on
         poolAddr ? slot('ohlcv', () => get(`${NET}/pools/${poolAddr}/ohlcv/minute`, { aggregate: 1, limit: FLOW.price1hMax, currency: 'usd', token: a }, CG_TTL.ohlcvMinute), (d) => price1hOf(d, now()) ?? null) : undefined,
       ]);
