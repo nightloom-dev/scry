@@ -5,13 +5,14 @@ import { verifySignIn } from '@solana/wallet-standard-util';
 import { and, eq, gt, inArray, sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { IncomingHttpHeaders } from 'node:http';
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
 import type { Redis } from 'ioredis';
 import { jwtVerify, SignJWT } from 'jose';
 import { fail, within } from '../api/errors.js';
 import { hourlyHit } from '../api/rate-limit.js';
 import { installs, sessions, sgtClaims, users } from '../db/schema.js';
 import { SGT_RECHECK_MS } from '../radar/config.js';
+import { installLimited, ROUTE_CAPS } from '../xray/limit.js';
 import { deletedKey, deleteWallet, sha256, quoteLimitKeys, voteLimitKeys } from './delete-me.js';
 
 const JWT_TTL_S = 15 * 60;
@@ -171,7 +172,7 @@ export function createAuth(d: AuthDeps) {
 
     const r2 = routes.siwsChallenge;
     app.route({
-      method: r2.method, url: r2.path, preHandler: guard[r2.auth],
+      method: r2.method, url: r2.path, preHandler: installLimited(d, 'siws-challenge', ROUTE_CAPS.siwsChallenge, guard[r2.auth] as preHandlerAsyncHookHandler),
       handler: async (req, reply) => {
         if (!r2.query.safeParse(req.query).success) return fail(reply, 400, 'bad_request', 'invalid query');
         const t = now();

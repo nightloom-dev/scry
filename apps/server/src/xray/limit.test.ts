@@ -5,10 +5,11 @@ import type { AuthDeps } from '../auth/index.js';
 import { sha256 } from '../auth/delete-me.js';
 import { CgClient, CreditGovernor, type CgCache } from '../cg/client.js';
 import { CG_NEGATIVE_TTL_SEC } from '../cg/ttl.js';
-import { DEEP_CAPS, RESOLVE_CAPS, RESOLVE_QUICK_CAPS, XRAY_CAPS } from './limit.js';
+import { DEEP_CAPS, RESOLVE_CAPS, RESOLVE_QUICK_CAPS, ROUTE_CAPS, XRAY_CAPS } from './limit.js';
 import { MINT, OTHER, TOKEN, WALLET, fake, getJson, memRedis, withOver } from './testkit.js';
 
 // scry-9t0.107: a per-install limit on the X-Ray routes and a short negative cache for mints CoinGecko answers 404 for.
+const OTHER_TOKEN = 'other-install-token';
 const ih = sha256(TOKEN).slice(0, 32);
 const key = (k: string) => `t:rl:${k}:${ih}`;
 const gone = [[/\/tokens\//, 404]] as never;
@@ -20,7 +21,7 @@ function setup(table = withOver([]), redis: unknown = memRedis(), logs?: string[
   const sets: Array<[string, number]> = [];
   const cache = { get: async (k: string) => store.get(k) ?? null, set: async (k: string, v: string, _m: string, ttl: number) => { store.set(k, v); sets.push([k, ttl]); return 'OK'; } } as unknown as CgCache;
   const cg = new CgClient({ apiKey: 'k', cache, governor: new CreditGovernor(100_000), fetch: f.fetch, sleep: async () => {} });
-  const auth = { installExists: async (t: string) => t === TOKEN, jwtKey: generateKeyPairSync('ed25519').privateKey, redis, prefix: 't:' } as unknown as AuthDeps;
+  const auth = { installExists: async (t: string) => t === TOKEN || t === OTHER_TOKEN, jwtKey: generateKeyPairSync('ed25519').privateKey, redis, prefix: 't:' } as unknown as AuthDeps;
   return { app: buildApp({ pingDb: async () => 1, pingRedis: async () => 1, auth, cg, xray: {} }, logs ? { logger: { level: 'info', stream: { write: (m: string) => { logs.push(m); } } } } : undefined), urls: f.urls, sets, redis: redis as ReturnType<typeof memRedis> };
 }
 
@@ -144,7 +145,72 @@ describe('per-install limits', () => {
     const logs: string[] = [];
     const h = setup(withOver([]), broken, logs);
     expect((await getJson(h.app, URLS[0]!)).status).toBe(200);
-    expect(logs.filter((l) => l.includes('xray limiter: redis failed, serving'))).toHaveLength(1);
+    expect(logs.filter((l) => l.includes('request limiter: redis failed, serving'))).toHaveLength(1);
     expect((await getJson(h.app, URLS[1]!)).status).toBe(200); // the deep route too
+  });
+});
+
+describe('per-install limits of the other install-token routes', () => {
+  const ID = '00000000-0000-4000-8000-000000000001';
+  const ROUTES = [
+    ['discover', 'GET', '/v1/discover'],
+    ['radar-token', 'GET', `/v1/radar/token/${MINT}`],
+    ['rpc', 'POST', '/v1/rpc/mainnet'],
+    ['siws-challenge', 'GET', '/v1/auth/siws/challenge?cluster=mainnet'],
+    ['devices', 'POST', '/v1/devices'],
+    ['ack', 'POST', `/v1/incidents/${ID}/ack`],
+  ] as const;
+  const caps: Record<string, { perMinute: number; perHour: number }> = {
+    discover: ROUTE_CAPS.discover, 'radar-token': ROUTE_CAPS.radarToken, rpc: ROUTE_CAPS.rpc, 'siws-challenge': ROUTE_CAPS.siwsChallenge, devices: ROUTE_CAPS.devices, ack: ROUTE_CAPS.ack,
+  };
+  const call = (h: ReturnType<typeof setup>, method: 'GET' | 'POST', url: string, token: string | null = TOKEN) =>
+    h.app.inject({ method, url, headers: { ...(token ? { 'x-install-token': token } : {}), 'content-type': 'application/json' }, ...(method === 'POST' ? { payload: '{}' } : {}) });
+  const seed = (h: ReturnType<typeof setup>, name: string, n: number) => h.redis.counts.set(key(name), n);
+
+  it.each(ROUTES)('%s: the request after the minute cap is 429 with Retry-After; the hour cap too', async (name, method, url) => {
+    const h = setup();
+    seed(h, `${name}-min`, caps[name]!.perMinute);
+    const r = await call(h, method, url);
+    expect([r.statusCode, r.json().error.code, r.headers['retry-after']]).toEqual([429, 'rate_limited', '30']);
+    const g = setup();
+    seed(g, name, caps[name]!.perHour);
+    expect((await call(g, method, url)).statusCode).toBe(429);
+  });
+  it.each(ROUTES)('%s: the cap itself passes, another install is not affected, no token is not counted', async (name, method, url) => {
+    const h = setup();
+    seed(h, `${name}-min`, caps[name]!.perMinute - 1);
+    expect((await call(h, method, url)).statusCode).not.toBe(429);
+    expect(h.redis.counts.get(key(`${name}-min`))).toBe(caps[name]!.perMinute);
+    expect((await call(h, method, url)).statusCode).toBe(429);
+    expect((await call(h, method, url, OTHER_TOKEN)).statusCode).not.toBe(429); // another install has its own counter
+    expect(h.redis.counts.get(key(`${name}-min`))).toBe(caps[name]!.perMinute + 1);
+    const n = setup();
+    expect((await call(n, method, url, null)).statusCode).toBe(401);
+    expect(n.redis.counts.size).toBe(0);
+  });
+  it.each(ROUTES)('%s: a token that is present but unknown is refused with 401 and creates no counter', async (name, method, url) => {
+    const h = setup();
+    expect((await call(h, method, url, 'unknown-install-token')).statusCode).toBe(401);
+    expect(h.redis.counts.size).toBe(0);
+  });
+  it('the numbers of the caps are the documented ones', () => {
+    expect({ xray: XRAY_CAPS, ...ROUTE_CAPS }).toEqual({
+      xray: { perMinute: 120, perHour: 1500 }, discover: { perMinute: 60, perHour: 600 }, radarToken: { perMinute: 120, perHour: 1500 },
+      rpc: { perMinute: 300, perHour: 6000 }, siwsChallenge: { perMinute: 10, perHour: 60 }, devices: { perMinute: 30, perHour: 300 }, ack: { perMinute: 20, perHour: 200 },
+    });
+  });
+  it('each route counts under its own name', async () => {
+    const h = setup();
+    seed(h, 'devices-min', ROUTE_CAPS.devices.perMinute);
+    expect((await call(h, 'POST', '/v1/devices')).statusCode).toBe(429);
+    expect((await call(h, 'POST', `/v1/incidents/${ID}/ack`)).statusCode).not.toBe(429);
+    expect((await call(h, 'GET', '/v1/discover')).statusCode).not.toBe(429);
+  });
+  it.each(ROUTES)('%s: a failing Redis serves the request and logs one warning', async (name, method, url) => {
+    const broken = { ...memRedis(), multi: () => { throw new Error('down'); } };
+    const logs: string[] = [];
+    const h = setup(withOver([]), broken, logs);
+    expect((await call(h, method, url)).statusCode).not.toBe(429);
+    expect(logs.filter((l) => l.includes('request limiter: redis failed, serving'))).toHaveLength(1);
   });
 });

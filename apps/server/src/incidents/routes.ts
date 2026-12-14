@@ -68,12 +68,12 @@ function toIncident({ i, w, tx }: Row): Incident {
   });
 }
 
-export async function incidentRoutes(app: FastifyInstance, o: { db: PostgresJsDatabase; install: Hook; jwt: Hook; cg?: CgClient; now?: () => number; drillChart?: DrillChart }) {
+export async function incidentRoutes(app: FastifyInstance, o: { db: PostgresJsDatabase; devicesAuth: Hook; ackAuth: Hook; jwt: Hook; cg?: CgClient; now?: () => number; drillChart?: DrillChart }) {
   const { db } = o;
   const installOf = (req: FastifyRequest) => req.headers[INSTALL_HEADER] as string;
 
   const r1 = routes.devices;
-  app.route({ method: r1.method, url: r1.path, preHandler: o.install, handler: async (req, reply) => {
+  app.route({ method: r1.method, url: r1.path, preHandler: o.devicesAuth, handler: async (req, reply) => {
     const body = r1.body.safeParse(req.body);
     if (!body.success) return fail(reply, 400, 'bad_request', 'invalid body');
     const installToken = installOf(req);
@@ -108,7 +108,7 @@ export async function incidentRoutes(app: FastifyInstance, o: { db: PostgresJsDa
   } });
 
   const r4 = routes.incidentAck;
-  app.route({ method: r4.method, url: r4.path, preHandler: o.install, handler: async (req, reply) => {
+  app.route({ method: r4.method, url: r4.path, preHandler: o.ackAuth, handler: async (req, reply) => {
     const body = r4.body.safeParse(req.body);
     const id = Uuid.safeParse((req.params as { id: string }).id);
     if (!body.success || !id.success) return fail(reply, 400, 'bad_request', 'invalid request');
