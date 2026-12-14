@@ -50,7 +50,7 @@ function Row({ r, onPress }: { r: DiscoverRow; onPress: () => void }) {
   )
 }
 
-/** Скелетон строки: рамка и высота как у Row (2 + 32 + 40 + 12 + 24 = 110), — список не прыгает, когда приходят данные. */
+/** Скелетон строки: рамка и высота как у Row (2 + 32 + 40 + 12 + 24 = 110) — список не прыгает, когда приходят данные. */
 function SkeletonRow() {
   const bar = (w: number | `${number}%`, h = 12) => <View style={{ backgroundColor: color.bg200, borderRadius: radius.sm, height: h, width: w }} />
   return (
