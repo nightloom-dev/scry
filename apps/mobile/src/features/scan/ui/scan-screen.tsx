@@ -134,11 +134,11 @@ export function ScanScreen() {
         accessibilityLabel={t('scan.judge_a11y')}
         accessibilityRole="button"
         onPress={() => router.push('/judge' as Href)}
-        style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginTop: space[6], minHeight: 48 }}
+        style={({ pressed }) => ({ alignItems: 'center', backgroundColor: pressed ? color.bg100 : 'transparent', flexDirection: 'row', justifyContent: 'space-between', marginTop: space[6], minHeight: 48 })}
         testID="scan-judge"
       >
-        <Text tone="inkFaint" variant="label">{t('onboarding.judge')}</Text>
-        <Icon name="chevron" size={16} tone="inkFaint" />
+        <Text tone="inkMuted" variant="label">{t('onboarding.judge')}</Text>
+        <Icon name="chevron" size={16} tone="inkMuted" />
       </Pressable>
       <ModeCards compact prefix="scan" />
     </TabPage>

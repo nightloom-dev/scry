@@ -34,7 +34,7 @@ export function JudgeSection() {
   return (
     <Section title={t('judge.label')}>
       <FactList>
-        <ValueRow accessibilityLabel={t('scan.judge_a11y')} label={t('onboarding.judge')} onPress={() => router.push('/judge' as Href)} testID="settings-judge" />
+        <ValueRow accessibilityLabel={t('scan.judge_a11y')} label={t('judge.title')} onPress={() => router.push('/judge' as Href)} testID="settings-judge" />
       </FactList>
     </Section>
   )
