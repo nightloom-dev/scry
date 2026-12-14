@@ -24,20 +24,20 @@ export function useGuards(enabled = true) {
 }
 
 type Snapshot = Record<string, Guard['status']>
-export type Prepared = { bundle: TxBundle; expectedOutUsd?: number | null; floorPct?: number; kind: 'arm' | 'cancel' | 'update' | 'exit'; snapshot: Snapshot }
+export type Prepared = { bundle: TxBundle; expectedOutUsd?: number | null; floorPct?: number; kind: 'arm' | 'cancel' | 'update' | 'exit'; snapshot: Snapshot; mint?: string }
 type Prep = Omit<Prepared, 'snapshot'> & { snapshot?: Snapshot }
 
 /**
  * §4.7: prepare -> пользователь видит список транзакций -> подтверждение -> подпись ИМЕННО показанного bundle -> txConfirm.
  * Перед подписью ставится замок на затронутые Guard (`sign-lock`, A-60): после неясного итога и ухода с экрана они заблокированы, пока список не покажет смену статуса или не истечёт LOCK_TTL_MS.
  */
-export function useGuardActions(list: Guard[] = []) {
+export function useGuardActions(list: Guard[] = [], mints: string[] = []) {
   const net = useNet()
   const wallet = useWallet().account?.address
   const qc = useQueryClient()
   const sign = useSignBundle()
   const [prepared, setPrepared] = useState<Prepared | null>(null)
-  const { locks, begin } = useSignLocks(list.map((g) => guardLockId(g.id)), sign) // переживает уход с экрана (A-60)
+  const { locks, begin } = useSignLocks([...list.map((g) => guardLockId(g.id)), ...mints], sign) // переживает уход с экрана (A-60)
   const preparing = useRef(false)
   const prep = useMutation({
     onSettled: () => { preparing.current = false },
@@ -65,11 +65,13 @@ export function useGuardActions(list: Guard[] = []) {
       snapshot: Object.fromEntries(list.filter((g) => g.status === 'ARMED' || g.status === 'NEEDS_RESIGN').map((g) => [g.id, g.status])),
       ...(await api('exitPrepare', { body: exitAllBody(net, need()) })),
     })),
+    /** Продажа одной позиции: тот же exit/prepare, предпросмотр и замок (по mint, общий с Trade). */
+    sell: (mint: string) => start(async () => ({ kind: 'exit', mint, ...(await api('exitPrepare', { body: { target: { kind: 'position' as const, mint }, pct: 100, cluster: net, wallet: need() } })) })),
     dismiss: () => { if (!sign.isPending) { setPrepared(null); if (canResetOutcome(sign.data)) sign.reset() } },
     confirm: () => {
       if (!prepared) return
-      const { bundle, snapshot: snap } = prepared
-      begin(Object.keys(snap).map(guardLockId), Object.fromEntries(Object.entries(snap).map(([id, status]) => [guardLockId(id), status])))
+      const { bundle, snapshot: snap, mint } = prepared
+      begin([...Object.keys(snap).map(guardLockId), ...(mint ? [mint] : [])], Object.fromEntries(Object.entries(snap).map(([id, status]) => [guardLockId(id), status])))
       sign.mutate(bundle, {
         onSuccess: () => setPrepared(null),
         onSigned: refresh, // из mutationFn — переживает закрытие экрана
@@ -78,5 +80,9 @@ export function useGuardActions(list: Guard[] = []) {
     },
     /** Id Guard с уже отправленной подписью и неизменившимся статусом в списке. */
     locked: lockedIds(locks, list, Date.now()),
+    /** mint с отправленной продажей и неясным итогом. */
+    lockedMints: new Set(mints.filter((m) => locks[m])),
+    /** Замок mint для PendingExplorerLink. */
+    mintLock: (m: string) => (locks[m] ? { ...locks[m]!, cluster: net } : undefined),
   }
 }

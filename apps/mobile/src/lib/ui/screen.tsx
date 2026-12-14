@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
-import type { ReactNode } from 'react';
+import { type ComponentRef, type ReactNode, useEffect, useRef } from 'react';
 import { ScrollView, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BackHeader } from './page-header';
@@ -10,16 +11,22 @@ import { color, space } from './tokens';
  * Страница экрана макета v2: фон bg-000, поля 24, контент растягивается на высоту (низ с `marginTop: 'auto'` прижимается к краю).
  * `back` — подпись: сверху BackHeader со сдвигом макета (−12 по бокам, −10 сверху) и переходом «назад» (нет истории — на главную).
  * `topGap` — отступ под статус-баром (вкладки — 16), `bottomInset: false` — без нижней зоны жестов (под таб-баром).
+ * `scrollKey` — при смене прокрутка уходит наверх.
  * `footer` — закреплён внизу вне прокрутки (с нижней зоной жестов).
  * Системную шапку маршрут скрывает.
  */
-export function Screen({ children, back, right, footer, testID, topGap = space[2], bottomInset = true }: { children: ReactNode; back?: string; right?: ReactNode; footer?: ReactNode; testID?: string; topGap?: number; bottomInset?: boolean }) {
+export function Screen({ children, back, right, footer, testID, topGap = space[2], bottomInset = true, scrollKey }: { children: ReactNode; back?: string; right?: ReactNode; footer?: ReactNode; testID?: string; topGap?: number; bottomInset?: boolean; scrollKey?: string }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const reduced = useReducedMotion();
+  const ref = useRef<ComponentRef<typeof ScrollView>>(null);
+  // Смена scrollKey (появился предпросмотр или итог подписи) возвращает к началу: иначе блок над списком остаётся за кадром.
+  useEffect(() => { if (scrollKey) ref.current?.scrollTo({ y: 0, animated: !reduced }); }, [scrollKey]);
   const scroll = (
     <ScrollView
       contentContainerStyle={{ flexGrow: 1, paddingBottom: (bottomInset && !footer ? Math.max(insets.bottom, space[2]) : 0) + space[6], paddingHorizontal: space[6], paddingTop: insets.top + topGap }}
       keyboardShouldPersistTaps="handled"
+      ref={ref}
       style={{ backgroundColor: color.bg000, flex: 1 }}
       testID={footer ? undefined : testID}
     >
