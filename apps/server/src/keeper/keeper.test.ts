@@ -57,8 +57,8 @@ describe('execute instruction (no services)', () => {
     expect(r.ok ? [] : r.missing.length).toBeGreaterThan(0);
   });
 
-  it('the compute budget limit is above the measured maximum (183k CU) and set explicitly', () => {
-    expect(KEEPER_CU_LIMIT).toBeGreaterThan(183_000);
+  it('the compute budget limit is above the measured maximum (186k CU) and set explicitly', () => {
+    expect(KEEPER_CU_LIMIT).toBeGreaterThan(186_000);
     expect(computeBudgetIxs()[0]!.data![0]).toBe(2);
   });
 
