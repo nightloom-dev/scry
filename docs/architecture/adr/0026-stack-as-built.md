@@ -21,14 +21,14 @@ ADR-0003 разрешил стек из ТЗ §3.3 заранее, до кода
 Вариант 2. Фактический стек отличается от ADR-0003 так:
 
 - **CoinGecko** — собственный клиент на `fetch` (`apps/server/src/cg`): кэш с TTL по эндпоинту,
-  общий governor лимита запросов, защитный разбор ответов (неожиданная форма даёт меньше строк, а не
-  исключение). SDK `@coingecko/coingecko-typescript` не нужен: кэш, governor и разбор on-chain
-  документов всё равно свои.
+  общий через Redis дневной бюджет кредитов (`CreditGovernor`), защитный разбор ответов
+  (неожиданная форма даёт меньше строк, а не исключение). SDK `@coingecko/coingecko-typescript`
+  не нужен: кэш, бюджет кредитов и разбор on-chain документов всё равно свои.
 - **DEX** — инструкции DAMM v2 собираются напрямую на `@solana/kit` (`apps/server/src/dex`), покупка
   на mainnet идёт через Jupiter API. `@meteora-ag/cp-amm-sdk` и `@pump-fun/pump-swap-sdk` не нужны.
 - **Графики и шторка** — график на `react-native-svg` (`apps/mobile/src/lib/ui`), шторка — нативная
-  `OverlayActivity` и `react-native-reanimated` (`apps/mobile/src/features/overlay`). `victory-native`, `@shopify/react-native-skia`, `@gorhom/bottom-sheet`
-  не нужны.
+  `OverlayActivity` и `react-native-reanimated` (`apps/mobile/src/features/overlay`). `victory-native`,
+  `@shopify/react-native-skia`, `@gorhom/bottom-sheet` не нужны.
 - **Локаль** — `Intl` вместо `expo-localization`: без пересборки натива (`apps/mobile/src/lib/i18n`).
 - **Шаринг** — `scry-native.shareImage` вместо `expo-sharing` (ADR-0020).
 - **e2e** — vitest-проекты и Maestro вместо Playwright (ADR-0002 в этой части заменён ADR-0003).
@@ -38,7 +38,8 @@ ADR-0003 разрешил стек из ТЗ §3.3 заранее, до кода
 ## Последствия
 
 - Зависимости: из `deps.allow` удаляются строки без манифеста. Вернуть пакет — новый ADR.
-- ADR-0002 помечен «частично заменён ADR-0003»; в ADR-0003 — ссылки на ADR-0020 и этот ADR.
+- В статусе ADR-0002 сказано, что раскладку и Playwright заменил ADR-0003; статус ADR-0003 ссылается
+  на ADR-0020 и этот ADR.
 - INV-6 и INV-12 переформулированы под фактические правила depcruise и тест графа фич; проверки не
   меняются.
 - Затронутые модули и контракты: нет.
