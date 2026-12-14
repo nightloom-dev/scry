@@ -6,7 +6,7 @@ import { rwaMints } from '../db/schema.js';
 import { fakeRpc, idl } from '../keeper/testkit.js';
 import { createTestDb } from '../testdb.js';
 import { composeWorker } from './compose.js';
-import { createRwaJob, RWA_CATCHUP_ASSET_CALLS, RWA_CATCHUP_INTERVAL_MS, RWA_MAX_ASSET_CALLS, RWA_REFRESH_MS, RWA_STATE_KEY } from './rwa-job.js';
+import { createRwaJob, RWA_CATCHUP_ASSET_CALLS, RWA_CATCHUP_INTERVAL_MS, RWA_HINT_MAX, RWA_MAX_ASSET_CALLS, RWA_REFRESH_MS, RWA_STATE_KEY } from './rwa-job.js';
 
 const DB = process.env.SCRY_TEST_DATABASE_URL;
 const M1 = 'ScrySynth1111111111111111111111111111111111';
@@ -18,7 +18,7 @@ const asset = (id: string, tokens: { symbol: string; platforms: Record<string, s
   id, symbol: id, name: id, asset_type: 'stock',
   tokens: tokens.map((t, i) => ({ id: `${id}-${i}`, symbol: t.symbol, name: t.symbol, platforms: t.platforms, issuer_details: { id: t.issuer ?? 'issuer-a', name: 'Issuer A' } })),
 });
-type Source = { list: unknown; assets: Record<string, unknown>; failList?: boolean; failAsset?: string; failStatus?: number; refuseAfter?: number; hold?: Record<string, Promise<void>>; entered?: Record<string, () => void> };
+type Source = { feed?: unknown; feedCalls?: number; list: unknown; assets: Record<string, unknown>; failList?: boolean; failAsset?: string; failStatus?: number; refuseAfter?: number; hold?: Record<string, Promise<void>>; entered?: Record<string, () => void> };
 const source = (): Source => ({
   list: [{ id: 'aaa' }, { id: 'bbb' }, { id: 'ccc' }].map((x) => ({ ...x, symbol: x.id, name: x.id, asset_type: 'stock' })),
   assets: {
@@ -32,6 +32,7 @@ const fakeTimer = () => { const sets: { fn: () => void; ms: number }[] = []; con
 const fakeCg = (s: Source) => {
   const paths: { path: string; priority: number; ttlSec: number }[] = [];
   return { paths, get: (async (path: string, _q: unknown, o: { priority: number; ttlSec: number }) => {
+    if (path === '/onchain/pools/megafilter') { s.feedCalls = (s.feedCalls ?? 0) + 1; return { data: s.feed ?? {}, fetchedAt: '' }; } // the `stocks` feed document (shared cache key with the Discover feed)
     if (s.refuseAfter !== undefined && paths.length >= s.refuseAfter) throw new CgError('budget', 'refused');
     paths.push({ path, priority: o.priority, ttlSec: o.ttlSec });
     if (path === '/rwas/list') { if (s.failList) throw new CgError('http', 'boom', 500); return { data: s.list, fetchedAt: '' }; }
@@ -80,7 +81,7 @@ describe.skipIf(!DB)('rwa allow-list job (Postgres)', () => {
       expect(old).toMatchObject({ rwaId: 'gone', issuerId: 'old', symbol: 'OLD' });
       expect(old!.updatedAt.toISOString()).toBe('2020-01-01T00:00:00.000Z');
     }
-    expect(logs.warn).toHaveLength(3);
+    expect(logs.warn.filter((m) => !m.includes('first cycle incomplete'))).toHaveLength(3);
   });
 
   it('a failed pass resumes after the last asset read, and the stale row is deleted only once the cycle completes', async () => {
@@ -226,6 +227,81 @@ describe.skipIf(!DB)('rwa allow-list job (Postgres)', () => {
     const redis = memRedis(); redis.m.set(RWA_STATE_KEY, JSON.stringify({ after: '', cycleStart: '2026-12-01T00:00:00.000Z', full: true }));
     const later = mk(s, redis); await later.job.run();
     expect(later.cg.paths).toHaveLength(1 + RWA_MAX_ASSET_CALLS);
+  });
+
+
+  // scry-9t0.100: the `stocks` feed document names stock tokens (quote side); the list has symbols only, so the asset is found by symbol (TSLAx -> TSLA).
+  const feedDoc = (rows: Array<[string, string]>) => ({
+    data: rows.map(([mint], i) => ({ id: `solana_pool${i}`, attributes: { address: `ScrySynthPool${i}1111111111111111111111111111`.slice(0, 43), reserve_in_usd: '1000' }, relationships: { quote_token: { data: { id: `solana_${mint}` } }, dex: { data: { id: 'x' } } } })),
+    included: rows.map(([mint, symbol]) => ({ type: 'token', id: `solana_${mint}`, attributes: { address: mint, symbol } })),
+  });
+  const stockSource = (): Source => {
+    const ids = Array.from({ length: 400 }, (_, i) => `a${String(i).padStart(3, '0')}`);
+    const s = source();
+    s.list = [...ids.map((id) => ({ id, symbol: id.toUpperCase() })), { id: 'zz-tesla', symbol: 'TSLA' }, { id: 'zz-nvidia', symbol: 'NVDA' }];
+    s.assets = { ...Object.fromEntries(ids.map((id) => [id, asset(id, [])])), 'zz-tesla': asset('zz-tesla', [{ symbol: 'tslax', platforms: { solana: M1 } }]), 'zz-nvidia': asset('zz-nvidia', [{ symbol: 'nvdax', platforms: { solana: M3 } }]) };
+    s.feed = feedDoc([[M1, 'TSLAx'], [M2, 'NVDAx']]); // M2 is shown by the feed but /rwas says the NVDA asset's Solana token is M3
+    return s;
+  };
+  const asked = (cg: { paths: { path: string }[] }) => cg.paths.map((p) => p.path);
+
+  it('empty table and a stocks feed document: the first step lists the feed\'s stocks outside the pace; a feed mint /rwas does not confirm is not listed', async () => {
+    const s = stockSource(); const { job, cg } = mk(s);
+    await job.run();
+    expect((await rows()).map((r) => [r.mint, r.rwaId]).sort()).toEqual([[M1, 'zz-tesla'], [M3, 'zz-nvidia']].sort());
+    expect((await rows()).some((r) => r.mint === M2)).toBe(false); // a hint is never a listing
+    expect(asked(cg)).toContain('/rwas/zz-tesla');
+    expect(asked(cg)).toHaveLength(1 + 2 + RWA_CATCHUP_ASSET_CALLS); // list + 2 hinted assets + the usual 60
+    expect(s.feedCalls).toBe(1);
+    expect(cg.paths.every((p) => p.priority === 3)).toBe(true);
+  });
+
+  it('after the first step the pace and the caps hold, hinted assets are not read again, and a restart resumes from the cursor', async () => {
+    const s = stockSource(); const first = mk(s); await first.job.run();
+    expect(JSON.parse(first.redis.m.get(RWA_STATE_KEY)!)).toMatchObject({ after: 'a059', hinted: ['zz-tesla', 'zz-nvidia'] });
+    const second = mk(s, first.redis); await second.job.run(); // a new job instance on the same state = a restart
+    const p = asked(second.cg);
+    expect(p).toHaveLength(1 + RWA_CATCHUP_ASSET_CALLS);
+    expect(p[1]).toBe('/rwas/a060');
+    expect(p.some((x) => x.includes('zz-'))).toBe(false);
+    expect(RWA_HINT_MAX).toBeLessThanOrEqual(20);
+  });
+
+  it('hinted assets are skipped when the cursor reaches them (no repeated work after a restart mid-cycle)', async () => {
+    const s = stockSource(); const redis = memRedis(); redis.m.set(RWA_STATE_KEY, JSON.stringify({ after: 'a399', cycleStart: '2026-12-01T00:00:00.000Z', hinted: ['zz-tesla', 'zz-nvidia'] }));
+    const { job, cg } = mk(s, redis); await job.run();
+    expect(asked(cg)).toEqual(['/rwas/list']);
+    expect(JSON.parse(redis.m.get(RWA_STATE_KEY)!)).toMatchObject({ after: '', full: true });
+  });
+
+  it('at most RWA_HINT_MAX assets are read out of order in one pass', async () => {
+    const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+    const ids = Array.from({ length: 30 }, (_, i) => `zz${String(i).padStart(2, '0')}`);
+    const fill = Array.from({ length: 100 }, (_, i) => `a${String(i).padStart(3, '0')}`);
+    const s = source(); s.list = [...fill.map((id) => ({ id, symbol: id.toUpperCase() })), ...ids.map((id, i) => ({ id, symbol: `S${i}` }))];
+    s.assets = Object.fromEntries([...fill, ...ids].map((id) => [id, asset(id, [])]));
+    s.feed = feedDoc(ids.map((_, i) => [`ScrySynth${'1'.repeat(33)}${B58[i]}`, `S${i}x`]));
+    const { job, redis } = mk(s); await job.run();
+    expect(JSON.parse(redis.m.get(RWA_STATE_KEY)!).hinted).toHaveLength(RWA_HINT_MAX);
+  });
+
+  it('a completed first cycle: no feed call, no hints', async () => {
+    const s = stockSource(); const redis = memRedis(); redis.m.set(RWA_STATE_KEY, JSON.stringify({ after: '', cycleStart: '2026-12-01T00:00:00.000Z', full: true }));
+    const { job, cg } = mk(s, redis); await job.run();
+    expect(s.feedCalls).toBeUndefined();
+    expect(asked(cg)).toHaveLength(1 + RWA_MAX_ASSET_CALLS);
+    expect(asked(cg)).not.toContain('/rwas/zz-tesla');
+  });
+
+  it('an unfinished first cycle logs one warning so an operator knows why stocks read red', async () => {
+    const { job } = mk(stockSource()); await job.run();
+    expect(logs.warn.filter((m) => m.includes('first cycle incomplete'))).toHaveLength(1);
+  });
+
+  it('a feed that cannot be read changes nothing: the pass is the old one', async () => {
+    const s = stockSource(); s.feed = 'garbage';
+    const { job, cg } = mk(s); await job.run();
+    expect(asked(cg)).toHaveLength(1 + RWA_CATCHUP_ASSET_CALLS);
   });
 
   it('the job runs only when this process leads: composing the worker does nothing, startJobs (the leader callback) starts it, stopJobs stops the timer', async () => {
