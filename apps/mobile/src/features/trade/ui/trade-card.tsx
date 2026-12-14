@@ -1,6 +1,6 @@
 import type { TradeQuoteResponse } from '@scry/shared'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { type ComponentRef, type ReactNode, useRef, useState } from 'react'
+import { type ComponentRef, type ReactNode, useEffect, useReducer, useRef, useState } from 'react'
 import { Linking, Pressable, TextInput, View } from 'react-native'
 
 import { xrayTokenQuery } from '@/features/xray/data-access/use-xray-token'
@@ -15,7 +15,7 @@ import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
 import { canResetOutcome, isPendingOutcome, outcomeKey } from '@/features/wallet/util/sign-bundle'
 import { CoinGeckoAttribution } from '@/lib/attribution'
 import { explorerTxUrl } from '@/lib/explorer'
-import { ellipsify, formatNum, formatPrice, formatUsd } from '@/lib/format'
+import { ellipsify, formatNum, formatPrice, formatUsd, retryInText } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { refreshGuards } from '@/lib/refresh-guards'
 import { GuardBadge, PriceCheckBadge } from '@/lib/ui/badge'
@@ -26,7 +26,7 @@ import { BlinkDot } from '@/lib/ui/motion'
 import { Text } from '@/lib/ui/text'
 import { color, font, radius, space, typography } from '@/lib/ui/tokens'
 import { useTradeQuote } from '../data-access/use-trade'
-import { buttonMode, CHECK_TONE, deviationText, doneView, isAmbiguousAmount, paidPriceUsd, parseAmount, priceNote, PRESETS, quoteErrorText } from '../util/trade'
+import { buttonMode, CHECK_TONE, deviationText, doneView, isAmbiguousAmount, paidPriceUsd, parseAmount, priceNote, PRESETS, quoteErrorText, rateLimitText, retryWaitSec, staleQuote } from '../util/trade'
 
 type Unit = 'SOL' | 'USD'
 type Sign = ReturnType<typeof useSignBundle>
@@ -145,6 +145,15 @@ export function TradeCard({ mint, guardSupported, onArm, onDone, fixed }: { mint
   }
   const txs = q?.bundle?.transactions ?? []
   const shown = q && settled ? q : undefined
+  // Сбой обновления при показанной котировке: она устарела — приглушаем, помечаем возрастом, подпись по ней закрыта (fresh=false).
+  const [, tick] = useReducer((n: number) => n + 1, 0) // только перерисовка: время берём в рендере, как в buttonMode
+  const stale = shown ? staleQuote({ isError: quote.isError, dataUpdatedAt: quote.dataUpdatedAt }, Date.now()) : null
+  const waitSec = quote.isError ? retryWaitSec(quote.error, quote.errorUpdatedAt, Date.now()) : 0
+  useEffect(() => {
+    if (!quote.isError) return
+    const id = setInterval(tick, 5000)
+    return () => clearInterval(id)
+  }, [quote.isError])
   const mode = buttonMode(fresh ? q : undefined, Date.now())
   const off = exec.isPending || !!exec.data || !!lock
   const buyLabel = t(txs.some((x) => x.purpose === 'arm') ? 'trade.buy_arm_sign' : 'trade.buy_sign')
@@ -205,7 +214,7 @@ export function TradeCard({ mint, guardSupported, onArm, onDone, fixed }: { mint
         </View>
       ) : null}
 
-      {account && quote.isError ? <Text style={{ marginTop: space[4] }} variant="bodySm">{quoteErrorText(quote.error)}</Text> : null}
+      {account && quote.isError && !stale ? <Text accessibilityLiveRegion="polite" style={{ marginTop: space[4] }} variant="bodySm">{quoteErrorText(quote.error)}</Text> : null}
       {account && !quote.isError && !shown && (quote.isFetching || !settled) ? (
         <View accessibilityLabel={t('trade.quoting')} accessibilityLiveRegion="polite" style={{ alignItems: 'center', flexDirection: 'row', gap: space[2], height: 24, marginTop: space[2] }}>
           <BlinkDot />
@@ -213,8 +222,18 @@ export function TradeCard({ mint, guardSupported, onArm, onDone, fixed }: { mint
         </View>
       ) : null}
 
+      {account && shown && stale ? (
+        <View style={{ gap: space[1], marginTop: space[2] }}>
+          <View accessibilityLiveRegion="polite">
+            <Text tone="caution" variant="bodySm">{t('trade.refresh_failed')}</Text>
+            {rateLimitText(quote.error) ? <Text tone="inkMuted" variant="bodySm">{rateLimitText(quote.error)}</Text> : null}
+          </View>
+          <Text tone="inkMuted" variant="bodySm">{t('trade.quote_stale', { ago: stale.ageSec })}</Text>
+        </View>
+      ) : null}
+
       {account && shown ? (
-        <>
+        <View importantForAccessibility={stale ? 'no-hide-descendants' : 'auto'} style={stale ? { opacity: 0.45 } : undefined}>
           <View style={{ alignItems: 'center', flexDirection: 'row', height: 24, justifyContent: 'space-between', marginTop: space[2] }}>
             <Text tone="inkFaint" variant="label">{t('trade.price_check')}</Text>
             <PriceCheckBadge check={shown.check} />
@@ -230,10 +249,10 @@ export function TradeCard({ mint, guardSupported, onArm, onDone, fixed }: { mint
           {note ? <Text style={{ marginTop: space[3] }}>{t(note.key, note.params)}</Text> : null}
           {shown.checkReasons.filter((r) => !(note && r.key === 'check.deviation')).map((r) => <Text key={r.key} style={{ marginTop: space[1] }} tone="inkMuted" variant="bodySm">{t(r)}</Text>)}
           {fresh && txs.length ? <View style={{ marginTop: space[3] }}><TxPreview feeUsd={shown.feeUsd} txs={txs} /></View> : null}
-        </>
+        </View>
       ) : null}
 
-      <ActionArea blocked={shown?.check === 'BLOCK'} buyLabel={buyLabel} hasQuote={!!account && !!shown} mode={mode} off={off} onConfirm={confirm} onRefresh={() => void quote.refetch()}>
+      <ActionArea blocked={shown?.check === 'BLOCK'} buyLabel={buyLabel} hasQuote={!!account && !!shown} mode={mode} off={off} onConfirm={confirm} onRefresh={() => void quote.refetch()} refreshOnly={!!account && quote.isError && (!shown || !!stale)} refreshLabel={waitSec > 0 ? retryInText(waitSec) : t('trade.refresh')} refreshOff={quote.isFetching || waitSec > 0}>
         {exec.isPending ? <SignStatus body={t('sign.waiting_body')} kind="waiting" title={t('sign.waiting_title')} /> : null}
         {held ? (
           <SignStatus body={t('sign.sent_body')} kind="sent" title={t('sign.sent_title')}>
@@ -250,11 +269,17 @@ export function TradeCard({ mint, guardSupported, onArm, onDone, fixed }: { mint
   )
 }
 
-/** Кнопки: OK — Buy, WARN — удержание 1.5 с (§4.8 п.3), BLOCK — «Refresh price» + неактивная «Buy blocked»; ниже — состояния подписи. */
-function ActionArea({ blocked, buyLabel, hasQuote, mode, off, onConfirm, onRefresh, children }: { blocked: boolean; buyLabel: string; hasQuote: boolean; mode: ReturnType<typeof buttonMode>; off: boolean; onConfirm: () => void; onRefresh: () => void; children: ReactNode }) {
+/** Кнопки: сбой котировки — «Refresh price» и под ней неактивная Buy; OK — Buy, WARN — удержание 1.5 с (§4.8 п.3), BLOCK — «Refresh price» + неактивная «Buy blocked»; ниже — состояния подписи. */
+function ActionArea({ blocked, buyLabel, hasQuote, mode, off, onConfirm, onRefresh, refreshOnly, refreshLabel, refreshOff, children }: { refreshOnly: boolean; refreshLabel: string; refreshOff: boolean; blocked: boolean; buyLabel: string; hasQuote: boolean; mode: ReturnType<typeof buttonMode>; off: boolean; onConfirm: () => void; onRefresh: () => void; children: ReactNode }) {
   return (
     <View style={{ gap: space[3], marginTop: space[4] }}>
-      {hasQuote && blocked ? (
+      {refreshOnly && !off ? (
+        // Refresh сверху, неактивная Buy снизу — на её месте: после успеха под пальцем, нажимавшим Refresh, не окажется активной Buy (шторка прижата к низу).
+        <View style={{ gap: space[2] }}>
+          <Button disabled={refreshOff} label={refreshLabel} onPress={onRefresh} />
+          <Button disabled label={t(blocked ? 'trade.blocked' : 'trade.refresh_to_buy')} />
+        </View>
+      ) : hasQuote && blocked ? (
         <View style={{ flexDirection: 'row', gap: space[2] }}>
           <View style={{ flex: 1 }}><Button label={t('trade.refresh')} onPress={onRefresh} variant="secondary" /></View>
           <View style={{ flex: 1 }}><Button disabled label={t('trade.blocked')} /></View>

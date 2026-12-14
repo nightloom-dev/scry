@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ApiClientError } from './api/client';
 import { t } from './i18n';
-import { ellipsify, formatError, formatHm, formatNum, formatPct, formatPrice, formatShortDate, formatUtcClock, formatUtcDate, formatUsd } from './format';
+import { ellipsify, formatError, retryInText, formatHm, formatNum, formatPct, formatPrice, formatShortDate, formatUtcClock, formatUtcDate, formatUsd } from './format';
 
 describe('форматирование', () => {
   it('цена: 4 значащие цифры', () => {
@@ -27,6 +27,8 @@ describe('formatError: drill и rate limit', () => {
     expect(formatError(new ApiClientError('rate_limited', 'x', 429, 3600))).toBe(t('error.rate_limited_in', { min: '60' }));
     expect(formatError(new ApiClientError('rate_limited', 'x', 429, 3601))).toBe(t('error.rate_limited_in_h', { h: '2' }));
     expect(formatError(new ApiClientError('rate_limited', 'x', 429, 82800))).toBe(t('error.rate_limited_in_h', { h: '23' }));
+    expect(retryInText(540)).toBe(t('error.rate_limited_in', { min: '9' }));
+    expect(retryInText(7200)).toBe(t('error.rate_limited_in_h', { h: '2' }));
   });
   it('drill_unavailable и drill_not_armed — свои тексты', () => {
     expect(formatError(new ApiClientError('drill_unavailable', 'x', 503))).toBe(t('error.drill_unavailable'));
