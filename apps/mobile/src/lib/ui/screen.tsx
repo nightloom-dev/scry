@@ -38,10 +38,20 @@ export function Screen({ children, back, right, footer, testID, topGap = space[2
       {children}
     </ScrollView>
   );
-  if (!footer) return scroll;
+  // Подложка bg-000 высотой inset-top: при прокрутке контент не лезет под прозрачный статус-бар.
+  const statusBackdrop = <View pointerEvents="none" style={{ backgroundColor: color.bg000, height: insets.top, left: 0, position: 'absolute', right: 0, top: 0 }} />;
+  if (!footer) {
+    return (
+      <View style={{ backgroundColor: color.bg000, flex: 1 }}>
+        {scroll}
+        {statusBackdrop}
+      </View>
+    );
+  }
   return (
     <View style={{ backgroundColor: color.bg000, flex: 1 }} testID={testID}>
       {scroll}
+      {statusBackdrop}
       <View style={{ paddingBottom: Math.max(insets.bottom, space[2]) + space[4], paddingHorizontal: space[6], paddingTop: space[3] }}>{footer}</View>
     </View>
   );

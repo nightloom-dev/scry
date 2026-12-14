@@ -25,7 +25,7 @@ function ModeCard({ n, onPress, testID, compact }: { n: 'sandbox' | 'drill'; onP
       {compact ? null : (
         <>
           <Text style={{ marginTop: space[2] }} tone="inkMuted" variant="bodySm">{t(`judge.${n}.desc`)}</Text>
-          <Text style={{ marginTop: space[3] }} tone="inkFaint" variant="label">{t(`judge.${n}.time`)}</Text>
+          <Text style={{ marginTop: space[3] }} tone="inkFaint" variant="bodySm">{t(`judge.${n}.time`)}</Text>
         </>
       )}
     </Pressable>

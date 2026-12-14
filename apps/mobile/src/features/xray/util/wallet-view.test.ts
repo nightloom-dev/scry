@@ -27,7 +27,7 @@ describe('walletView', () => {
       ['funded', { key: 'wallet_xray.extra.funded.exchange', params: {} }],
       ['rug', { key: 'wallet_xray.extra.rug_none', params: {} }],
       ['past', { key: 'wallet_xray.extra.past_value', params: { held: 2, total: 9 } }],
-      ['you', { key: 'wallet_xray.extra.you_shared.two', params: { a: '$QUILL', b: 'NNNN...NNNN', n: 0 } }],
+      ['you', { key: 'wallet_xray.extra.you_shared.two', params: { a: '$QUILL', b: 'NNNN\u2026NNNN', n: 0 } }],
     ])
   })
 

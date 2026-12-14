@@ -27,7 +27,7 @@ import { clampFloor, DEFAULT_FLOOR, FLOOR_MAX, FLOOR_MIN, SENSITIVITIES } from '
 /** Блок «Модель доверия» (§4.9): что SCRY может, чего не может, что вы можете. */
 export function GuardPermits({ address }: { address?: string }) {
   const rows = [
-    ['can', 'ink', t('guard.trust_can', { addr: address ? ellipsify(address, 4) : t('guard.trust_wallet') })],
+    ['can', 'ink', t('guard.trust_can', { addr: address ? ellipsify(address) : t('guard.trust_wallet') })],
     ['cannot', 'inkMuted', t('guard.trust_cannot')],
     ['you', 'ink', t('guard.trust_you')],
   ] as const

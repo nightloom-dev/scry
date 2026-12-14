@@ -54,7 +54,7 @@ function Avatar({ letter }: { letter: string }) {
 
 function Row({ row, symbol, actions, scan, signed }: { row: ShieldRow; symbol: string | null; actions?: Actions; scan?: boolean; signed?: boolean }) {
   const router = useRouter()
-  const short = ellipsify(row.mint, 4)
+  const short = ellipsify(row.mint)
   const known = !!symbol
   // Пока вердикт грузится, символа ещё может не быть: «Unknown» не мигаем.
   const name = known ? `$${symbol}` : row.pending ? short : t('shields.unknown', { mint: short })

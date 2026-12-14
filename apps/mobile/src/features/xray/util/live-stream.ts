@@ -95,7 +95,7 @@ export const flowTradeOfLive = (t: LiveTrade): FlowTrade => ({ key: t.tx, side: 
 export const flowTradeOf = (t: TradeRow): FlowTrade => ({ key: t.txHash, side: t.side, usd: t.valueUsd, sol: t.amountSol, wallet: t.trader, at: t.at })
 
 /** «Recent trades» кошелька: подпись строки — токен сделки (трейдер везде один — этот кошелёк). */
-export const walletTradeOf = (r: TradeRow): FlowTrade => ({ ...flowTradeOf(r), label: r.symbol ? `$${r.symbol}` : ellipsify(r.mint, 4) })
+export const walletTradeOf = (r: TradeRow): FlowTrade => ({ ...flowTradeOf(r), label: r.symbol ? `$${r.symbol}` : ellipsify(r.mint) })
 
 type LiveFlow = NonNullable<XrayRwaResponse['liveFlow']>
 export type FlowView = { pct: { buy: number; sell: number } | null; trades: FlowTrade[]; live: boolean }

@@ -29,7 +29,7 @@ export function TokenHeader({ token, status }: { token: XrayTokenResponse['token
           <Text numberOfLines={1} style={{ flexShrink: 1 }} variant="heading">{`$${token.symbol}`}</Text>
           <TokenStatusBadge status={status} />
         </View>
-        <Text numberOfLines={1} tone="inkMuted" variant="data">{`${token.name} · ${ellipsify(token.mint, 4)}`}</Text>
+        <Text numberOfLines={1} tone="inkMuted" variant="data">{`${token.name} · ${ellipsify(token.mint)}`}</Text>
       </View>
       <View style={{ alignItems: 'flex-end' }}>
         <Text variant="data">{formatPrice(token.priceUsd)}</Text>

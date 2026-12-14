@@ -24,7 +24,7 @@ export function IncidentScreen({ id }: { id: string }) {
 
   const events = sortEvents(data.events)
   const open = (sig: string) => () => void Linking.openURL(explorerTxUrl(sig, data.cluster))
-  const who = [data.symbol ? `$${data.symbol}` : null, ellipsify(data.mint, 4), data.drill ? t('incident.drill') : null].filter(Boolean).join(' · ')
+  const who = [data.symbol ? `$${data.symbol}` : null, ellipsify(data.mint), data.drill ? t('incident.drill') : null].filter(Boolean).join(' · ')
   return (
     <Screen back={back} testID="incident-screen">
       <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginTop: space[2] }}>
@@ -67,7 +67,7 @@ export function IncidentScreen({ id }: { id: string }) {
             <Text style={{ width: 92 }} tone="inkMuted" variant="data">{formatUtcClock(e.at, true)}</Text>
             <View style={{ flex: 1 }}>
               <Text style={{ fontFamily: font.semibold }} variant="bodySm">{t(e.text)}</Text>
-              {e.tx ? <Text numberOfLines={1} style={{ fontFamily: font.monoRegular, fontSize: 12, lineHeight: space[4] }} tone="inkFaint">{`${t('incident.explorer')} · ${ellipsify(e.tx, 4)}`}</Text> : null}
+              {e.tx ? <Text numberOfLines={1} style={{ fontFamily: font.monoRegular, fontSize: 12, lineHeight: space[4] }} tone="inkFaint">{`${t('incident.explorer')} · ${ellipsify(e.tx)}`}</Text> : null}
             </View>
             <Text tone="inkMuted" variant="label">{tPlus(e.at, events[0]!.at)}</Text>
           </Pressable>
@@ -81,7 +81,7 @@ export function IncidentScreen({ id }: { id: string }) {
           </View>
           <View style={{ marginTop: space[2] }}>
             <FactList>
-              <FactRow label={t('incident.exit_tx')} onPressValue={open(data.executionTx)} value={ellipsify(data.executionTx, 4)} />
+              <FactRow label={t('incident.exit_tx')} onPressValue={open(data.executionTx)} value={ellipsify(data.executionTx)} />
             </FactList>
           </View>
           <View style={{ marginTop: space[6] }}>

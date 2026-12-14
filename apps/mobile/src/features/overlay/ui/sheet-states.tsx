@@ -122,8 +122,8 @@ const initial = (s: string) => (s.replace(/^\$/, '').charAt(0) || '–').toUpper
 /** Строка выбора цели: подпись и бейдж вида берём из Target; адрес/символ — поля resolve. */
 function targetRow(x: Target) {
   switch (x.kind) {
-    case 'token': return { title: x.symbol ? `$${x.symbol}` : (x.name ?? ellipsify(x.mint, 4)), sub: ellipsify(x.mint, 4) }
-    case 'wallet': return { title: t('overlay.target.wallet'), sub: ellipsify(x.address, 4) }
+    case 'token': return { title: x.symbol ? `$${x.symbol}` : (x.name ?? ellipsify(x.mint)), sub: ellipsify(x.mint) }
+    case 'wallet': return { title: t('overlay.target.wallet'), sub: ellipsify(x.address) }
     case 'ticker': return { title: `$${x.symbol}`, sub: undefined }
     case 'rwa': return { title: x.query, sub: undefined }
   }

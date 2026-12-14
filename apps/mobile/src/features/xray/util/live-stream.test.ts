@@ -144,7 +144,7 @@ describe('Live flow из контракта', () => {
   })
   it('walletTradeOf: подпись — токен сделки ($символ или сокращённый mint)', () => {
     expect(walletTradeOf(row).label).toBe('$X')
-    expect(walletTradeOf({ ...row, symbol: null }).label).toBe('1111...1111')
+    expect(walletTradeOf({ ...row, symbol: null }).label).toBe('1111\u20261111')
   })
   it('flowView: нет ни потока, ни liveFlow -> null; только liveFlow -> статичный блок', () => {
     expect(flowView(LIVE_EMPTY, null)).toBeNull()

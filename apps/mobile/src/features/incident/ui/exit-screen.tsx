@@ -30,7 +30,7 @@ import { type ExitPct, exitErrorKey, exitIncidentBody, exitLockIds, parseExitPar
 function ExitToken({ incidentId, enabled }: { incidentId: string; enabled: boolean }) {
   const { data } = useIncident(incidentId, enabled)
   if (!data) return null
-  const name = data.symbol ? `$${data.symbol}` : ellipsify(data.mint, 4)
+  const name = data.symbol ? `$${data.symbol}` : ellipsify(data.mint)
   return (
     <View style={{ alignItems: 'center', flexDirection: 'row', gap: space[3], marginTop: space[2] }}>
       <View aria-hidden style={{ alignItems: 'center', backgroundColor: color.bg200, borderColor: color.line, borderRadius: radius.lg, borderWidth: 1, height: 40, justifyContent: 'center', width: 40 }}>
@@ -38,7 +38,7 @@ function ExitToken({ incidentId, enabled }: { incidentId: string; enabled: boole
       </View>
       <View style={{ flex: 1 }}>
         <Text style={{ fontFamily: font.semibold }}>{name}</Text>
-        <Text tone="inkMuted" variant="data">{ellipsify(data.mint, 4)}</Text>
+        <Text tone="inkMuted" variant="data">{ellipsify(data.mint)}</Text>
       </View>
     </View>
   )

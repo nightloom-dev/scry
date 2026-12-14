@@ -55,9 +55,9 @@ describe('formatNum', () => {
 
 describe('ellipsify', () => {
   it('сокращает длинное, короткое не трогает', () => {
-    expect(ellipsify('ABCDEFGHIJKLMNOP', 4)).toBe('ABCD...MNOP');
-    expect(ellipsify('ABCDEFGH', 4)).toBe('ABCDEFGH');
-    expect(ellipsify('ABCDEFGHIJKLMNOPQ')).toBe('ABCDEF...LMNOPQ');
+    expect(ellipsify('ABCDEFGHIJKLMNOP')).toBe('ABCD\u2026MNOP');
+    expect(ellipsify('ABCDEFGH')).toBe('ABCDEFGH');
+    expect(ellipsify('ABCDEFGHIJKLMNOPQ')).toBe('ABCD\u2026NOPQ');
   });
 });
 

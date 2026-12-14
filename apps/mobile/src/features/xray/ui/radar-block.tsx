@@ -4,21 +4,21 @@ import { useState } from 'react'
 import { View } from 'react-native'
 
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
-import { SGT_QUERY_KEY } from '@/features/wallet/data-access/sgt-query'
+import { useHasSgt } from '@/features/wallet/data-access/use-has-sgt'
 import { isClientError, isSessionExpired } from '@/lib/api/client'
-import { api, secureTokenStore } from '@/lib/api/secure-store'
+import { api } from '@/lib/api/secure-store'
 import { ComputedBySCRY } from '@/lib/attribution'
 import { t } from '@/lib/i18n'
 import { Button } from '@/lib/ui/button'
 import { Text } from '@/lib/ui/text'
 import { font, space } from '@/lib/ui/tokens'
-import { RADAR_LABELS, castVote, hasSgt, radarNote, radarSummaryText, radarTotal, shouldSendVote, type RadarLabel } from '../util/radar'
+import { RADAR_LABELS, castVote, radarNote, radarSummaryText, radarTotal, shouldSendVote, type RadarLabel } from '../util/radar'
 
 /** Crowd Radar §9.2 (TokenCard): заголовок + число голосов, сводка, кнопки голоса (с числом) — любому вошедшему; без SGT голос не взвешен (ADR-0019). */
 export function RadarBlock({ mint, radar }: { mint: string; radar: NonNullable<XrayTokenResponse['radar']> }) {
   const qc = useQueryClient()
   const { account, busy, connect } = useWalletSession()
-  const sgt = useQuery({ queryKey: SGT_QUERY_KEY, queryFn: () => hasSgt(secureTokenStore) })
+  const sgt = useHasSgt()
   const [voted, setVoted] = useState<RadarLabel>()
   const [weighted, setWeighted] = useState(true)
   const vote = useMutation({

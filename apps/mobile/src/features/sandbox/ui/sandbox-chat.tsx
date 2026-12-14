@@ -46,11 +46,11 @@ function Post({ post, onScan }: { post: SandboxPost; onScan: () => void }) {
         <Text selectable style={{ fontSize: 15 }}>{post.text}</Text>
         {image ? (
           // Картинка — 70% пузыря: тап по ней тоже сканирует пост, долгое нажатие делится (accessibilityLabel ищут e2e longPressOn).
-          <Pressable accessibilityHint={t('sandbox.tap_hint')} accessibilityLabel={t('sandbox.image.share')} onLongPress={() => shareImage(image)} onPress={onScan} style={{ marginTop: space[2] }}>
+          <Pressable accessibilityHint={t('sandbox.tap_hint')} accessibilityLabel={t('sandbox.image.share')} onLongPress={() => shareImage(image)} onPress={onScan} style={({ pressed }) => ({ marginTop: space[2], opacity: pressed ? 0.7 : 1 })}>
             <Image resizeMode="contain" source={IMAGES[image]} style={{ borderRadius: 10, height: 128, width: 232 }} />
           </Pressable>
         ) : null}
-        <Pressable accessibilityRole="button" onPress={() => (image ? shareImage(image) : Share.share({ message: post.text }))} style={{ alignSelf: 'flex-start', justifyContent: 'center', marginTop: space[1], minHeight: 48 }}>
+        <Pressable accessibilityRole="button" onPress={() => (image ? shareImage(image) : Share.share({ message: post.text }))} style={{ alignSelf: 'flex-start', justifyContent: 'center', marginTop: space[1], minHeight: 48, minWidth: 48 }}>
           <Text tone="inkMuted" variant="label">{t('sandbox.share')}</Text>
         </Pressable>
       </Pressable>

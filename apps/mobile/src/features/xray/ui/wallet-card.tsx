@@ -37,7 +37,7 @@ function FreeReceived({ token }: { token: Token }) {
       <Text tone="inkMuted" variant="bodySm">{t('wallet_xray.free.window', { days: token.windowDays })}</Text>
       {token.freeTransfers.map((x) => (
         <Text key={x.txHash} tone="inkMuted" variant="bodySm">
-          {t('wallet_xray.free.from', { from: ellipsify(x.from, 4), amount: formatNum(x.amount), at: new Date(x.at).toLocaleString() })}
+          {t('wallet_xray.free.from', { from: ellipsify(x.from), amount: formatNum(x.amount), at: new Date(x.at).toLocaleString() })}
         </Text>
       ))}
       <ComputedBySCRY />
@@ -77,7 +77,7 @@ function PnlGroup({ title, rows }: { title: string; rows: { key: string; label: 
 }
 
 const pnlRows = (items: XrayWalletResponse['topWinners']) =>
-  items.map((p) => ({ key: p.mint, label: p.symbol ?? ellipsify(p.mint, 4), value: formatUsd(p.realizedPnlUsd), danger: p.realizedPnlUsd < 0 }))
+  items.map((p) => ({ key: p.mint, label: p.symbol ?? ellipsify(p.mint), value: formatUsd(p.realizedPnlUsd), danger: p.realizedPnlUsd < 0 }))
 
 /** §5.6 п.5: чипы кандидатов времени поста + ручной ввод; выбор → перезапрос X-Ray с новым postTs. */
 function PostTimePicker({ times, value, onPick }: { times: string[]; value?: string; onPick: (ts: string) => void }) {
@@ -153,7 +153,7 @@ function WalletBody({ address, token, postTs, times, onPick, onReady }: { addres
       ) : null}
       <PnlGroup rows={pnlRows(data.topWinners)} title={t('wallet_xray.winners')} />
       <PnlGroup rows={pnlRows(data.topLosers)} title={t('wallet_xray.losers')} />
-      <PnlGroup rows={data.unpriced.map((u) => ({ key: u.mint, label: u.symbol ?? ellipsify(u.mint, 4), value: formatNum(u.amount) }))} title={t('wallet_xray.unpriced')} />
+      <PnlGroup rows={data.unpriced.map((u) => ({ key: u.mint, label: u.symbol ?? ellipsify(u.mint), value: formatNum(u.amount) }))} title={t('wallet_xray.unpriced')} />
       <FactsSection facts={data.facts} />
       <View style={{ gap: space[1] }}>
         <SourceLines sources={data.sources} />

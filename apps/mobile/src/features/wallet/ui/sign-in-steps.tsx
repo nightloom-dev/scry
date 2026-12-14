@@ -28,7 +28,7 @@ export function SignStepRow({ n, title, sub, subKind = 'label', mark, dim = fals
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text numberOfLines={1} style={{ fontFamily: font.semibold }} tone={dim ? 'inkFaint' : 'ink'}>{title}</Text>
         {sub ? (
-          <Text numberOfLines={1} testID={subTestID} tone="inkMuted" variant={subKind === 'data' ? 'data' : 'label'} style={dim ? { color: color.inkFaint } : undefined}>{sub}</Text>
+          <Text numberOfLines={subKind === 'data' ? 1 : 2} testID={subTestID} tone="inkMuted" variant={subKind === 'data' ? 'data' : 'label'} style={dim ? { color: color.inkFaint } : undefined}>{sub}</Text>
         ) : null}
       </View>
       <Mark mark={mark} />
