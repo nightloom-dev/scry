@@ -63,3 +63,16 @@ fun blinkFraction(t: Float): Float = if (t < 0.5f) 0f else 1f
 const val RING_PERIOD_MS = 1600L
 const val BLINK_PERIOD_MS = 1000L
 const val VOICE_BAR_COUNT = 40
+
+/** Тест — только локальный `alarm.test` (`test-…`); Drill с серверным id — боевой поток.
+ * Раскладка после ответа: тест (только «Готово»), Escape Hatch продал (Exit вторичны), нужен ручной выход (Exit главные). */
+enum class AnsweredLayout { TEST, EXIT_SECONDARY, EXIT_PRIMARY }
+
+fun answeredLayout(p: AlarmPayload) = when {
+  isLocalTest(p.incidentId) -> AnsweredLayout.TEST
+  p.autoExecuted -> AnsweredLayout.EXIT_SECONDARY
+  else -> AnsweredLayout.EXIT_PRIMARY
+}
+
+/** Метка «DRILL · devnet»: боевой Drill с сервера; локальный `alarm.test` (тоже drill=1 по умолчанию) её не показывает. */
+fun showDrillMarker(p: AlarmPayload) = p.drill && !isLocalTest(p.incidentId)

@@ -60,7 +60,12 @@ class ScryNativeModule : Module() {
     }
     AsyncFunction("bubbleHide") { BubbleService.hide(appContext.reactContext ?: error("no context")) }
     AsyncFunction("alarmTest") { payload: Map<String, Any?>? ->
-      AlarmController.ring(appContext.reactContext ?: error("no context"), AlarmPayload.fromMap(payload))
+      val ctx = appContext.reactContext ?: error("no context")
+      // Тексты тестовой тревоги — из ресурсов (en/ru), если JS их не передал.
+      val withText = payload.orEmpty().toMutableMap()
+      for ((k, id) in listOf("tts" to R.string.scry_rp_test_tts, "reason" to R.string.scry_rp_test_reason))
+        if (withText[k]?.toString().isNullOrEmpty()) withText[k] = ctx.getString(id)
+      AlarmController.ring(ctx, AlarmPayload.fromMap(withText))
     }
     AsyncFunction("pushGetToken") { promise: Promise ->
       ScryMessagingService.token(appContext.reactContext ?: error("no context"), promise::resolve) {

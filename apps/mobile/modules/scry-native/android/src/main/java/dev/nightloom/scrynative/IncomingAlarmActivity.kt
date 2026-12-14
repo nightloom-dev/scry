@@ -81,6 +81,12 @@ class IncomingAlarmActivity : Activity() {
   /** Заливка кнопок: (id, filled). */
   private val buttons = listOf(R.id.rp_decline to false, R.id.rp_answer to true, R.id.rp_exit100 to true, R.id.rp_exit50 to false)
 
+  private fun fillButton(id: Int, filled: Boolean) = v<TextView>(id).apply {
+    val ripple = if (filled) bg else fg
+    setTextColor(ripple)
+    background = RippleDrawable(ColorStateList.valueOf((ripple and 0x00FFFFFF) or 0x33000000), box(if (filled) fg else Color.TRANSPARENT, fg, 8f), box(Color.WHITE, radius = 8f))
+  }
+
   /** Тон экрана (RED при level 3, иначе DARK) из текущего [p]: все цвета; вызывается при каждом bindStatus (рост level 2→3). */
   private fun applyTone() {
     red = redPhoneTone(p) == RedPhoneTone.RED
@@ -92,18 +98,15 @@ class IncomingAlarmActivity : Activity() {
     v<View>(R.id.rp_root).setBackgroundColor(bg)
     for (id in listOf(R.id.rp_label, R.id.rp_timer, R.id.rp_headline)) v<TextView>(id).setTextColor(accent)
     for (id in listOf(R.id.rp_avatar_letter, R.id.rp_ticker, R.id.rp_mint, R.id.rp_status_label, R.id.rp_status_title,
-      R.id.rp_status_sub, R.id.rp_says, R.id.rp_tts, R.id.rp_powered, R.id.rp_computed, R.id.rp_dismiss)) v<TextView>(id).setTextColor(fg)
+      R.id.rp_status_sub, R.id.rp_says, R.id.rp_tts, R.id.rp_test_note, R.id.rp_drill, R.id.rp_ans_status, R.id.rp_ans_status_sub, R.id.rp_powered, R.id.rp_computed, R.id.rp_dismiss)) v<TextView>(id).setTextColor(fg)
     v<View>(R.id.rp_powered).background = box(Color.TRANSPARENT, fg, 4f)
     v<View>(R.id.rp_dismiss).background = RippleDrawable(ColorStateList.valueOf((fg and 0x00FFFFFF) or 0x33000000), null, box(Color.WHITE, radius = 8f))
     v<View>(R.id.rp_card).background = box(Color.TRANSPARENT, fg, 8f)
     v<View>(R.id.rp_blink).setBackgroundColor(accent)
+    v<View>(R.id.rp_drill).background = box(Color.TRANSPARENT, fg, 4f)
     v<View>(R.id.rp_ring).setBackgroundColor(accent)
     v<View>(R.id.rp_avatar).background = box(Color.TRANSPARENT, fg, oval = true)
-    for ((id, filled) in buttons) v<TextView>(id).apply {
-      val ripple = if (filled) bg else fg
-      setTextColor(ripple)
-      background = RippleDrawable(ColorStateList.valueOf((ripple and 0x00FFFFFF) or 0x33000000), box(if (filled) fg else Color.TRANSPARENT, fg, 8f), box(Color.WHITE, radius = 8f))
-    }
+    if (!answeredOnce) for ((id, filled) in buttons) fillButton(id, filled) // после ответа кнопки стилит bindAnswered
     val bars = v<LinearLayout>(R.id.rp_voice)
     for (i in 0 until bars.childCount) bars.getChildAt(i).setBackgroundColor(fg)
   }
@@ -132,6 +135,10 @@ class IncomingAlarmActivity : Activity() {
     style(R.id.rp_status_title, semi)
     style(R.id.rp_status_sub, mono, tabular = true)
     style(R.id.rp_says, mono)
+    style(R.id.rp_test_note, semi)
+    style(R.id.rp_drill, mono).visibility = if (showDrillMarker(p)) View.VISIBLE else View.GONE
+    style(R.id.rp_ans_status, semi)
+    style(R.id.rp_ans_status_sub, mono)
     style(R.id.rp_tts, semi)
     style(R.id.rp_powered, mono)
     style(R.id.rp_computed, mono)
@@ -182,7 +189,8 @@ class IncomingAlarmActivity : Activity() {
     if (isDestroyed || np.incidentId != p.incidentId) return
     p = np
     bindStatus()
-    if (!answeredOnce) v<TextView>(R.id.rp_tts).text = p.tts
+    v<TextView>(R.id.rp_tts).text = p.tts // после ответа — тихо, без новой речи (ADR-0022)
+    if (answeredOnce) bindAnswered()
   }
 
   /** k-blink (1 s, ступенька) и r-ring (линия сверху вниз, 1.6 s linear, бесконечно). Без анимаций — квадрат и линия на месте. */
@@ -247,6 +255,42 @@ class IncomingAlarmActivity : Activity() {
     }
   }
 
+  /** Блок статуса и кнопки после ответа из текущего [p]; повторяемый: зовётся и при обновлении тревоги на месте (ADR-0022). */
+  private fun bindAnswered() {
+    val layout = answeredLayout(p)
+    val test = layout == AnsweredLayout.TEST
+    val title = v<TextView>(R.id.rp_ans_status)
+    title.visibility = if (test) View.GONE else View.VISIBLE
+    title.text = getString(if (layout == AnsweredLayout.EXIT_SECONDARY) R.string.scry_rp_ans_sold else R.string.scry_rp_ans_open)
+    v<TextView>(R.id.rp_ans_status_sub).apply {
+      text = p.statusText; visibility = if (test || p.statusText.isBlank()) View.GONE else View.VISIBLE
+    }
+    v<View>(R.id.rp_test_note).visibility = if (test) View.VISIBLE else View.GONE
+    val exitVis = if (test) View.GONE else View.VISIBLE
+    v<View>(R.id.rp_exit100).visibility = exitVis
+    v<View>(R.id.rp_exit50).visibility = exitVis
+    fillButton(R.id.rp_exit100, layout == AnsweredLayout.EXIT_PRIMARY)
+    fillButton(R.id.rp_exit50, false)
+    // Done главная (56 dp, первая), если Exit не нужен или вторичен; иначе Dismiss — тихая кнопка внизу (≥48 dp).
+    val primary = layout != AnsweredLayout.EXIT_PRIMARY
+    val dismiss = v<TextView>(R.id.rp_dismiss)
+    val btns = v<ViewGroup>(R.id.rp_answered_buttons)
+    val at = if (primary) 0 else btns.childCount - 1
+    if (btns.indexOfChild(dismiss) != at) { btns.removeView(dismiss); btns.addView(dismiss, at) } // без лишних пересборок — не теряем фокус TalkBack
+    dismiss.text = getString(if (primary) R.string.scry_done else R.string.scry_dismiss)
+    dismiss.textSize = if (primary) 16f else 11f
+    dismiss.setTypeface(if (primary) ScryUi.semi(this) else ScryUi.mono(this), Typeface.NORMAL)
+    dismiss.isAllCaps = !primary
+    dismiss.letterSpacing = if (primary) 0f else 0.08f
+    dismiss.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(if (primary) 56f else 48f).toInt())
+      .apply { if (primary) bottomMargin = dp(8f).toInt() else topMargin = dp(8f).toInt() }
+    if (primary) fillButton(R.id.rp_dismiss, true)
+    else {
+      dismiss.setTextColor(fg)
+      dismiss.background = RippleDrawable(ColorStateList.valueOf((fg and 0x00FFFFFF) or 0x33000000), null, box(Color.WHITE, radius = 8f))
+    }
+  }
+
   /** Состояние RedPhoneAnswered: «SCRY says» + текст TTS (без движка TTS текст — единственный канал, §4.10.4), выход 100/50/Dismiss. */
   private fun showAnswered() {
     v<TextView>(R.id.rp_label).text = getString(R.string.scry_rp_on_call)
@@ -255,6 +299,7 @@ class IncomingAlarmActivity : Activity() {
     v<View>(R.id.rp_incoming_buttons).visibility = View.GONE
     v<View>(R.id.rp_answered_group).visibility = View.VISIBLE
     v<View>(R.id.rp_answered_buttons).visibility = View.VISIBLE
+    bindAnswered()
     startTimer(call = true)
   }
 

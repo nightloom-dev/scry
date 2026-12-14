@@ -1,6 +1,7 @@
 package dev.nightloom.scrynative
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -68,5 +69,22 @@ class RedPhoneLogicTest {
 
   @Test fun fortyVoiceBars() {
     assertEquals(40, VOICE_BAR_COUNT)
+  }
+
+  @Test fun onlyLocalTestIsTest() {
+    assertEquals(AnsweredLayout.TEST, answeredLayout(AlarmPayload.fromMap(mapOf("incidentId" to "test-1", "drill" to "1"))))
+    // Drill с серверным id — боевой поток
+    assertEquals(AnsweredLayout.EXIT_PRIMARY, answeredLayout(AlarmPayload.fromMap(mapOf("incidentId" to "inc_7", "drill" to "1", "status" to "manual_needed"))))
+    assertEquals(AnsweredLayout.EXIT_PRIMARY, answeredLayout(AlarmPayload.fromMap(mapOf("incidentId" to "inc_7", "drill" to "0"))))
+  }
+
+  @Test fun autoExecutedMakesExitSecondary() {
+    assertEquals(AnsweredLayout.EXIT_SECONDARY, answeredLayout(AlarmPayload.fromMap(mapOf("incidentId" to "inc_8", "status" to "auto_executed"))))
+  }
+
+  @Test fun drillMarkerOnlyForServerDrill() {
+    assertTrue(showDrillMarker(AlarmPayload.fromMap(mapOf("incidentId" to "inc_9", "drill" to "1"))))
+    assertFalse(showDrillMarker(AlarmPayload.fromMap(mapOf("incidentId" to "test-1", "drill" to "1"))))
+    assertFalse(showDrillMarker(AlarmPayload.fromMap(mapOf("incidentId" to "inc_9", "drill" to "0"))))
   }
 }
