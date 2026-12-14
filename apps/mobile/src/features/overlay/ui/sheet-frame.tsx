@@ -2,7 +2,6 @@ import { type ReactNode, useEffect, useMemo, useRef } from 'react'
 import { PanResponder, Pressable, ScrollView, View } from 'react-native'
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
 
-import { t } from '@/lib/i18n'
 import { Text } from '@/lib/ui/text'
 import { color, font, radius, space } from '@/lib/ui/tokens'
 
