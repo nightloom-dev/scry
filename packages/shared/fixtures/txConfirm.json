@@ -1,4 +1,8 @@
 {
   "status": "confirmed",
-  "refId": "q_1"
+  "refId": "q_1",
+  "fill": {
+    "outUi": 1520.0,
+    "priceUsd": 0.013196526
+  }
 }
