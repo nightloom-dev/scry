@@ -378,7 +378,7 @@ describe.skipIf(!DB)('mainnet quote (Postgres)', () => {
     expect(await err(mk({ rpc: mintRpc(undefined, { units: null }), logs }), body())).toEqual([502, 'swap_unavailable']);
     const all = logs.join('');
     expect(all).toContain('jupiter transaction refused');
-    for (const secret of [KEY, 'SECRET-RPC-KEY', 'helius', 'api-key', '6001']) expect(all).not.toContain(secret);
+    for (const secret of [KEY, 'SECRET-RPC-KEY', 'helius', 'api-key', 'InstructionError']) expect(all).not.toContain(secret); // the error's field name, not its number: digits also occur in log timestamps
   });
 
   it('SOL spent: one lamport over the allowance is refused, exactly the allowance passes', async () => {
