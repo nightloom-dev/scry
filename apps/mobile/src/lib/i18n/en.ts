@@ -25,6 +25,7 @@ export const en = {
   'check.deviation': 'Trade price is {bps} bps off the CoinGecko price',
   'check.impact': 'Price impact {pct}%',
   'check.no_reference': 'No CoinGecko reference price to compare',
+  'check.no_verdict': 'Token verdict unavailable right now',
   'check.pool_share': 'Trade is {pct}% of the pool',
   'check.verdict_danger': 'X-Ray verdict: DANGER',
   'clones.note': 'Other tokens copy this name or logo',
