@@ -1,5 +1,6 @@
 import { extractEntities, toEntityInputs, type I18n, type ResolveResponse, type RouteBody } from '@scry/shared'
 
+import type { RecentScan } from '@/lib/recent-scans'
 import { postTimeCandidates } from '../../xray/util/post-time'
 import type { LaunchPayload } from '../../../../modules/scry-native'
 
@@ -48,6 +49,24 @@ export const buildResolveRequest = (p: PayloadLike, extraText = ''): ResolveRequ
 
 export const targetKey = (t: Target) =>
   t.kind === 'token' ? `t:${t.mint}` : t.kind === 'wallet' ? `w:${t.address}` : t.kind === 'rwa' ? `r:${t.query}` : `k:${t.symbol}`
+
+/** Цель → запись недавних сканов (и обратно): общий словарь шторки и вкладки Scan. */
+export function scanOf(x: Target): Omit<RecentScan, 'at'> {
+  switch (x.kind) {
+    case 'token': return { kind: 'token', id: x.mint, ...(x.symbol ? { symbol: x.symbol } : {}), ...(x.name ? { name: x.name } : {}) }
+    case 'wallet': return { kind: 'wallet', id: x.address }
+    case 'ticker': return { kind: 'ticker', id: x.symbol }
+    case 'rwa': return { kind: 'rwa', id: x.query }
+  }
+}
+export function targetOfScan(s: RecentScan): Target {
+  switch (s.kind) {
+    case 'token': return { kind: 'token', mint: s.id, symbol: s.symbol ?? null, name: s.name ?? null }
+    case 'wallet': return { kind: 'wallet', address: s.id }
+    case 'ticker': return { kind: 'ticker', symbol: s.id }
+    case 'rwa': return { kind: 'rwa', query: s.id }
+  }
+}
 
 /** Ответ resolve → список целей без дублей. pool → base token, tx → вовлечённые минты (candidates = минты). */
 export function targetsOf(req: ResolveRequest, res: ResolveResponse, postTimes?: string[]): Target[] {

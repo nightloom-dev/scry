@@ -7,7 +7,7 @@ import { Icon, type IconName } from './icons';
 import { Text } from './text';
 import { color, space } from './tokens';
 
-const ICON: Record<string, IconName> = { discover: 'discover', history: 'history', settings: 'settings', shields: 'shields' };
+const ICON: Record<string, IconName> = { discover: 'discover', history: 'history', scan: 'scan', settings: 'settings', shields: 'shields' };
 
 /** Таб-бар макета: 72 dp (+ нижний inset), верхняя линия, иконка 20 + подпись label; активная — ink, прочие — ink-faint. */
 export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarProps) {
@@ -32,7 +32,7 @@ export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
             testID={`tab-${route.name}`}
           >
             <Icon name={ICON[route.name] ?? 'shields'} tone={tone} />
-            <Text tone={tone} variant="label">{t(`screen.${route.name}.title`)}</Text>
+            <Text adjustsFontSizeToFit minimumFontScale={0.8} numberOfLines={1} style={{ paddingHorizontal: 2 }} tone={tone} variant="label">{t(`screen.${route.name}.title`)}</Text>
           </Pressable>
         );
       })}

@@ -8,7 +8,7 @@ export default function Screen() {
   const { symbol } = useLocalSearchParams<{ symbol: string }>()
   const router = useRouter()
   return (
-    <XrayScreen>
+    <XrayScreen scan={{ kind: 'ticker', id: symbol }}>
       <XrayTickerCard
         onOpenRwa={(id) => router.push({ pathname: '/xray/rwa/[id]', params: { id } })}
         onOpenToken={(mint) => router.push({ pathname: '/xray/token/[mint]', params: { mint } })}

@@ -2,12 +2,13 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { View } from 'react-native'
 
 import { t } from '@/lib/i18n'
+import { useRecordScan } from '@/lib/recent-scans'
 import { Button } from '@/lib/ui/button'
 import { ErrorState } from '@/lib/ui/states'
 import { space } from '@/lib/ui/tokens'
 import { ScryNative, type LaunchPayload } from '../../../../modules/scry-native'
 import { useLaunchPayload, useOverlayResolve } from '../data-access/use-overlay-resolve'
-import { routeBack, targetKey, type Target } from '../util/overlay-flow'
+import { routeBack, scanOf, targetKey, type Target } from '../util/overlay-flow'
 import { pendingLabel, sheetKind, sourceHeader } from '../util/sheet-state'
 import { SheetFrame, SheetHeader, SheetStatus } from './sheet-frame'
 import { SheetReveal, SheetSkeleton } from './sheet-reveal'
@@ -52,6 +53,7 @@ function FrameView({ frame, push, back, close, onReady }: { frame: Frame; push: 
 
 /** Результат под скелетом: проявление стартует, когда карточка сообщила о готовности данных (или ошибке); trade/armguard готовы сразу. */
 function ResultSheet({ frame, label, canPop, back, close, push }: { frame: Frame; label: string | null; canPop: boolean; back: () => void; close: () => void; push: (f: Frame) => void }) {
+  useRecordScan(frame.name === 'xray' ? scanOf(frame.target) : null)
   const [ready, setReady] = useState(frame.name !== 'xray')
   const onReady = useCallback(() => setReady(true), [])
   return (

@@ -5,33 +5,15 @@ import { useRedPhoneGate } from '@/features/onboarding/data-access/use-red-phone
 import { RedPhoneSheet } from '@/features/onboarding/ui/red-phone-sheet'
 import { redPhoneMissing } from '@/features/onboarding/util/onboarding'
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
+import { ModeCard } from './mode-card'
 import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
 import { ellipsify } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { Button } from '@/lib/ui/button'
 import { LabelRow } from '@/lib/ui/fact-row'
-import { Icon } from '@/lib/ui/icons'
 import { Screen } from '@/lib/ui/screen'
 import { Text } from '@/lib/ui/text'
-import { color, radius, space } from '@/lib/ui/tokens'
-
-function ModeCard({ n, onPress, testID, compact }: { n: 'sandbox' | 'drill'; onPress: () => void; testID: string; compact: boolean }) {
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={{ backgroundColor: color.bg100, borderColor: color.line, borderRadius: radius.md, borderWidth: 1, padding: 20 }} testID={testID}>
-      <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Text tone="inkMuted" variant="label">{t(`judge.${n}.label`)}</Text>
-        <Icon name="chevron" size={16} tone="inkFaint" />
-      </View>
-      <Text style={{ marginTop: space[2] }} variant="heading">{t(`judge.${n}.title`)}</Text>
-      {compact ? null : (
-        <>
-          <Text style={{ marginTop: space[2] }} tone="inkMuted" variant="bodySm">{t(`judge.${n}.desc`)}</Text>
-          <Text style={{ marginTop: space[3] }} tone="inkFaint" variant="bodySm">{t(`judge.${n}.time`)}</Text>
-        </>
-      )}
-    </Pressable>
-  )
-}
+import { color, space } from '@/lib/ui/tokens'
 
 const Underlined = ({ label, onPress, testID }: { label: string; onPress: () => void; testID?: string }) => (
   <Pressable accessibilityRole="link" onPress={onPress} style={{ borderBottomColor: color.ink, borderBottomWidth: 1 }} testID={testID}>

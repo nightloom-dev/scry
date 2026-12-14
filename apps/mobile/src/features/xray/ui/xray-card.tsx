@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { ActivityIndicator, View } from 'react-native'
 
+import { useRecordScan } from '@/lib/recent-scans'
 import { useReceipts } from '@/features/receipt/data-access/use-receipts'
 import { useWallet } from '@/features/wallet/data-access/use-wallet'
 import { CoinGeckoAttribution } from '@/lib/attribution'
@@ -32,6 +33,8 @@ import { TokenHeader } from './token-header'
 export function XrayTokenCard({ mint, armed = false, compact = false, onFull, onClose, onArm, onOpenToken, onTrade, onReady }: { onClose?: () => void; mint: string; armed?: boolean; compact?: boolean; onFull?: () => void; onReady?: () => void; onArm?: () => void; onOpenToken?: (mint: string) => void; onTrade?: (arm: boolean) => void }) {
   const wallet = useWallet().account?.address
   const { data, verdict, refined, refining, isLoading } = useXrayToken(mint, wallet)
+  // Подпись для «Недавних сканов»: символ и имя известны только после загрузки.
+  useRecordScan(data ? { kind: 'token', id: mint, symbol: data.token.symbol, name: data.token.name } : null)
   // §4.6 п.4: у клона ищем оригинал по тикеру; для остальных запрос не уходит.
   const isClone = verdict?.status === 'CLONE'
   const ticker = useXrayTicker(data?.token.symbol ?? '', isClone && !!data)
