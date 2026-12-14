@@ -1,5 +1,6 @@
 {
   "expo": {
+    "backgroundColor": "#07090b",
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
