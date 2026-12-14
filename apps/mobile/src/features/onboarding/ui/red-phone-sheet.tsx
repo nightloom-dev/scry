@@ -12,9 +12,10 @@ import type { PermissionKind } from '../../../../modules/scry-native'
 
 /**
  * Лист A-100: «Red Phone needs N permissions…» — строка с объяснением и Allow на каждое право; «Continue» выполняет действие и так.
+ * `after` — лист открыт после действия (покупка+взвод, экран судьи): «Done»/«Not now» вместо «Continue»/«Cancel», чтобы не читалось как отмена.
  * Уведомления — первой строкой, только если они выключены на момент открытия (без них не придёт ничего).
  */
-export function RedPhoneSheet({ status, request, onProceed, onClose }: { status: PermissionMap | null; request: (k: PermissionKind) => Promise<void>; onProceed: () => void; onClose: () => void }) {
+export function RedPhoneSheet({ status, request, onProceed, onClose, after = false }: { after?: boolean; status: PermissionMap | null; request: (k: PermissionKind) => Promise<void>; onProceed: () => void; onClose: () => void }) {
   const [withNotif] = useState(() => status?.notifications === 'denied')
   const kinds: PermissionKind[] = withNotif ? ['notifications', ...RED_PHONE_KINDS] : [...RED_PHONE_KINDS]
   const missing = redPhoneMissing(status)
@@ -34,8 +35,8 @@ export function RedPhoneSheet({ status, request, onProceed, onClose }: { status:
           ) : null}
         </View>
       ))}
-      <Button label={t(missing.length ? 'redphone.sheet.continue_anyway' : 'redphone.sheet.continue')} onPress={onProceed} testID="red-phone-sheet-continue" />
-      <Button label={t('redphone.sheet.cancel')} onPress={onClose} testID="red-phone-sheet-cancel" variant="text" />
+      <Button label={t(after ? 'redphone.sheet.done' : missing.length ? 'redphone.sheet.continue_anyway' : 'redphone.sheet.continue')} onPress={onProceed} testID="red-phone-sheet-continue" />
+      <Button label={t(after ? 'redphone.sheet.not_now' : 'redphone.sheet.cancel')} onPress={onClose} testID="red-phone-sheet-cancel" variant="text" />
     </View>
   )
 }

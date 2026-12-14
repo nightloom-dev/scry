@@ -164,7 +164,7 @@ export function DrillScreen() {
   // «Close» после неудачной покупки монтирует TradeCard заново (новая котировка), иначе тупик до Leave.
   const [tradeKey, setTradeKey] = useState(0)
   const { setCluster } = useAppCluster()
-  const rp = useRedPhoneGate() // дрилл звонит через Red Phone: набор просим перед запуском, как у Test call
+  const rp = useRedPhoneGate() // дрилл звонит через Red Phone: набор просим перед настройкой (один раз на заход, Start не гейтим), как у Test call
 
   if (s && start.isSuccess) {
     return (
@@ -192,8 +192,9 @@ export function DrillScreen() {
     )
 
   return (
-    <Frame date={s?.pack.incidentDate.slice(0, 10)} footer={rp.open ? <RedPhoneSheet onClose={rp.close} onProceed={rp.proceed} request={rp.request} status={rp.status} /> : action}>
+    <Frame date={s?.pack.incidentDate.slice(0, 10)} footer={rp.open ? undefined : action}>
       <Title>{t('drill.title.setup')}</Title>
+      {rp.open ? <RedPhoneSheet onClose={rp.close} onProceed={rp.proceed} request={rp.request} status={rp.status} /> : null}
       <Steps>
         <Step desc={t(s ? 'drill.step.setup_done' : setup.isPending ? 'drill.step.setup_busy' : 'drill.step.setup_todo')} n="01" state={s ? 'done' : setup.isError ? 'failed' : 'active'} title={t('drill.step.setup')} />
         <Step desc={s ? t('drill.step.buy_desc', { symbol: `$${s.symbol}` }) : t('drill.step.buy_desc_pre')} n="02" state={armed ? 'done' : s ? 'active' : 'todo'} title={t('drill.step.buy')} todoLabel={t('drill.state.locked')} />

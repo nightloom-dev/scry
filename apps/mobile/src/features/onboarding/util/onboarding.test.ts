@@ -85,6 +85,7 @@ describe('петля жеста шага 1', () => {
     expect(gestureFrame(0.15).select).toBeGreaterThan(0);
     expect(gestureFrame(0.15).menu).toBe(0);
     expect(gestureFrame(0.3).menu).toBe(1);
+    expect(gestureFrame(0.3).tap).toBe(0);
     expect(gestureFrame(0.36).tap).toBe(1);
     expect(gestureFrame(0.5).sheet).toBe(1);
     expect(gestureFrame(0.5).menu).toBe(0);

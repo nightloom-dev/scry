@@ -92,7 +92,7 @@ export function gestureFrame(p: number) {
   return {
     select: seg(p, 0.05, 0.2),
     menu: seg(p, 0.22, 0.26) * (1 - seg(p, 0.4, 0.44)),
-    tap: seg(p, 0.32, 0.34) * (1 - seg(p, 0.4, 0.44)),
+    tap: seg(p, 0.34, 0.36) * (1 - seg(p, 0.4, 0.44)),
     sheet: seg(p, 0.4, 0.5),
     fade: Math.min(seg(p, 0, 0.04), 1 - seg(p, 0.93, 1)),
   };

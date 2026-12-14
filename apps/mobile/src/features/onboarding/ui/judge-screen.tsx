@@ -73,7 +73,7 @@ export function JudgeScreen() {
           )}
         </LabelRow>
       </View>
-      {open ? <View style={{ marginTop: space[3] }}><RedPhoneSheet onClose={close} onProceed={proceed} request={request} status={status} /></View> : null}
+      {open ? <View style={{ marginTop: space[3] }}><RedPhoneSheet after onClose={close} onProceed={proceed} request={request} status={status} /></View> : null}
       {account ? null : (
         <View style={{ marginTop: space[3] }}>
           <WalletConnectButton button={<Button label={t('wallet.connect')} onPress={() => void connect()} testID="wallet-connect" variant="secondary" />} />

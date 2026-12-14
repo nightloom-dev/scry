@@ -435,6 +435,8 @@ export const en = {
   'redphone.sheet.desc_notif': 'Notifications are off, so nothing will reach you. The rest lets Red Phone ring over the lock screen. Each one is optional.',
   'redphone.sheet.allow_a11y': 'Allow: {name}',
   'onboarding.setup': 'Set up wallet & alerts',
+  'redphone.sheet.done': 'Done',
+  'redphone.sheet.not_now': 'Not now',
   'onboarding.sandbox': 'Open sandbox',
   'onboarding.step1.title': 'See inside any token before you buy.',
   'onboarding.step1.desc': 'No wallet and no permissions needed for this step.',

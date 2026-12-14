@@ -112,7 +112,7 @@ function TradeResult({ exec, filled, symbol, address, onArm, onDone, locked }: {
         </FactList>
       ) : null}
       {armed ? <Text tone="inkMuted" variant="bodySm">{t('trade.armed_note', { sym })}</Text> : null}
-      {rp.open ? <RedPhoneSheet onClose={rp.close} onProceed={rp.proceed} request={rp.request} status={rp.status} /> : null}
+      {rp.open ? <RedPhoneSheet after onClose={rp.close} onProceed={rp.proceed} request={rp.request} status={rp.status} /> : null}
       <SignErrorText error={exec.error} />
       <ConfirmRetry prefix="trade" sign={exec} />
       {!done ? <PendingExplorerLink address={address} sign={exec} /> : null}

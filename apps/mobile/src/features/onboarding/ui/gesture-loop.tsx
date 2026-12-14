@@ -19,7 +19,7 @@ export function GestureLoop({ active = true }: { active?: boolean }) {
   const p = useLoop(GESTURE_MS, reduced || !active) // до active стоит на первом кадре: строка без выделения
   const frame = () => {
     'worklet'
-    return gestureFrame(reduced ? GESTURE_STATIC : active ? p.get() : GESTURE_FIRST)
+    return gestureFrame(reduced ? GESTURE_STATIC : active ? (p.get() + GESTURE_FIRST) % 1 : GESTURE_FIRST) // цикл идёт с первого кадра, без вспышки прозрачности
   }
   const root = useAnimatedStyle(() => ({ opacity: frame().fade }))
   const selection = useAnimatedStyle(() => ({ width: `${frame().select * 100}%` }))
