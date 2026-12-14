@@ -10,7 +10,7 @@ import { type WalletRow, walletRows } from '../util/sheet-rows'
 import type { WalletView } from '../util/wallet-view'
 import { TokenAvatar } from './token-header'
 
-/** Шапка кошелька (SheetWallet, XRayWallet): аватар «W», заголовок, адрес; справа реализованный PnL. */
+/** Wallet header (SheetWallet, XRayWallet): "W" avatar, title, address; realized PnL on the right. */
 export function WalletHeader({ address, pnl, kind, pnl30 = false }: { address: string; pnl: number | null; kind?: WalletView['kind']; pnl30?: boolean }) {
   return (
     <View style={{ alignItems: 'center', flexDirection: 'row', gap: space[3] }}>
@@ -36,7 +36,7 @@ const rowText = (r: WalletRow): { label: string; value: string } => {
   }
 }
 
-/** Строки из полей контракта: доля прибыльных и «получил бесплатно» (`only` — какие ключи показать). */
+/** Rows from contract fields: share of winners and "received for free" (`only` picks which keys to show). */
 export function WalletRows({ data, only }: { data: Pick<XrayWalletResponse, 'profitableShare' | 'token'>; only?: WalletRow['key'] }) {
   return walletRows(data).filter((r) => !only || r.key === only).map((r) => {
     const { label, value } = rowText(r)

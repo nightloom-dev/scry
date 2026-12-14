@@ -14,10 +14,10 @@ import { SheetFrame, SheetHeader, SheetStatus } from './sheet-frame'
 import { SheetReveal, SheetSkeleton } from './sheet-reveal'
 import { Body, ChooseBody, EmptyBody, MessageBody, OcrBody } from './sheet-states'
 
-/** Стек шторки §4.5: Resolve → XRay (→ Trade | ArmGuard). Resolve — корень, не кадр. */
+/** Sheet stack: Resolve → XRay (→ Trade | ArmGuard). Resolve is the root, not a frame. */
 type Frame = { name: 'xray'; target: Target } | { name: 'trade'; mint: string; arm: boolean } | { name: 'armguard'; mint: string }
 
-// Откладываем только модули карточек (scry-0ow.20): zod/кошелёк остаются в старте бандла (inlineRequires выключен).
+// Only the card modules are deferred: zod and the wallet stay in the startup bundle (inlineRequires is off).
 const XrayRwaCard = lazy(() => import('@/features/xray/ui/rwa-card').then((m) => ({ default: m.XrayRwaCard })))
 const XrayTickerCard = lazy(() => import('@/features/xray/ui/ticker-card').then((m) => ({ default: m.XrayTickerCard })))
 const ArmGuardCard = lazy(() => import('@/features/guard/ui/arm-guard-card').then((m) => ({ default: m.ArmGuardCard })))
@@ -30,7 +30,7 @@ const XrayWalletCard = lazy(() => import('@/features/xray/ui/wallet-card').then(
 const tokenTarget = (mint: string): Target => ({ kind: 'token', mint, symbol: null, name: null })
 
 function FrameView({ frame, push, back, close, onReady }: { frame: Frame; push: (f: Frame) => void; back: () => void; close: () => void; onReady: () => void }) {
-  // Кошелёк и тикер в шторке — компактные (SheetWallet/SheetTicker); «Full X-Ray» раскрывает полную карточку на месте.
+  // Wallet and ticker in the sheet are compact (SheetWallet/SheetTicker); "Full X-Ray" expands the full card in place.
   const [full, setFull] = useState(false)
   if (frame.name === 'armguard') return <ArmGuardCard mint={frame.mint} onDone={back} />
   if (frame.name === 'trade') return <TradeCard guardSupported={frame.arm} mint={frame.mint} onArm={() => push({ name: 'armguard', mint: frame.mint })} onDone={back} />
@@ -51,7 +51,7 @@ function FrameView({ frame, push, back, close, onReady }: { frame: Frame; push: 
   }
 }
 
-/** Результат под скелетом: проявление стартует, когда карточка сообщила о готовности данных (или ошибке); trade/armguard готовы сразу. */
+/** Result under the skeleton: the reveal starts when the card reports its data is ready (or failed); trade/armguard are ready at once. */
 function ResultSheet({ frame, label, canPop, back, close, push }: { frame: Frame; label: string | null; canPop: boolean; back: () => void; close: () => void; push: (f: Frame) => void }) {
   useRecordScan(frame.name === 'xray' ? scanOf(frame.target) : null)
   const [ready, setReady] = useState(frame.name !== 'xray')
@@ -70,21 +70,21 @@ function ResultSheet({ frame, label, canPop, back, close, push }: { frame: Frame
   )
 }
 
-/** Корень OverlayActivity: payload и «назад» приходят из натива. */
+/** OverlayActivity root: payload and "back" come from native. */
 export function OverlayRoot() {
   const launch = useLaunchPayload()
   return <OverlaySheet close={ScryNative.finishOverlay} launch={launch} onBack={ScryNative.addOverlayBackListener} />
 }
 
-/** Шторка по готовому payload. Из MainActivity (тап по посту песочницы) — те же resolve и карточки, что у PROCESS_TEXT; `onBack` там не нужен (Modal сам закрывается). */
+/** Sheet for a ready payload. From MainActivity (tap on a sandbox post) it uses the same resolve and cards as PROCESS_TEXT; `onBack` is not needed there (the Modal closes itself). */
 export function OverlaySheet({ launch, close, onBack }: { launch: LaunchPayload | null | undefined; close: () => void; onBack?: (cb: () => void) => { remove(): void } }) {
-  // Ручной ввод из пустого состояния: тот же поток resolve по введённому тексту.
+  // Manual input from the empty state: the same resolve flow over the entered text.
   const [manual, setManual] = useState<string | null>(null)
   const payload = useMemo(() => (manual && launch !== undefined ? { source: launch?.source ?? 'process_text', text: manual } : launch), [launch, manual])
   const resolved = useOverlayResolve(payload)
   const [stack, setStack] = useState<Frame[]>([])
 
-  // Новый запуск поверх живой шторки → начинаем с корня.
+  // A new launch over a live sheet starts from the root.
   useEffect(() => {
     setStack([])
     setManual(null)
@@ -92,22 +92,22 @@ export function OverlaySheet({ launch, close, onBack }: { launch: LaunchPayload 
 
   const decision = resolved.data
   const top = stack[stack.length - 1] ?? (decision?.kind === 'open' ? ({ name: 'xray', target: decision.target } as Frame) : undefined)
-  // При единственной цели корень лежит в стеке, как только поверх него что-то открыли; из корня «назад» = закрыть.
+  // With a single target the root sits in the stack once anything is opened over it; from the root "back" means close.
   const canPop = stack.length > (decision?.kind === 'open' ? 1 : 0)
 
-  // Кадр поверх текущего (clone → original): без стека корневая цель открывалась бы заново.
+  // A frame over the current one (clone → original): without the stack the root target would open again.
   const push = useCallback((f: Frame) => setStack((s) => [...(s.length ? s : top ? [top] : []), f]), [top])
 
   const back = useCallback(() => routeBack(canPop, () => setStack((s) => s.slice(0, -1)), close), [canPop, close])
   const backRef = useRef(back)
   backRef.current = back
-  // «Назад» шторки приходит нативно из OverlayActivity (ADR-0009), не через общий на рантайм хендлер RN.
+  // Sheet "back" comes natively from OverlayActivity (ADR-0009), not through the runtime-wide RN handler.
   useEffect(() => {
     const sub = onBack?.(() => backRef.current())
     return () => sub?.remove()
   }, [onBack])
 
-  // Повтор (refetch) — снова скелет, а не прошлая ошибка.
+  // Retry (refetch) shows the skeleton again, not the previous error.
   const fetching = resolved.isFetching
   const kind = sheetKind({ payload, decision: fetching ? undefined : decision, error: !fetching && resolved.isError ? resolved.error : undefined, hasFrame: !!top })
   const label = useMemo(() => pendingLabel(payload), [payload])

@@ -19,7 +19,7 @@ import { LiveBlock } from './live-block'
 import { ScoreBlock } from './score-block'
 import { TokenAvatar } from './token-header'
 
-/** X-Ray RWA §5.8 (XRayRwa): шапка актива, «биржа закрыта», график, токены актива на Solana с премией к агрегированной цене. Вердикт, 24h, Backing, Redeemable и «You» — необязательные поля ADR-0024: нет поля — нет блока. Buy — клиентское действие. */
+/** RWA X-Ray (XRayRwa): asset header, "exchange closed", chart, the asset's Solana tokens with a premium to the aggregated price. Verdict, 24h, Backing, Redeemable and "You" are optional ADR-0024 fields: no field, no block. Buy is a client action. */
 export function XrayRwaCard({ query, onOpenToken, onTrade, onReady }: { query: string; onOpenToken?: (mint: string) => void; onTrade?: (mint: string) => void; onReady?: () => void }) {
   const { data, isLoading } = useXrayRwa(query)
   useEffect(() => { if (!isLoading) onReady?.() }, [isLoading, onReady])
@@ -95,8 +95,8 @@ export function XrayRwaCard({ query, onOpenToken, onTrade, onReady }: { query: s
         </Card>
       ) : null}
       <LiveBlock view={flowView(null, data.liveFlow)} />
-      {/* Действия XRayRwa: только Buy. Pin не показываем: refreshPin перезаписал бы уровень минта, закреплённого из X-Ray токена, уровнем RWA-актива.
-          Share card и Save receipt — у Assessment нет id и dataAsOf. «Open RWA» — эта карточка и есть экран RWA. */}
+      {/* XRayRwa actions: Buy only. No Pin: refreshPin would overwrite the level of a mint pinned from the token X-Ray with the RWA asset level.
+          Share card and Save receipt are absent: an Assessment has no id or dataAsOf. "Open RWA" is absent: this card is the RWA screen. */}
       {view.target && onTrade ? <Button label={t('trade.buy')} onPress={() => onTrade(view.target!.mint)} testID="xray-rwa-buy" variant="secondary" /> : null}
       <View style={{ gap: space[1] }}>
         <SourceLines sources={data.sources} />

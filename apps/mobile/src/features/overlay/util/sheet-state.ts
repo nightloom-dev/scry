@@ -4,19 +4,19 @@ import type { LaunchSource } from '../../../../modules/scry-native'
 import { ELLIPSIS, ellipsify } from '../../../lib/format'
 import { type Decision, payloadText, type PayloadLike } from './overlay-flow'
 
-/** Какое состояние шторки рисуем (макеты SheetLoading/Ocr/Found/Tx/Empty/NotFound/Offline). */
+/** Which sheet state to draw (SheetLoading/Ocr/Found/Tx/Empty/NotFound/Offline). */
 export type SheetKind = 'ocr' | 'loading' | 'result' | 'choose' | 'tx' | 'empty' | 'notfound' | 'offline' | 'error'
 
 type PendingPayload = (PayloadLike & { imageUri?: string | null; source?: LaunchSource }) | null | undefined
 
-/** Сетевой сбой fetch в RN — TypeError «Network request failed»; ответ сервера (ApiClientError) сюда не попадает. */
+/** A fetch network failure in RN is a TypeError "Network request failed"; a server response (ApiClientError) never lands here. */
 export const isOffline = (e: unknown) => e instanceof TypeError && /network request/i.test(e.message)
 
-/** hint resolve без кандидатов: «не найдено» (ticker_not_found, not_found, truncated_none) — повтор; *_unavailable и failed — ошибка с повтором; остальное — пустое состояние с текстом hint. */
+/** resolve hint without candidates: "not found" (ticker_not_found, not_found, truncated_none) means retry; *_unavailable and failed are an error with retry; anything else is an empty state with the hint text. */
 const NOT_FOUND_HINTS = new Set(['resolve.ticker_not_found', 'resolve.not_found', 'resolve.truncated_none'])
 const FAILED_HINT = /^resolve\.(failed|\w+_unavailable)$/
 
-/** payload === null — запуск без данных; undefined — payload ещё не пришёл (скелет с первого кадра, без задержки). */
+/** payload === null: launched without data; undefined: the payload has not arrived yet (skeleton from the first frame, no delay). */
 export function sheetKind(i: { payload: PendingPayload; decision?: Decision; error?: unknown; hasFrame: boolean }): SheetKind {
   if (i.hasFrame) return 'result'
   if (i.error) return isOffline(i.error) ? 'offline' : 'error'
@@ -31,21 +31,21 @@ export function sheetKind(i: { payload: PendingPayload; decision?: Decision; err
   return i.payload?.imageUri ? 'ocr' : 'loading'
 }
 
-/** Линия скана гаснет к концу прохода, `p` 0..1 (CSS макета: clamp(0, (1 - p) * 40, 1)). */
+/** The scan line fades toward the end of the pass, `p` is 0..1. */
 const clamp01 = (x: number) => {
   'worklet'
   return Math.min(1, Math.max(0, x))
 }
-// 'worklet': вызывается из useAnimatedStyle на UI-потоке.
+// 'worklet': called from useAnimatedStyle on the UI thread.
 export const revealOpacity = {
-  /** подпись «Scanning» гаснет к концу прохода */
+  /** the "Scanning" label fades toward the end of the pass */
   scanning: (p: number) => {
     'worklet'
     return clamp01((1 - p) * 40)
   },
 }
 
-/** s-scan макета: 0–13% цикла 9 с стоит, 13–36% идёт 0→1 — один проход проявления, 2.07 с. */
+/** One reveal pass takes 2.07 s. */
 export const REVEAL_MS = 2070
 
 const entityLabel = (e: EntityInput | ReturnType<typeof extractEntities>[number]): string | null => {
@@ -58,7 +58,7 @@ const entityLabel = (e: EntityInput | ReturnType<typeof extractEntities>[number]
   }
 }
 
-/** Что известно о цели до ответа сервера: подпись для шапки скелета (null — ничего не выбрано явно). */
+/** What is known about the target before the server responds: label for the skeleton header (null: nothing explicitly chosen). */
 export function pendingLabel(p: PendingPayload): string | null {
   if (!p) return null
   if (p.entity) return entityLabel(p.entity)
@@ -69,7 +69,7 @@ export function pendingLabel(p: PendingPayload): string | null {
   return null
 }
 
-/** Шапка состояний без цели: скриншот / выделение / экран; chars — число символов выделения. */
+/** Header for states without a target: screenshot / selection / screen; chars is the selection length. */
 export function sourceHeader(p: PendingPayload): { titleKey: string; glyph: string; chars?: number } {
   if (p?.imageUri) return { titleKey: 'overlay.src.screenshot', glyph: '▣' }
   if (p?.source === 'tile' || p?.source === 'clipboard') return { titleKey: 'overlay.src.clipboard', glyph: '–', chars: p.text?.length }

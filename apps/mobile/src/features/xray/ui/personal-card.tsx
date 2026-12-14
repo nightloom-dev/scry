@@ -6,7 +6,7 @@ import { Card } from '@/lib/ui/card'
 import { Text } from '@/lib/ui/text'
 import { font, space } from '@/lib/ui/tokens'
 
-/** Личный контекст §4.6 п.3 (TokenCard «You»): карточка bg-100 с рамкой line. Доли портфеля в контракте нет — показываем сумму. */
+/** Personal context (TokenCard "You"): bg-100 card with a line border. The contract has no portfolio share, so we show the amount. */
 export function PersonalCard({ p }: { p: NonNullable<XrayTokenResponse['personal']> }) {
   return (
     <Card testID="xray-personal">

@@ -10,13 +10,13 @@ import { useXrayTicker } from '../data-access/use-xray-extra'
 import { candidatesOf, originalOf } from '../util/xray-views'
 import { CandidateRow } from './candidate-row'
 
-/** X-Ray тикера (XRayTicker): метка, заголовок, оригинал и клоны карточками; «Switch to original» прижата к низу. */
+/** Ticker X-Ray (XRayTicker): label, title, the original and clones as cards; "Switch to original" is pinned to the bottom. */
 export function XrayTickerCard({ symbol, onOpenToken, onOpenRwa, onReady }: {
   symbol: string
   onOpenToken: (mint: string) => void
-  /** Получает тикер актива: экран RWA ищется по символу (§5.8). */
+  /** Fetches the asset ticker: the RWA screen is looked up by symbol. */
   onOpenRwa?: (symbol: string) => void
-  /** Данные готовы (или ошибка). */
+  /** Data is ready (or failed). */
   onReady?: () => void
 }) {
   const { data, isLoading } = useXrayTicker(symbol)

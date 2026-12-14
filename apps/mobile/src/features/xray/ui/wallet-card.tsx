@@ -25,7 +25,7 @@ import { WalletBlocks, WalletVerdict } from './wallet-blocks'
 type Token = NonNullable<XrayWalletResponse['token']>
 type Alignment = NonNullable<XrayWalletResponse['alignment']>
 
-/** §5.6 п.2: флаг «получил бесплатно» — caution (иконка+текст), иначе нейтральный блок. */
+/** "Received for free" flag: caution (icon + text), otherwise a neutral block. */
 function FreeReceived({ token }: { token: Token }) {
   return (
     <Card style={{ gap: space[1] }}>
@@ -45,7 +45,7 @@ function FreeReceived({ token }: { token: Token }) {
   )
 }
 
-/** Post-Time Alignment §5.6: заголовок, время поста, продажи после него; «Продаёт сейчас» — danger с формой и текстом. */
+/** Post-time alignment: title, post time, sales after it; "Selling now" is danger with a shape and text. */
 function AlignmentBlock({ a }: { a: Alignment }) {
   return (
     <Card style={{ gap: space[1] }}>
@@ -63,7 +63,7 @@ function AlignmentBlock({ a }: { a: Alignment }) {
   )
 }
 
-/** Группа строк «символ — значение» (лучшие/худшие по PnL, токены без цены). */
+/** Group of "symbol - value" rows (best/worst by PnL, tokens without a price). */
 function PnlGroup({ title, rows }: { title: string; rows: { key: string; label: string; value: string; danger?: boolean }[] }) {
   if (!rows.length) return null
   return (
@@ -79,7 +79,7 @@ function PnlGroup({ title, rows }: { title: string; rows: { key: string; label: 
 const pnlRows = (items: XrayWalletResponse['topWinners']) =>
   items.map((p) => ({ key: p.mint, label: p.symbol ?? ellipsify(p.mint), value: formatUsd(p.realizedPnlUsd), danger: p.realizedPnlUsd < 0 }))
 
-/** §5.6 п.5: чипы кандидатов времени поста + ручной ввод; выбор → перезапрос X-Ray с новым postTs. */
+/** Post-time candidate chips + manual input; picking one refetches the X-Ray with the new postTs. */
 function PostTimePicker({ times, value, onPick }: { times: string[]; value?: string; onPick: (ts: string) => void }) {
   const [text, setText] = useState('')
   const [bad, setBad] = useState(false)
@@ -111,9 +111,9 @@ function PostTimePicker({ times, value, onPick }: { times: string[]; value?: str
   )
 }
 
-/** Shiller X-Ray кошелька §5.6 (XRayWallet): PnL, «получил бесплатно», выравнивание по времени поста (подтверждает пользователь), мусорные активы. */
+/** Shiller X-Ray of a wallet (XRayWallet): PnL, "received for free", post-time alignment (confirmed by the user), junk assets. */
 export function XrayWalletCard({ address, token, postTimes, onReady }: { address: string; token?: string; postTimes?: string[]; onReady?: () => void }) {
-  // Время подтверждает пользователь: пока не выбрано, запрос идёт без postTs и alignment не строится (§5.6 п.5).
+  // The user confirms the time: until one is picked, the request goes without postTs and no alignment is built.
   const [picked, setPicked] = useState<string | undefined>()
   const [manual, setManual] = useState<string[]>([])
   const times = [...new Set([...(postTimes ?? []), ...manual])]
@@ -123,7 +123,7 @@ export function XrayWalletCard({ address, token, postTimes, onReady }: { address
   )
 }
 
-/** keepPreviousData: при смене времени данные остаются на экране, поле ввода не перемонтируется. */
+/** keepPreviousData: when the time changes, the old data stays on screen and the input is not remounted. */
 function WalletBody({ address, token, postTs, times, onPick, onReady }: { address: string; token?: string; postTs?: string; times: string[]; onPick?: (ts: string) => void; onReady?: () => void }) {
   const { data, isLoading, isPlaceholderData } = useXrayWallet(address, token, postTs)
   useEffect(() => { if (!isLoading) onReady?.() }, [isLoading, onReady])
@@ -141,7 +141,7 @@ function WalletBody({ address, token, postTs, times, onPick, onReady }: { addres
       {picker}
       {isPlaceholderData ? <ActivityIndicator color={color.inkMuted} /> : data.alignment ? <AlignmentBlock a={data.alignment} /> : null}
       {data.token ? <FreeReceived token={data.token} /> : null}
-      {/* PnL — поля CoinGecko, без «Computed by SCRY»; доля прибыльных считается SCRY. */}
+      {/* PnL comes from CoinGecko fields, so no "Computed by SCRY"; the share of winners is computed by SCRY. */}
       {data.profitableShare !== null || data.unrealizedPnlUsd !== null ? (
         <View style={{ gap: space[1] }}>
           <FactList>

@@ -10,7 +10,7 @@ import { space } from '@/lib/ui/tokens'
 import type { WalletView } from '../util/wallet-view'
 import { ScoreBlock } from './score-block'
 
-/** Вердикт кошелька (SheetWallet, SheetShiller, XRayWallet): общий блок счёта (уровень, «81 / 100 · Computed by SCRY») и фраза. */
+/** Wallet verdict (SheetWallet, SheetShiller, XRayWallet): shared score block (level, "81 / 100 · Computed by SCRY") and phrase. */
 export function WalletVerdict({ verdict }: { verdict: NonNullable<WalletView['verdict']> }) {
   return (
     <View style={{ gap: space[2] }}>
@@ -23,8 +23,8 @@ export function WalletVerdict({ verdict }: { verdict: NonNullable<WalletView['ve
 const signedUsd = (n: number) => `${n > 0 ? '+' : ''}${formatUsd(n)}`
 
 /**
- * Блоки полей ADR-0024, только из пришедших. `chart` — шторка: график PnL · 30d с суммой вместо % изменения;
- * иначе (полный X-Ray, Track record) — строка «Realised PnL · 30d».
+ * ADR-0024 field blocks, only for fields that arrived. `chart` is the sheet: PnL · 30d chart with the amount instead of % change;
+ * otherwise (full X-Ray, Track record) a "Realised PnL · 30d" row.
  */
 export function WalletBlocks({ view, chart = false }: { view: WalletView; chart?: boolean }) {
   const pnl = view.pnl
@@ -39,7 +39,7 @@ export function WalletBlocks({ view, chart = false }: { view: WalletView; chart?
           {view.lines.map((l) => (
             <Fragment key={l.key}>
               <FactRow label={t(l.label)} tone={l.tone} value={typeof l.value === 'string' ? l.value : t(l.value)} />
-              {/* Track record (XRayWallet): сначала Win rate, затем Realised PnL. */}
+              {/* Track record (XRayWallet): Win rate first, then Realised PnL. */}
               {!chart && pnl && l.key === 'win' ? pnlRow : null}
             </Fragment>
           ))}

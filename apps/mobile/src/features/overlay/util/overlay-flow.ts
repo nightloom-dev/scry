@@ -6,10 +6,10 @@ import type { LaunchPayload } from '../../../../modules/scry-native'
 
 type ResolveRequest = RouteBody<'resolve'>
 
-/** Поля LaunchPayload, нужные потоку (из util импортируем только типы native, без рантайм-кода). */
+/** LaunchPayload fields the flow needs (util imports only native types, no runtime code). */
 export type PayloadLike = Pick<LaunchPayload, 'text' | 'entity' | 'screen'>
 
-/** Экран, на который ведёт кандидат; каждый вид — свой X-Ray; rwa приходит из экрана тикера, query = символ (A-44). */
+/** Screen a candidate leads to; every kind has its own X-Ray; rwa comes from the ticker screen, query = symbol. */
 export type Target =
   | { kind: 'token'; mint: string; symbol: string | null; name: string | null }
   | { kind: 'wallet'; address: string; token?: string; postTimes?: string[] }
@@ -23,16 +23,16 @@ export type Decision =
 
 const MAX_CONTEXT = 10
 
-/** Текст для разбора: выделение/шаринг, иначе тексты экрана ассистента (§4.3.1 п.6). */
+/** Text to parse: selection/share, otherwise the assistant screen texts. */
 export function payloadText(p: PayloadLike): string {
   return p.text ?? p.screen?.texts.map((s) => s.text).join('\n') ?? ''
 }
 
-/** payload → запрос resolve; null — сущностей нет, сеть не нужна. Текст на сервер не уходит (§4.4). */
+/** payload → resolve request; null means no entities, no network needed. The text never goes to the server. */
 export function buildResolve(p: PayloadLike, extraText = '', now?: Date): { req: ResolveRequest; postTimes?: string[] } | null {
   const text = [payloadText(p), extraText].filter(Boolean).join('\n')
   const extracted = extractEntities(text)
-  // Тап по чипу (entity) — единственная сущность; текст экрана даёт только контекст тикеров.
+  // A chip tap (entity) is the only entity; screen text only provides ticker context.
   const entities = p.entity ? [p.entity] : toEntityInputs(extracted).slice(0, 50)
   if (!entities.length) return null
   const contextTickers = [...new Set(extracted.flatMap((e) => (e.kind === 'ticker' ? [e.symbol] : [])))].slice(0, MAX_CONTEXT)
@@ -44,13 +44,13 @@ export function buildResolve(p: PayloadLike, extraText = '', now?: Date): { req:
   }
 }
 
-/** payload → запрос resolve; null — сущностей нет. */
+/** payload → resolve request; null means no entities. */
 export const buildResolveRequest = (p: PayloadLike, extraText = ''): ResolveRequest | null => buildResolve(p, extraText)?.req ?? null
 
 export const targetKey = (t: Target) =>
   t.kind === 'token' ? `t:${t.mint}` : t.kind === 'wallet' ? `w:${t.address}` : t.kind === 'rwa' ? `r:${t.query}` : `k:${t.symbol}`
 
-/** Цель → запись недавних сканов (и обратно): общий словарь шторки и вкладки Scan. */
+/** Target → recent scans record (and back): the vocabulary shared by the sheet and the Scan tab. */
 export function scanOf(x: Target): Omit<RecentScan, 'at'> {
   switch (x.kind) {
     case 'token': return { kind: 'token', id: x.mint, ...(x.symbol ? { symbol: x.symbol } : {}), ...(x.name ? { name: x.name } : {}) }
@@ -68,7 +68,7 @@ export function targetOfScan(s: RecentScan): Target {
   }
 }
 
-/** Ответ resolve → список целей без дублей. pool → base token, tx → вовлечённые минты (candidates = минты). */
+/** resolve response → deduplicated list of targets. pool → base token, tx → involved mints (candidates = mints). */
 export function targetsOf(req: ResolveRequest, res: ResolveResponse, postTimes?: string[]): Target[] {
   const out = new Map<string, Target>()
   for (const r of res.results) {
@@ -80,36 +80,36 @@ export function targetsOf(req: ResolveRequest, res: ResolveResponse, postTimes?:
       const address = r.candidates[0]?.address ?? (input?.kind === 'address' ? input.value : undefined)
       if (address) found = [{ kind: 'wallet', address }]
     } else if (r.type === 'ticker') {
-      // hint без кандидатов (ticker_not_found, market_data_unavailable) — нечего открывать, подсказку покажет decide
+      // hint without candidates (ticker_not_found, market_data_unavailable): nothing to open, decide shows the hint
       const symbol = r.candidates[0]?.symbol ?? (input?.kind === 'ticker' && !r.hint ? input.symbol : null)
       if (symbol) found = [{ kind: 'ticker', symbol }]
     }
     for (const x of found) out.set(targetKey(x), x)
   }
   const all = [...out.values()]
-  // Кошелёк несёт токен, если в выделении ровно один токен-кандидат, и кандидатов времени поста (подтверждает пользователь, §5.6 п.5).
+  // A wallet carries a token when the selection has exactly one token candidate, plus post-time candidates (the user confirms).
   const tokens = all.filter((x) => x.kind === 'token')
   const token = tokens.length === 1 ? tokens[0]!.mint : undefined
   return all.map((x) => (x.kind === 'wallet' ? { ...x, ...(token ? { token } : {}), ...(postTimes?.length ? { postTimes } : {}) } : x))
 }
 
-/** Одна цель — сразу карточка, несколько — выбор, ни одной — подсказка (hint сервера у любого результата). */
+/** One target opens the card, several give a choice, none gives a hint (the server hint on any result). */
 export function decide(targets: Target[], res?: ResolveResponse): Decision {
   const [first] = targets
   if (!first) return { kind: 'empty', hint: res?.results.find((r) => r.hint)?.hint }
-  // §5.4.4: для tx показывается «это транзакция» вместе с вовлечёнными минтами — выбор с заголовком-hint даже при одной цели
+  // For tx we show "this is a transaction" with the involved mints: a choice with a hint title even for a single target
   const txHint = res?.results.find((r) => r.type === 'tx' && r.hint && r.candidates.length)?.hint
   if (txHint) return { kind: 'choose', targets, hint: txHint }
   return targets.length === 1 ? { kind: 'open', target: first } : { kind: 'choose', targets }
 }
 
-/** «Назад» шторки (ADR-0009): стек не пуст → pop, иначе закрыть. */
+/** Sheet "back" (ADR-0009): stack not empty → pop, otherwise close. */
 export function routeBack(canPop: boolean, pop: () => void, close: () => void) {
   if (canPop) pop()
   else close()
 }
 
-/** Границы, которые резолв дёргает наружу (в тестах подменяются только они). */
+/** Boundaries resolve calls out to (the only things replaced in tests). */
 export type ResolveDeps = {
   recognize: (imageUri: string) => Promise<{ text: string }[]>
   ensureInstall: () => Promise<unknown>
@@ -117,8 +117,8 @@ export type ResolveDeps = {
 }
 
 /**
- * Натив удаляет копию картинки после OCR, поэтому OCR выполняется один раз на imageUri (кэш промиса в `ocrCache`),
- * а повтор resolve при сбое сети берёт готовый текст — recognizeText повторно не зовём.
+ * Native deletes the image copy after OCR, so OCR runs once per imageUri (promise cache in `ocrCache`),
+ * and a resolve retry after a network failure reuses the recognized text: recognizeText is not called again.
  */
 export async function resolvePayload(
   p: PayloadLike & { imageUri?: string | null },
@@ -137,7 +137,7 @@ export async function resolvePayload(
   const built = buildResolve(p, ocr)
   if (!built) return { kind: 'empty' }
   const { req, postTimes } = built
-  // Холодный старт через шторку: install-токен должен быть до resolve; ошибку не глотаем → error-состояние.
+  // Cold start through the sheet: the install token must exist before resolve; the error is not swallowed, it becomes the error state.
   await deps.ensureInstall()
   const res = await deps.resolve(req)
   return decide(targetsOf(req, res, postTimes), res)
