@@ -1,6 +1,6 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { ApiError, isBase58Pubkey, ocrVariants, routes } from '@scry/shared';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../api/app.js';
 import type { AuthDeps } from '../auth/index.js';
 import { CgClient, CreditGovernor, type CgCache, type CgFetch } from '../cg/client.js';
@@ -239,13 +239,16 @@ describe('POST /v1/resolve', () => {
       expect(r).toMatchObject({ type: 'ticker', hint: { key: 'resolve.market_data_unavailable' } });
       expect(Date.now() - t0).toBeLessThan(1500);
     });
-    it('resolve/quick never calls rwas/list and stays inside its deadline', async () => {
+    it('resolve/quick never calls rwas/list and answers without waiting for its deadline', async () => {
       const m = mk({}, { hangCg: true });
-      const t0 = Date.now();
-      const r = await post(m.app, '/v1/resolve/quick', { entities: [{ kind: 'ticker', symbol: 'NVDA' }] });
-      expect(r.statusCode).toBe(200);
-      expect(m.urls).toHaveLength(0);
-      expect(Date.now() - t0).toBeLessThan(600);
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); // no timer fires: an answer that waited for the deadline would never come
+      try {
+        const r = await post(m.app, '/v1/resolve/quick', { entities: [{ kind: 'ticker', symbol: 'NVDA' }] });
+        expect(r.statusCode).toBe(200);
+        expect(m.urls).toHaveLength(0);
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 
