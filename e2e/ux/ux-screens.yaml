@@ -450,8 +450,21 @@ name: UX screens (mock)
     visible: "(?i)shields"
     timeout: 20000
     optional: true
+# deep link на rwa нет (§4.3.5): RWA X-Ray открывается из карточки тикера NVDA
 - openLink:
-    link: "scry://xray/rwa/4GEXWVv8JaqAAb63nNpXpLhVAbBp4bqCRhps7SE8Dw6w"
+    link: "scry://xray/ticker/NVDA"
+    optional: true
+- extendedWaitUntil:
+    visible: "(?i)open as real-world asset"
+    timeout: 20000
+    optional: true
+- scrollUntilVisible:
+    element:
+      text: "(?i)open as real-world asset"
+    direction: DOWN
+    optional: true
+- tapOn:
+    text: "(?i)open as real-world asset"
     optional: true
 - extendedWaitUntil:
     visible: "Computed by SCRY.*"
