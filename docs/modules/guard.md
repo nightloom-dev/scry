@@ -34,7 +34,7 @@ and `base_is_a` from the pool. Flags: W = writable, S = signer.
 
 `execute`: `temp_in` = ATA(guard, mint, base_program), `temp_quote` = ATA(guard, quote_mint, quote_program) (created by the
 program at the keeper's expense and closed in the same instruction). `owner_quote` = ATA(owner, quote_mint) is needed only for a non-wSOL
-quote (created idempotently), `treasury_quote` = ATA(config.treasury, quote_mint) only when `exec_fee_bps > 0`
+quote (created idempotently), `treasury_quote` = ATA(config.treasury, quote_mint) only when the computed fee (`out * exec_fee_bps / 10000`) is above zero; clients pass it whenever `exec_fee_bps > 0`
 (optional in the IDL; when not needed, the client passes the program id). `treasury` is always `config.treasury`.
 `remaining_accounts` (order and writable flags are strict; the program sets flags and derived addresses itself):
 - DAMM v2 (2): `pool_authority` `HLnpSz9h2S4hiLQ43rnSD9XkcUThA7B8hQMKmDaiTLcC`, `event_authority` = the DAMM PDA `["__event_authority"]`.
@@ -80,7 +80,7 @@ StageBNotTriggered 6013, BadAccounts 6014, MathOverflow 6015, NotStale 6016, Fee
 
 ### Compute units (LiteSVM, real DEX binaries)
 
-`execute` CU vary because of the bump search (PDAs/ATAs with random keys). Ranges across runs: DAMM v2 wSOL 91k-154k (Stage A highest 118k over 8 LiteSVM runs, Stage B 123k, 154k seen once); DAMM v2 USDC 116k-186k (with a fee up to ~186k); PumpSwap wSOL 165k-186k. The keeper always requests `set_compute_unit_limit` 300 000 (the default 200k leaves little headroom).
+`execute` CU vary because of the bump search (PDAs/ATAs with random keys). Ranges across runs: DAMM v2 wSOL 91k-154k; DAMM v2 USDC 112k-186k; PumpSwap wSOL 163k-186k. The keeper always requests `set_compute_unit_limit` 300 000 (the default 200k leaves little headroom).
 
 ### Known limits
 

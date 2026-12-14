@@ -456,7 +456,7 @@ fn cancel_works_on_a_frozen_token_account_and_close_stale_refuses_it() {
         assert!(e.svm.get_account(&e.guard_pda(&s.mint)).is_none());
         assert!(e.lamports(&e.owner.pubkey()) > before, "rent back to the owner");
         assert_eq!(e.delegate(&s.ta), (Some(e.guard_pda(&s.mint)), 1_000), "the frozen account keeps its delegate");
-        // a freeze is not "stale" (SPEC 6.3): the keeper's close_stale is refused
+        // a freeze is not "stale": the keeper's close_stale is refused
         let mut e = Env::new();
         e.init_config(false).unwrap();
         let s = e.synthetic(prog, &[]);

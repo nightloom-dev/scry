@@ -4,11 +4,17 @@
     "name": "scry_guard",
     "version": "0.1.0",
     "spec": "0.1.0",
-    "description": "Created with Anchor"
+    "description": "Escape Hatch guard: an SPL-delegate PDA that sells a protected token on PumpSwap or Meteora DAMM v2 into an admin-allowed quote mint and pays the proceeds, minus a fee capped at 1%, to the owner only."
   },
   "instructions": [
     {
       "name": "arm",
+      "docs": [
+        "Creates the owner's Guard for one token and delegates `protected_amount` of the owner's ATA to the",
+        "Guard PDA. The pool must belong to PumpSwap or DAMM v2, hold `mint` as its base and an allowed quote",
+        "mint as its quote, and both mints must pass the Token-2022 extension check. The reference quote",
+        "reserve for Stage B is the vault balance at this moment. Works while the program is paused."
+      ],
       "discriminator": [
         230,
         51,
@@ -109,6 +115,11 @@
     },
     {
       "name": "cancel",
+      "docs": [
+        "Closes the Guard and returns its rent to the owner. Owner only. Deliberately ignores `config.paused`,",
+        "so the owner can always leave. Revokes only a delegation that is still the Guard's, so a delegate",
+        "the owner set later for someone else survives."
+      ],
       "discriminator": [
         232,
         219,
@@ -171,7 +182,9 @@
     {
       "name": "close_stale",
       "docs": [
-        "Closes a Guard that can no longer execute: the delegate is not the Guard any more, or nothing is left."
+        "Closes a Guard that can no longer execute and returns its rent to the owner. Callable by the owner",
+        "or a keeper. Fails with `NotStale` while the token account is open, delegated to the Guard, with a",
+        "delegated amount above zero and a balance above zero. A freeze does not make a Guard stale."
       ],
       "discriminator": [
         218,
@@ -252,6 +265,14 @@
     },
     {
       "name": "execute",
+      "docs": [
+        "Sells the delegated tokens through the Guard's DEX, pays the owner (minus the fee to the treasury),",
+        "closes the temporary accounts and closes the Guard. Keeper only; blocked while paused.",
+        "`Stage::A` sells at or above the floor. `Stage::B` needs the Stage B condition on the quote reserve",
+        "and uses the keeper's `min_out_b` as the minimum output. The keeper pays the rent of the two temporary",
+        "accounts and gets it back, except that a wSOL quote account closes into the owner. It also pays, without",
+        "refund, the rent of the owner's quote ATA and the treasury ATA if they do not exist yet."
+      ],
       "discriminator": [
         130,
         221,
@@ -412,7 +433,8 @@
     {
       "name": "init_config",
       "docs": [
-        "Callable once (the PDA is `init`ed) and only by the program's upgrade authority."
+        "Creates the Config. Callable once (the PDA is created here) and only by the program's upgrade",
+        "authority, which becomes the admin. Rejects an `exec_fee_bps` above `MAX_EXEC_FEE_BPS`."
       ],
       "discriminator": [
         23,
@@ -478,7 +500,7 @@
     {
       "name": "refresh_reference",
       "docs": [
-        "`reference = max(reference, quote vault balance)`, signed by the Guard owner. A keeper must not call",
+        "`reference = max(reference, quote vault balance)`, signed by the Guard owner. Only the owner can call",
         "it: an instantaneous vault balance can be inflated atomically (buy, refresh, sell back) to open Stage B."
       ],
       "discriminator": [
@@ -540,6 +562,10 @@
     },
     {
       "name": "set_config",
+      "docs": [
+        "Replaces keepers, pause flag, allowed quote mints, fee and treasury. Admin only; the admin itself",
+        "cannot be changed. Rejects an `exec_fee_bps` above `MAX_EXEC_FEE_BPS`."
+      ],
       "discriminator": [
         108,
         158,
@@ -591,6 +617,10 @@
     },
     {
       "name": "update",
+      "docs": [
+        "Replaces the floor, the Stage B settings and the protected amount, and delegates the new amount.",
+        "Owner only; the pool and the mint stay as armed."
+      ],
       "discriminator": [
         219,
         200,
@@ -749,83 +779,103 @@
   "errors": [
     {
       "code": 6000,
-      "name": "NotAdmin"
+      "name": "NotAdmin",
+      "msg": "Only the program upgrade authority or the config admin can do this."
     },
     {
       "code": 6001,
-      "name": "BadFee"
+      "name": "BadFee",
+      "msg": "Unused. Kept so the error numbers stay stable."
     },
     {
       "code": 6002,
-      "name": "QuoteMintNotAllowed"
+      "name": "QuoteMintNotAllowed",
+      "msg": "This quote token is not allowed."
     },
     {
       "code": 6003,
-      "name": "BadDex"
+      "name": "BadDex",
+      "msg": "The DEX program is not the one this guard uses."
     },
     {
       "code": 6004,
-      "name": "BadPool"
+      "name": "BadPool",
+      "msg": "The pool is not a supported pool for this token, or its vaults do not match."
     },
     {
       "code": 6005,
-      "name": "ZeroAmount"
+      "name": "ZeroAmount",
+      "msg": "The protected amount must be above zero."
     },
     {
       "code": 6006,
-      "name": "BadParams"
+      "name": "BadParams",
+      "msg": "Invalid floor or Stage B settings."
     },
     {
       "code": 6007,
-      "name": "DangerousExtension"
+      "name": "DangerousExtension",
+      "msg": "This token has a Token-2022 extension that is not supported."
     },
     {
       "code": 6008,
-      "name": "NotKeeper"
+      "name": "NotKeeper",
+      "msg": "Only a configured keeper (or, for closing a stale guard, its owner) can do this."
     },
     {
       "code": 6009,
-      "name": "Paused"
+      "name": "Paused",
+      "msg": "Execution is paused."
     },
     {
       "code": 6010,
-      "name": "DelegateMismatch"
+      "name": "DelegateMismatch",
+      "msg": "The token account is not delegated to this guard."
     },
     {
       "code": 6011,
-      "name": "NothingToSell"
+      "name": "NothingToSell",
+      "msg": "There is nothing to sell: the delegated amount or the balance is zero."
     },
     {
       "code": 6012,
-      "name": "SlippageExceeded"
+      "name": "SlippageExceeded",
+      "msg": "The sale returned less than the minimum."
     },
     {
       "code": 6013,
-      "name": "StageBNotTriggered"
+      "name": "StageBNotTriggered",
+      "msg": "Stage B is disabled or the pool reserve has not dropped enough."
     },
     {
       "code": 6014,
-      "name": "BadAccounts"
+      "name": "BadAccounts",
+      "msg": "An account passed to the instruction is wrong or not allowed."
     },
     {
       "code": 6015,
-      "name": "MathOverflow"
+      "name": "MathOverflow",
+      "msg": "Arithmetic overflow."
     },
     {
       "code": 6016,
-      "name": "NotStale"
+      "name": "NotStale",
+      "msg": "The guard is still live and cannot be closed this way."
     },
     {
       "code": 6017,
-      "name": "FeeTooHigh"
+      "name": "FeeTooHigh",
+      "msg": "The execution fee is above the 1% cap."
     },
     {
       "code": 6018,
-      "name": "NotAta"
+      "name": "NotAta",
+      "msg": "The token account must be the owner's associated token account."
     },
     {
       "code": 6019,
-      "name": "WrongTokenProgram"
+      "name": "WrongTokenProgram",
+      "msg": "The token program does not match the token account."
     }
   ],
   "types": [
@@ -836,18 +886,31 @@
         "fields": [
           {
             "name": "floor_q64",
+            "docs": [
+              "Stage A floor: quote atoms per base atom as a Q64.64 number (price times 2^64). Must be above zero."
+            ],
             "type": "u128"
           },
           {
             "name": "stage_b_enabled",
+            "docs": [
+              "Allows Stage B."
+            ],
             "type": "bool"
           },
           {
             "name": "b_trigger_bps",
+            "docs": [
+              "Stage B opens when the quote reserve has fallen by this many basis points from the reference.",
+              "Must be between 1 and 9999 when Stage B is enabled."
+            ],
             "type": "u16"
           },
           {
             "name": "protected_amount",
+            "docs": [
+              "Amount delegated to the Guard PDA. Must be above zero."
+            ],
             "type": "u64"
           }
         ]
@@ -860,6 +923,9 @@
         "fields": [
           {
             "name": "admin",
+            "docs": [
+              "The upgrade authority that ran `init_config`; the only key that can call `set_config`."
+            ],
             "type": "pubkey"
           },
           {
@@ -906,6 +972,9 @@
         "fields": [
           {
             "name": "keepers",
+            "docs": [
+              "Keys allowed to call `execute` (and `close_stale`)."
+            ],
             "type": {
               "array": [
                 "pubkey",
@@ -915,10 +984,16 @@
           },
           {
             "name": "paused",
+            "docs": [
+              "Blocks `execute` while true; `arm`, `update` and `cancel` keep working."
+            ],
             "type": "bool"
           },
           {
             "name": "allowed_quote_mints",
+            "docs": [
+              "Quote mints a Guard may sell into."
+            ],
             "type": {
               "array": [
                 "pubkey",
@@ -928,10 +1003,16 @@
           },
           {
             "name": "exec_fee_bps",
+            "docs": [
+              "Fee on the proceeds in basis points, at most `MAX_EXEC_FEE_BPS`."
+            ],
             "type": "u16"
           },
           {
             "name": "treasury",
+            "docs": [
+              "Owner of the ATA that receives the fee."
+            ],
             "type": "pubkey"
           }
         ]
@@ -956,10 +1037,16 @@
           },
           {
             "name": "mint",
+            "docs": [
+              "The protected token (the base of the pool)."
+            ],
             "type": "pubkey"
           },
           {
             "name": "token_account",
+            "docs": [
+              "The owner's ATA the tokens are sold from."
+            ],
             "type": "pubkey"
           },
           {
@@ -968,6 +1055,9 @@
           },
           {
             "name": "dex",
+            "docs": [
+              "Which DEX the pool belongs to, read from the pool's owner program (1 = PumpSwap, 2 = DAMM v2)."
+            ],
             "type": "u8"
           },
           {
@@ -976,10 +1066,16 @@
           },
           {
             "name": "base_is_a",
+            "docs": [
+              "True when the base token is token A of the pool, read from the pool state."
+            ],
             "type": "bool"
           },
           {
             "name": "floor_q64",
+            "docs": [
+              "Stage A floor, Q64.64 quote atoms per base atom."
+            ],
             "type": "u128"
           },
           {
@@ -992,6 +1088,9 @@
           },
           {
             "name": "reference_quote_reserve",
+            "docs": [
+              "Quote vault balance that Stage B compares against; set at `arm`, only raised by `refresh_reference`."
+            ],
             "type": "u64"
           },
           {
@@ -1000,10 +1099,16 @@
           },
           {
             "name": "armed_at",
+            "docs": [
+              "Unix timestamp of `arm`."
+            ],
             "type": "i64"
           },
           {
             "name": "updated_at",
+            "docs": [
+              "Unix timestamp of the last `arm` or `update`."
+            ],
             "type": "i64"
           }
         ]

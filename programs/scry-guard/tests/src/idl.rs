@@ -3,7 +3,7 @@
 const BUILT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../target/idl/scry_guard.json");
 const COMMITTED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../idl/scry_guard.json");
 
-/// ponytail: no JSON crate in deps.allow, so compare with all whitespace removed (same generator, same key
+/// No JSON crate is a dependency, so compare with all whitespace removed (same generator, same key
 /// order); a crate such as serde_json would make this a parsed compare.
 fn squash(s: &str) -> String {
     s.chars().filter(|c| !c.is_whitespace()).collect()
