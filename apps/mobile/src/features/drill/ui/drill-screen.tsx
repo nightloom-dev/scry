@@ -159,6 +159,8 @@ export function DrillScreen() {
   const guards = useGuards(!!s)
   const armed = isArmed(guards.data?.guards, s?.mint ?? '')
   const [arming, setArming] = useState(false)
+  // «Close» после неудачной покупки монтирует TradeCard заново (новая котировка), иначе тупик до Leave.
+  const [tradeKey, setTradeKey] = useState(0)
   const { setCluster } = useAppCluster()
 
   if (s && start.isSuccess) {
@@ -203,7 +205,7 @@ export function DrillScreen() {
                 <Icon name="check" />
                 <Text style={{ flex: 1 }}>{t('drill.armed_summary', { symbol: `$${s.symbol}` })}</Text>
               </View>
-            ) : arming ? <ArmGuardCard mint={s.mint} onDone={() => setArming(false)} /> : <TradeCard fixed={DRILL_AMOUNT} guardSupported mint={s.mint} onArm={() => setArming(true)} />}
+            ) : arming ? <ArmGuardCard mint={s.mint} onDone={() => setArming(false)} /> : <TradeCard fixed={DRILL_AMOUNT} guardSupported key={tradeKey} mint={s.mint} onArm={() => setArming(true)} onDone={() => setTradeKey((k) => k + 1)} />}
           </View>
         </>
       ) : (
