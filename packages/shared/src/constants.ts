@@ -7,6 +7,6 @@ export const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 export const SKR_MINT = 'SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3';
 export const SKR_STAKING_PROGRAM_ID = 'SKRskrmtL83pcL4YqLWt6iPefDqwXQWHSw9S9vz94BZ';
 export const SGT_GROUP = 'GT22s89nU4iWFkNXj1Bw6uYhJJWDRPpShHt4Bk8f99Te';
-/** Program ID scry_guard — пришлёт владелец модуля guard (artem); до этого null. */
-export const SCRY_GUARD_PROGRAM_ID: string | null = null;
+/** Program ID scry_guard на devnet (declare_id!, IDL programs/scry-guard/idl/scry_guard.json). */
+export const SCRY_GUARD_PROGRAM_ID = 'ACv6JJUf7vA3busnsjSJcbmzvHrSW1QdkcTCrBpML4Ac';
 export const COINGECKO_ATTRIBUTION_URL = 'https://www.coingecko.com/en/api?utm_source=scry&utm_medium=referral';
