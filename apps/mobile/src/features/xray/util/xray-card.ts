@@ -20,6 +20,16 @@ export function pickVerdict(quick?: Verdict, deep?: Verdict): { verdict: Verdict
   return deep ? { verdict: deep, refined: true } : { verdict: quick, refined: false };
 }
 
+/** Через сколько мс перезапросить deep, пока verdict.partial (сервер дотягивает top_traders в фоне). */
+export const DEEP_REFETCH_MS = 8000;
+/** Максимум перезапросов после первого ответа. */
+export const DEEP_REFETCH_MAX = 2;
+
+/** `refetchInterval` deep-запроса: partial → ещё раз через ~8 с, не больше 2 раз; полный ответ или ошибка — стоп. */
+export function deepRefetchInterval(q: { state: { data?: { verdict: { partial: boolean } }; dataUpdateCount: number } }): number | false {
+  return q.state.data?.verdict.partial && q.state.dataUpdateCount <= DEEP_REFETCH_MAX ? DEEP_REFETCH_MS : false;
+}
+
 /**
  * «Главные» факты для share-карточки (§4.11): по серьёзности critical > warn > info > positive;
  * при равенстве — порядок, в котором их отдал сервер (стабильная сортировка). Дубли по rule отбрасываются.
