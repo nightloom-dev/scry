@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { Redis } from 'ioredis';
 import { Address as AddressSchema, INSTALL_HEADER, routes, type Cluster, type Guard, type TxBundle, type UnsignedTx } from '@scry/shared';
 import { address, isSolanaError, type Address, type Signature } from '@solana/kit';
 import { and, desc, eq, inArray, notInArray, sql } from 'drizzle-orm';
@@ -9,7 +10,7 @@ import { fail } from '../api/errors.js';
 import { retryAfter, windowHit } from '../api/rate-limit.js';
 import { sha256 } from '../auth/delete-me.js';
 import type { AuthDeps } from '../auth/index.js';
-import type { CgClient } from '../cg/client.js';
+import { CgError, type CgClient, type CgResult } from '../cg/client.js';
 import { CG_TTL } from '../cg/ttl.js';
 import { PoolError, WSOL } from '../dex/damm-v2.js';
 import { armIx, cancelIx, guardPda, guardProgramId, readGuard, updateIx, type GuardParams, type Idl } from '../guard/ix.js';
@@ -41,6 +42,16 @@ export const QUOTES_PER_MINUTE = 20;
 export const QUOTES_PER_INSTALL_HOUR = 480;
 export const QUOTES_PER_INSTALL_MINUTE = 40;
 export const QUOTES_PER_IP_HOUR = 1200;
+/**
+ * CoinGecko credits per scope per day (scry-9t0.95). Each lookup that misses the cache charges 1 credit to the wallet (+cluster), install and
+ * client-address counters before the upstream call; a scope at its cap gets cache-only answers (no 429). Bounded: credits per scope per
+ * day, so one address spends at most 2400 of the 16 000 daily budget (15%) on this route. Not bounded: many addresses; `exit/prepare`
+ * and `tx/confirm` still call CoinGecko; credits are spent before the mint is validated (an invalid mint costs a credit too).
+ */
+export const QUOTE_CG_PER_WALLET_DAY = 600;
+export const QUOTE_CG_PER_INSTALL_DAY = 600;
+export const QUOTE_CG_PER_IP_DAY = 2400;
+const DAY_S = 86_400;
 const HOUR_S = 3600;
 const MINUTE_S = 60;
 export const MAX_AMOUNT = (1n << 63n) - 1n; // watches.protected_amount is a signed bigint
@@ -128,11 +139,37 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
     return x > 0n && x <= MAX_AMOUNT ? x : null;
   };
 
+  /**
+   * The quote route's CoinGecko view: a cache hit is free; a miss at governor level `exhausted` or with a scope at its daily credit cap is
+   * not looked up (CgError budget, the caller treats it as unknown); otherwise 1 credit is charged to every scope, then the real call.
+   * A Redis failure on a charge is kept in `st.fail` for the route to rethrow (the callers swallow lookup errors) and nothing is called upstream.
+   */
+  type QuoteCg = Pick<CgClient, 'get'>;
+  const meteredCg = (redis: Redis, scopes: [key: string, cap: number][], st: { fail?: unknown }): QuoteCg | undefined => {
+    const cg = d.cg;
+    if (!cg) return undefined;
+    return {
+      get: async <T,>(path: string, query: Record<string, string | number | boolean | undefined>, opts: Parameters<CgClient['get']>[2]): Promise<CgResult<T>> => {
+        const hit = opts.ttlSec > 0 && !opts.raw ? await cg.peek<T>(path, query, opts.ttlSec) : undefined;
+        if (hit) return hit;
+        const budget = () => new CgError('budget', 'quote credit cap or exhausted budget: cache only');
+        if (cg.level() === 'exhausted') throw budget();
+        try {
+          for (const [key, cap] of scopes) if (await windowHit(redis, key, DAY_S) > cap) throw budget();
+        } catch (e) {
+          if (!(e instanceof CgError)) st.fail = e;
+          throw budget();
+        }
+        return cg.get<T>(path, query, opts);
+      },
+    };
+  };
+
   /** CoinGecko USD prices of wSOL and the token in one call; null when unknown (devnet tokens, no key, outage). */
-  const refPrices = async (mint: string): Promise<{ sol: number | null; token: number | null }> => {
-    if (!d.cg) return { sol: null, token: null };
+  const refPrices = async (mint: string, cg: QuoteCg | undefined = d.cg): Promise<{ sol: number | null; token: number | null }> => {
+    if (!cg) return { sol: null, token: null };
     try {
-      const r = await d.cg.get<{ data?: { attributes?: { token_prices?: Record<string, string | null> } } }>(
+      const r = await cg.get<{ data?: { attributes?: { token_prices?: Record<string, string | null> } } }>(
         `/onchain/simple/networks/solana/token_price/${WSOL},${mint}`, {}, { ttlSec: CG_TTL.tokenPrice, priority: 1 });
       const p = r.data.data?.attributes?.token_prices ?? {};
       const n = (k: string) => (p[k] != null && Number(p[k]) > 0 ? Number(p[k]) : null);
@@ -141,10 +178,10 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
   };
 
   /** Fast X-Ray verdict level of a mint, null when it cannot be had inside the fast-path budget. Same CoinGecko cache keys as GET /v1/xray/token. */
-  const verdictOf = async (mint: string): Promise<'CLEAN' | 'CAUTION' | 'DANGER' | null> => {
-    if (!d.cg) return null;
+  const verdictOf = async (mint: string, cg: QuoteCg | undefined = d.cg): Promise<'CLEAN' | 'CAUTION' | 'DANGER' | null> => {
+    if (!cg) return null;
     try {
-      const [i0, m0] = await fetchFastSources(d.cg, mint, FAST_PATH_BUDGET_MS);
+      const [i0, m0] = await fetchFastSources(cg, mint, FAST_PATH_BUDGET_MS);
       const [info, market] = [sane(i0), sane(m0)];
       return info.status === 'fulfilled' ? buildXray(mint, info.value, market.status === 'fulfilled' ? market.value : undefined).verdict.level : null;
     } catch { return null; }
@@ -162,10 +199,11 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
   // ---- POST /v1/trade/quote
   const rq = routes.tradeQuote;
   /** Mainnet buy through Jupiter (SPEC 4.8, 5.7): SOL in, the token out, from the user's wallet. */
-  const mainnetQuote = async (req: FastifyRequest, reply: FastifyReply, b: z.infer<typeof rq.body>) => {
+  const mainnetQuote = async (req: FastifyRequest, reply: FastifyReply, b: z.infer<typeof rq.body>, cg: QuoteCg | undefined, st: { fail?: unknown }) => {
     // the guard program lives on devnet only (lead's decision: the code guard and exit routes already return on mainnet)
     if (b.arm) return fail(reply, 501, 'mainnet_unsupported', 'the guard is not available on mainnet: send arm null');
-    const prices = await refPrices(b.mint);
+    const prices = await refPrices(b.mint, cg);
+    if (st.fail) throw st.fail; // limiter failed closed: 500
     if (b.amount.unit === 'USD' && prices.sol === null) return fail(reply, 503, 'price_unavailable', 'SOL price unavailable for a USD amount');
     const lamports = BigInt(Math.round(b.amount.unit === 'SOL' ? b.amount.value * 1e9 : (b.amount.value / prices.sol!) * 1e9));
     if (lamports <= 0n || lamports > MAX_AMOUNT) return fail(reply, 400, 'bad_request', 'amount out of range');
@@ -174,8 +212,9 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
       const [order, mintAccount, verdictLevel] = await Promise.all([
         d.jupiter!.build({ inputMint: WSOL, outputMint: b.mint, amount: lamports, taker: b.wallet, slippageBps: b.slippageBps ?? DEFAULT_SLIPPAGE_BPS }),
         timedRpc(rpc.getAccountInfo(address(b.mint), { encoding: 'base64' }), d.rpcBudgetMs ?? RPC_BUDGET_MS),
-        verdictOf(b.mint),
+        verdictOf(b.mint, cg),
       ]);
+      if (st.fail) throw st.fail;
       const mint = mintAccount.value;
       const mintData = mint ? bytesOf(mint.data as unknown as [string, string]) : null;
       // same answer as the devnet path gives for a mint it cannot use (PoolError -> 409 pool_unsupported)
@@ -259,13 +298,20 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
         return fail(reply, 429, 'rate_limited', 'too many quotes');
       }
     }
-    if (mainnet) return mainnetQuote(req, reply, b);
+    const st: { fail?: unknown } = {};
+    const cg = meteredCg(redis, [
+      [`${pre}rl:quote-cg:${wallet}`, QUOTE_CG_PER_WALLET_DAY],
+      ...(ih ? [[`${pre}rl:quote-cg-install:${ih}`, QUOTE_CG_PER_INSTALL_DAY]] as [string, number][] : []), // no install header: no key is touched
+      [`${pre}rl:quote-cg-ip:${req.ip}`, QUOTE_CG_PER_IP_DAY],
+    ], st);
+    if (mainnet) return mainnetQuote(req, reply, b, cg, st);
     const poolAddr = await d.findPool(b.cluster, b.mint);
     if (!poolAddr) return fail(reply, 404, 'pool_not_found', 'no pool for this token');
     // an arm transaction would fail on chain after the buy went through
     if (b.arm && (await activeGuard(b.wallet, b.mint, b.cluster))) return fail(reply, 409, 'guard_exists', 'this token already has an active guard');
     const rpc = d.rpc(b.cluster);
-    const prices = await refPrices(b.mint);
+    const prices = await refPrices(b.mint, cg);
+    if (st.fail) throw st.fail; // limiter failed closed: 500
     if (b.amount.unit === 'USD' && prices.sol === null) return fail(reply, 503, 'price_unavailable', 'SOL price unavailable for a USD amount');
     const lamports = BigInt(Math.round(b.amount.unit === 'SOL' ? b.amount.value * 1e9 : (b.amount.value / prices.sol!) * 1e9));
     if (lamports <= 0n) return fail(reply, 400, 'bad_request', 'amount too small');
