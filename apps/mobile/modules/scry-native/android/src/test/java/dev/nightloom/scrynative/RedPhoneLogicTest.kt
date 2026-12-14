@@ -1,6 +1,7 @@
 package dev.nightloom.scrynative
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -68,5 +69,10 @@ class RedPhoneLogicTest {
 
   @Test fun fortyVoiceBars() {
     assertEquals(40, VOICE_BAR_COUNT)
+  }
+
+  @Test fun testCallHasNoLiveExit() {
+    assertTrue(isTestCall(AlarmPayload.fromMap(mapOf("drill" to "1"))))
+    assertFalse(isTestCall(AlarmPayload.fromMap(mapOf("drill" to "0"))))
   }
 }

@@ -207,6 +207,16 @@
           android:lineHeight="32sp"
           android:textSize="24sp" />
 
+      <TextView
+          android:id="@+id/rp_test_note"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="16dp"
+          android:accessibilityLiveRegion="polite"
+          android:text="@string/scry_rp_test_note"
+          android:textSize="16sp"
+          android:visibility="gone" />
+
       <LinearLayout
           android:id="@+id/rp_voice"
           android:layout_width="match_parent"

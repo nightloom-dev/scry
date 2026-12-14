@@ -92,7 +92,7 @@ class IncomingAlarmActivity : Activity() {
     v<View>(R.id.rp_root).setBackgroundColor(bg)
     for (id in listOf(R.id.rp_label, R.id.rp_timer, R.id.rp_headline)) v<TextView>(id).setTextColor(accent)
     for (id in listOf(R.id.rp_avatar_letter, R.id.rp_ticker, R.id.rp_mint, R.id.rp_status_label, R.id.rp_status_title,
-      R.id.rp_status_sub, R.id.rp_says, R.id.rp_tts, R.id.rp_powered, R.id.rp_computed, R.id.rp_dismiss)) v<TextView>(id).setTextColor(fg)
+      R.id.rp_status_sub, R.id.rp_says, R.id.rp_tts, R.id.rp_test_note, R.id.rp_powered, R.id.rp_computed, R.id.rp_dismiss)) v<TextView>(id).setTextColor(fg)
     v<View>(R.id.rp_powered).background = box(Color.TRANSPARENT, fg, 4f)
     v<View>(R.id.rp_dismiss).background = RippleDrawable(ColorStateList.valueOf((fg and 0x00FFFFFF) or 0x33000000), null, box(Color.WHITE, radius = 8f))
     v<View>(R.id.rp_card).background = box(Color.TRANSPARENT, fg, 8f)
@@ -132,6 +132,7 @@ class IncomingAlarmActivity : Activity() {
     style(R.id.rp_status_title, semi)
     style(R.id.rp_status_sub, mono, tabular = true)
     style(R.id.rp_says, mono)
+    style(R.id.rp_test_note, semi)
     style(R.id.rp_tts, semi)
     style(R.id.rp_powered, mono)
     style(R.id.rp_computed, mono)
@@ -255,6 +256,12 @@ class IncomingAlarmActivity : Activity() {
     v<View>(R.id.rp_incoming_buttons).visibility = View.GONE
     v<View>(R.id.rp_answered_group).visibility = View.VISIBLE
     v<View>(R.id.rp_answered_buttons).visibility = View.VISIBLE
+    if (isTestCall(p)) {
+      v<View>(R.id.rp_exit100).visibility = View.GONE
+      v<View>(R.id.rp_exit50).visibility = View.GONE
+      v<View>(R.id.rp_test_note).visibility = View.VISIBLE
+      v<TextView>(R.id.rp_dismiss).text = getString(R.string.scry_done)
+    }
     startTimer(call = true)
   }
 

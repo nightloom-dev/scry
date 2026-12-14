@@ -63,3 +63,6 @@ fun blinkFraction(t: Float): Float = if (t < 0.5f) 0f else 1f
 const val RING_PERIOD_MS = 1600L
 const val BLINK_PERIOD_MS = 1000L
 const val VOICE_BAR_COUNT = 40
+
+/** Тестовый звонок (drill=1, в т.ч. alarm.test): боевых Exit нет, только «Готово» (scry-9t0.132). */
+fun isTestCall(p: AlarmPayload) = p.drill
