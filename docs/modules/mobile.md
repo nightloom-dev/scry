@@ -32,22 +32,23 @@ Deep links use the `scry://` scheme. `scry://xray/*` opens the sheet; the other 
 | Feature | Responsibility |
 | --- | --- |
 | `scan` | Home tab: address or ticker input, recent scans, entries to Sandbox and Drill |
-| `xray` | Token, wallet, ticker and RWA cards; Radar votes (any signed-in user, unweighted); SKR tips on confirmed flags (`tip:<flagId>` lock); live stream (`WS /v1/live`); share-card PNG |
+| `xray` | Token, wallet, ticker and RWA cards; Radar votes (any signed-in user can vote; without an SGT the vote is unweighted); SKR tips on confirmed flags (`tip:<flagId>` lock); live stream (`WS /v1/live`); share-card PNG |
 | `overlay` | The sheet: frame, reveal, states, flow logic |
-| `trade`, `guard` | Buy/sell card; ArmGuard, Shields tab, positions |
-| `incident`, `receipt`, `history` | Incident and `exit` screens; receipts (MMKV list, memo); incidents, voicemail and receipts lists |
+| `trade` | Buy card (quote, price check, optional Escape Hatch); no selling here |
+| `guard` | ArmGuard, Shields tab (including exit), positions |
+| `incident`, `receipt`, `history` | Incident screen and `exit` (selling goes through this flow and Shields); receipts (MMKV list, memo); incidents, voicemail and receipts lists |
 | `wallet` | `use-wallet` (Seeker Connect on a Seeker, otherwise MWA), SIWS and session, `use-sign-bundle`, `use-sign-lock`, `wallet-error`, sign-result UI |
 | `cluster` | devnet/mainnet in MMKV, `mainnet-rpc`, `net-of` |
 | `bubble` | Pins in X-Ray (at most 5, MMKV), bubble toggle, `startBubbleSync` (once per runtime) |
 | `settings`, `onboarding`, `discover`, `drill`, `sandbox`, `shell`, `core` | Settings (permissions, SKR status), onboarding and permission banner, Discover, Drill, Sandbox, theme and shell, providers |
 
-`src/lib/`: `api/` (client built from the `routes` table of `@scry/shared`, 401 refresh, `session.ts` for install, device and SIWS, `native-sync.ts` for `setSession`, `rpc.ts` for the server RPC proxy, `fixtures.ts` for `EXPO_PUBLIC_API_MOCK=1`), `storage` (the single MMKV instance), `i18n` (`t()`, `en.ts`, `ru.ts`), `attribution`, `format`, `explorer`, `refresh-guards`, `recent-scans` (at most 20), `sensitivity`, `level-view`, `chart`, and `ui/`, the v2 design primitives (ADR-0021): `tokens`, `text`, `button` (`HoldButton` confirms after 1.5 s), `controls`, `card`, `chip`, `fact-row`, `badge`, `page-header`, `screen`, `tab-page`, `tab-bar`, `motion`, `states`, `splash-state`, `action-tile`, `icons`, `price-chart`. Screens take colors and spacing only from `tokens`.
+`src/lib/`: `api/` (client built from the `routes` table of `@scry/shared`, 401 refresh, `session.ts` for install, device and SIWS, `native-sync.ts` for `setSession`, `rpc.ts` for the server RPC proxy, `fixtures.ts` for `EXPO_PUBLIC_API_MOCK=1`), `storage` (the single MMKV instance), `i18n` (`t()`, `en.ts`, `ru.ts`), `attribution`, `format`, `explorer`, `refresh-guards`, `recent-scans` (at most 20), `splash-state`, `sensitivity`, `level-view`, `chart`, and `ui/`, the v2 design primitives (ADR-0021): `tokens`, `text`, `button` (`HoldButton` confirms after 1.5 s), `controls`, `card`, `chip`, `fact-row`, `badge`, `page-header`, `screen`, `tab-page`, `tab-bar`, `motion`, `states`, `action-tile`, `icons`, `price-chart`. Screens take colors and spacing only from `tokens`.
 
 ## Rules
 
 - Every money action (Buy, Arm, Exit, Shields) goes through `use-sign-lock` and `use-sign-bundle`. Cards keep no "already sent" flags of their own.
 - Only `signAndSendTransactions` is used, never `signTransactions`.
-- Wallet errors are classified only by `features/wallet/util/wallet-error.ts` (cancel, decline, status unknown, too many requests). Other features render the outcome with `SignErrorText`. A purchase whose status is unknown is never retried automatically. Enforced by `wallet-errors-only-in-wallet`.
+- Wallet errors are classified only by `features/wallet/util/wallet-error.ts` (cancel, decline, status unknown, too many requests). Other features render the outcome with `SignErrorText`. While a signature's status is unknown, a new Buy or Arm of the same mint stays blocked for up to 90 s (`LOCK_TTL_MS` in `wallet/util/sign-lock.ts`, the blockhash lifetime), even if the sheet is closed and reopened. Enforced by `wallet-errors-only-in-wallet`.
 - The wallet SDKs (`@wallet-ui/react-native-kit`, `@solana-mobile/seeker-connect-react-native`) are imported only from `features/wallet`, `core` and `cluster` (`wallet-sdk-only-in-wallet`, INV-13). Other features use `use-wallet`, `use-sign-bundle` and `use-wallet-session`.
 - The import graph between features is acyclic (INV-12). Cross-feature imports are allowed (the sheet assembles X-Ray, Trade and Guard cards); shared helpers live in `lib/`. "Already protected" is computed by the sheet and passed to the X-Ray card as a prop.
 - Every surface with market data renders `CoinGeckoAttribution`; verdicts and scores render `ComputedBySCRY`. The share-card PNG carries the same attribution.
