@@ -7,7 +7,7 @@ import { Text } from '@/lib/ui/text'
 import { color, space } from '@/lib/ui/tokens'
 import { tokenSubtitle, tokenTitle } from '../util/xray-views'
 
-/** Аватар токена: логотип или круг с первой буквой тикера. */
+/** Token avatar: the logo, or a circle with the first letter of the ticker. */
 export function TokenAvatar({ logoUrl, symbol, size = 44 }: { logoUrl: string | null; symbol: string; size?: number }) {
   const box = { borderRadius: size / 2, height: size, width: size } as const
   return logoUrl ? (
@@ -19,7 +19,7 @@ export function TokenAvatar({ logoUrl, symbol, size = 44 }: { logoUrl: string | 
   )
 }
 
-/** Шапка токена (TokenCard): аватар 44, $SYMBOL + бейдж статуса, «имя · mint», справа цена и 24h. */
+/** Token header (TokenCard): avatar, $SYMBOL plus status badge, "name · mint", price and 24h change on the right. */
 export function TokenHeader({ token, status }: { token: XrayTokenResponse['token']; status: TokenStatus }) {
   const change = token.change24hPct
   const sub = tokenSubtitle(token)

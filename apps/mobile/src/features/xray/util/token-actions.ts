@@ -1,17 +1,17 @@
 import type { Level } from '@scry/shared'
 
 export type BuyLayout = {
-  /** Какие кнопки покупки показать и как: `primary` — главная, `secondary` — рамка, `text` — «Buy anyway…» текстом. */
+  /** Which buy buttons to show and how: `primary` is the main button, `secondary` is outlined, `text` is the "Buy anyway…" text button. */
   buy: { kind: 'buy' | 'buy_arm'; style: 'primary' | 'secondary' | 'text' }[]
-  /** Показывать «Switch to original» отдельной кнопкой (если не она главная — вторичной). */
+  /** Show "Switch to original" as its own button (secondary, unless it is the primary one). */
   original: 'primary' | 'secondary' | null
-  /** «Close» главной кнопкой (DANGER без оригинала). */
+  /** "Close" as the primary button (DANGER without an original). */
   close: boolean
   /** Devnet: Buy cannot work for a real token, show the note and the Rug Drill action instead. */
   devnetNote: boolean
 }
 
-/** Иерархия кнопок шторки по уровню (UX-ревью): на DANGER покупка не главное действие, на CLEAN — Buy + Arm. */
+/** Sheet button hierarchy by level: on DANGER buying is not the primary action, on CLEAN it is Buy + Arm. */
 export function actionLayout(level: Level, o: { hasOriginal: boolean; guardSupported: boolean; canTrade: boolean; net?: 'devnet' | 'mainnet' }): BuyLayout {
   // The server answers 501 mainnet_unsupported for arm on mainnet.
   const arm = o.guardSupported && o.net !== 'mainnet'
@@ -20,7 +20,7 @@ export function actionLayout(level: Level, o: { hasOriginal: boolean; guardSuppo
   }
   if (level === 'DANGER') {
     return {
-      // Купленный «всё равно» опасный токен защищён по умолчанию: Buy + Arm, если пул поддерживает Escape Hatch.
+      // A dangerous token bought anyway is protected by default: Buy + Arm, if the pool supports Escape Hatch.
       buy: o.canTrade ? [{ kind: arm ? 'buy_arm' : 'buy', style: 'text' }] : [],
       close: !o.hasOriginal,
       devnetNote: false,

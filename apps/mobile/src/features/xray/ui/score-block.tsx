@@ -11,7 +11,7 @@ import { ageSec, tickMs } from '../util/updated-note'
 import { isProvisional, scoreNote, type XrayPhase } from '../util/xray-card'
 import { MARKER_W, markerLeft, tickCount } from '../util/score-strip'
 
-/** Полоса засечек 8 px снизу, маркер 2 px на score% (цвет — по уровню). Чисто декоративна (счёт уже озвучен). */
+/** Purely decorative: the score is already announced. */
 function TickStrip({ score, level, muted }: { score: number; level: Verdict['level']; muted: boolean }) {
   const [w, setW] = useState(0)
   return (
@@ -26,9 +26,9 @@ function TickStrip({ score, level, muted }: { score: number; level: Verdict['lev
   )
 }
 
-/** «Updated N s ago»: тикает только эта подпись (1 с до минуты, затем 30 с); таймер снимается при размонтировании. Текст не движение, reduced motion не мешает. */
+/** "Updated N s ago": only this label ticks (every 1 s up to a minute, then every 30 s); the timer is cleared on unmount. Text is not motion, so reduced motion does not apply. */
 function UpdatedNote({ asOf }: { asOf: string }) {
-  // Часы, а не возраст, в state: при часах устройства позади сервера возраст держится на 0, а таймер всё равно перезаводится.
+  // Keep the clock in state, not the age: if the device clock is behind the server, the age stays at 0 while the timer still re-arms.
   const [now, setNow] = useState(Date.now)
   const age = ageSec(asOf, now)
   useEffect(() => {
@@ -38,7 +38,7 @@ function UpdatedNote({ asOf }: { asOf: string }) {
   return <Text style={{ flexShrink: 1, textAlign: 'right' }} tone="inkMuted" variant="label">{t('xray.refined', { ago: age })}</Text>
 }
 
-/** Verdict badge + note («Updated N s ago» / «Quick check · refining…»), score 56 mono, «Safety / 100», the «Computed by SCRY» plate and a tick strip. With a `phase` and no deep verdict yet the verdict is provisional: neutral «Checking» badge, muted score and marker, no age. */
+/** Verdict badge + note ("Updated N s ago" / "Quick check · refining…"), score 56 mono, "Safety / 100", the "Computed by SCRY" plate and a tick strip. With a `phase` and no deep verdict yet the verdict is provisional: neutral "Checking" badge, muted score and marker, no age. */
 export function ScoreBlock({ verdict, phase }: { verdict: Pick<Verdict, 'level' | 'score'> & { partial?: boolean; dataAsOf?: string }; phase?: XrayPhase }) {
   const provisional = isProvisional(phase)
   const note = scoreNote(verdict, phase)
@@ -54,7 +54,7 @@ export function ScoreBlock({ verdict, phase }: { verdict: Pick<Verdict, 'level' 
       <View style={{ flexDirection: 'row', gap: space[4], minHeight: 56 }}>
         <Text accessibilityLabel={scoreLabel} accessibilityLiveRegion="polite" style={{ minWidth: 40 }} tone={provisional ? 'inkMuted' : 'ink'} variant="score">{verdict.score}</Text>
         <View style={{ flex: 1, justifyContent: 'space-between', minWidth: 0 }}>
-          {/* Two nodes so «Computed by SCRY…» stays a separate element: e2e finds it by text. */}
+          {/* Two nodes so "Computed by SCRY…" stays a separate element: e2e finds it by text. */}
           <View>
             {/* TalkBack already reads the scale in the score label. */}
             <Text accessibilityElementsHidden importantForAccessibility="no" tone="inkFaint" variant="label">{t('score.safety_scale')}</Text>

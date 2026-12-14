@@ -20,20 +20,20 @@ type Props = {
   verdict: Verdict
   receiptUrl?: string
   armed: boolean
-  /** Оригинал клона (§4.6 п.4) и переход на него. */
+  /** The clone's original and the jump to it. */
   original?: string | null
   onOpenToken?: (mint: string) => void
   onArm?: () => void
-  /** arm: открыть сделку сразу с Escape Hatch (Buy + Arm). */
+  /** arm: open the trade straight with Escape Hatch (Buy + Arm). */
   onTrade?: (arm: boolean) => void
-  /** Шторка (SheetClean): сначала кнопки по уровню вердикта (`actionLayout`: DANGER — оригинал/Close, Buy anyway текстом), ниже текстовый ряд Pin · Share · Receipt и «Full X-Ray» справа. */
+  /** Sheet (SheetClean): buttons first, chosen by verdict level (`actionLayout`: DANGER gets the original/Close, with Buy anyway as text), then a text row Pin · Share · Receipt and "Full X-Ray" on the right. */
   compact?: boolean
   onFull?: () => void
-  /** Закрыть шторку: главная кнопка DANGER без оригинала. */
+  /** Close the sheet: the primary button for DANGER without an original. */
   onClose?: () => void
 }
 
-/** Действия (TokenCard): ряд Pin / Share card / Save receipt и Buy / Buy + Arm. Buy + Arm — только если пул поддерживает Escape Hatch. */
+/** Actions (TokenCard): a Pin / Share card / Save receipt row and Buy / Buy + Arm. Buy + Arm only if the pool supports Escape Hatch. */
 export function TokenActions({ mint, token, verdict, receiptUrl, armed, original, onOpenToken, onArm, onTrade, compact, onFull, onClose }: Props) {
   const [notice, setNotice] = useState<Notice | null>(null)
   const notify = (text: string, danger = false) => setNotice(text ? { text, danger } : null)
@@ -75,7 +75,7 @@ export function TokenActions({ mint, token, verdict, receiptUrl, armed, original
         {originalBtn}
         {closeBtn}
         {buy}
-        {/* Линия отделяет покупку от нейтральных инструментов: «Buy anyway» не должен читаться как Pin/Share/Receipt. */}
+        {/* The divider separates buying from the neutral tools, so "Buy anyway" does not read as Pin/Share/Receipt. */}
         <View style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, columnGap: space[4], flexDirection: 'row', flexWrap: 'wrap', marginTop: space[2] }}>
           <PinButton compact level={verdict.level} mint={mint} onNotice={notify} symbol={token.symbol} />
           <ShareCardButton compact receiptUrl={receiptUrl} symbol={token.symbol} verdict={verdict} />

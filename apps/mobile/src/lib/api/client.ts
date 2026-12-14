@@ -8,27 +8,27 @@ import type { TokenStore } from './storage';
 export const INSTALL_TOKEN_KEY = 'installToken';
 export const ACCESS_TOKEN_KEY = 'accessToken';
 export const REFRESH_TOKEN_KEY = 'refreshToken';
-/** Минты SGT из Session.user (JSON-массив): только плашка SGT в профиле и подсказка Radar; голосу SGT не нужен (ADR-0019). */
+/** SGT mints from Session.user (JSON array): used only for the SGT badge in the profile and the Radar hint; voting does not need SGT (ADR-0019). */
 export const SGT_MINTS_KEY = 'sgtMints';
 
-/** Ошибка API: `{error:{code,message}}` от сервера; не-JSON тело — code `http_error`; ответ не по схеме — `invalid_response`, нет фикстуры — `mock_missing` (оба status 0); сессия сброшена — `session_expired` (401). */
+/** API error: `{error:{code,message}}` from the server; a non-JSON body gives code `http_error`; a response that does not match the schema gives `invalid_response`, a missing fixture gives `mock_missing` (both status 0); a reset session gives `session_expired` (401). */
 export class ApiClientError extends Error {
-  constructor(readonly code: string, message: string, readonly status: number, /** Заголовок Retry-After, секунды (429/503); нет или не число — undefined. */ readonly retryAfterSec?: number) {
+  constructor(readonly code: string, message: string, readonly status: number, /** Retry-After header in seconds (429/503); absent or not a number: undefined. */ readonly retryAfterSec?: number) {
     super(message);
     this.name = 'ApiClientError';
   }
 }
 
-/** Retry-After в секундах; дата HTTP не поддерживается (сервер шлёт секунды). */
+/** Retry-After in seconds; an HTTP date is not supported (the server sends seconds). */
 export const retryAfterSec = (h: string | null) => {
   const n = h && /^\d+$/.test(h.trim()) ? Number(h) : NaN;
   return Number.isFinite(n) ? n : undefined;
 };
 
-/** 4xx (включая 401): сервер получил запрос и отказал — не временная сеть. */
+/** 4xx (including 401): the server received the request and refused it, so this is not a transient network error. */
 export const isClientError = (e: unknown): e is ApiClientError => e instanceof ApiClientError && e.status >= 400 && e.status < 500;
 
-/** Сессия сброшена: refresh отвергнут (4xx) или токена нет — нужен новый вход (SIWS), повтор бессмыслен. */
+/** Session reset: refresh was rejected (4xx) or there is no token. A new sign-in (SIWS) is needed, retrying is pointless. */
 export const SESSION_EXPIRED = 'session_expired';
 export const isSessionExpired = (e: unknown): e is ApiClientError => e instanceof ApiClientError && e.code === SESSION_EXPIRED;
 
@@ -37,7 +37,7 @@ type Opts<N extends RouteName> = { params?: Record<string, string>; query?: Rout
 export type ApiConfig = {
   baseUrl: string;
   store: TokenStore;
-  /** true → ответы из фикстур @scry/shared без сети (EXPO_PUBLIC_API_MOCK=1, A-17). */
+  /** true: responses come from the @scry/shared fixtures with no network (EXPO_PUBLIC_API_MOCK=1). */
   mock?: boolean;
   fetch?: typeof fetch;
 };
@@ -86,7 +86,7 @@ export function createApi({ baseUrl, store, mock = false, fetch: f = fetch }: Ap
     return result;
   }
 
-  // Один refresh на все одновременные 401 (§4.14).
+  // One refresh for all concurrent 401s.
   let refreshing: Promise<void> | undefined;
   const refresh = () =>
     (refreshing ??= (async () => {
@@ -95,7 +95,7 @@ export function createApi({ baseUrl, store, mock = false, fetch: f = fetch }: Ap
       await request('authRefresh', { body: { refreshToken } });
     })().finally(() => (refreshing = undefined)));
 
-  /** 401 на маршруте с JWT → один authRefresh и повтор; не вышло — сессия сброшена. */
+  /** 401 on a JWT route: one authRefresh and a retry; if the refresh is rejected (4xx), the session is reset. */
   return async function withRefresh<N extends RouteName>(name: N, opts: Opts<N> = {}): Promise<RouteResponse<N>> {
     try {
       return await request(name, opts);
@@ -105,7 +105,7 @@ export function createApi({ baseUrl, store, mock = false, fetch: f = fetch }: Ap
       try {
         await refresh();
       } catch (re) {
-        // Сессию сбрасываем только если сервер отверг refresh (4xx), не на сеть/5xx.
+        // Reset the session only if the server rejected the refresh (4xx), not on network errors or 5xx.
         if (isClientError(re)) {
           await clearSession(store);
           throw new ApiClientError(SESSION_EXPIRED, 'session expired, sign in again', 401);
@@ -129,10 +129,10 @@ export const clearSession = async (store: TokenStore) => {
   await store.remove(SGT_MINTS_KEY);
 };
 
-/** Единственный источник адреса API и режима мока (api и RPC-прокси). */
+/** Single source of the API address and the mock mode (api and the RPC proxy). */
 export const apiEnv = { baseUrl: process.env.EXPO_PUBLIC_API_URL, mock: process.env.EXPO_PUBLIC_API_MOCK === '1' };
 
-/** Адрес API с запасным значением (эмулятор → хост). */
+/** API address with a fallback (emulator -> host). */
 export const apiBase = ({ baseUrl }: { baseUrl?: string } = apiEnv) => baseUrl ?? 'http://10.0.2.2:8787';
 
 export const defaultApi = (store: TokenStore) =>

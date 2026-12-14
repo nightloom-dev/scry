@@ -11,7 +11,7 @@ const fact = (rule: string, group: Fact['group'], severity: Fact['severity']): F
 const verdict = (level: Verdict['level']) => ({ level }) as Verdict;
 
 describe('groupFacts', () => {
-  it('порядок групп по §4.6, пустые опущены, внутри — по серьёзности', () => {
+  it('groups follow GROUP_ORDER, empty ones are omitted, facts within a group go by severity', () => {
     const g = groupFacts([
       fact('a', 'context', 'positive'), fact('b', 'liquidity', 'warn'), fact('c', 'liquidity', 'critical'),
       fact('d', 'creator', 'info'), fact('e', 'liquidity', 'info'),
@@ -20,43 +20,43 @@ describe('groupFacts', () => {
     expect(g[1]!.facts.map((f) => f.rule)).toEqual(['c', 'b', 'e']);
     expect(g[1]!.titleKey).toBe('xray.group.liquidity');
   });
-  it('пустой список -> нет групп', () => expect(groupFacts([])).toEqual([]));
+  it('empty list -> no groups', () => expect(groupFacts([])).toEqual([]));
 });
 
 describe('pickVerdict', () => {
-  it('только быстрый -> не уточнён', () => {
+  it('quick only -> not refined', () => {
     const q = verdict('CLEAN');
     expect(pickVerdict(q, undefined)).toEqual({ verdict: q, refined: false });
   });
-  it('глубокий заменяет быстрый и помечен «уточнено»', () => {
+  it('deep replaces quick and is marked refined', () => {
     const d = verdict('DANGER');
     expect(pickVerdict(verdict('CLEAN'), d)).toEqual({ verdict: d, refined: true });
   });
-  it('ничего -> undefined', () => expect(pickVerdict()).toEqual({ verdict: undefined, refined: false }));
+  it('nothing -> undefined', () => expect(pickVerdict()).toEqual({ verdict: undefined, refined: false }));
 });
 
-describe('LEVEL_VIEW (§11.5)', () => {
-  it('у каждого уровня свой цвет, иконка и существующий ключ текста', () => {
+describe('LEVEL_VIEW', () => {
+  it('each level has its own color, icon and an existing text key', () => {
     const v = Object.values(LEVEL_VIEW);
     expect(new Set(v.map((x) => x.icon)).size).toBe(3);
     expect(new Set(v.map((x) => x.textClass)).size).toBe(3);
     for (const x of v) expect(en).toHaveProperty([x.labelKey]);
   });
-  it('GROUP_ORDER покрывает FactGroup, ключи словаря есть', () => {
+  it('GROUP_ORDER covers FactGroup, dictionary keys exist', () => {
     expect(new Set(GROUP_ORDER)).toEqual(new Set(FactGroup.options));
     for (const k of FactGroup.options) expect(en).toHaveProperty([`xray.group.${k}`]);
   });
 });
 
 describe('topFacts', () => {
-  it('3 самых серьёзных, при равенстве — порядок сервера', () => {
+  it('3 most severe, server order on a tie', () => {
     const r = topFacts([
       fact('p1', 'context', 'positive'), fact('i1', 'flow', 'info'), fact('w1', 'crowd', 'warn'),
       fact('c1', 'creator', 'critical'), fact('w2', 'liquidity', 'warn'),
     ]);
     expect(r.map((f) => f.rule)).toEqual(['c1', 'w1', 'w2']);
   });
-  it('меньше трёх — сколько есть; дубли rule отброшены; вход не мутируется', () => {
+  it('fewer than three: as many as there are; duplicate rules dropped; input not mutated', () => {
     const input = [fact('a', 'flow', 'info'), fact('a', 'flow', 'critical'), fact('b', 'flow', 'warn')];
     expect(topFacts(input).map((f) => f.rule)).toEqual(['b', 'a']);
     expect(input.map((f) => f.severity)).toEqual(['info', 'critical', 'warn']);

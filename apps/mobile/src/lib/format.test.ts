@@ -3,46 +3,46 @@ import { ApiClientError } from './api/client';
 import { t } from './i18n';
 import { ellipsify, formatError, retryInText, formatHm, formatNum, formatPct, formatPrice, formatShortDate, formatUtcClock, formatUtcDate, formatUsd } from './format';
 
-describe('форматирование', () => {
-  it('цена: 4 значащие цифры', () => {
+describe('formatting', () => {
+  it('price: 4 significant digits', () => {
     expect(formatPrice(0.00042)).toBe('$0.00042');
     expect(formatPrice(1.23456)).toBe('$1.23');
     expect(formatPrice(97123.45)).toBe('$97,123.45');
     expect(formatPrice(null)).toBe('-');
   });
-  it('суммы: 2 знака, знак перед $', () => {
+  it('amounts: 2 decimals, sign before $', () => {
     expect(formatUsd(-12.5)).toBe('\u2212$12.50');
     expect(formatUsd(1234)).toBe('$1,234.00');
     expect(formatUsd(1284.4, 0)).toBe('$1,284');
   });
 });
 
-describe('formatError: drill и rate limit', () => {
-  it('rate_limited с Retry-After — минуты вверх; без него — общий текст', () => {
+describe('formatError: drill and rate limit', () => {
+  it('rate_limited with Retry-After rounds minutes up; without it, a generic text', () => {
     expect(formatError(new ApiClientError('rate_limited', 'x', 429, 600))).toBe(t('error.rate_limited_in', { min: '10' }));
     expect(formatError(new ApiClientError('rate_limited', 'x', 429, 61))).toBe(t('error.rate_limited_in', { min: '2' }));
     expect(formatError(new ApiClientError('rate_limited', 'x', 429))).toBe(t('error.rate_limited'));
   });
-  it('Retry-After больше часа — часы вверх', () => {
+  it('Retry-After over an hour rounds hours up', () => {
     expect(formatError(new ApiClientError('rate_limited', 'x', 429, 3600))).toBe(t('error.rate_limited_in', { min: '60' }));
     expect(formatError(new ApiClientError('rate_limited', 'x', 429, 3601))).toBe(t('error.rate_limited_in_h', { h: '2' }));
     expect(formatError(new ApiClientError('rate_limited', 'x', 429, 82800))).toBe(t('error.rate_limited_in_h', { h: '23' }));
     expect(retryInText(540)).toBe(t('error.rate_limited_in', { min: '9' }));
     expect(retryInText(7200)).toBe(t('error.rate_limited_in_h', { h: '2' }));
   });
-  it('drill_unavailable и drill_not_armed — свои тексты', () => {
+  it('drill_unavailable and drill_not_armed have their own texts', () => {
     expect(formatError(new ApiClientError('drill_unavailable', 'x', 503))).toBe(t('error.drill_unavailable'));
     expect(formatError(new ApiClientError('drill_not_armed', 'x', 409))).toBe(t('error.drill_not_armed'));
   });
 });
 
 describe('formatPct', () => {
-  it('знак только у положительных', () => expect([formatPct(0.39), formatPct(-1), formatPct(0), formatPct(-96.4)]).toEqual(['+0.39%', '\u22121%', '0%', '\u221296.4%']));
+  it('plus sign only on positives', () => expect([formatPct(0.39), formatPct(-1), formatPct(0), formatPct(-96.4)]).toEqual(['+0.39%', '\u22121%', '0%', '\u221296.4%']));
 });
 
 describe('formatHm / formatShortDate', () => {
   const d = new Date(2026, 11, 12, 9, 5);
-  it('время без секунд и короткая дата по локали', () => {
+  it('time without seconds and a short date by locale', () => {
     expect(formatHm(d)).toBe(d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
     expect(formatHm(d)).toMatch(/9:05/);
     expect(formatShortDate(d)).toMatch(/12/);
@@ -50,11 +50,11 @@ describe('formatHm / formatShortDate', () => {
 });
 
 describe('formatNum', () => {
-  it('до 4 знаков', () => expect([formatNum(1520), formatNum(0.123456)]).toEqual(['1,520', '0.1235']));
+  it('up to 4 decimals', () => expect([formatNum(1520), formatNum(0.123456)]).toEqual(['1,520', '0.1235']));
 });
 
 describe('ellipsify', () => {
-  it('сокращает длинное, короткое не трогает', () => {
+  it('shortens long values, leaves short ones', () => {
     expect(ellipsify('ABCDEFGHIJKLMNOP')).toBe('ABCD\u2026MNOP');
     expect(ellipsify('ABCDEFGH')).toBe('ABCDEFGH');
     expect(ellipsify('ABCDEFGHIJKLMNOPQ')).toBe('ABCD\u2026NOPQ');
@@ -62,7 +62,7 @@ describe('ellipsify', () => {
 });
 
 describe('formatError', () => {
-  it('Error, объект с message, строка, прочее', () => {
+  it('Error, object with message, string, other', () => {
     expect(formatError(new Error('boom'))).toBe('boom');
     expect(formatError({ message: 'obj' })).toBe('obj');
     expect(formatError('text')).toBe('text');
@@ -77,8 +77,8 @@ describe('formatError', () => {
   });
 });
 
-describe('UTC-форматы экранов инцидента и квитанции', () => {
-  it('время суток и дата в UTC', () => {
+describe('UTC formats of the incident and receipt screens', () => {
+  it('time of day and date in UTC', () => {
     expect(formatUtcClock('2026-12-12T14:02:11.640Z')).toBe('14:02:11');
     expect(formatUtcClock('2026-12-12T14:02:11.640Z', true)).toBe('14:02:11.6');
     expect(formatUtcDate('2026-12-12T23:59:59.000Z')).toBe('12 Dec');

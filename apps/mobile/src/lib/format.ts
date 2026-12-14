@@ -1,27 +1,27 @@
-// Общее форматирование цен и сумм (X-Ray, инцидент, History).
+// Shared formatting of prices and amounts (X-Ray, incident, History).
 import { ApiClientError } from './api/client'
 import { fmt, formatUsd } from './usd'
 import { en } from './i18n/en'
 import { lang, t } from './i18n'
 
-/** Цена токена: < 1 — 4 значащие цифры (0.00042 -> $0.00042), >= 1 — 2 знака после запятой. */
+/** Token price: below 1, 4 significant digits (0.00042 -> $0.00042); 1 and above, 2 decimals. */
 export const formatPrice = (n: number | null) =>
   n === null ? '-' : `$${fmt(n, n < 1 ? { maximumSignificantDigits: 4 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 export { formatUsd };
-/** Проценты со знаком: 0.39 -> +0.39%, -1 -> −1% (U+2212, как в formatUsd). */
+/** Signed percent: 0.39 -> +0.39%, -1 -> −1% (U+2212, as in formatUsd). */
 export const formatPct = (n: number) => `${n > 0 ? '+' : n < 0 ? '\u2212' : ''}${Math.abs(n)}%`;
-/** Количества: до 4 знаков после запятой. */
+/** Quantities: up to 4 decimals. */
 export const formatNum = (n: number) => fmt(n, { maximumFractionDigits: 4 });
-/** Сокращение адреса/минта: 4 знака, U+2026, 4 знака (`AbCd…WxYz`). Единый формат: «...» в Geist Mono сливается в «. .». */
+/** Shortened address/mint: 4 chars, U+2026, 4 chars (`AbCd…WxYz`). One format: "..." in Geist Mono merges into ". .". */
 export const ELLIPSIS = '\u2026';
 export function ellipsify(value: string) {
   return value.length > 8 ? `${value.slice(0, 4)}${ELLIPSIS}${value.slice(-4)}` : value;
 }
 
-/** Ключ `error.<код сервера>` для ApiClientError, если он есть в словаре, иначе null. */
+/** The `error.<server code>` key for an ApiClientError if it exists in the dictionary, otherwise null. */
 export const apiErrorKey = (e: unknown) => (e instanceof ApiClientError && `error.${e.code}` in en ? `error.${e.code}` : null);
 
-/** «Try again in N min», больше часа — «N h»: по оставшимся секундам лимита. */
+/** "Try again in N min", over an hour "N h": from the seconds left on the limit. */
 export function retryInText(sec: number) {
   const min = Math.ceil(sec / 60)
   return min > 60 ? t('error.rate_limited_in_h', { h: String(Math.ceil(min / 60)) }) : t('error.rate_limited_in', { min: String(min) })
@@ -30,7 +30,7 @@ export function retryInText(sec: number) {
 /** A failed fetch: no response from the server at all. */
 export const isNetworkError = (e: unknown) => e instanceof TypeError && /network request failed|failed to fetch/i.test(e.message)
 
-/** Текст ошибки (API, кошелёк) для показа пользователю. */
+/** Error text (API, wallet) to show the user. */
 export function formatError(error: unknown) {
   const key = apiErrorKey(error)
   if (key === 'error.rate_limited' && error instanceof ApiClientError && error.retryAfterSec) {
@@ -58,17 +58,17 @@ export function formatError(error: unknown) {
   return t('wallet.unknown_error')
 }
 
-/** Время суток по локали, без секунд. */
+/** Time of day in the locale, no seconds. */
 export const formatHm = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-/** Короткая дата по локали: «Dec 12». */
+/** Short date in the locale: "Dec 12". */
 export const formatShortDate = (d: Date) => d.toLocaleDateString([], { month: 'short', day: 'numeric' });
 const pad = (n: number, w = 2) => String(n).padStart(w, '0');
-/** Время суток в UTC: `14:02:11` или с десятыми `14:02:11.6` (лента инцидента, квитанция). */
+/** UTC time of day: `14:02:11`, or with tenths `14:02:11.6` (incident feed, receipt). */
 export function formatUtcClock(iso: string, tenths = false) {
   const d = new Date(iso);
   return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}${tenths ? `.${Math.floor(d.getUTCMilliseconds() / 100)}` : ''}`;
 }
-/** Дата в UTC: `12 Dec` / `12 Dec 2026` (ru: `12 дек.` / `12 дек. 2026`; суффикс «г.» отбрасываем). */
+/** UTC date: `12 Dec` / `12 Dec 2026`; the locale supplies the short month, and the year suffix some locales add (as in Russian) is dropped. */
 export function formatUtcDate(iso: string, year = false, locale = lang === 'ru' ? 'ru-RU' : 'en-GB') {
   const parts = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}), timeZone: 'UTC' }).formatToParts(new Date(iso));
   return parts.filter((p) => ['day', 'month', 'year'].includes(p.type)).map((p) => p.value).join(' ');

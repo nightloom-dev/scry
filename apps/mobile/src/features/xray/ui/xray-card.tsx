@@ -29,17 +29,17 @@ import { SkrTip } from './skr-tip'
 import { TokenActions } from './token-actions'
 import { TokenHeader } from './token-header'
 
-/** Карточка X-Ray токена §4.6: общая для маршрута xray/token/[mint] и шторки overlay. `compact` — вид шторки (SheetClean/Caution): шапка, вердикт, две строки фактов, «У тебя», действия. */
+/** X-Ray card for a token, shared by the xray/token/[mint] route and the overlay sheet. `compact` is the sheet layout (SheetClean/Caution): header, verdict, two fact rows, holdings, actions. */
 export function XrayTokenCard({ mint, armed = false, compact = false, onFull, onClose, onArm, onOpenToken, onTrade, onReady }: { onClose?: () => void; mint: string; armed?: boolean; compact?: boolean; onFull?: () => void; onReady?: () => void; onArm?: () => void; onOpenToken?: (mint: string) => void; onTrade?: (arm: boolean) => void }) {
   const wallet = useWallet().account?.address
   const { data, verdict, refined, refining, isLoading } = useXrayToken(mint, wallet)
-  // Подпись для «Недавних сканов»: символ и имя известны только после загрузки.
+  // Label for recent scans: symbol and name are known only after the load.
   useRecordScan(data ? { kind: 'token', id: mint, symbol: data.token.symbol, name: data.token.name } : null)
-  // §4.6 п.4: у клона ищем оригинал по тикеру; для остальных запрос не уходит.
+  // For a clone, look up the original by ticker; other tokens send no request.
   const isClone = verdict?.status === 'CLONE'
   const ticker = useXrayTicker(data?.token.symbol ?? '', isClone && !!data)
   const live = useLiveStream(compact ? undefined : data?.token.topPool?.address, mint)
-  // Ссылка на квитанцию — из локального списка (MMKV): есть только после «Save receipt» (§4.11).
+  // The receipt link comes from the local list (MMKV) and exists only after "Save receipt".
   const receiptUrl = useReceipts().data?.find((r) => r.verdictId === verdict?.id)?.url
   const original = isClone && ticker.data ? originalFor(ticker.data, mint) : null
 
