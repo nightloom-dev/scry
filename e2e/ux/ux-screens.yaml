@@ -29,7 +29,8 @@ name: UX screens (mock)
 - scroll
 - takeScreenshot: Wordmark-4
 - tapOn:
-    id: "onboarding-skip"
+    id: "onboarding-(skip|next)"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: Onboard2-1

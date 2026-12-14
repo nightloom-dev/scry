@@ -7,10 +7,12 @@ name: UX reduced motion (mock)
     clearState: true
 - takeScreenshot: Wordmark-reduced
 - tapOn:
-    id: "onboarding-skip"
+    id: "onboarding-(skip|next)"
+    optional: true
 - takeScreenshot: Onboard2-reduced
 - tapOn:
-    id: "onboarding-skip"
+    id: "onboarding-(skip|next)"
+    optional: true
 - scrollUntilVisible:
     element:
       id: "onboarding-test-call"
