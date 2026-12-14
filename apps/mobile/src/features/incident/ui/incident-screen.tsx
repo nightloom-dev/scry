@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router'
 import { ActivityIndicator, Linking, Pressable, View } from 'react-native'
 
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
@@ -12,17 +13,19 @@ import { Screen } from '@/lib/ui/screen'
 import { Text } from '@/lib/ui/text'
 import { color, font, space } from '@/lib/ui/tokens'
 import { useIncident } from '../data-access/use-incident'
-import { sortEvents, tPlus } from '../util/incident'
+import { sortEvents, tPlus, tPlusSec, triggerAt } from '../util/incident'
 
 const Label = ({ children }: { children: string }) => <Text tone="inkFaint" variant="label">{children}</Text>
 
 export function IncidentScreen({ id }: { id: string }) {
   const { data, isLoading } = useIncident(id)
+  const router = useRouter()
   const back = t('screen.incident.title')
   if (isLoading) return <Screen back={back} testID="incident-screen"><ActivityIndicator color={color.ink} style={{ marginTop: space[6] }} /></Screen>
   if (!data) return <Screen back={back} testID="incident-screen"><Text style={{ marginTop: space[6] }} tone="inkMuted" variant="bodySm">{t('incident.error')}</Text></Screen>
 
   const events = sortEvents(data.events)
+  const trigger = triggerAt(events)
   const open = (sig: string) => () => void Linking.openURL(explorerTxUrl(sig, data.cluster))
   const who = [data.symbol ? `$${data.symbol}` : null, ellipsify(data.mint, 4), data.drill ? t('incident.drill') : null].filter(Boolean).join(' · ')
   return (
@@ -38,9 +41,10 @@ export function IncidentScreen({ id }: { id: string }) {
       </Text>
 
       {data.savedUsd !== null ? (
-        <View style={{ marginTop: space[6] }}>
+        <View accessible accessibilityLabel={t('incident.saved_a11y', { amount: formatUsd(data.savedUsd) })} style={{ marginTop: space[6] }}>
           <Label>{t('incident.saved_label')}</Label>
           <Text adjustsFontSizeToFit numberOfLines={1} style={{ marginTop: space[1] }} variant="score">{formatUsd(data.savedUsd)}</Text>
+          <Text style={{ marginTop: space[1] }} tone="inkFaint" variant="bodySm">{t('incident.saved_vs')}</Text>
           <View style={{ marginTop: space[2] }}>
             <ComputedBySCRY />
           </View>
@@ -59,7 +63,6 @@ export function IncidentScreen({ id }: { id: string }) {
         {events.map((e, i) => (
           <Pressable
             accessibilityRole={e.tx ? 'link' : undefined}
-            disabled={!e.tx}
             key={`${e.at}-${i}`}
             onPress={e.tx ? open(e.tx) : undefined}
             style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[3], minHeight: 52, paddingVertical: space[1] }}
@@ -69,10 +72,16 @@ export function IncidentScreen({ id }: { id: string }) {
               <Text style={{ fontFamily: font.semibold }} variant="bodySm">{t(e.text)}</Text>
               {e.tx ? <Text numberOfLines={1} style={{ fontFamily: font.monoRegular, fontSize: 12, lineHeight: space[4] }} tone="inkFaint">{`${t('incident.explorer')} · ${ellipsify(e.tx, 4)}`}</Text> : null}
             </View>
-            <Text tone="inkMuted" variant="label">{tPlus(e.at, events[0]!.at)}</Text>
+            <Text accessibilityLabel={trigger ? t('incident.t_plus_a11y', { sec: tPlusSec(e.at, trigger) }) : undefined} tone="inkMuted" variant="label">{trigger ? tPlus(e.at, trigger) : ''}</Text>
           </Pressable>
         ))}
       </View>
+
+      {data.status === 'manual_needed' ? (
+        <View style={{ marginTop: space[6] }}>
+          <Button label={t('incident.exit_now')} onPress={() => router.push({ pathname: '/exit', params: { incident: data.id, pct: '100' } })} testID="incident-exit-now" />
+        </View>
+      ) : null}
 
       {data.executionTx ? (
         <>
