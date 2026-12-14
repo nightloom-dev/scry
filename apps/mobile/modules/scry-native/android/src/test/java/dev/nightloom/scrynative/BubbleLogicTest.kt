@@ -54,4 +54,11 @@ class BubbleLogicTest {
     assertEquals(Pair(0, 0), BubbleLogic.clamp(-5, -9, 50, 50, 1000, 2000))
     assertEquals(Pair(950, 1950), BubbleLogic.clamp(5000, 5000, 50, 50, 1000, 2000))
   }
+
+  @Test fun incidentHasStaticTone() {
+    assertEquals(null, BubbleLogic.incidentTone(BubblePin("m", null, 0)))
+    assertEquals(LevelTone.CAUTION, BubbleLogic.incidentTone(BubblePin("m", null, 1)))
+    assertEquals(LevelTone.DANGER, BubbleLogic.incidentTone(BubblePin("m", null, 2)))
+    assertEquals(LevelTone.DANGER, BubbleLogic.incidentTone(BubblePin("m", null, 3)))
+  }
 }

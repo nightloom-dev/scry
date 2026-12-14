@@ -1,6 +1,7 @@
 package dev.nightloom.scrynative
 
 import android.animation.ObjectAnimator
+import android.animation.TimeInterpolator
 import android.animation.ValueAnimator
 import android.app.Notification
 import android.app.NotificationChannel
@@ -133,7 +134,8 @@ class BubbleService : Service() {
   private fun circle(p: BubblePin, open: Boolean): View {
     val frame = FrameLayout(this).apply {
       layoutParams = LinearLayout.LayoutParams(dp(CIRCLE + 4), dp(CIRCLE + 4)).apply { bottomMargin = dp(PITCH - CIRCLE - 4) }
-      contentDescription = "${BubbleLogic.tokenName(p)} · ${getString(levelTone(p.level).labelRes())}"
+      contentDescription = "${BubbleLogic.tokenName(p)} · ${getString(levelTone(p.level).labelRes())}" +
+        if (BubbleLogic.pulses(p)) " · ${getString(R.string.scry_bubble_incident)}" else ""
     }
     val fill = color(R.color.scry_bg_100)
     val stroke = color(if (open) R.color.scry_ink else R.color.scry_line_strong)
@@ -160,12 +162,23 @@ class BubbleService : Service() {
       FrameLayout.LayoutParams(dp(10), dp(10), Gravity.CENTER),
     )
     frame.addView(badge, FrameLayout.LayoutParams(dp(18), dp(18), Gravity.BOTTOM or Gravity.END))
-    if (BubbleLogic.pulses(p) && ScryUi.motionOk()) {
-      pulses += ObjectAnimator.ofFloat(frame, View.ALPHA, 1f, 0.45f).apply {
-        duration = 700
-        repeatMode = ValueAnimator.REVERSE
-        repeatCount = ValueAnimator.INFINITE
-        start()
+    // Инцидент: обводка caution/danger видна всегда (и при reduced motion); k-blink обводки — поверх, если анимации разрешены.
+    BubbleLogic.incidentTone(p)?.let { tone ->
+      val ring = View(this).apply {
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        background = GradientDrawable().apply {
+          shape = GradientDrawable.OVAL
+          setStroke(dp(2), color(tone.colorRes()))
+        }
+      }
+      frame.addView(ring, FrameLayout.LayoutParams(dp(CIRCLE), dp(CIRCLE)).apply { setMargins(dp(2), dp(2), 0, 0) })
+      if (ScryUi.motionOk(this)) {
+        pulses += ObjectAnimator.ofFloat(ring, View.ALPHA, 1f, 0.25f).apply {
+          duration = BLINK_PERIOD_MS
+          interpolator = TimeInterpolator { blinkFraction(it) }
+          repeatCount = ValueAnimator.INFINITE
+          start()
+        }
       }
     }
     touch(frame, p)

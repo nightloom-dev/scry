@@ -42,7 +42,7 @@ class IncomingAlarmActivity : Activity() {
   private val handler = Handler(Looper.getMainLooper())
   private val animators = mutableListOf<ValueAnimator>()
   private val voiceAnims = mutableListOf<ValueAnimator>()
-  private var timerAnim: ValueAnimator? = null
+  private var tick: Runnable? = null
   private var animate = true
   private var fg = Color.WHITE
   private var bg = Color.BLACK
@@ -59,7 +59,7 @@ class IncomingAlarmActivity : Activity() {
     super.onCreate(savedInstanceState)
     val ex = intent.extras
     p = AlarmPayload.fromMap(ex?.keySet()?.associateWith { ex.get(it) })
-    animate = ScryUi.motionOk() // reduced motion → конечное состояние
+    animate = ScryUi.motionOk(this) // reduced motion → конечное состояние
     setContentView(R.layout.scry_red_phone)
     bindView()
     handler.postDelayed({ AlarmController.miss(this, p); finish() }, AlarmController.TIMEOUT_MS)
@@ -210,22 +210,21 @@ class IncomingAlarmActivity : Activity() {
     })
   }
 
-  /** r-t: счётчик `T+MM:SS` от начала звонка; после ответа — `MM:SS` от нуля. Без анимаций — статичное начальное значение. */
+  /** r-t: счётчик `T+MM:SS` от начала звонка; после ответа — `MM:SS` от нуля. Тикает раз в секунду по часам, независимо от reduced motion. */
   private fun startTimer(call: Boolean) {
-    timerAnim?.cancel()
     val t = v<TextView>(R.id.rp_timer)
+    tick?.let { t.removeCallbacks(it) }
     t.text = formatRingTimer(0, call)
-    if (!animate) return
-    var last = 0
-    val t0 = SystemClock.elapsedRealtime() // аниматор — только источник кадров, время — по часам
-    timerAnim = ValueAnimator.ofInt(0, MAX_TIMER_S).apply {
-      duration = MAX_TIMER_S * 1000L; interpolator = LinearInterpolator(); repeatCount = ValueAnimator.INFINITE
-      addUpdateListener {
-        val s = elapsedSeconds(t0, SystemClock.elapsedRealtime())
-        if (s != last) { last = s; t.text = formatRingTimer(s, call) }
+    val t0 = SystemClock.elapsedRealtime()
+    val r = object : Runnable {
+      override fun run() {
+        val now = SystemClock.elapsedRealtime()
+        t.text = formatRingTimer(elapsedSeconds(t0, now), call)
+        t.postDelayed(this, nextTickDelayMs(t0, now))
       }
-      start()
     }
+    tick = r
+    t.postDelayed(r, nextTickDelayMs(t0, t0))
   }
 
   /** r-v: полосы голоса scaleY 0.3↔1 (ease-in-out), длительности и задержки как в макете; только пока идёт TTS. */
@@ -409,28 +408,24 @@ class IncomingAlarmActivity : Activity() {
 
   /** Бесконечные аниматоры — на паузу вне экрана (API 19+ pause; на API 34+ платформа делает это сама). */
   override fun onStop() {
-    if (Build.VERSION.SDK_INT < 34) (animators + voiceAnims + listOfNotNull(timerAnim)).forEach { if (it.isStarted) it.pause() }
+    if (Build.VERSION.SDK_INT < 34) (animators + voiceAnims).forEach { if (it.isStarted) it.pause() }
     super.onStop()
   }
 
   override fun onStart() {
     super.onStart()
-    if (Build.VERSION.SDK_INT < 34) (animators + voiceAnims + listOfNotNull(timerAnim)).forEach { if (it.isPaused) it.resume() }
+    if (Build.VERSION.SDK_INT < 34) (animators + voiceAnims).forEach { if (it.isPaused) it.resume() }
   }
 
   override fun onDestroy() {
     AlarmController.detach(p.incidentId, updateCb)
     if (isFinishing) AlarmController.forgetAnswered(p.incidentId)
     releaseAudioRoute()
-    timerAnim?.cancel()
+    tick?.let { v<TextView>(R.id.rp_timer).removeCallbacks(it) }
     animators.forEach { it.cancel() }
     voiceAnims.forEach { it.cancel() }
     tts?.shutdown()
     handler.removeCallbacksAndMessages(null)
     super.onDestroy()
-  }
-
-  private companion object {
-    const val MAX_TIMER_S = 99 * 60 + 59
   }
 }

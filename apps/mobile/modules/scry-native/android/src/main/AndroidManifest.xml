@@ -63,7 +63,7 @@
       android:excludeFromRecents="true"
       android:showWhenLocked="true"
       android:turnScreenOn="true"
-      android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+      android:theme="@style/Theme.Scry.RedPhone" />
     <!-- §4.3.4 / ADR-0023: плитка и проверка буфера. Буфер читается только при фокусе окна. -->
     <activity
       android:name="dev.nightloom.scrynative.ClipboardProbeActivity"

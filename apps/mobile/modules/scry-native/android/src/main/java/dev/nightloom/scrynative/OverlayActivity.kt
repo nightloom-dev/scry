@@ -65,7 +65,7 @@ class OverlayActivity : ReactActivity() {
     var sliding = false
     var rnReady = false
     fun tryDrop() { if (rnReady && !sliding) sk.post(drop) }
-    if (ScryUi.motionOk()) {
+    if (ScryUi.motionOk(this)) {
       val sheet = sk.findViewById<View>(R.id.scry_skeleton_sheet)
       sheet.translationY = sheet.layoutParams.height.toFloat() // 100% листа (высота из scry_overlay_skeleton.xml)
       rn?.alpha = 0f // тёплый старт: RN-кадр раньше конца въезда не показывает JS-лист под скелетом

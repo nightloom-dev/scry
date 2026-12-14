@@ -33,6 +33,8 @@
   <string name="scry_rp_drill">DRILL · devnet</string>
   <string name="scry_rp_test_tts">This is a test call from SCRY. Your Red Phone works.</string>
   <string name="scry_rp_test_reason">Test alarm</string>
+  <string name="scry_rp_test_status">Test call · nothing was sold</string>
+  <string name="scry_bubble_incident">active incident</string>
   <string name="scry_done">Done</string>
   <string name="scry_exit_pct">Exit %d%%</string>
   <string name="scry_channel_bubble">Token bubble</string>
@@ -47,6 +49,13 @@
   <string name="scry_clip_none">No token or address in the clipboard</string>
   <style name="Theme.Scry.Probe" parent="@android:style/Theme.Translucent.NoTitleBar">
     <item name="android:windowAnimationStyle">@null</item>
+  </style>
+  <!-- Red Phone: фон макета сразу, без серого кадра и системного слайда после Answer. -->
+  <style name="Theme.Scry.RedPhone" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+    <item name="android:windowBackground">@color/scry_bg_000</item>
+    <item name="android:windowAnimationStyle">@null</item>
+    <item name="android:statusBarColor">@color/scry_bg_000</item>
+    <item name="android:navigationBarColor">@color/scry_bg_000</item>
   </style>
   <style name="Theme.Scry.Overlay" parent="Theme.AppCompat.DayNight.NoActionBar">
     <item name="android:windowIsTranslucent">true</item>

@@ -87,4 +87,28 @@ class RedPhoneLogicTest {
     assertFalse(showDrillMarker(AlarmPayload.fromMap(mapOf("incidentId" to "test-1", "drill" to "1"))))
     assertFalse(showDrillMarker(AlarmPayload.fromMap(mapOf("incidentId" to "inc_9", "drill" to "0"))))
   }
+
+  @Test fun timerTicksOnSecondBoundaries() {
+    assertEquals(1000L, nextTickDelayMs(5_000, 5_000))
+    assertEquals(1L, nextTickDelayMs(5_000, 5_999))
+    assertEquals(1000L, nextTickDelayMs(5_000, 6_000))
+    assertEquals(1000L, nextTickDelayMs(5_000, 1_000)) // часы назад
+  }
+
+  @Test fun motionOffWhenEitherScaleIsZero() {
+    assertTrue(motionAllowed(1f, 1f))
+    assertTrue(motionAllowed(0.5f, 2f))
+    assertFalse(motionAllowed(0f, 1f))
+    assertFalse(motionAllowed(1f, 0f))
+  }
+
+  @Test fun testCardDefaultsFromStrings() {
+    val d = mapOf("statusText" to "Test call · nothing was sold", "reason" to "Test alarm")
+    val out = withTestDefaults(mapOf("statusText" to "", "reason" to "Custom", "level" to "2"), d)
+    assertEquals("Test call · nothing was sold", out["statusText"])
+    assertEquals("Custom", out["reason"])
+    assertEquals("2", out["level"])
+    assertEquals("Test call · nothing was sold", withTestDefaults(null, d)["statusText"])
+    assertEquals("Test call", splitStatus(AlarmPayload.fromMap(out).statusText).first)
+  }
 }
