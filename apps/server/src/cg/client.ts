@@ -301,6 +301,19 @@ export class CgClient {
     while (this.active > 0 && Date.now() < end) await new Promise((r) => setTimeout(r, 50));
   }
 
+  /** A small record kept in the client's cache beside the CoinGecko documents (a feed's note about a mint), `ttlSec` lifetime. Never throws beyond the cache timeout. */
+  putNote(key: string, value: unknown, ttlSec: number): Promise<unknown> {
+    return within(Promise.resolve(this.o.cache.set(`${this.prefix}note:${key}`, JSON.stringify(value), 'PX', ttlSec * 1000)), CACHE_READ_TIMEOUT_MS);
+  }
+
+  /** The record `putNote` wrote, or undefined (none, expired, broken or a slow cache). No network, no credits. */
+  async getNote(key: string): Promise<unknown> {
+    try {
+      const hit = await within(this.o.cache.get(`${this.prefix}note:${key}`), CACHE_READ_TIMEOUT_MS);
+      return hit === null ? undefined : JSON.parse(hit);
+    } catch { return undefined; }
+  }
+
   /** Cache-only read: no network, no credits, no governor. An entry older than `ttlSec` is a miss. */
   peek<T = unknown>(path: string, query: Record<string, string | number | boolean | undefined>, ttlSec: number): Promise<CgResult<T> | undefined> {
     return this.cacheGet<T>(this.keyOf(path, query).key, ttlSec);

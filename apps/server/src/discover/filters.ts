@@ -8,6 +8,7 @@ import type { Slot } from '../xray/sink.js';
 import type { CrowdVotes } from '../xray/crowd.js';
 import { within } from '../api/errors.js';
 import { buildXray, fetchFastSources, num, str } from '../xray/token.js';
+import { writeLpFlag } from '../xray/lpflag.js';
 import * as C from './discover.config.js';
 import { StoreError, type DiscoverStore } from './store.js';
 
@@ -87,26 +88,31 @@ export async function lpDumps(c: Ctx): Promise<Feed> {
   const fetched = [r.fetchedAt];
   const events = await Promise.allSettled(pools.map((p) =>
     c.cg.get(`${SOL}/pools/${p.pool}/liquidity_events`, { kind: 'remove', per_page: C.LP_EVENTS_PER_PAGE }, { ttlSec: CG_TTL.discoverLiquidity, priority: P })));
-  const found: Array<{ p: PoolRow; pct: number }> = [];
+  const found: Array<{ p: PoolRow; pct: number; usd: number; lastMs: number }> = [];
   pools.forEach((p, i) => {
     const e = events[i]!;
     if (e.status !== 'fulfilled') return;
     fetched.push(e.value.fetchedAt);
     if (p.reserveUsd === null || !(p.reserveUsd > 0)) return; // unknown or empty reserve: no honest percentage
-    let removed = 0;
+    let removed = 0, lastMs = 0;
     for (const ev of arr(obj(e.value.data).data)) {
       const a = obj(obj(ev).attributes);
       const t = Date.parse(str(a.block_timestamp) ?? '');
       const usd = num(a.volume_in_usd);
-      if ((a.kind === undefined || a.kind === 'remove') && t >= since && t <= now && usd !== null && usd >= 0) removed += usd;
+      if ((a.kind === undefined || a.kind === 'remove') && t >= since && t <= now && usd !== null && usd >= 0) { removed += usd; lastMs = Math.max(lastMs, t); }
     }
     const pct = Math.round((removed / (p.reserveUsd + removed)) * 100);
-    if (removed > 0 && pct >= C.LP_MIN_PCT) found.push({ p, pct });
+    if (removed > 0 && pct >= C.LP_MIN_PCT) found.push({ p, pct, usd: removed, lastMs });
   });
   found.sort((a, b) => b.pct - a.pct);
   const perMint = dedupe(found, (f) => f.p.address); // sorted: the first is the worst pool; the list keys rows by mint
+  const shown = perMint.slice(0, C.DISCOVER_LIMIT);
+  // the feed owns the fact: every card it shows is also kept per mint for LP_WINDOW_SEC, for the fast verdicts (a later build that no longer shows the mint leaves it to expire)
+  const at = new Date(now).toISOString();
+  await Promise.allSettled(shown.map(({ p, pct, usd, lastMs }) =>
+    writeLpFlag(c.cg, p.address, { pct, level: pct >= C.LP_DANGER_PCT ? 'DANGER' : 'CAUTION', at, usd, lastMs })));
   return {
-    items: perMint.slice(0, C.DISCOVER_LIMIT).map(({ p, pct }) =>
+    items: shown.map(({ p, pct }) =>
       item(p, { level: pct >= C.LP_DANGER_PCT ? 'DANGER' : 'CAUTION', note: { key: 'discover.lp_removed', params: { pct } } })),
     fetched, complete: events.every((e) => e.status === 'fulfilled'),
   };

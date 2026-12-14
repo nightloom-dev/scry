@@ -25,6 +25,7 @@ import { JupiterError, swapTxProblem, type JupiterClient } from './jupiter.js';
 import { simulateSwap, NETWORK_FEE_LAMPORTS } from './swapsim.js';
 import { fillOf, lamportsUsd } from './fill.js';
 import { FLOOR_PCT_NO_CANDLES, priceCheck } from './pricecheck.js';
+import { readLpFlag } from '../xray/lpflag.js';
 import { buildXray, fetchFastSources, sane } from '../xray/token.js';
 import { FAST_PATH_BUDGET_MS } from '../xray/rules.config.js';
 import { ata, createAtaIdempotent, TOKEN_2022_PROGRAM, TOKEN_PROGRAM, unsignedV0 } from './tx.js';
@@ -183,7 +184,8 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
     try {
       const [i0, m0] = await fetchFastSources(cg, mint, FAST_PATH_BUDGET_MS);
       const [info, market] = [sane(i0), sane(m0)];
-      return info.status === 'fulfilled' ? buildXray(mint, info.value, market.status === 'fulfilled' ? market.value : undefined).verdict.level : null;
+      const lp = await readLpFlag(d.cg, mint); // the feed's card, as in the X-ray route
+      return info.status === 'fulfilled' ? buildXray(mint, info.value, market.status === 'fulfilled' ? market.value : undefined, undefined, { lp }).verdict.level : null;
     } catch { return null; }
   };
 
