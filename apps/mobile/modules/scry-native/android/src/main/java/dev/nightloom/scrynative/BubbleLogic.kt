@@ -16,8 +16,6 @@ object BubbleLogic {
   fun normalize(raw: List<Map<String, Any?>>): List<BubblePin> =
     raw.mapNotNull(::fromMap).distinctBy { it.mint }.take(MAX_PINS)
 
-  fun pulses(p: BubblePin) = p.incidentLevel >= 1
-
   /** Статичный признак инцидента (виден и при reduced motion): L1 — caution, L2+ — danger; нет инцидента — null. */
   fun incidentTone(p: BubblePin): LevelTone? = when {
     p.incidentLevel >= 2 -> LevelTone.DANGER

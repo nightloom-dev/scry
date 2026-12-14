@@ -39,11 +39,6 @@ class BubbleLogicTest {
     assertEquals("ABCD", BubbleLogic.tokenName(BubblePin("abcdef", null, 0, " ")))
   }
 
-  @Test fun pulseFromIncidentLevel() {
-    assertFalse(BubbleLogic.pulses(BubblePin("a", null, 0)))
-    assertTrue(BubbleLogic.pulses(BubblePin("a", null, 1)))
-  }
-
   @Test fun labelAndLink() {
     assertEquals("BONK", BubbleLogic.label(BubblePin("x", null, 0, "bonk")))
     assertEquals("ABCD", BubbleLogic.label(BubblePin("abcdef", null, 0)))
