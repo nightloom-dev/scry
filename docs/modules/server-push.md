@@ -8,3 +8,4 @@
 - Fields: `level` ('1'/'2'; for `pin`, L3 is capped to 2), `style` (`quiet` for `silent`, `headsup` for `headsup`), `incidentId`, `mint`, `symbol`, `logoUrl?`, `reason` (a string, as for the ring), `detail?` (`noticeDetail` in `detector/texts.ts`: the signal numbers plus the Guard mode; without numbers the field is absent; "Data: CoinGecko" is added by the client), `exit`, `cluster`, `drill`.
 - `exit='1'` only for `headsup` and only if the watch is not `pin` (a `pin` has no position that a manual exit would sell); for `quiet` it is always '0' (the button in the mockup exists only for heads-up).
 - An FCM failure is logged and does not break the detector pass (as for the ring, `pushTo`); dead tokens are handled in the same place.
+- Texts: `reason`, `detail` and `tts` are English; the device `locale` sent to `POST /v1/devices` is stored but not used yet.

@@ -1,6 +1,6 @@
 # server: Rug Drill, devnet operations
 
-Supplements `server.md`, which is over the size limit and does not grow.
+Supplements [server.md](server.md).
 
 ## Chain part of Rug Drill (scry-0ow.67)
 `src/drill/chain-devnet.ts`: `DevnetDrillChain` (`setup`, `pullLiquidity`, `cleanup`, `reserveLamports`) and the factory `devnetDrillChain(cfg, rpc)` (async: it checks the genesis hash, devnet only). The key is a file at the path `DRILL_AUTHORITY_KEYPAIR` (read by `loadKeeperSigner`, worker only). The interface and the result type come from `drill/chain.ts` (the contract of the job `drill/job.ts`). The class depends on a signer and the port `ChainPort` (blockhash, send, confirm, account, balance): in tests LiteSVM with a real `damm_v2.so`, in production `rpcPort` with the keeper's time limits.

@@ -1,6 +1,15 @@
 # server: keeper and leader
 
-Details of the keeper and the leader (scry-0ow.70). The main description of the keeper and of `sweepSent` is in `docs/modules/server.md`.
+The keeper (`src/keeper/`) executes the on-chain guard for an auto-exit alarm.
+
+- `createKeeper(deps).autoExit({ incidentId, watchId })`: simulates `execute(A)`; on refusal, with Stage B enabled, sends `execute(B)` with `min_out_b` = 0.85 x estimate; otherwise answers `manual` with a reason.
+- One send per watch: an `executions` row (`sent`) is written before sending, under an advisory lock; an unconfirmed send is resolved by its signature and never resent. On `execution_in_progress` or `execution_pending` the caller retries (`keeper/retry.ts`, every 500 ms, bounded).
+- Key: the file named by `KEEPER_KEYPAIR`, read once by the worker only. Without it every auto-exit answers `manual` / `keeper_not_configured`.
+- A deadlock (40P01) is answered like a lock timeout (`execution_in_progress`). An `executions` row deleted during execution (wallet deletion) gives `manual` / `execution_removed`.
+- Exactly one push per outcome: `finalize` locks the `executions` row and, if it is `confirmed`, returns without events. `updateAlarm` is one check-and-write statement, so `auto_executed` is not replaced by `auto_executed` and the loser sends no push.
+- `sweepSent` (leader job, every 15 s, batch 20): takes `sent` rows older than `KEEPER_SENT_SWEEP_AFTER_MS` and calls the bare `autoExit`, which resolves the earlier send by signature. Rows older than 10 min are only reconciled (landed: finalize; expired: `failed`). Landed: watch EXECUTED, push rewritten to `auto_executed`. Failed with no new send: "Auto-exit did not run: <reason>".
+- `refreshSaved` (every minute) recomputes the saved amount at 0, 5 min, 1 h and 24 h after the exit; a missing price is retried at most every 15 min.
+
 
 - `sweepSent` does not send the "Auto-exit did not run" update while the watch has an `executions` row in `sent`: after `failed` the policy may have sent a new transaction that can still land, and the user would then get two calls, the first of them wrong. A new `sent` row is handled by its own pass (if it landed, one `auto_executed` push). If the watch has a `confirmed` row, "did not run" is never sent. The wait is bounded: the number of resends per incident is not limited (`MAX_SENDS_PER_CALL` = 2 applies to a single call only, and every sweep pass after an expired blockhash may send again), so when the incident's first send is older than `MANUAL_AFTER_MS` (120 s) and there is no `confirmed` row, the update goes out even with a `sent` row; a late landing on the network will send `auto_executed` (SQL allows this after `manual_needed`).
 - `updateAlarm` (`incidents/notifier.ts`): `manual_needed` does not replace `auto_executed`. The condition is in the same UPDATE that claims the update, so two processes cannot disagree.
