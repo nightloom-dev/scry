@@ -69,6 +69,7 @@ Also: [drill.md](drill.md), [guard.md](guard.md), [infra.md](infra.md).
 ## Guarantees and deliberate choices
 
 - **Auth.** `POST /v1/auth/install` mints an install token (30 per hour per IP). Routes with `install` auth need it (`x-install-token`). Wallet routes need a 15 min JWT from a SIWS sign-in (refresh token valid 30 days, stored hashed). The ack route uses the install token and checks the incident was addressed to that install's wallet.
+- **Answer deadlines.** The app drops a request after 15 s, so two slow paths answer sooner: a Discover feed still building after 12 s answers 502 (the build goes on and fills the cache for the retry), and a sign-in waits 8 s for the SGT lookup, then answers 503 `rpc_unavailable`.
 - **Rate limits.** X-Ray, resolve, Discover, radar summary, RPC, devices, ack and SIWS challenge are limited per install and fail open when Redis is down. Quote, vote, tip and install limits fail closed (500). Mints unknown to CoinGecko are cached 60 s.
 - **Funds.** The server never signs a user transaction: trade, guard, tip and receipt routes return unsigned v0 transactions. The keeper key signs only guard `execute`; the proceeds, less a fee of at most 1%, go to the owner ([guard.md](guard.md)).
 - **Secrets.** `KEEPER_KEYPAIR` and `DRILL_AUTHORITY_KEYPAIR` are file paths read by the worker only. Without them auto-exit answers `manual` and Drill answers 503. `RECEIPT_SIGNING_KEY` and `JWT_PRIVATE_KEY` are read by the api only; a broken key stops startup and the error never quotes it.

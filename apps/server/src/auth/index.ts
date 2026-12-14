@@ -20,6 +20,8 @@ const REFRESH_TTL_MS = 30 * 24 * 3600 * 1000; // SPEC §4.7
 const CHALLENGE_TTL_S = 5 * 60;
 const INSTALL_PER_IP_HOUR = 30;
 const SGT_RECHECK_TIMEOUT_MS = 3000;
+/** The SGT lookup of a wallet sign-in. The app gives a request 15 s: a slow RPC answers 503 before that instead of hanging the sign-in. */
+const SGT_SIGNIN_TIMEOUT_MS = 8000;
 
 export type AuthDeps = {
   db: PostgresJsDatabase;
@@ -28,6 +30,8 @@ export type AuthDeps = {
   jwtKey: KeyObject;
   /** SGT mints held by a wallet (production: getSeekerGenesisTokens over RPC). Throw on RPC error. */
   sgtMints: (address: string) => Promise<string[]>;
+  /** How long a sign-in waits for `sgtMints` (default SGT_SIGNIN_TIMEOUT_MS). */
+  sgtSignInTimeoutMs?: number;
   domain: string;
   uri: string;
   /** Redis key prefix (tests isolate themselves with it). */
@@ -210,7 +214,8 @@ export function createAuth(d: AuthDeps) {
 
         const wallet = output.account.address;
         let mints: string[];
-        try { mints = await d.sgtMints(wallet); } catch (err) {
+        const late = () => Object.assign(new Error('sgt lookup timeout'), { name: 'TimeoutError' }); // told apart from an RPC failure in the log
+        try { mints = await within(d.sgtMints(wallet), d.sgtSignInTimeoutMs ?? SGT_SIGNIN_TIMEOUT_MS, late); } catch (err) {
           // the error message may carry the RPC URL with its key: log the name only
           req.log.warn({ errName: (err as { name?: string }).name }, 'sgt lookup failed');
           return fail(reply, 503, 'rpc_unavailable', 'could not read SGT mints');

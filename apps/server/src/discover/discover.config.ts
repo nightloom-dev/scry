@@ -27,5 +27,8 @@ export const RADAR_WINDOW_SEC = 3600; // SPEC: checks and votes "per hour"
 export const RADAR_MIN_ACTIVITY = 1; // ASSUMED: checks + votes needed to appear
 
 
+/** The app gives a request 15 s. A cold feed that is still building after this answers "unavailable"; the build goes on and fills the cache, so the retry is served from it. */
+export const DISCOVER_DEADLINE_MS = 12_000;
+
 /** An incomplete feed (a source failed or was late) is remembered this long, so a degraded source is retried at most once a minute. */
 export const INCOMPLETE_FEED_TTL_SEC = 60;

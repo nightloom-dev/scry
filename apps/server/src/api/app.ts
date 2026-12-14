@@ -47,7 +47,7 @@ export type Deps = {
   rpcUpstream?: RpcUpstream;
   auth?: AuthDeps;
   cg?: CgClient;
-  discover?: { cache?: CgCache; store?: DiscoverStore; now?: () => number };
+  discover?: { cache?: CgCache; store?: DiscoverStore; now?: () => number; deadlineMs?: number };
   resolve?: Pick<ResolveOpts, 'rpc' | 'rpcTimeoutMs' | 'quickDeadlineMs' | 'db'>;
   xray?: {
     dexIds?: DexIds;
