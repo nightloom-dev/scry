@@ -116,10 +116,10 @@ function TradeResult({ exec, filled, symbol, address, onArm, onDone, locked }: {
   )
 }
 
-/** Кадр Trade §4.8: сумма -> котировка + проверка цены (OK/WARN/BLOCK) -> Buy (+ Arm одной подписью). */
-/** `fixed` — единица и пресеты заданы вызывающим (Drill: дрип 0.05 SOL), переключателя единицы нет. */
-export type FixedAmount = { unit: Unit; presets: readonly number[]; value: number }
+/** `fixed` — единица и пресеты заданы вызывающим (Drill: дрип 0.05 SOL), переключателя единицы нет, Arm включён и не выключается. */
+type FixedAmount = { unit: Unit; presets: readonly number[]; value: number }
 
+/** Кадр Trade §4.8: сумма -> котировка + проверка цены (OK/WARN/BLOCK) -> Buy (+ Arm одной подписью). */
 export function TradeCard({ mint, guardSupported, onArm, onDone, fixed }: { mint: string; guardSupported: boolean; onArm?: () => void; onDone?: () => void; fixed?: FixedAmount }) {
   const { account, busy: connecting, connect } = useWalletSession()
   const [unit, setUnit] = useState<Unit>(fixed?.unit ?? 'USD')
@@ -189,7 +189,7 @@ export function TradeCard({ mint, guardSupported, onArm, onDone, fixed }: { mint
       </View>
       {value === null && text !== '' ? <Text style={{ marginTop: space[2] }} tone="inkMuted" variant="bodySm">{t(isAmbiguousAmount(text) ? 'trade.amount_ambiguous' : 'trade.amount_invalid')}</Text> : null}
 
-      {guardSupported ? (
+      {guardSupported && !fixed ? (
         <View style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[4], marginTop: space[2], minHeight: 60, paddingVertical: space[2] }}>
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: font.semibold }}>{t('trade.arm_now')}</Text>

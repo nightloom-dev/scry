@@ -1,10 +1,11 @@
 import type { DrillResponse, DrillSetupResponse } from '@scry/shared'
 import { useRouter, type Href } from 'expo-router'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Linking, View } from 'react-native'
 
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { useGuards } from '@/features/guard/data-access/use-guards'
+import { ArmGuardCard } from '@/features/guard/ui/arm-guard-card'
 import { useNet } from '@/features/cluster/data-access/use-net'
 import { TradeCard } from '@/features/trade/ui/trade-card'
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
@@ -66,6 +67,8 @@ const Note = ({ children, testID }: { children: string; testID?: string }) => <T
 
 function Result({ setup, data }: { setup: DrillSetupResponse; data: DrillResponse & { executionTx: string } }) {
   const saved = data.savedPer100Usd
+  const pull = pullSeconds(data)
+  const without = withoutHatchUsd(data)
   return (
     <>
       <View style={{ alignSelf: 'flex-start' }}>
@@ -91,8 +94,8 @@ function Result({ setup, data }: { setup: DrillSetupResponse; data: DrillRespons
       <View style={{ marginTop: space[6] }}>
         <FactList>
           <FactRow label={t('drill.fact.tx')} onPressValue={() => void Linking.openURL(explorerTxUrl(data.executionTx, DRILL_CLUSTER))} testID="drill-explorer" value={t('incident.explorer')} />
-          {pullSeconds(data) === null ? null : <FactRow label={t('drill.fact.pull')} value={t('drill.fact.pull_value', { n: pullSeconds(data) ?? 0 })} />}
-          {withoutHatchUsd(data) === null ? null : <FactRow label={t('drill.fact.without')} testID="drill-without" tone="caution" value={t('drill.fact.without_value', { from: formatUsd(100, 0), to: formatUsd(withoutHatchUsd(data) ?? 0, 2) })} />}
+          {pull === null ? null : <FactRow label={t('drill.fact.pull')} value={t('drill.fact.pull_value', { n: pull })} />}
+          {without === null ? null : <FactRow label={t('drill.fact.without')} testID="drill-without" tone="caution" value={t('drill.fact.without_value', { from: formatUsd(100, 0), to: formatUsd(without, 2) })} />}
           <FactRow label={t('drill.fact.pack')} value={setup.pack.title} />
         </FactList>
       </View>
@@ -153,7 +156,9 @@ export function DrillScreen() {
   const start = useDrillStart()
   const s = setup.data
   const net = useNet()
-  const armed = isArmed(useGuards(!!s).data?.guards, s?.mint ?? '')
+  const guards = useGuards(!!s)
+  const armed = isArmed(guards.data?.guards, s?.mint ?? '')
+  const [arming, setArming] = useState(false)
   const { setCluster } = useAppCluster()
 
   if (s && start.isSuccess) {
@@ -177,7 +182,7 @@ export function DrillScreen() {
     ) : !s ? (
       <Button disabled={setup.isPending} label={t(setup.isPending ? 'drill.btn.setup_busy' : setup.isError ? 'ui.try_again' : 'drill.btn.setup')} onPress={() => setup.mutate(account.address)} testID="drill-setup" />
     ) : (
-      <Button disabled={start.isPending || !armed} label={t(armed ? 'drill.step.start' : 'drill.btn.start_locked')} onPress={() => start.mutate(s.drillId)} testID="drill-start" />
+      <Button disabled={start.isPending || !armed} label={t(armed ? 'drill.step.start' : guards.isError ? 'drill.btn.start_unknown' : 'drill.btn.start_locked')} onPress={() => start.mutate(s.drillId)} testID="drill-start" />
     )
 
   return (
@@ -192,12 +197,13 @@ export function DrillScreen() {
         <>
           <Note>{t('drill.pack', { title: s.pack.title })}</Note>
           <View style={{ marginTop: space[4] }}>
-            <TradeCard fixed={DRILL_AMOUNT} guardSupported mint={s.mint} />
+            {arming ? <ArmGuardCard mint={s.mint} onDone={() => setArming(false)} /> : <TradeCard fixed={DRILL_AMOUNT} guardSupported mint={s.mint} onArm={() => setArming(true)} />}
           </View>
         </>
       ) : (
         <Note>{t('drill.note')}</Note>
       )}
+      {guards.isError ? <ErrorState body={t('drill.error', { msg: formatError(guards.error) })} onRetry={() => void guards.refetch()} retryLabel={t('ui.try_again')} title={t('drill.guards_error')} /> : null}
       {setup.isError || start.isError ? (
         <Text style={{ marginTop: space[4] }} tone="danger" variant="bodySm">{t('drill.error', { msg: formatError(setup.error ?? start.error) })}</Text>
       ) : null}

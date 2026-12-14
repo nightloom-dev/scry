@@ -84,6 +84,7 @@ const incidentMissed = { ...incident, id: 'inc_2', call: 'missed' };
 
 // Мок опроса учебной тревоги (§8.2): running -> triggered -> executed (последовательность живёт только в моке).
 let drillPolls = 0;
+let drillSetUp = false; // после setup мок-guards содержит взведённый guard токена drill
 const drillMock = () => [drillStart, { ...drillStart, status: 'triggered' }][drillPolls++] ?? drill;
 
 // Discover по фильтрам (§5.10): базовая фикстура с подменой filter; stocks пуст (состояние «пусто»), radar без вердикта.
@@ -96,10 +97,14 @@ const discoverMock = (filter = discoverBase.filter) => ({
 
 export function pickFixture(name: RouteName, params?: Record<string, string>): unknown {
   if (name === 'drillStart') drillPolls = 0;
+  if (name === 'drillSetup') drillSetUp = true;
   if (name === 'discover') return discoverMock(params?.filter);
   if (name === 'drill') return drillMock();
   // Мок Buy + Arm в Drill не проходит (AC-14 на devnet): у токена учебной тревоги guard уже взведён, иначе Start заперт.
-  if (name === 'guards') { const g = fixtures.guards as { guards: { mint: string }[] }; return { ...g, guards: [...g.guards, { ...g.guards[0], mint: drillSetup.mint }] }; }
+  if (name === 'guards' && drillSetUp) {
+    const g = fixtures.guards as { guards: object[] };
+    return { ...g, guards: [...g.guards, { ...g.guards[0], id: 'drill-guard', mint: drillSetup.mint, symbol: drillSetup.symbol, pool: drillSetup.pool }] };
+  }
   if (name === 'incident' && params?.id === 'inc_2') return incidentMissed;
   const mint = params?.mint;
   if (mint) {
