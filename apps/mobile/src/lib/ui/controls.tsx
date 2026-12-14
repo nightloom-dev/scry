@@ -90,10 +90,10 @@ export function Switch({ label, value, onChange, testID }: { label: string; valu
   );
 }
 
-/** Чип фильтра: зона нажатия 44, видимая высота 32, radius-sm, label mono. */
-export function Chip({ label, on, onPress, testID }: { label: string; on: boolean; onPress: () => void; testID?: string }) {
+/** Чип фильтра: зона нажатия 48, видимая высота 32, radius-sm, label mono. */
+export function Chip({ label, a11yLabel, on, onPress, testID }: { label: string; a11yLabel?: string; on: boolean; onPress: () => void; testID?: string }) {
   return (
-    <Pressable accessibilityLabel={label} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} style={{ height: 44, justifyContent: 'center' }} testID={testID}>
+    <Pressable accessibilityLabel={a11yLabel ?? label} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} style={{ height: 48, justifyContent: 'center' }} testID={testID}>
       <View style={{ alignItems: 'center', backgroundColor: on ? color.bg200 : 'transparent', borderColor: on ? color.ink : color.lineStrong, borderRadius: radius.sm, borderWidth: 1, flexDirection: 'row', height: 32, paddingHorizontal: space[3] }}>
         <Text numberOfLines={1} tone={on ? 'ink' : 'inkMuted'} variant="label">{label}</Text>
       </View>

@@ -67,7 +67,7 @@ export function XrayRwaCard({ query, onOpenToken, onTrade, onReady }: { query: s
           return (
             <Card key={tk.mint} style={{ gap: space[1] }}>
               <Text style={{ fontFamily: font.semibold }}>{`${tk.symbol} · ${tk.issuer}`}</Text>
-              <Text tone="inkMuted" variant="data">{`${ellipsify(tk.mint, 4)} · ${formatPrice(tk.priceUsd)}`}</Text>
+              <Text tone="inkMuted" variant="data">{`${ellipsify(tk.mint)} · ${formatPrice(tk.priceUsd)}`}</Text>
               <Text tone="inkFaint" variant="label">{t('rwa.liquidity', { usd: formatUsd(tk.topPoolReserveUsd) })}</Text>
               <View style={{ alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
                 {warn ? <Glyph shape="triangle" tone="caution" /> : null}
@@ -90,7 +90,7 @@ export function XrayRwaCard({ query, onOpenToken, onTrade, onReady }: { query: s
         <Card style={{ gap: space[1] }} testID="xray-rwa-you">
           <Text tone="inkFaint" variant="label">{t('xray.personal.you')}</Text>
           {view.holdings.length ? view.holdings.map((h) => (
-            <Text key={h.mint} tone="inkMuted" variant="bodySm">{h.valueUsd === null ? t('rwa.you_amount', { sym: h.symbol ?? ellipsify(h.mint, 4), amount: formatNum(h.amount) }) : t('rwa.you_holding', { sym: h.symbol ?? ellipsify(h.mint, 4), amount: formatNum(h.amount), usd: formatUsd(h.valueUsd) })}</Text>
+            <Text key={h.mint} tone="inkMuted" variant="bodySm">{h.valueUsd === null ? t('rwa.you_amount', { sym: h.symbol ?? ellipsify(h.mint), amount: formatNum(h.amount) }) : t('rwa.you_holding', { sym: h.symbol ?? ellipsify(h.mint), amount: formatNum(h.amount), usd: formatUsd(h.valueUsd) })}</Text>
           )) : <Text tone="inkMuted" variant="bodySm">{t('rwa.you_none')}</Text>}
         </Card>
       ) : null}

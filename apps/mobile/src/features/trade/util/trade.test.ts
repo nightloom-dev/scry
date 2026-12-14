@@ -4,7 +4,7 @@ import block from '@scry/shared/fixtures/tradeQuote.block.json';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClientError } from '../../../lib/api/client';
 import { t } from '../../../lib/i18n';
-import { buttonMode, quoteErrorText, quoteRefetchMs, QUOTE_ERROR_RETRY_MS, staleQuote, retryWaitSec, rateLimitText, CHECK_TONE, DEFAULT_ARM, deviationText, doneView, floorView, paidPriceUsd, parseAmount, isAmbiguousAmount, priceNote } from './trade';
+import { buttonMode, quoteErrorText, quoteRefetchMs, QUOTE_ERROR_RETRY_MS, staleQuote, retryWaitSec, rateLimitText, CHECK_TONE, DEFAULT_ARM, deviationText, doneView, floorView, paidPriceUsd, parseAmount, initialAmount, lastUsdKey, isAmbiguousAmount, priceNote } from './trade';
 
 const okQ = TradeQuoteResponse.parse(ok);
 const blockQ = TradeQuoteResponse.parse(block);
@@ -22,6 +22,22 @@ describe('buttonMode', () => {
   it('протухшая котировка — неактивна', () => {
     expect(buttonMode(okQ, after)).toBe('disabled');
     expect(buttonMode({ ...okQ, check: 'WARN' }, after)).toBe('disabled');
+  });
+});
+
+describe('lastUsdKey', () => {
+  it('своя на каждую сеть', () => {
+    expect(lastUsdKey('devnet')).not.toBe(lastUsdKey('mainnet'));
+    expect(lastUsdKey('mainnet')).toBe('trade.lastUsd.mainnet');
+  });
+});
+
+describe('initialAmount', () => {
+  it('последняя сумма, иначе $25', () => {
+    expect(initialAmount('7.5')).toBe('7.5');
+    expect(initialAmount(null)).toBe('25');
+    expect(initialAmount('abc')).toBe('25');
+    expect(initialAmount('0')).toBe('25');
   });
 });
 

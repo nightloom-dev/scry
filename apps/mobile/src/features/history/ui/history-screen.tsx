@@ -30,10 +30,10 @@ function dayLabel(day: string) {
 function view(e: HistoryEntry) {
   if (e.kind === 'receipt') {
     const { level, mint, score } = e.receipt.payload
-    return { title: `${ellipsify(mint, 4)} · ${t('history.receipt_item', { level: t(`xray.level.${level}`), score })}`, meta: t('history.kind.receipt'), level, phone: false }
+    return { title: `${ellipsify(mint)} · ${t('history.receipt_item', { level: t(`xray.level.${level}`), score })}`, meta: t('history.kind.receipt'), level, phone: false }
   }
   const i = e.incident
-  const symbol = i.symbol ?? i.mint.slice(0, 6)
+  const symbol = i.symbol ?? ellipsify(i.mint)
   if (e.kind === 'voicemail') return { title: t('history.missed_call'), meta: `${t('history.kind.voicemail')} · ${symbol}`, level: incidentLevel(i.level), phone: true }
   const meta = [t('history.kind.incident'), i.drill ? t('incident.drill') : null, i.savedUsd === null ? null : t('history.saved', { usd: formatUsd(i.savedUsd) })]
   return { title: `${symbol} · ${t(i.headline)}`, meta: meta.filter(Boolean).join(' · '), level: incidentLevel(i.level), phone: false }

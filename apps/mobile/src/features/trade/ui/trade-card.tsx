@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { type ComponentRef, type ReactNode, useEffect, useReducer, useRef, useState } from 'react'
 import { Linking, Pressable, TextInput, View } from 'react-native'
 
+import { useNet } from '@/features/cluster/data-access/use-net'
 import { xrayTokenQuery } from '@/features/xray/data-access/use-xray-token'
 import { useSignBundle } from '@/features/wallet/data-access/use-sign-bundle'
 import { useSignLock } from '@/features/wallet/data-access/use-sign-lock'
@@ -12,12 +13,13 @@ import { PendingExplorerLink } from '@/features/wallet/ui/pending-explorer-link'
 import { SignErrorText } from '@/features/wallet/ui/sign-error-text'
 import { SignStatus } from '@/features/wallet/ui/sign-status'
 import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
-import { canResetOutcome, isPendingOutcome, outcomeKey } from '@/features/wallet/util/sign-bundle'
+import { canResetOutcome, isPendingOutcome, needsRetry, outcomeKey } from '@/features/wallet/util/sign-bundle'
 import { CoinGeckoAttribution } from '@/lib/attribution'
 import { explorerTxUrl } from '@/lib/explorer'
 import { ellipsify, formatNum, formatPrice, formatUsd, retryInText } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { refreshGuards } from '@/lib/refresh-guards'
+import { appStorage } from '@/lib/storage'
 import { GuardBadge, PriceCheckBadge } from '@/lib/ui/badge'
 import { Button, HoldButton } from '@/lib/ui/button'
 import { Segmented, Switch } from '@/lib/ui/controls'
@@ -26,7 +28,7 @@ import { BlinkDot } from '@/lib/ui/motion'
 import { Text } from '@/lib/ui/text'
 import { color, font, radius, space, typography } from '@/lib/ui/tokens'
 import { useTradeQuote } from '../data-access/use-trade'
-import { buttonMode, CHECK_TONE, deviationText, doneView, isAmbiguousAmount, paidPriceUsd, parseAmount, priceNote, PRESETS, quoteErrorText, rateLimitText, retryWaitSec, staleQuote } from '../util/trade'
+import { buttonMode, CHECK_TONE, deviationText, doneView, initialAmount, lastUsdKey, isAmbiguousAmount, paidPriceUsd, parseAmount, priceNote, PRESETS, quoteErrorText, rateLimitText, retryWaitSec, staleQuote } from '../util/trade'
 
 type Unit = 'SOL' | 'USD'
 type Sign = ReturnType<typeof useSignBundle>
@@ -68,7 +70,7 @@ function TxPreview({ txs, feeUsd }: { txs: NonNullable<TradeQuoteResponse['bundl
 }
 
 /** Итог подписи (BuyDone и состояния подписи): снимок котировки, подпись из итога, SignStatus для «статус неизвестен». */
-function TradeResult({ exec, filled, symbol, address, onArm, onDone, locked }: { exec: Sign; filled: Filled | null; symbol?: string; address?: string; onArm?: () => void; onDone?: () => void; locked: boolean }) {
+function TradeResult({ exec, filled, symbol, address, onArm, onDone, locked, guardSupported }: { exec: Sign; filled: Filled | null; symbol?: string; address?: string; onArm?: () => void; onDone?: () => void; locked: boolean; guardSupported: boolean }) {
   const r = exec.data!
   const key = outcomeKey(r, 'trade')
   const done = key === 'trade.done' && !!filled
@@ -79,7 +81,11 @@ function TradeResult({ exec, filled, symbol, address, onArm, onDone, locked }: {
   const sig = r.signatures[0]
   const cluster = exec.variables?.cluster
   const view = q && filled ? doneView(q.quotedOutUi, paidPriceUsd(filled.unit, filled.value, q.quotedOutUi), r.fill) : null
-  const closeBtn = onDone ? <Button label={t('trade.close')} onPress={onDone} variant="secondary" /> : null
+  const canArm = r.partial && !r.confirms.includes('failed') && !!onArm && !locked
+  // После покупки без защиты на токене с Escape Hatch — предложение включить её вторичной кнопкой под «Готово».
+  const offerHatch = done && !arm && guardSupported && !!onArm && !locked && !r.partial
+  // «Готово» — основная, если это единственное действие; рядом с «Arm now» и «Check again» — вторичная (на экране денег одна основная).
+  const closeBtn = onDone ? <Button label={t('trade.close')} onPress={onDone} variant={canArm || needsRetry(r) ? 'secondary' : 'primary'} /> : null
   if (isPendingOutcome(r) && !r.confirms.includes('failed')) {
     return (
       <SignStatus body={t(key)} kind="unknown" title={t('sign.unknown_title')}>
@@ -99,7 +105,7 @@ function TradeResult({ exec, filled, symbol, address, onArm, onDone, locked }: {
         <FactList>
           {view?.price != null ? <FactRow label={t(view.executed ? 'trade.paid_fill' : 'trade.paid')} value={formatPrice(view.price)} /> : null}
           {q.refPriceUsd !== null ? <FactRow label={t('trade.cg_quote')} value={formatPrice(q.refPriceUsd)} /> : null}
-          {sig && cluster ? <FactRow label={t('trade.tx')} onPressValue={() => void Linking.openURL(explorerTxUrl(sig, cluster))} value={ellipsify(sig, 4)} /> : null}
+          {sig && cluster ? <FactRow label={t('trade.tx')} onPressValue={() => void Linking.openURL(explorerTxUrl(sig, cluster))} value={ellipsify(sig)} /> : null}
           {armed ? <LabelRow label={t('trade.hatch')}><GuardBadge status="ARMED" /></LabelRow> : null}
         </FactList>
       ) : null}
@@ -107,9 +113,10 @@ function TradeResult({ exec, filled, symbol, address, onArm, onDone, locked }: {
       <SignErrorText error={exec.error} />
       <ConfirmRetry prefix="trade" sign={exec} />
       {!done ? <PendingExplorerLink address={address} sign={exec} /> : null}
-      <View style={{ flexDirection: 'row', gap: space[2] }}>
-        {r.partial && !r.confirms.includes('failed') && onArm && !locked ? <View style={{ flex: 1 }}><Button label={t('trade.arm_now_btn')} onPress={onArm} /></View> : null}
-        {closeBtn ? <View style={{ flex: 1 }}>{closeBtn}</View> : null}
+      <View style={{ gap: space[2] }}>
+        {canArm ? <Button label={t('trade.arm_now_btn')} onPress={() => onArm?.()} /> : null}
+        {closeBtn}
+        {offerHatch ? <Button label={t('guard.arm')} onPress={() => onArm?.()} variant="secondary" /> : null}
       </View>
       <CoinGeckoAttribution variant="inline" />
     </View>
@@ -122,8 +129,9 @@ type FixedAmount = { unit: Unit; presets: readonly number[]; value: number }
 /** Кадр Trade §4.8: сумма -> котировка + проверка цены (OK/WARN/BLOCK) -> Buy (+ Arm одной подписью). */
 export function TradeCard({ mint, guardSupported, onArm, onDone, fixed }: { mint: string; guardSupported: boolean; onArm?: () => void; onDone?: () => void; fixed?: FixedAmount }) {
   const { account, busy: connecting, connect } = useWalletSession()
+  const net = useNet()
   const [unit, setUnit] = useState<Unit>(fixed?.unit ?? 'USD')
-  const [text, setText] = useState(fixed ? String(fixed.value) : '')
+  const [text, setText] = useState(() => (fixed ? String(fixed.value) : initialAmount(appStorage.getString(lastUsdKey(net)))))
   const [arm, setArm] = useState(guardSupported)
   const [filled, setFilled] = useState<Filled | null>(null)
   const input = useRef<ComponentRef<typeof TextInput>>(null)
@@ -141,7 +149,7 @@ export function TradeCard({ mint, guardSupported, onArm, onDone, fixed }: { mint
   const reset = () => { if (!exec.isPending && canResetOutcome(exec.data)) exec.reset() }
   const edit = (f: () => void) => () => { f(); reset() }
   const confirm = () => {
-    if (q?.bundle && !lock && value !== null) { setFilled({ q, unit, value }); begin(); exec.mutate(q.bundle, { onSigned: refresh, onRetried: refresh }) }
+    if (q?.bundle && !lock && value !== null) { setFilled({ q, unit, value }); begin(); exec.mutate(q.bundle, { onSigned: (res) => { refresh(); if (unit === 'USD' && res.signatures.length) appStorage.set(lastUsdKey(net), String(value)) }, onRetried: refresh }) }
   }
   const txs = q?.bundle?.transactions ?? []
   const shown = q && settled ? q : undefined
@@ -163,7 +171,7 @@ export function TradeCard({ mint, guardSupported, onArm, onDone, fixed }: { mint
   const tone = shown ? CHECK_TONE[shown.check] : 'ink'
   const solIn = shown && unit === 'USD' ? Number(shown.inLamports) / 1e9 : null
 
-  if (exec.data) return <TradeResult address={account?.address} exec={exec} filled={filled} locked={!!lock} onArm={onArm} onDone={onDone} symbol={symbol} />
+  if (exec.data) return <TradeResult address={account?.address} exec={exec} filled={filled} guardSupported={guardSupported} locked={!!lock} onArm={onArm} onDone={onDone} symbol={symbol} />
 
   return (
     <View>
@@ -179,7 +187,7 @@ export function TradeCard({ mint, guardSupported, onArm, onDone, fixed }: { mint
             keyboardType="decimal-pad"
             onChangeText={(v) => edit(() => setText(v))()}
             placeholder="0"
-            placeholderTextColor={color.ink}
+            placeholderTextColor={color.inkFaint}
             ref={input}
             // ponytail: ширина по числу знаков (моноширинный 56 dp ≈ 0.6 em); авто-ширины у TextInput нет
             style={[typography.score, { color: color.ink, minWidth: 34, padding: 0, width: Math.max(text.length, 1) * 34 }]}

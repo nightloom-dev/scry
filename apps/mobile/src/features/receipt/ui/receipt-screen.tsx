@@ -47,7 +47,7 @@ export function ReceiptScreen({ hash }: { hash: string }) {
           <Text tone="inkFaint" variant="label">{formatUtcDate(p.issuedAt, true)}</Text>
         </View>
         <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginTop: space[4] }}>
-          <Text style={{ fontFamily: font.semibold }}>{ellipsify(p.mint, 4)}</Text>
+          <Text style={{ fontFamily: font.semibold }}>{ellipsify(p.mint)}</Text>
           <View style={{ alignItems: 'flex-end', gap: space[1] }}>
             <VerdictBadge level={p.level} />
             <Text variant="data">{`${p.score} / 100`}</Text>

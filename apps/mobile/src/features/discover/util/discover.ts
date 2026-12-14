@@ -1,3 +1,4 @@
+import { ellipsify } from '../../../lib/format'
 import { DiscoverFilter, type DiscoverResponse, type Level } from '@scry/shared'
 
 /** Фильтры §5.10 в порядке показа; подпись — `discover.filter.<key>`. */
@@ -22,7 +23,7 @@ export function toRows(res: DiscoverResponse | undefined): DiscoverRow[] {
   for (const i of res?.items ?? []) {
     if (seen.has(i.mint)) continue
     seen.add(i.mint)
-    out.push({ mint: i.mint, title: i.symbol || i.name || i.mint.slice(0, 4), name: i.name, priceUsd: i.priceUsd, change24hPct: i.change24hPct, level: i.level, note: i.note })
+    out.push({ mint: i.mint, title: i.symbol || i.name || ellipsify(i.mint), name: i.name, priceUsd: i.priceUsd, change24hPct: i.change24hPct, level: i.level, note: i.note })
   }
   return out
 }

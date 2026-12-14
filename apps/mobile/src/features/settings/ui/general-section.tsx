@@ -16,7 +16,7 @@ export function GeneralSection() {
     <Section title={t('settings.general')}>
       <FactList>
         <ValueRow label={t('settings.language')} value={t('settings.language_value')} />
-        <ValueRow label={t('settings.wallet')} value={account ? ellipsify(account.address, 4) : t('settings.wallet_none')} valueTestID={account ? 'wallet-account' : undefined} />
+        <ValueRow label={t('settings.wallet')} value={account ? ellipsify(account.address) : t('settings.wallet_none')} valueTestID={account ? 'wallet-account' : undefined} />
       </FactList>
       {account ? null : (
         <View style={{ marginTop: space[3] }}>

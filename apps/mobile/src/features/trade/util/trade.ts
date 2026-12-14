@@ -64,6 +64,13 @@ export function parseAmount(s: string): number | null {
   return n > 0 ? n : null;
 }
 
+/** Сумма в USD при первом открытии Trade; дальше — последняя подтверждённая. */
+export const DEFAULT_USD = 25;
+/** Ключ последней суммы: по сети, чтобы сумма Drill на devnet не подставлялась в mainnet. */
+export const lastUsdKey = (net: 'devnet' | 'mainnet') => `trade.lastUsd.${net}`;
+/** Начальный текст поля: последняя подтверждённая сумма из хранилища, иначе пресет по умолчанию. */
+export const initialAmount = (last: string | null | undefined) => (parseAmount(last ?? '') !== null ? (last as string) : String(DEFAULT_USD));
+
 /** Пауза перед повтором после сбоя обновления котировки, если Retry-After нет (запас от лимита 240/ч, ≈120/ч). */
 export const QUOTE_ERROR_RETRY_MS = 30_000;
 

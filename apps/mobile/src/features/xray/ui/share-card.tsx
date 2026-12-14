@@ -51,7 +51,7 @@ function Card({ receiptUrl, ref, symbol, verdict }: { receiptUrl?: string; ref: 
         <T numberOfLines={1} style={{ fontSize: 56, lineHeight: 64, letterSpacing: -1.12, flexShrink: 1 }} variant="title">{`$${symbol}`}</T>
         {token ? <Outline border={token.fg === 'ink' ? 'lineStrong' : token.fg} tone={token.fg}>{t(token.labelKey)}</Outline> : null}
         <View style={{ flex: 1 }} />
-        <T style={{ fontFamily: font.monoRegular, fontSize: 32, lineHeight: 40 }} tone="inkMuted" variant="data">{ellipsify(verdict.mint, 4).replace('...', '\u2026')}</T>
+        <T style={{ fontFamily: font.monoRegular, fontSize: 32, lineHeight: 40 }} tone="inkMuted" variant="data">{ellipsify(verdict.mint)}</T>
       </View>
 
       <View style={{ alignItems: 'flex-end', flexDirection: 'row', gap: 40, marginTop: 48 }}>
