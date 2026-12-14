@@ -1,7 +1,7 @@
 // Thresholds, penalties, windows and budgets of the X-Ray rules live here, not in rule code (SPEC 5.5.3).
 // Numbers marked "spec" come from the spec table; "assumed" ones are ours (see the task report) and calibrate on drill packs.
-export const RULES_VERSION = 'r0-fast';
-export const RULES_VERSION_DEEP = 'r1';
+export const RULES_VERSION = 'r1-fast';
+export const RULES_VERSION_DEEP = 'r2';
 export const LEVEL_DANGER_BELOW = 40;
 export const LEVEL_CAUTION_BELOW = 70;
 export const PENALTY = { R01: 25, critical: 65 } as const; // one critical rule alone lands below LEVEL_DANGER_BELOW
@@ -37,6 +37,9 @@ export const TICKER_BUDGET_MS = 4000; // assumed
 export const DEFAULT_DEX_IDS = { pumpswap: 'pumpswap', damm_v2: 'meteora-damm-v2' } as const;
 export type DexIds = { pumpswap?: string; damm_v2?: string };
 
+/** A CoinGecko-listed, GeckoTerminal-verified token at or above this market cap is "established": the structural rules below describe it but do not score it. */
+export const ESTABLISHED = { minMarketCapUsd: 50_000_000, softRules: ['R01', 'R02', 'R04', 'R09', 'R12', 'R15', 'R16', 'R17'] } as const;
+
 /** Deep rules R04-R18 (SPEC 5.5.3). `pts` are penalty points taken from the score of 100. */
 export const RULE = {
   R04: { topN: 10, highPct: 50, midPct: 30, highPts: 20, midPts: 10, poolLabelRe: /pool|liquidity|amm|vault|raydium|meteora|orca|pump|\blp\b/i /* assumed; "LP" is the live label of a pool */ },
@@ -48,7 +51,7 @@ export const RULE = {
   R10: { low: 10_000, mid: 50_000, lowPts: 15, midPts: 5 },
   R12: { traders: 5, minSold: 3, soldRatio: 0.8, pts: 20 },
   R13: { priceUpPct: 30, pts: 15, lookbackSec: 86_400 },
-  R14: { sellersToBuyers: 2.5, pts: 10 },
+  R14: { sellersToBuyers: 2.5, minTraders: 20 /* fewer buyers + sellers in 5 minutes is too small a sample to call sell pressure */, pts: 10 },
   R15: { gtBelow: 50, pts: 10 },
   R16: { minTokens: 3, pts: 20 },
   R18: { slots: 2, supplyPct: 20, pts: 15 }, // the first slots of the pool (SPEC 5.5.2), see RANGE_WINDOW_SEC

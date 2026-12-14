@@ -40,8 +40,9 @@ export function poolRules(s: Sink, c: PoolCtx): void {
     }
   }
   // R14 fires only with sellers >= 2.5x buyers AND a net outflow: skip only when what is missing could still make it fire
-  if (pool && pool.v.sellers5 !== 0) {
-    const { buyers5: b, sellers5: sl, net5Usd: net } = pool.v;
+  const { buyers5: b, sellers5: sl, net5Usd: net } = pool?.v ?? { buyers5: null, sellers5: null, net5Usd: null };
+  const tiny = b !== null && sl !== null && b + sl < RULE.R14.minTraders; // decided: too few traders to call it pressure
+  if (pool && sl !== 0 && !tiny) {
     const unknownCounts = b === null || sl === null;
     if (net !== null && net >= 0) { /* no net outflow: decided */ }
     else if (unknownCounts || net === null) {

@@ -27,7 +27,7 @@ describe('GET /v1/xray/token/:mint/deep: baseline and contract', () => {
     const r = await run();
     expect(r.status).toBe(200);
     const body = routes.xrayTokenDeep.response.parse(r.body);
-    expect(body.verdict).toMatchObject({ level: 'CLEAN', score: 100, partial: false, rulesVersion: 'r1', headline: { key: 'headline.healthy' }, facts: [] });
+    expect(body.verdict).toMatchObject({ level: 'CLEAN', score: 100, partial: false, rulesVersion: 'r2', headline: { key: 'headline.healthy' }, facts: [] });
     expect(body.token).toMatchObject({ change24hPct: 5, priceUsd: 0.5, guardSupported: true });
     expect(body.radar).toBeNull();
     expect(body.personal).toBeNull();
@@ -202,7 +202,7 @@ describe('deep rules: each fires and does not fire', () => {
   });
 
   it('R14 sellers at least 2.5x buyers with net outflow; missing breakdown skips the rule and says partial', async () => {
-    const tx = { transactions: { m5: { buyers: 4, sellers: 12 } } };
+    const tx = { transactions: { m5: { buyers: 5, sellers: 15 } } };
     expect(rules(await run([[re('/pools/[^/?]+\\?'), poolDoc({ ...tx, buy_volume_usd: { m5: '10' }, sell_volume_usd: { m5: '90' } })]]))).toContain('R14');
     expect(rules(await run([[re('/pools/[^/?]+\\?'), poolDoc({ ...tx, buy_volume_usd: { m5: '90' }, sell_volume_usd: { m5: '10' } })]]))).not.toContain('R14');
     const noBreakdown = await run([[re('/pools/[^/?]+\\?'), poolDoc({ ...tx, buy_volume_usd: undefined, sell_volume_usd: undefined })]]);
@@ -490,6 +490,62 @@ describe('round 2: a null input never reads as "no problem" (rule skipped, verdi
   });
 });
 
+describe('established assets and thin samples', () => {
+  const est = (over: Record<string, unknown> = {}, market: Record<string, unknown> = { market_cap_usd: '50000000' }): Table => [
+    [re('/info'), infoDoc({ coingecko_coin_id: 'giga', gt_verified: true, gt_score: 40, ...over })],
+    [new RegExp(`/tokens/${MINT}\\?`), marketDoc(market)],
+    [re('top_holders'), holdersDoc([60])],
+    [re('top_traders'), tradersDoc([[100, 90], [100, 90], [100, 90], [100, 90], [100, 90]])],
+    [re('/pnl'), pnlDoc([{ buys: 0, sells: 4 }, { buys: 0, sells: 4 }, { buys: 0, sells: 4 }])],
+    [re('/pools/[^/?]+\\?'), poolDoc({ pool_created_at: ago(1800) })],
+  ];
+  const acct = { mintAccount: async () => ({ owner: SPL, dataB64: authMint(true, true) }) };
+  const sevs = (r: Awaited<ReturnType<typeof run>>) => r.v.facts.filter((f) => f.rule !== 'R20').map((f) => [f.rule, f.severity]);
+
+  it('R01, R02, R04, R09, R12, R15 and R16 are info without penalty: CLEAN 100', async () => {
+    const r = await run(est(), acct);
+    expect(sevs(r).sort()).toEqual([['R01', 'info'], ['R02', 'info'], ['R04', 'info'], ['R09', 'info'], ['R12', 'info'], ['R15', 'info'], ['R16', 'info']]);
+    expect([r.v.level, r.v.score, r.v.headline.key]).toEqual(['CLEAN', 100, 'headline.healthy']);
+  });
+
+  it('R17 is info for an established token and critical for the same token below the market cap', async () => {
+    const t22 = { mintAccount: async () => ({ owner: 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb', dataB64: token22('permanent_delegate') }) };
+    const a = await run(est(), t22);
+    expect([fact(a, 'R17')!.severity, a.v.level]).toEqual(['info', 'CLEAN']);
+    const b = await run(est({}, { market_cap_usd: '49999999' }), t22);
+    expect([fact(b, 'R17')!.severity, b.v.level]).toEqual(['critical', 'DANGER']);
+  });
+
+  it('below the market cap, with no coin id, not verified, or with a null cap the same rules score', async () => {
+    for (const r of [await run(est({}, { market_cap_usd: '49999999' }), acct), await run(est({ coingecko_coin_id: null }), acct), await run(est({ gt_verified: false }), acct), await run(est({}, { market_cap_usd: null }), acct)]) {
+      expect(fact(r, 'R02')!.severity).toBe('critical');
+      expect(r.v.level).toBe('DANGER');
+    }
+  });
+
+  it('an established token with a liquidity removal, a honeypot flag or no pool is still DANGER', async () => {
+    const lp = await run([[re('liquidity_events'), liqDoc([{ kind: 'remove', usd: 100_000, secAgo: 240 }])], ...est()], acct);
+    expect([fact(lp, 'R07')!.severity, lp.v.level]).toEqual(['critical', 'DANGER']);
+    expect((await run(est({ is_honeypot: true }), acct)).v.level).toBe('DANGER');
+    const none = await run([[new RegExp(`/tokens/${MINT}\\?`), { data: { attributes: { name: 'Giga', symbol: 'GIGA', market_cap_usd: '50000000' } }, included: [] }], ...est()], acct);
+    expect([fact(none, 'R22')!.severity, none.v.level, none.v.headline.key]).toEqual(['critical', 'DANGER', 'headline.no_liquidity_pool']);
+  });
+
+  it('no top pool: R22 critical on the deep path, pool rules skipped (partial); with a pool there is none', async () => {
+    const r = await run([[new RegExp(`/tokens/${MINT}\\?`), { data: { attributes: { name: 'Giga', symbol: 'GIGA' } }, included: [] }]]);
+    expect([fact(r, 'R22')!.severity, r.v.level, r.v.headline.key, r.v.partial]).toEqual(['critical', 'DANGER', 'headline.no_liquidity_pool', true]);
+    expect(rules(await run())).not.toContain('R22');
+  });
+
+  it('R14 needs 20 traders in 5 minutes: 1 seller and 0 buyers is no fact and not partial; 15 and 5 fires', async () => {
+    const pool = (b: number, sl: number) => [[re('/pools/[^/?]+\\?'), poolDoc({ transactions: { m5: { buyers: b, sellers: sl } }, buy_volume_usd: { m5: '10' }, sell_volume_usd: { m5: '90' } })]] as Table;
+    const few = await run(pool(0, 1));
+    expect([rules(few).includes('R14'), few.v.partial]).toEqual([false, false]);
+    expect(rules(await run(pool(5, 15)))).toContain('R14');
+    expect(rules(await run(pool(5, 14)))).not.toContain('R14');
+  });
+});
+
 describe('round 3: skip only when the outcome depends on the missing data', () => {
   const acct = (mint: boolean, freeze: boolean) => ({ mintAccount: async () => ({ owner: SPL, dataB64: authMint(mint, freeze) }) });
   it('R01/R02 on the deep path come from the mint account, whatever CoinGecko says', async () => {
@@ -567,7 +623,7 @@ describe('live CoinGecko shapes (spike S4)', () => {
   });
 
   it('pool volumes: buy_volume_usd / sell_volume_usd maps by window feed R14 from the m5 entry', async () => {
-    const live = (m5: [string, string]) => poolDoc({ transactions: { m5: { buyers: 4, sellers: 12 } }, buy_volume_usd: { m5: m5[0], h1: '99999' }, sell_volume_usd: { m5: m5[1], h1: '0' } });
+    const live = (m5: [string, string]) => poolDoc({ transactions: { m5: { buyers: 5, sellers: 15 } }, buy_volume_usd: { m5: m5[0], h1: '99999' }, sell_volume_usd: { m5: m5[1], h1: '0' } });
     expect(rules(await run([[re('/pools/[^/?]+\\?'), live(['10', '90'])]]))).toContain('R14');
     expect(rules(await run([[re('/pools/[^/?]+\\?'), live(['90', '10'])]]))).not.toContain('R14');
   });

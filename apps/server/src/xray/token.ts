@@ -13,7 +13,7 @@ import { EP } from './endpoints.js';
 import type { Headline, Personal } from './extras.js';
 import { addrOf, attrsOf, isObj, isoOrNull, logoOf, ms, num, poolOf, str, supplyOf, txt } from './parse.js';
 import { chainRules, coreRules, type RwaState } from './rules.core.js';
-import { DEFAULT_DEX_IDS, FAST_PATH_BUDGET_MS, PENALTY, RULE, RULES_VERSION, RULES_VERSION_DEEP, type DexIds } from './rules.config.js';
+import { DEFAULT_DEX_IDS, ESTABLISHED, FAST_PATH_BUDGET_MS, PENALTY, RULE, RULES_VERSION, RULES_VERSION_DEEP, type DexIds } from './rules.config.js';
 import { prefetchTopTraders } from './prefetch.js';
 import { storeVerdict } from './store.js';
 import { poolRules } from './rules.pool.js';
@@ -73,12 +73,17 @@ export function buildXray(mint: string, info: Src, market0: Src | undefined, dex
   const deep = ext.deep;
   const s = new Sink();
   const rwa = ext.rwa ?? null;
+  const cap = num(ma.market_cap_usd);
+  s.established = !!str(ia.coingecko_coin_id) && ia.gt_verified === true && cap !== null && cap >= ESTABLISHED.minMarketCapUsd;
   coreRules(s, { ia, ma, infoAt: info.fetchedAt, marketAt: market?.fetchedAt, rwa, mint22: deep?.mint22 }, !!deep);
   const lp = ia.launchpad_details ?? ma.launchpad_details;
   const completed = (lp as { completed?: unknown } | undefined)?.completed;
   const dex = dexOf(pool?.dexId, dexIds);
   const pa = pool?.attrs ?? {};
   const poolAddr = addrOf(pa.address);
+  if (market && !poolAddr) { // the market document answered and names no pool: no liquidity to trade against
+    s.add({ rule: 'R22', severity: 'critical', group: 'liquidity', key: 'fact.no_liquidity_pool', pts: PENALTY.critical, sources: ref(EP.market, market.fetchedAt) });
+  }
   let cloneStatus: 'CLONE' | 'ORIGINAL' | null = null;
   if (deep) {
     const dev = addrOf(ia.developer_address);
@@ -202,8 +207,9 @@ export async function xrayRoutes(app: FastifyInstance, opts: CrowdOpts & { cg?: 
     const radar = await radarP; // database only: the fast path gets no new CoinGecko call
     const lp = await readLpFlag(opts.cg, mint.data); // the feed's card for this mint, if it showed one (one cache read)
     const skips: string[] = [];
-    const body = buildXray(mint.data, info.value, market.status === 'fulfilled' ? market.value : undefined, opts.dexIds, { rwa: state, radar, lp, skips });
-    logSources(req.log, 'fast', body.verdict.partial, [
+    const built = buildXray(mint.data, info.value, market.status === 'fulfilled' ? market.value : undefined, opts.dexIds, { rwa: state, radar, lp, skips });
+    const body = { ...built, verdict: { ...built.verdict, partial: true } }; // SPEC 4.6: the fast verdict is provisional, the deep one replaces it
+    logSources(req.log, 'fast', built.verdict.partial, [
       ...(market.status === 'rejected' ? [['market', codeOf(market.reason)] as const] : []),
       ...(rwa.status === 'rejected' ? [['rwa', codeOf(rwa.reason)] as const] : []),
       ...(radar === 'failed' ? [['radar', 'failed'] as const] : []),

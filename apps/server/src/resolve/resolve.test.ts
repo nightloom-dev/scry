@@ -59,7 +59,7 @@ function fakeRpc({ chain, fail, hang, tx }: Fake) {
 }
 const res = (status: number, body: unknown = {}) => ({ status, headers: { get: () => null }, json: async () => body });
 const multi = { data: [{ attributes: { address: GIGA, symbol: 'GIGA', name: 'GIGA', image_url: 'missing.png', total_reserve_in_usd: '43000' } }] };
-const market = { data: { attributes: { symbol: 'GIGA', name: 'GIGA', price_usd: '1' } }, included: [] };
+const market = { data: { attributes: { symbol: 'GIGA', name: 'GIGA', price_usd: '1' } }, included: [{ type: 'pool', attributes: { address: 'Cb5WLA8BdUNvXxML7cFzWvWnSFFC9pc6x3xyTZxmyRHH' }, relationships: { dex: { data: { id: 'other-dex' } } } }] };
 const defaultCg = (url: string) => (url.includes('/tokens/multi/') ? res(200, multi) : url.includes('/info') ? res(200, { data: { attributes: { ...tokenInfo.data.attributes, freeze_authority: 'yes' } } }) : res(200, market));
 function mk(chain: Record<string, A>, o: { cg?: (u: string) => ReturnType<typeof res>; rpcFail?: boolean; noCg?: boolean; hang?: boolean; tx?: Record<string, string[]>; db?: unknown; rwa?: unknown; cache?: CgCache; hangCg?: boolean; rpcMs?: number } = {}) {
   const { rpc, calls, txCalls } = fakeRpc({ chain, fail: o.rpcFail, hang: o.hang, tx: o.tx });
