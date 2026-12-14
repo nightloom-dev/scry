@@ -4,7 +4,7 @@ import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, 
 
 import { t } from '../i18n';
 
-import { HOLD_MS } from './controls-logic';
+import { HOLD_MS, startHold } from './controls-logic';
 import { Text } from './text';
 import { color, font, radius, space } from './tokens';
 
@@ -22,12 +22,15 @@ type ButtonProps = {
   testID?: string;
 };
 
+/** Ripple нажатия (Kotlin IncomingAlarmActivity: ink/inkInverse, альфа 0x33). */
+const ripple = (c: string) => ({ color: `${c}33` });
+
 /** Кнопки макета: Primary (заливка ink), Secondary (рамка line-strong), Disabled, Small, Text button. */
 export function Button({ label, accessibilityLabel, onPress, variant = 'primary', small = false, disabled = false, selected, testID }: ButtonProps) {
   const a11y = { accessibilityLabel: accessibilityLabel ?? label, accessibilityRole: 'button' as const, accessibilityState: { disabled, selected }, disabled, onPress, testID };
   if (variant === 'text') {
     return (
-      <Pressable {...a11y} style={{ alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', height: 44 }}>
+      <Pressable {...a11y} android_ripple={ripple(color.ink)} style={{ alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', height: 44 }}>
         <Text tone={disabled ? 'inkFaint' : 'inkMuted'} variant="label">{label}</Text>
       </Pressable>
     );
@@ -36,6 +39,7 @@ export function Button({ label, accessibilityLabel, onPress, variant = 'primary'
   return (
     <Pressable
       {...a11y}
+      android_ripple={ripple(primary ? color.inkInverse : color.ink)}
       style={{
         alignItems: 'center',
         backgroundColor: disabled ? color.bg200 : primary ? color.ink : 'transparent',
@@ -57,12 +61,12 @@ export function Button({ label, accessibilityLabel, onPress, variant = 'primary'
 
 /**
  * «Hold to confirm»: рамка caution, заливка caution-dim слева направо за 1.5 с (HOLD_MS), отпустил раньше — откат.
- * Reduced motion: заливка без анимации (заполняется по завершении), удержание 1.5 с сохраняется.
+ * Reduced motion: заливка ступенями 1/3 за 500 мс без анимации, удержание 1.5 с сохраняется.
  */
 export function HoldButton({ label, onConfirm, disabled = false, testID }: { label?: string; onConfirm: () => void; disabled?: boolean; testID?: string }) {
   const reduced = useReducedMotion();
   const progress = useSharedValue(0);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancel = useRef<(() => void) | null>(null);
   const confirm = useRef(onConfirm);
   confirm.current = onConfirm;
   const off = useRef(disabled);
@@ -71,8 +75,8 @@ export function HoldButton({ label, onConfirm, disabled = false, testID }: { lab
   const text = label ?? t('ui.hold_confirm');
 
   const stop = () => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
+    cancel.current?.();
+    cancel.current = null;
   };
   useEffect(() => stop, []);
 
@@ -80,14 +84,13 @@ export function HoldButton({ label, onConfirm, disabled = false, testID }: { lab
     stop();
     progress.set(0);
     if (!reduced) progress.set(withTiming(1, { duration: HOLD_MS, easing: Easing.linear }));
-    timer.current = setTimeout(() => {
-      timer.current = null;
-      progress.set(1);
+    cancel.current = startHold(reduced, (p) => progress.set(p), () => {
+      cancel.current = null;
       if (!off.current) confirm.current();
-    }, HOLD_MS);
+    });
   };
   const release = () => {
-    if (!timer.current) return;
+    if (!cancel.current) return;
     stop();
     cancelAnimation(progress);
     progress.set(reduced ? 0 : withTiming(0, { duration: 200, easing: Easing.out(Easing.quad) }));
@@ -100,6 +103,7 @@ export function HoldButton({ label, onConfirm, disabled = false, testID }: { lab
       accessibilityLabel={text}
       accessibilityRole="button"
       accessibilityState={{ disabled }}
+      android_ripple={ripple(color.ink)}
       disabled={disabled}
       onAccessibilityAction={(e) => {
         if (!off.current && e.nativeEvent.actionName === 'longpress') confirm.current();
