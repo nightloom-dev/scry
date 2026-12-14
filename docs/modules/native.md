@@ -11,12 +11,12 @@ Related ADRs: 0003, 0004, 0005, 0007, 0009, 0010, 0013, 0020, 0022, 0023.
 | `OverlayActivity` | Second React Native root (`ScryOverlay`) shown as a sheet over any app. A native skeleton covers the time until the first RN frame. Entry intents: `PROCESS_TEXT`, `SEND` text or image, `SEND_MULTIPLE` images, `scry://xray/*`. |
 | `ScryMessagingService` | FCM receiver. Routes `alarm`, `notice` and `widget` payloads. Without `google-services.json` the build has no FCM and `push.getToken` rejects. |
 | `IncomingAlarmActivity`, `AlarmController`, `AlarmActionReceiver` | Red Phone: full-screen call (channel `scry_red_phone`), TTS read-out, actions, missed-call notification. A repeated `alarm` for the same incident updates the screen in place: no second call, no repeated TTS. |
-| `NoticeNotifier`, `NoticeActionActivity` | Push without a call (ADR-0022). `quiet` goes to channel `scry_quiet` (low importance); `headsup` goes to `scry_headsup` (high, no full-screen) with `Exit 100%` and `Open` buttons that open `scry://exit?incident=<id>&pct=100` or `scry://incident/<id>`. A later `alarm` dismisses the notice; no notice while the same incident rings. |
+| `NoticeNotifier`, `NoticeActionActivity` | Push without a call (ADR-0022). `quiet` goes to channel `scry_quiet` (low importance); `headsup` goes to `scry_headsup` (high, no full-screen) with `Exit 100%` and `Open` buttons that open `scry://exit?incident=<id>&pct=100` or `scry://incident/<id>`. A later `alarm` dismisses the notice; no notice while the same incident rings or was answered. |
 | `BubbleService` | Foreground service (`specialUse`, `floating_token_monitor`): floating bubble with 1 to 5 pinned tokens, status badge by `level`, halo when `incidentLevel >= 1`. Tap opens `ClipboardProbeActivity`; long tap opens a menu (unpin, open Shields, hide). Needs the overlay permission and API 26+. Badge statuses come only from `bubble.update` and FCM; there is no `WS /v1/live/pins` while the bubble is visible. |
 | `ScryVoiceInteractionService`, `ScrySession`, `AssistScreen`, `AssistChips`, `ChipLayer` | Digital-assistant role. See "Assistant". |
 | `ScryTileService`, `ClipboardProbeActivity`, `TilePreferencesAlias` | Quick Settings tile and clipboard check. See "Tile". |
 | `ScryWidgetProvider`, `WidgetLogic` | Home-screen widget. See "Widget". |
-| `Ocr` | ML Kit text recognition (bundled model), downscaled to 1600 px. |
+| `Ocr` | ML Kit text recognition (bundled model), downscaled to 1600 px. Deletes its own `scry-share-*` copy after reading. |
 | `ShareImage`, `ScryShareFileProvider` | System chooser for a PNG without waiting for a result. Accepts only `file://` `.png` inside the app's cache dirs, checked by canonical path. |
 | `SessionStore` | Session for native HTTP (API base, install token, JWT, locale) in `EncryptedSharedPreferences`. |
 | `LaunchStore`, `LaunchParser` | Turn an intent into a `LaunchPayload` for the sheet. |
@@ -27,15 +27,13 @@ Related ADRs: 0003, 0004, 0005, 0007, 0009, 0010, 0013, 0020, 0022, 0023.
 
 `getLaunchPayload`, `addLaunchListener`, `finishOverlay`, `addOverlayBackListener` (without a subscriber the sheet closes itself), `recognizeText`, `shareImage(fileUri, {title, text})`, `permissions.status/request`, `bubble.show/update/hide/addListener` (events `unpin` and `hidden`), `alarm.test`, `push.getToken/addTokenListener`, `setSession`.
 
-Permission kinds and launch sources are the lists in `src/types.ts`.
-
 ## Assistant
 
 `ScrySession.onHandleAssist` walks the view tree (`AssistScreen`: password and hidden nodes are skipped), keeps the result in memory only (`LaunchStore.pendingAssist`) and starts `OverlayActivity` with `source=assist`. One entity opens X-Ray directly. Several entities show the native `ChipLayer` card ("SCRY assistant", up to 20 chips, deduplicated). Each chip's verdict badge comes from a native `POST /v1/resolve/quick` (header `x-install-token`, 1 s timeout; on failure the chip shows "no verdict"). If the structure is empty, the session waits up to 1 s for a screenshot (2.5 s cap) and runs OCR in memory. An empty screen or `FLAG_SECURE` shows the sheet's empty state.
 
 ## Tile
 
-Tap on `ScryTileService` starts `ClipboardProbeActivity` (API 34+: `startActivityAndCollapse(PendingIntent)`; locked device: `unlockAndRun`). Long tap goes to `TilePreferencesAlias`, which targets `MainActivity`. The probe is transparent, `noHistory` and out of recents. It reads the clipboard only in `onWindowFocusChanged(true)` and never stores or logs it. `ClipboardLogic.decide`: an entity opens the sheet (`source` `tile` or `clipboard`); otherwise a pinned token opens its X-Ray; otherwise a toast. The `tile` permission asks `StatusBarManager.requestAddTileService` on API 33+ (manual below that). `status` tracks `onTileAdded`/`onTileRemoved` and the request result, so a tile added before the first launch is not reported as `granted`.
+Tap on `ScryTileService` starts `ClipboardProbeActivity`. Long tap goes to `TilePreferencesAlias`, which targets `MainActivity`. The probe is transparent, `noHistory` and out of recents. It reads the clipboard only in `onWindowFocusChanged(true)` and never stores or logs it. `ClipboardLogic.decide`: an entity opens the sheet (`source` `tile` or `clipboard`); otherwise a pinned token opens its X-Ray; otherwise a toast. The `tile` permission asks `StatusBarManager.requestAddTileService` on API 33+ (manual below that). `status` tracks `onTileAdded`/`onTileRemoved` and the request result, so a tile added before the first launch is not reported as `granted`.
 
 ## Widget
 
@@ -51,7 +49,7 @@ Kotlin cannot import `@scry/shared`, so `contract.test.ts` reads the sources as 
 
 ## Constraints
 
-- Screenshots, clipboard and screen text never leave the device and are not logged; only entities go to `resolve/quick`. Native code calls the server only at `POST /v1/incidents/{id}/ack`, `POST /v1/resolve/quick` and `GET /v1/guards`. The bundled ML Kit sends Google anonymous API usage statistics (no images or text).
+- Screenshots, clipboard and screen text never leave the device and are not logged; only entities go to `resolve/quick`. Native code calls the server only at `POST /v1/incidents/{id}/ack` (install token; works without a JWT), `POST /v1/resolve/quick` and `GET /v1/guards`. The bundled ML Kit sends Google anonymous API usage statistics (no images or text). Red Phone loads token logos only from CoinGecko hosts.
 - Visible strings live in `res/values/strings.xml` and `values-ru/strings.xml` (no automated parity check). Red Phone TTS text arrives in the push; the voice uses `Locale.getDefault()`. `Session.locale` is stored but not read natively.
 - New Gradle dependencies need an ADR (0004, 0005); the host's React Native is `compileOnly`.
 
