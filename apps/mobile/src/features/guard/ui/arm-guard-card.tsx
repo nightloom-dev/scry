@@ -2,10 +2,13 @@ import type { ArmRequest } from '@scry/shared'
 import { useState } from 'react'
 import { View } from 'react-native'
 
+import { useRedPhoneGate } from '@/features/onboarding/data-access/use-red-phone-gate'
+import { RedPhoneSheet } from '@/features/onboarding/ui/red-phone-sheet'
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
 import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
-import { ellipsify, formatError } from '@/lib/format'
+import { ellipsify } from '@/lib/format'
 import { ConfirmRetry } from '@/features/wallet/ui/confirm-retry'
+import { PrepErrorText } from '@/features/wallet/ui/prep-error-text'
 import { SignErrorText } from '@/features/wallet/ui/sign-error-text'
 import { SignStatus } from '@/features/wallet/ui/sign-status'
 import { useSignLock } from '@/features/wallet/data-access/use-sign-lock'
@@ -26,7 +29,7 @@ import { clampFloor, DEFAULT_FLOOR, FLOOR_MAX, FLOOR_MIN, SENSITIVITIES } from '
 /** Блок «Модель доверия» (§4.9): что SCRY может, чего не может, что вы можете. */
 export function GuardPermits({ address }: { address?: string }) {
   const rows = [
-    ['can', 'ink', t('guard.trust_can', { addr: address ? ellipsify(address, 4) : t('guard.trust_wallet') })],
+    ['can', 'ink', t('guard.trust_can', { addr: address ? ellipsify(address) : t('guard.trust_wallet') })],
     ['cannot', 'inkMuted', t('guard.trust_cannot')],
     ['you', 'ink', t('guard.trust_you')],
   ] as const
@@ -48,9 +51,10 @@ export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => vo
   const { account, busy: connecting, connect } = useWalletSession()
   const [params, setParams] = useState<ArmRequest>(() => armDefaults(getSensitivity()))
   const { sign, prep, prepared, arm, confirm, dismiss } = useGuardActions()
+  const rp = useRedPhoneGate()
   const { lock, begin } = useSignLock(mint, sign) // после «закрыть → открыть» итога нет, а подпись прошлого Arm ещё может пройти (A-60)
   const off = prep.isPending || !!sign.data || !!lock
-  const frozen = prep.isPending || sign.isPending // параметры не меняем, пока prepare/подпись в пути: подписывается ровно то, что на экране
+  const frozen = prep.isPending || sign.isPending || rp.open // параметры не меняем, пока prepare/подпись в пути: подписывается ровно то, что на экране
   const shown = floorView(params.floorPct, prepared?.floorPct)
   const set = (p: Partial<ArmRequest>) => {
     if (frozen) return
@@ -88,8 +92,10 @@ export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => vo
         <WalletConnectButton button={<Button disabled={connecting} label={t('wallet.connect')} onPress={() => void connect()} />} />
       ) : prepared ? (
         <BundlePreview armParams={params} busy={sign.isPending} onBack={dismiss} onConfirm={() => { if (!lock) { begin(); confirm() } }} p={prepared} />
+      ) : rp.open ? (
+        <RedPhoneSheet onClose={rp.close} onProceed={rp.proceed} request={rp.request} status={rp.status} />
       ) : (
-        <Button disabled={off} label={prep.isPending ? t('guard.preparing') : t('guard.sign_delegate')} onPress={() => arm(mint, params)} />
+        <Button disabled={off} label={prep.isPending ? t('guard.preparing') : t('guard.sign_delegate')} onPress={() => rp.gate(() => arm(mint, params), true)} />
       )}
       {lock && !sign.isPending && !sign.data ? (
         <SignStatus body={t('sign.sent_body')} kind="sent" title={t('sign.sent_title')}>
@@ -97,7 +103,7 @@ export function ArmGuardCard({ mint, onDone }: { mint: string; onDone?: () => vo
         </SignStatus>
       ) : null}
       {sign.isPending ? <SignStatus body={t('sign.waiting_body')} kind="waiting" title={t('sign.waiting_title')} /> : null}
-      {prep.isError ? <Text tone="danger" variant="bodySm">{t('trade.failed_msg', { msg: formatError(prep.error) })}</Text> : null}
+      {prep.isError ? <PrepErrorText error={prep.error} /> : null}
       {sign.isError ? <SignErrorText error={sign.error} /> : null}
       {sign.data ? (
         <View style={{ gap: space[2] }}>

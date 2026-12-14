@@ -39,10 +39,10 @@ data class AlarmPayload(
         mint = s("mint", "TestMint1111111111111111111111111111111111"),
         symbol = s("symbol", "TEST"),
         logoUrl = m?.get("logoUrl")?.toString()?.takeIf { it.isNotEmpty() },
-        reason = s("reason", "Liquidity pulled: 92% of the pool removed in 3 blocks"),
+        reason = s("reason", "Test alarm"),
         status = s("status", "manual_needed"),
         statusText = s("statusText", "Manual exit needed"),
-        tts = s("tts", "Alarm. Test token liquidity is being pulled. Exit now."),
+        tts = s("tts", "This is a test call from SCRY. Your Red Phone works."),
         drill = s("drill", "1") == "1",
       )
     }

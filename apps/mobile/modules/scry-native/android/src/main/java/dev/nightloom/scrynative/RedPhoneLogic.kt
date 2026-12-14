@@ -63,3 +63,26 @@ fun blinkFraction(t: Float): Float = if (t < 0.5f) 0f else 1f
 const val RING_PERIOD_MS = 1600L
 const val BLINK_PERIOD_MS = 1000L
 const val VOICE_BAR_COUNT = 40
+
+/** Тест — только локальный `alarm.test` (`test-…`); Drill с серверным id — боевой поток.
+ * Раскладка после ответа: тест (только «Готово»), Escape Hatch продал (Exit вторичны), нужен ручной выход (Exit главные). */
+enum class AnsweredLayout { TEST, EXIT_SECONDARY, EXIT_PRIMARY }
+
+fun answeredLayout(p: AlarmPayload) = when {
+  isLocalTest(p.incidentId) -> AnsweredLayout.TEST
+  p.autoExecuted -> AnsweredLayout.EXIT_SECONDARY
+  else -> AnsweredLayout.EXIT_PRIMARY
+}
+
+/** Метка «DRILL · devnet»: боевой Drill с сервера; локальный `alarm.test` (тоже drill=1 по умолчанию) её не показывает. */
+fun showDrillMarker(p: AlarmPayload) = p.drill && !isLocalTest(p.incidentId)
+
+/** Задержка до следующего тика секундомера: до ближайшей границы секунды от t0 (без дрейфа postDelayed). */
+fun nextTickDelayMs(t0Ms: Long, nowMs: Long): Long = 1000L - (nowMs - t0Ms).coerceAtLeast(0) % 1000L
+
+/** alarm.test: поля, которые JS не передал (нет или пусто), берутся из строк ресурсов (en/ru). */
+fun withTestDefaults(payload: Map<String, Any?>?, defaults: Map<String, String>): Map<String, Any?> {
+  val out = payload.orEmpty().toMutableMap()
+  for ((k, d) in defaults) if (out[k]?.toString().isNullOrEmpty()) out[k] = d
+  return out
+}

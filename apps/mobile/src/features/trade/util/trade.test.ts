@@ -1,8 +1,10 @@
 import { TradeQuoteResponse } from '@scry/shared';
 import ok from '@scry/shared/fixtures/tradeQuote.json';
 import block from '@scry/shared/fixtures/tradeQuote.block.json';
-import { describe, expect, it } from 'vitest';
-import { buttonMode, CHECK_TONE, DEFAULT_ARM, deviationText, doneView, floorView, paidPriceUsd, parseAmount, isAmbiguousAmount, priceNote } from './trade';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiClientError } from '../../../lib/api/client';
+import { t } from '../../../lib/i18n';
+import { buttonMode, quoteErrorText, quoteRefetchMs, QUOTE_ERROR_RETRY_MS, staleQuote, retryWaitSec, rateLimitText, CHECK_TONE, DEFAULT_ARM, deviationText, doneView, floorView, paidPriceUsd, parseAmount, initialAmount, lastUsdKey, isAmbiguousAmount, priceNote } from './trade';
 
 const okQ = TradeQuoteResponse.parse(ok);
 const blockQ = TradeQuoteResponse.parse(block);
@@ -20,6 +22,22 @@ describe('buttonMode', () => {
   it('протухшая котировка — неактивна', () => {
     expect(buttonMode(okQ, after)).toBe('disabled');
     expect(buttonMode({ ...okQ, check: 'WARN' }, after)).toBe('disabled');
+  });
+});
+
+describe('lastUsdKey', () => {
+  it('своя на каждую сеть', () => {
+    expect(lastUsdKey('devnet')).not.toBe(lastUsdKey('mainnet'));
+    expect(lastUsdKey('mainnet')).toBe('trade.lastUsd.mainnet');
+  });
+});
+
+describe('initialAmount', () => {
+  it('последняя сумма, иначе $25', () => {
+    expect(initialAmount('7.5')).toBe('7.5');
+    expect(initialAmount(null)).toBe('25');
+    expect(initialAmount('abc')).toBe('25');
+    expect(initialAmount('0')).toBe('25');
   });
 });
 
@@ -80,5 +98,60 @@ describe('doneView (ADR-0024)', () => {
   it('fill: получено и цена исполнения; без цены в fill — цена котировки', () => {
     expect(doneView(100, 0.25, { outUi: 98, priceUsd: 0.26 })).toEqual({ out: 98, price: 0.26, executed: true });
     expect(doneView(100, 0.25, { outUi: 98, priceUsd: null })).toEqual({ out: 98, price: 0.25, executed: false });
+  });
+});
+
+describe('quoteRefetchMs / quoteErrorText', () => {
+  const data = { expiresAt: okQ.expiresAt };
+  const now = Date.parse(okQ.expiresAt) - 20_000;
+  it('без ошибки — до протухания, не чаще 5 с; без данных — не опрашивать', () => {
+    expect(quoteRefetchMs({ data, error: null }, now)).toBe(20_000);
+    expect(quoteRefetchMs({ data, error: null }, Date.parse(okQ.expiresAt))).toBe(5000);
+    expect(quoteRefetchMs({ error: null }, now)).toBe(false);
+  });
+  it('429 с Retry-After — не раньше Retry-After', () => {
+    expect(quoteRefetchMs({ data, error: new ApiClientError('rate_limited', 'x', 429, 600) }, now)).toBe(600_000);
+  });
+  it('прочие ошибки и 429 без Retry-After — пауза 30 с, не 5 с', () => {
+    expect(quoteRefetchMs({ data, error: new ApiClientError('rate_limited', 'x', 429) }, now)).toBe(QUOTE_ERROR_RETRY_MS);
+    expect(quoteRefetchMs({ data, error: new ApiClientError('internal', 'x', 500, 3) }, now)).toBe(QUOTE_ERROR_RETRY_MS);
+    expect(quoteRefetchMs({ data, error: new Error('network') }, now)).toBe(QUOTE_ERROR_RETRY_MS);
+  });
+  it('без данных: 429 с Retry-After — перезапрос по его истечении, прочее — вручную', () => {
+    expect(quoteRefetchMs({ error: new ApiClientError('rate_limited', 'x', 429, 90) }, now)).toBe(90_000);
+    expect(quoteRefetchMs({ error: new ApiClientError('rate_limited', 'x', 429) }, now)).toBe(false);
+    expect(quoteRefetchMs({ error: new Error('network') }, now)).toBe(false);
+  });
+  it('текст: 429 — про лимит, иначе trade.quote_error', () => {
+    expect(quoteErrorText(new ApiClientError('rate_limited', 'x', 429, 600))).toBe(t('error.rate_limited'));
+    expect(quoteErrorText(new ApiClientError('rate_limited', 'x', 429))).toBe(t('error.rate_limited'));
+    expect(quoteErrorText(new Error('boom'))).toBe(t('trade.quote_error'));
+  });
+});
+
+describe('staleQuote / retryWaitSec / rateLimitText', () => {
+  afterEach(() => vi.useRealTimers());
+  it('сбой при показанной котировке — устарела, возраст растёт с таймером', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    const s = { isError: true, dataUpdatedAt: Date.now() };
+    expect(staleQuote(s, Date.now())?.ageSec).toBe(0);
+    vi.advanceTimersByTime(40_500);
+    expect(staleQuote(s, Date.now())?.ageSec).toBe(40);
+  });
+  it('нет ошибки — не устарела; часы назад не дают отрицательного возраста', () => {
+    expect(staleQuote({ isError: false, dataUpdatedAt: 0 }, 5000)).toBeNull();
+    expect(staleQuote({ isError: true, dataUpdatedAt: 9000 }, 5000)?.ageSec).toBe(0);
+  });
+  it('retryWaitSec: до конца Retry-After, потом 0; не 429 — 0', () => {
+    const e = new ApiClientError('rate_limited', 'x', 429, 600);
+    expect(retryWaitSec(e, 1_000, 1_000 + 100_000)).toBe(500);
+    expect(retryWaitSec(e, 1_000, 1_000 + 600_000)).toBe(0);
+    expect(retryWaitSec(e, 1_000, 1_000 + 700_000)).toBe(0);
+    expect(retryWaitSec(new Error('x'), 0, 5)).toBe(0);
+  });
+  it('rateLimitText: только лимит, общий сбой — null', () => {
+    expect(rateLimitText(new ApiClientError('rate_limited', 'x', 429, 600))).toBe(t('error.rate_limited'));
+    expect(rateLimitText(new Error('boom'))).toBeNull();
   });
 });

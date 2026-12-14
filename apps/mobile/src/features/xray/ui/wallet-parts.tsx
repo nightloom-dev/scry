@@ -17,7 +17,7 @@ export function WalletHeader({ address, pnl, kind, pnl30 = false }: { address: s
       <TokenAvatar logoUrl={null} symbol="W" />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text numberOfLines={1} variant="heading">{t(kind === 'TRADER' ? 'wallet_xray.extra.trader_wallet' : kind === 'SHILLER' ? 'wallet_xray.extra.shiller_wallet' : 'sheet.wallet.title')}</Text>
-        <Text numberOfLines={1} tone="inkMuted" variant="data">{ellipsify(address, 4)}</Text>
+        <Text numberOfLines={1} tone="inkMuted" variant="data">{ellipsify(address)}</Text>
       </View>
       {pnl !== null ? (
         <View style={{ alignItems: 'flex-end' }}>

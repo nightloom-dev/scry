@@ -35,7 +35,7 @@ export function WalletSheet({ address, token, onFull, onReady }: { address: stri
       <View style={{ backgroundColor: color.line, height: 1, marginHorizontal: -space[6] }} />
       <FactList>
         <WalletRows data={data} only={hasWin ? 'free' : undefined} />
-        {topFacts(data.facts, 2).map((f) => <FactRow key={f.rule} label={t(f.title)} source={sourceText(f.sources)} tone={factTone(f.severity)} />)}
+        {topFacts(data.facts, 2).map((f) => <FactRow key={f.rule} label={t(f.title)} source={sourceText(f.sources)} severity={f.severity} tone={factTone(f.severity)} />)}
       </FactList>
       <ComputedBySCRY />
       <SheetFooter onFull={onFull} />

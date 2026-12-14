@@ -2,12 +2,13 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { View } from 'react-native'
 
 import { t } from '@/lib/i18n'
+import { useRecordScan } from '@/lib/recent-scans'
 import { Button } from '@/lib/ui/button'
 import { ErrorState } from '@/lib/ui/states'
 import { space } from '@/lib/ui/tokens'
-import { ScryNative } from '../../../../modules/scry-native'
+import { ScryNative, type LaunchPayload } from '../../../../modules/scry-native'
 import { useLaunchPayload, useOverlayResolve } from '../data-access/use-overlay-resolve'
-import { routeBack, targetKey, type Target } from '../util/overlay-flow'
+import { routeBack, scanOf, targetKey, type Target } from '../util/overlay-flow'
 import { pendingLabel, sheetKind, sourceHeader } from '../util/sheet-state'
 import { SheetFrame, SheetHeader, SheetStatus } from './sheet-frame'
 import { SheetReveal, SheetSkeleton } from './sheet-reveal'
@@ -28,7 +29,7 @@ const XrayWalletCard = lazy(() => import('@/features/xray/ui/wallet-card').then(
 
 const tokenTarget = (mint: string): Target => ({ kind: 'token', mint, symbol: null, name: null })
 
-function FrameView({ frame, push, back, onReady }: { frame: Frame; push: (f: Frame) => void; back: () => void; onReady: () => void }) {
+function FrameView({ frame, push, back, close, onReady }: { frame: Frame; push: (f: Frame) => void; back: () => void; close: () => void; onReady: () => void }) {
   // Кошелёк и тикер в шторке — компактные (SheetWallet/SheetTicker); «Full X-Ray» раскрывает полную карточку на месте.
   const [full, setFull] = useState(false)
   if (frame.name === 'armguard') return <ArmGuardCard mint={frame.mint} onDone={back} />
@@ -37,7 +38,7 @@ function FrameView({ frame, push, back, onReady }: { frame: Frame; push: (f: Fra
   const open = (x: Target) => push({ name: 'xray', target: x })
   switch (target.kind) {
     case 'token':
-      return <TokenFrame mint={target.mint} onReady={onReady} onArm={() => push({ name: 'armguard', mint: target.mint })} onOpenToken={(mint) => open(tokenTarget(mint))} onTrade={(arm) => push({ name: 'trade', mint: target.mint, arm })} />
+      return <TokenFrame mint={target.mint} onClose={close} onReady={onReady} onArm={() => push({ name: 'armguard', mint: target.mint })} onOpenToken={(mint) => open(tokenTarget(mint))} onTrade={(arm) => push({ name: 'trade', mint: target.mint, arm })} />
     case 'wallet':
       return full || target.postTimes?.length
         ? <XrayWalletCard address={target.address} onReady={onReady} postTimes={target.postTimes} token={target.token} />
@@ -51,7 +52,8 @@ function FrameView({ frame, push, back, onReady }: { frame: Frame; push: (f: Fra
 }
 
 /** Результат под скелетом: проявление стартует, когда карточка сообщила о готовности данных (или ошибке); trade/armguard готовы сразу. */
-function ResultSheet({ frame, label, canPop, back, push }: { frame: Frame; label: string | null; canPop: boolean; back: () => void; push: (f: Frame) => void }) {
+function ResultSheet({ frame, label, canPop, back, close, push }: { frame: Frame; label: string | null; canPop: boolean; back: () => void; close: () => void; push: (f: Frame) => void }) {
+  useRecordScan(frame.name === 'xray' ? scanOf(frame.target) : null)
   const [ready, setReady] = useState(frame.name !== 'xray')
   const onReady = useCallback(() => setReady(true), [])
   return (
@@ -62,20 +64,25 @@ function ResultSheet({ frame, label, canPop, back, push }: { frame: Frame; label
             <Button label={t('overlay.back')} onPress={back} variant="text" />
           </View>
         ) : null}
-        <Suspense fallback={null}><FrameView back={back} frame={frame} key={frame.name === 'xray' ? targetKey(frame.target) : frame.name} onReady={onReady} push={push} /></Suspense>
+        <Suspense fallback={null}><FrameView back={back} close={close} frame={frame} key={frame.name === 'xray' ? targetKey(frame.target) : frame.name} onReady={onReady} push={push} /></Suspense>
       </View>
     </SheetReveal>
   )
 }
 
+/** Корень OverlayActivity: payload и «назад» приходят из натива. */
 export function OverlayRoot() {
   const launch = useLaunchPayload()
+  return <OverlaySheet close={ScryNative.finishOverlay} launch={launch} onBack={ScryNative.addOverlayBackListener} />
+}
+
+/** Шторка по готовому payload. Из MainActivity (тап по посту песочницы) — те же resolve и карточки, что у PROCESS_TEXT; `onBack` там не нужен (Modal сам закрывается). */
+export function OverlaySheet({ launch, close, onBack }: { launch: LaunchPayload | null | undefined; close: () => void; onBack?: (cb: () => void) => { remove(): void } }) {
   // Ручной ввод из пустого состояния: тот же поток resolve по введённому тексту.
   const [manual, setManual] = useState<string | null>(null)
   const payload = useMemo(() => (manual && launch !== undefined ? { source: launch?.source ?? 'process_text', text: manual } : launch), [launch, manual])
   const resolved = useOverlayResolve(payload)
   const [stack, setStack] = useState<Frame[]>([])
-  const close = useCallback(() => ScryNative.finishOverlay(), [])
 
   // Новый запуск поверх живой шторки → начинаем с корня.
   useEffect(() => {
@@ -96,9 +103,9 @@ export function OverlayRoot() {
   backRef.current = back
   // «Назад» шторки приходит нативно из OverlayActivity (ADR-0009), не через общий на рантайм хендлер RN.
   useEffect(() => {
-    const sub = ScryNative.addOverlayBackListener(() => backRef.current())
-    return () => sub.remove()
-  }, [])
+    const sub = onBack?.(() => backRef.current())
+    return () => sub?.remove()
+  }, [onBack])
 
   // Повтор (refetch) — снова скелет, а не прошлая ошибка.
   const fetching = resolved.isFetching
@@ -120,7 +127,7 @@ export function OverlayRoot() {
       body = <OcrBody onCancel={close} />
       break
     case 'result':
-      body = top ? <ResultSheet back={back} canPop={canPop} frame={top} label={label} push={push} /> : null
+      body = top ? <ResultSheet back={back} canPop={canPop} close={close} frame={top} label={label} push={push} /> : null
       break
     case 'choose':
     case 'tx': {

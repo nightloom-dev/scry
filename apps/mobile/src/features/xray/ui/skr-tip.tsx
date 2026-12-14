@@ -9,14 +9,15 @@ import { useWalletSession } from '@/features/wallet/data-access/use-wallet-sessi
 import { outcomeKey } from '@/features/wallet/util/sign-bundle'
 import { ConfirmRetry } from '@/features/wallet/ui/confirm-retry'
 import { PendingExplorerLink } from '@/features/wallet/ui/pending-explorer-link'
+import { PrepErrorText } from '@/features/wallet/ui/prep-error-text'
 import { SignErrorText } from '@/features/wallet/ui/sign-error-text'
 import { api } from '@/lib/api/secure-store'
-import { formatError } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { Button } from '@/lib/ui/button'
 import { Text } from '@/lib/ui/text'
 import { space } from '@/lib/ui/tokens'
-import { TIP_AMOUNTS, flagAgeSec, prepareTip, savingFlags, showHeldLock, tipLockId, type TipAmount } from '../util/skr-tip'
+import { ageSec } from '../util/updated-note'
+import { TIP_AMOUNTS, prepareTip, savingFlags, showHeldLock, tipLockId, type TipAmount } from '../util/skr-tip'
 
 /** §9.4–9.5: чаевые SKR на подтверждённый флаг (10/50/100). Замок `tip:<flagId>` — тот же механизм, что у денег (A-60). */
 export function SkrTip({ radar }: { radar: NonNullable<XrayTokenResponse['radar']> }) {
@@ -43,7 +44,7 @@ export function SkrTip({ radar }: { radar: NonNullable<XrayTokenResponse['radar'
         const mine = active === f.id
         return (
           <View key={f.id} style={{ gap: space[2] }}>
-            <Text tone="inkMuted" variant="bodySm">{t('skr.tip.title', { ago: flagAgeSec(f.confirmedAt, Date.now()) })}</Text>
+            <Text tone="inkMuted" variant="bodySm">{t('skr.tip.title', { ago: ageSec(f.confirmedAt, Date.now()) })}</Text>
             <View style={{ flexDirection: 'row', gap: space[2] }}>
               {TIP_AMOUNTS.map((amount) => (
                 <View key={amount} style={{ flex: 1 }}>
@@ -69,7 +70,7 @@ export function SkrTip({ radar }: { radar: NonNullable<XrayTokenResponse['radar'
           </View>
         )
       })}
-      {prep.isError ? <Text tone="danger" variant="bodySm">{t('trade.failed_msg', { msg: formatError(prep.error) })}</Text> : null}
+      {prep.isError ? <PrepErrorText error={prep.error} /> : null}
     </View>
   )
 }

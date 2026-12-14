@@ -4,5 +4,7 @@
 useDefault = true
 
 [allowlist]
-description = "public Solana addresses in shared test data"
-paths = ['''packages/shared/(test-vectors|fixtures)/.*\.json''']
+description = "public Solana addresses in shared test data and drill packs"
+# drill-packs/ (SPEC 8.3): сырые ответы CoinGecko без правок — публичные адреса токенов и кошельков в полях
+# вида token_address; ключ API в пакеты не пишется (manifest — только эндпоинт и параметры).
+paths = ['''packages/shared/(test-vectors|fixtures)/.*\.json''', '''drill-packs/.*\.json''']

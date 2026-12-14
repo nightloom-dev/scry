@@ -1,22 +1,38 @@
 # AC-30: скриншоты README (docs/screenshots: xray, discover, red-phone) с мок-сборки.
 # takeScreenshot пишет PNG в debug-вывод: артефакт maestro, debug/.maestro/tests/*/README screenshots (mock)/takeScreenshot/.
-# Red Phone — тестовый звонок из онбординга (шаг 3); на эмуляторе может не открыться — шаги optional.
+# Red Phone — тестовый звонок из Settings (A-100: не из онбординга); на эмуляторе может не открыться — шаги optional.
 appId: dev.nightloom.scry
 name: README screenshots (mock)
 ---
 - launchApp:
     clearState: true
 - tapOn:
-    id: "onboarding-skip"
+    id: "onboarding-next"
 - tapOn:
     id: "onboarding-skip"
 - scrollUntilVisible:
     element:
-      id: "onboarding-test-call"
+      id: "onboarding-next"
     direction: DOWN
     optional: true
 - tapOn:
-    id: "onboarding-test-call"
+    id: "onboarding-next"
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element:
+      id: "settings-test-call"
+    direction: DOWN
+    optional: true
+- tapOn:
+    id: "settings-test-call"
+    optional: true
+- scrollUntilVisible:
+    element:
+      id: "red-phone-sheet-continue"
+    direction: DOWN
+    optional: true
+- tapOn:
+    id: "red-phone-sheet-continue"
     optional: true
 - extendedWaitUntil:
     visible: "Answer"
@@ -26,13 +42,6 @@ name: README screenshots (mock)
 - tapOn:
     text: "Decline"
     optional: true
-- scrollUntilVisible:
-    element:
-      id: "onboarding-next"
-    direction: DOWN
-    optional: true
-- tapOn:
-    id: "onboarding-next"
 - tapOn: "Discover"
 - extendedWaitUntil:
     visible:
@@ -44,7 +53,12 @@ name: README screenshots (mock)
     clearState: true
 - tapOn:
     id: "onboarding-sandbox"
-- longPressOn: "Screenshot post, long-press to share"
+# Пост с картинкой ниже сгиба (после подсказки и Share 48 dp); к подписи RN дописывает accessibilityHint — совпадение по префиксу.
+- scrollUntilVisible:
+    element:
+      text: "Screenshot post, long-press to share.*"
+    direction: DOWN
+- longPressOn: "Screenshot post, long-press to share.*"
 - scrollUntilVisible:
     element:
       text: "(?i)(scan with scry|scry)"

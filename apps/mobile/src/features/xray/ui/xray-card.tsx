@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { ActivityIndicator, View } from 'react-native'
 
+import { useRecordScan } from '@/lib/recent-scans'
 import { useReceipts } from '@/features/receipt/data-access/use-receipts'
 import { useWallet } from '@/features/wallet/data-access/use-wallet'
 import { CoinGeckoAttribution } from '@/lib/attribution'
@@ -29,9 +30,11 @@ import { TokenActions } from './token-actions'
 import { TokenHeader } from './token-header'
 
 /** Карточка X-Ray токена §4.6: общая для маршрута xray/token/[mint] и шторки overlay. `compact` — вид шторки (SheetClean/Caution): шапка, вердикт, две строки фактов, «У тебя», действия. */
-export function XrayTokenCard({ mint, armed = false, compact = false, onFull, onArm, onOpenToken, onTrade, onReady }: { mint: string; armed?: boolean; compact?: boolean; onFull?: () => void; onReady?: () => void; onArm?: () => void; onOpenToken?: (mint: string) => void; onTrade?: (arm: boolean) => void }) {
+export function XrayTokenCard({ mint, armed = false, compact = false, onFull, onClose, onArm, onOpenToken, onTrade, onReady }: { onClose?: () => void; mint: string; armed?: boolean; compact?: boolean; onFull?: () => void; onReady?: () => void; onArm?: () => void; onOpenToken?: (mint: string) => void; onTrade?: (arm: boolean) => void }) {
   const wallet = useWallet().account?.address
   const { data, verdict, refined, refining, isLoading } = useXrayToken(mint, wallet)
+  // Подпись для «Недавних сканов»: символ и имя известны только после загрузки.
+  useRecordScan(data ? { kind: 'token', id: mint, symbol: data.token.symbol, name: data.token.name } : null)
   // §4.6 п.4: у клона ищем оригинал по тикеру; для остальных запрос не уходит.
   const isClone = verdict?.status === 'CLONE'
   const ticker = useXrayTicker(data?.token.symbol ?? '', isClone && !!data)
@@ -49,6 +52,7 @@ export function XrayTokenCard({ mint, armed = false, compact = false, onFull, on
   const chart = price1h ? <PriceChart chart={price1h} height={64} label={t('xray.price1h')} /> : null
   if (compact) {
     const hold = holdView(data.personal, token.priceUsd)
+    const rows = sheetFacts(verdict.facts, verdict)
     return (
       <View style={{ gap: space[4] }}>
         <TokenHeader status={verdict.status} token={token} />
@@ -56,17 +60,13 @@ export function XrayTokenCard({ mint, armed = false, compact = false, onFull, on
         <ScoreBlock refined={refined} refining={refining} verdict={verdict} />
         <Text variant="heading">{t(verdict.headline)}</Text>
         {chart}
-        <FactList>
-          {sheetFacts(verdict.facts).map((f) => <FactRow key={f.rule} label={t(f.title)} source={sourceText(f.sources)} tone={factTone(f.severity)} />)}
-          {wallet ? (
-            <FactRow
-              label={t('overlay.sk.hold')}
-              tone={hold ? 'ink' : 'inkMuted'}
-              value={hold ? `${formatNum(hold.amount)} ${token.symbol}${hold.usd === null ? '' : ` · ${formatUsd(hold.usd)}`}` : t('sheet.hold_none')}
-            />
-          ) : null}
-        </FactList>
-        <TokenActions key={verdict.id} armed={armed} compact mint={mint} onArm={onArm} onFull={onFull} onOpenToken={onOpenToken} onTrade={onTrade} original={original} receiptUrl={receiptUrl} token={token} verdict={verdict} />
+        {rows.length || hold ? (
+          <FactList>
+            {rows.map((f) => <FactRow key={f.rule} label={t(f.title)} source={sourceText(f.sources)} severity={f.severity} tone={factTone(f.severity)} />)}
+            {hold ? <FactRow indent label={t('overlay.sk.hold')} tone="ink" value={`${formatNum(hold.amount)} ${token.symbol}${hold.usd === null ? '' : ` · ${formatUsd(hold.usd)}`}`} /> : null}
+          </FactList>
+        ) : null}
+        <TokenActions key={verdict.id} armed={armed} compact mint={mint} onArm={onArm} onClose={onClose} onFull={onFull} onOpenToken={onOpenToken} onTrade={onTrade} original={original} receiptUrl={receiptUrl} token={token} verdict={verdict} />
         <CoinGeckoAttribution variant="footer" />
       </View>
     )

@@ -7,7 +7,7 @@ import { XrayWalletCard } from '@/features/xray/ui/wallet-card'
 export default function Screen() {
   const { address, token, postTs } = useLocalSearchParams<{ address: string; token?: string; postTs?: string }>()
   return (
-    <XrayScreen>
+    <XrayScreen scan={{ kind: 'wallet', id: address }}>
       <XrayWalletCard address={address} postTimes={postTs ? [postTs] : undefined} token={token} />
     </XrayScreen>
   )

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { View } from 'react-native'
 
 import { OnboardingFrame, StepHeader } from '@/features/onboarding/ui/onboarding-frame'
+import { useHasSgt } from '@/features/wallet/data-access/use-has-sgt'
 import { setDeclined } from '@/features/wallet/data-access/wallet-declined'
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
 import { SignStepList, SignStepRow } from '@/features/wallet/ui/sign-in-steps'
@@ -14,7 +15,14 @@ import { space } from '@/lib/ui/tokens'
 
 const Title = ({ k }: { k: string }) => <Text accessibilityRole="header" style={{ marginTop: space[6] }} variant="title">{t(k)}</Text>
 const Proof = () => <Text style={{ marginTop: space[4] }} tone="inkMuted" variant="bodySm">{t('onboarding.wallet.proof')}</Text>
-const SgtRow = () => <SignStepRow dim mark="idle" n="03" sub={t('onboarding.wallet.sgt_sub')} title={t('onboarding.wallet.sgt')} />
+/** Строка 03: до входа «проверим после», после подписи — результат (SGT необязателен, поэтому «не найден» — не ошибка). */
+function SgtRow({ signedIn = false }: { signedIn?: boolean }) {
+  const sgt = useHasSgt(signedIn)
+  if (!signedIn || sgt.data === undefined) return <SignStepRow dim={!signedIn} mark={signedIn ? 'active' : 'idle'} n="03" sub={t(signedIn ? 'onboarding.wallet.sgt_checking' : 'onboarding.wallet.sgt_sub')} title={t('onboarding.wallet.sgt')} />
+  return sgt.data
+    ? <SignStepRow mark="done" n="03" sub={t('onboarding.wallet.sgt_found')} title={t('onboarding.wallet.sgt')} />
+    : <SignStepRow dim mark="idle" n="03" sub={t('onboarding.wallet.sgt_none')} title={t('onboarding.wallet.sgt')} />
+}
 
 /**
  * Шаг 2: подключение кошелька. Состояния — по useWalletSession: ждём подпись (ConnectSigning, busy),
@@ -78,7 +86,7 @@ export function StepWallet({ onNext }: { onNext: () => void }) {
         <SignStepList>
           <SignStepRow mark="done" n="01" sub={ellipsify(account.address)} subKind="data" subTestID="wallet-account" title={t('onboarding.wallet.row_connected')} />
           <SignStepRow mark="done" n="02" title={t('onboarding.wallet.row_signed')} />
-          <SgtRow />
+          <SgtRow signedIn />
         </SignStepList>
       </OnboardingFrame>
     )

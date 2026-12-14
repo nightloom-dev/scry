@@ -33,10 +33,19 @@ fun LevelTone.labelRes(): Int = when (this) {
   LevelTone.NONE -> R.string.scry_chip_unknown
 }
 
+/** Reduced motion: любая из шкал (аниматоры — нативные; переходы — Reanimated) равна 0 → без анимаций. */
+fun motionAllowed(animatorScale: Float, transitionScale: Float) = animatorScale != 0f && transitionScale != 0f
+
 // Общие помощники дизайна v2 для нативных экранов (шрифты Geist из assets).
 object ScryUi {
-  /** Reduced motion (системные аниматоры выключены) → анимации макета не играем, сразу конечное состояние. */
-  fun motionOk() = android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled()
+  /** Reduced motion → анимации макета не играем, сразу конечное состояние. */
+  fun motionOk(c: Context): Boolean {
+    val r = c.contentResolver
+    val g = android.provider.Settings.Global.getFloat(r, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+    val t = android.provider.Settings.Global.getFloat(r, android.provider.Settings.Global.TRANSITION_ANIMATION_SCALE, 1f)
+    // areAnimatorsEnabled: OEM-энергосбережение обнуляет шкалу только для процесса
+    return motionAllowed(g, t) && (android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled())
+  }
 
   fun font(c: Context, file: String, fallback: Typeface): Typeface =
     try { Typeface.createFromAsset(c.assets, "fonts/$file") } catch (e: Exception) { fallback } // шрифтов нет → системный

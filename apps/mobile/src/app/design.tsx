@@ -35,7 +35,7 @@ const Row = ({ children, gap = space[2] }: { children: ReactNode; gap?: number }
 const TYPES: TextVariant[] = ['hero', 'title', 'heading', 'body', 'bodySm', 'score', 'data', 'label'];
 
 const noop = () => undefined;
-const tabs = { index: 0, routes: ['shields', 'discover', 'history', 'settings'].map((name) => ({ key: name, name })) };
+const tabs = { index: 0, routes: ['scan', 'shields', 'discover', 'history', 'settings'].map((name) => ({ key: name, name })) };
 const tabEmitter = { emit: () => ({ defaultPrevented: false }) };
 
 export default function DesignScreen() {
@@ -132,11 +132,13 @@ export default function DesignScreen() {
       <Section title="Buttons">
         <Button label="Primary" onPress={noop} />
         <Button label="Secondary" onPress={noop} variant="secondary" />
+        <Button danger label="Danger" onPress={noop} variant="secondary" />
         <Button disabled label="Disabled" />
         <HoldButton onConfirm={noop} />
         <Row gap={space[4]}>
           <Button label="Small" onPress={noop} small variant="secondary" />
           <Button label="Text button" onPress={noop} variant="text" />
+          <Button danger label="Buy anyway…" onPress={noop} variant="text" />
         </Row>
       </Section>
 

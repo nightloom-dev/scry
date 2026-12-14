@@ -25,7 +25,7 @@ object IncidentAck {
   }
 
   /** Локальные тревоги alarm.test (id `test-…`) на сервер не уходят. */
-  fun isLocal(incidentId: String) = incidentId.startsWith("test-")
+  fun isLocal(incidentId: String) = isLocalTest(incidentId)
 
   /** Fire-and-forget с отдельного потока (вызов из UI-потока безопасен). */
   fun postAsync(c: Context, incidentId: String, action: String) {

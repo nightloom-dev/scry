@@ -33,62 +33,56 @@ import xrayTokenDanger from '@scry/shared/fixtures/xrayToken.danger.json';
 import xrayTokenDeepDanger from '@scry/shared/fixtures/xrayTokenDeep.danger.json';
 import xrayWallet from '@scry/shared/fixtures/xrayWallet.json';
 
-// Поля ADR-0024 (сервер их пока не шлёт): примеры для мок-режима поверх shared-фикстур, значения валидны по схеме.
+// Поля ADR-0024 лежат в shared-фикстурах (deep, rwa, ticker, wallet). Здесь только то, чего там нет: price1h и liveFlow у быстрого X-Ray (в shared они только у deep; значения валидны по схеме), пропущенный звонок и варианты по mint.
 const NOW = Date.parse('2026-12-12T12:00:00Z');
-const price1h = Array.from({ length: 13 }, (_, i): [number, number] => [NOW - (12 - i) * 300_000, +(0.0041 + Math.sin(i / 2) * 0.0002 + i * 0.00001).toFixed(6)]);
+const price1h = Array.from({ length: 13 }, (_, i): [number, number] => [NOW - (12 - i) * 300_000, +(xrayTokenClean.token.priceUsd * (1 + Math.sin(i / 2) * 0.05 + (i - 6) * 0.004)).toPrecision(4)]);
 const flowTrade = (i: number, side: 'buy' | 'sell', valueUsd: number) => ({ side, mint: xrayTokenClean.token.mint, symbol: xrayTokenClean.token.symbol, amountSol: +(valueUsd / 150).toFixed(3), valueUsd, trader: String(i + 1).repeat(32), txHash: `mockflow${i}`, at: new Date(NOW - i * 45_000).toISOString() });
 const liveFlow = { buyShare: 0.41, trades: [flowTrade(0, 'buy', 120), flowTrade(1, 'sell', 540), flowTrade(2, 'sell', 35)] };
-const withTokenFields = <T extends { token: object }>(f: T) => ({ ...f, token: { ...f.token, price1h }, liveFlow });
-const xrayTickerMock = { ...xrayTicker, clones: xrayTicker.clones.map((c, i) => (i === 0 ? { ...c, level: xrayTokenDanger.verdict.level, note: xrayTokenDanger.verdict.headline } : c)) };
+const xrayTokenMock = { ...xrayTokenClean, token: { ...xrayTokenClean.token, price1h }, liveFlow };
 
 export const fixtures: Partial<Record<RouteName, unknown>> = {
   authInstall, devices, discover, drill, drillSetup, drillStart, exitPrepare, guardCancelPrepare, guardPrepare, guardUpdatePrepare, guards,
   incident, incidentAck, radarToken, radarVote, receipt, resolve, resolveQuick, siwsChallenge, siwsVerify, skrStatus, skrTipPrepare,
-  tradeQuote: { ...tradeQuote, feeUsd: 0.003 },
-  // Мок: исполнение покупки (ADR-0024). Fill отдаётся на любую цель (buy/arm); берёт его клиент только у подтверждённой покупки.
-  txConfirm: { ...txConfirm, fill: { outUi: 5978, priceUsd: 0.004182 } },
-  xrayRwa: {
-    ...xrayRwa,
-    liveFlow,
-    verdict: { level: 'CLEAN', score: 94, headline: { key: 'headline.rwa_clean', params: {} }, computedBy: 'SCRY' },
-    change24hPct: 1.2,
-    backing: { key: 'rwa.backing.custody', params: {} },
-    redeemable: { key: 'rwa.redeemable.issuer', params: {} },
-    personal: { holdings: [{ mint: xrayRwa.tokens[0].mint, amount: 2.5, valueUsd: 454.75 }] },
-  },
-  xrayTicker: xrayTickerMock,
+  tradeQuote, txConfirm,
+  xrayRwa,
+  xrayTicker,
   // Мок: к shared-фикстуре добавлен пропущенный звонок (голосовая почта History, AC-25).
-  incidents: { incidents: [...incidents.incidents, { ...incidents.incidents[0], id: 'inc_2', call: 'missed', createdAt: '2026-12-12T08:00:00.000Z' }] },
-  xrayToken: withTokenFields(xrayTokenClean),
-  xrayTokenDeep: withTokenFields(xrayTokenDeepDanger),
-  // Мок: к shared-фикстуре добавлены поля дизайна v2 (ADR-0024): сервер пока их не шлёт. Трейдер из макета XRayWallet.
-  xrayWallet: {
-    ...xrayWallet,
-    verdict: { level: 'CLEAN', score: 81, headline: { key: 'headline.wallet_trader_clean', params: {} }, computedBy: 'SCRY', kind: 'TRADER' },
-    pnl30d: { realizedUsd: 6120, trades: 213, winRate: 0.61, series: [0, 800, 650, 2400, 3100, 2900, 4800, 6120].map((v, i) => [Date.UTC(2026, 10, 12 + i * 3), v]) },
-    fundedBy: { address: 'Hn3vKpQz8Rt2YwLc5Xb9MdFa6JgUe4NsVoPiTy1e5Tz', kind: 'exchange', label: null, at: '2026-10-02T09:14:00.000Z' },
-    rugDeployerTransfers: 0,
-    pastCalls: { total: 9, stillHeld: 2 },
-    recentTrades: [flowTrade(0, 'buy', 120), flowTrade(1, 'sell', 540)].map((x) => ({ ...x, trader: xrayWallet.address })),
-    viewer: { sharedTokens: [{ mint: xrayTokenClean.token.mint, symbol: 'QUILL' }, { mint: xrayTokenDanger.token.mint, symbol: 'OSMIA' }], heldCalls: 0 },
-  },
+  incidents: { incidents: [...incidents.incidents, { ...incidents.incidents[0], id: 'inc_2', call: 'missed', status: 'manual_needed', createdAt: '2026-12-12T08:00:00.000Z' }] },
+  xrayToken: xrayTokenMock,
+  xrayTokenDeep: xrayTokenDeepDanger,
+  xrayWallet,
 };
 
 // Варианты по mint (демо в мок-режиме: чистый токен -> зелёный). Глубокий без своего варианта берёт быстрый с тем же mint.
 // Неизвестный минт (позиции «Щитов» -> спам/неоценённые): без своего варианта он откатился бы на clean.
 export const UNKNOWN_MINT = 'Unk1111111111111111111111111111111111111111';
-const xrayTokenUnknown = { ...xrayTokenClean, token: { ...xrayTokenClean.token, mint: UNKNOWN_MINT, symbol: '???' }, verdict: { ...xrayTokenClean.verdict, status: 'UNKNOWN' } };
+const xrayTokenUnknown = { ...xrayTokenClean, token: { ...xrayTokenClean.token, mint: UNKNOWN_MINT, symbol: '' }, verdict: { ...xrayTokenClean.verdict, status: 'UNKNOWN' } };
 const variants: Partial<Record<RouteName, unknown[]>> = {
-  xrayToken: [withTokenFields(xrayTokenClean), xrayTokenDanger, xrayTokenUnknown],
-  xrayTokenDeep: [withTokenFields(xrayTokenDeepDanger)],
+  xrayToken: [xrayTokenMock, xrayTokenDanger, xrayTokenUnknown],
+  xrayTokenDeep: [xrayTokenDeepDanger],
 };
 const mintOf = (f: unknown) => (f as { token?: { mint?: string } }).token?.mint;
 
 // Деталь пропущенного звонка (inc_2 из списка incidents): как inc_1, но call=missed.
-const incidentMissed = { ...incident, id: 'inc_2', call: 'missed' };
+const ev = (at: string, kind: string, key: string, params = {}) => ({ at, kind, text: { key, params }, tx: null });
+const incidentMissed = {
+  ...incident,
+  id: 'inc_2',
+  call: 'missed',
+  status: 'manual_needed',
+  executionTx: null,
+  savedUsd: null,
+  createdAt: '2026-12-12T08:00:00.000Z',
+  events: [
+    ev('2026-12-12T08:00:00.000Z', 'signal', 'event.signal.S1', { pct: 42 }),
+    ev('2026-12-12T08:00:01.200Z', 'call', 'event.call.ring'),
+    ev('2026-12-12T08:00:46.200Z', 'call', 'event.call.missed'),
+  ],
+};
 
 // Мок опроса учебной тревоги (§8.2): running -> triggered -> executed (последовательность живёт только в моке).
 let drillPolls = 0;
+let drillSetUp = false; // после setup мок-guards содержит взведённый guard токена drill
 const drillMock = () => [drillStart, { ...drillStart, status: 'triggered' }][drillPolls++] ?? drill;
 
 // Discover по фильтрам (§5.10): базовая фикстура с подменой filter; stocks пуст (состояние «пусто»), radar без вердикта.
@@ -101,8 +95,14 @@ const discoverMock = (filter = discoverBase.filter) => ({
 
 export function pickFixture(name: RouteName, params?: Record<string, string>): unknown {
   if (name === 'drillStart') drillPolls = 0;
+  if (name === 'drillSetup') drillSetUp = true;
   if (name === 'discover') return discoverMock(params?.filter);
   if (name === 'drill') return drillMock();
+  // Мок Buy + Arm в Drill не проходит (AC-14 на devnet): у токена учебной тревоги guard уже взведён, иначе Start заперт.
+  if (name === 'guards' && drillSetUp) {
+    const g = fixtures.guards as { guards: object[] };
+    return { ...g, guards: [...g.guards, { ...g.guards[0], id: 'drill-guard', mint: drillSetup.mint, symbol: drillSetup.symbol, pool: drillSetup.pool }] };
+  }
   if (name === 'incident' && params?.id === 'inc_2') return incidentMissed;
   const mint = params?.mint;
   if (mint) {

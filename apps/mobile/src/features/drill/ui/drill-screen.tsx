@@ -1,10 +1,14 @@
 import type { DrillResponse, DrillSetupResponse } from '@scry/shared'
 import { useRouter, type Href } from 'expo-router'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Linking, View } from 'react-native'
 
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
+import { useGuards } from '@/features/guard/data-access/use-guards'
+import { ArmGuardCard } from '@/features/guard/ui/arm-guard-card'
 import { useNet } from '@/features/cluster/data-access/use-net'
+import { useRedPhoneGate } from '@/features/onboarding/data-access/use-red-phone-gate'
+import { RedPhoneSheet } from '@/features/onboarding/ui/red-phone-sheet'
 import { TradeCard } from '@/features/trade/ui/trade-card'
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
 import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
@@ -20,9 +24,9 @@ import { BlinkDot, ScanLine } from '@/lib/ui/motion'
 import { Screen } from '@/lib/ui/screen'
 import { ErrorState } from '@/lib/ui/states'
 import { Text } from '@/lib/ui/text'
-import { color, font, space } from '@/lib/ui/tokens'
+import { color, font, radius, space } from '@/lib/ui/tokens'
 import { useDrillSetup, useDrillStart, useDrillStatus } from '../data-access/use-drill'
-import { DRILL_CLUSTER, isDone, isPollTimeout, runSteps, type StepState } from '../util/drill'
+import { DRILL_AMOUNT, DRILL_CLUSTER, isArmed, isDone, isPollTimeout, pullSeconds, runSteps, withoutHatchUsd, type StepState } from '../util/drill'
 
 /** Каркас экрана по макетам Drill: шапка с DEVNET, полоса «Drill: …» с Leave, прокручиваемое тело, закреплённый низ. */
 function Frame({ children, footer, date }: { children: ReactNode; footer?: ReactNode; date?: string }) {
@@ -65,6 +69,8 @@ const Note = ({ children, testID }: { children: string; testID?: string }) => <T
 
 function Result({ setup, data }: { setup: DrillSetupResponse; data: DrillResponse & { executionTx: string } }) {
   const saved = data.savedPer100Usd
+  const pull = pullSeconds(data)
+  const without = withoutHatchUsd(data)
   return (
     <>
       <View style={{ alignSelf: 'flex-start' }}>
@@ -90,6 +96,8 @@ function Result({ setup, data }: { setup: DrillSetupResponse; data: DrillRespons
       <View style={{ marginTop: space[6] }}>
         <FactList>
           <FactRow label={t('drill.fact.tx')} onPressValue={() => void Linking.openURL(explorerTxUrl(data.executionTx, DRILL_CLUSTER))} testID="drill-explorer" value={t('incident.explorer')} />
+          {pull === null ? null : <FactRow label={t('drill.fact.pull')} value={t('drill.fact.pull_value', { n: pull })} />}
+          {without === null ? null : <FactRow label={t('drill.fact.without')} testID="drill-without" tone="caution" value={t('drill.fact.without_value', { from: formatUsd(100, 0), to: formatUsd(without, 2) })} />}
           <FactRow label={t('drill.fact.pack')} value={setup.pack.title} />
         </FactList>
       </View>
@@ -150,7 +158,13 @@ export function DrillScreen() {
   const start = useDrillStart()
   const s = setup.data
   const net = useNet()
+  const guards = useGuards(!!s)
+  const armed = isArmed(guards.data?.guards, s?.mint ?? '')
+  const [arming, setArming] = useState(false)
+  // «Close» после неудачной покупки монтирует TradeCard заново (новая котировка), иначе тупик до Leave.
+  const [tradeKey, setTradeKey] = useState(0)
   const { setCluster } = useAppCluster()
+  const rp = useRedPhoneGate() // дрилл звонит через Red Phone: набор просим перед настройкой (один раз на заход, Start не гейтим), как у Test call
 
   if (s && start.isSuccess) {
     return (
@@ -158,6 +172,7 @@ export function DrillScreen() {
         onAgain={() => {
           setup.reset()
           start.reset()
+          setArming(false)
         }}
         setup={s}
       />
@@ -171,29 +186,36 @@ export function DrillScreen() {
     ) : !account ? (
       <WalletConnectButton button={<Button disabled={busy} label={t('wallet.connect')} onPress={() => void connect()} testID="wallet-connect" />} />
     ) : !s ? (
-      <Button disabled={setup.isPending} label={t(setup.isPending ? 'drill.btn.setup_busy' : setup.isError ? 'ui.try_again' : 'drill.btn.setup')} onPress={() => setup.mutate(account.address)} testID="drill-setup" />
+      <Button disabled={setup.isPending} label={t(setup.isPending ? 'drill.btn.setup_busy' : setup.isError ? 'ui.try_again' : 'drill.btn.setup')} onPress={() => rp.gate(() => setup.mutate(account.address))} testID="drill-setup" />
     ) : (
-      <Button disabled={start.isPending} label={t('drill.step.start')} onPress={() => start.mutate(s.drillId)} testID="drill-start" />
+      <Button disabled={start.isPending || !armed} label={t(armed ? 'drill.step.start' : guards.isError ? 'drill.btn.start_unknown' : 'drill.btn.start_locked')} onPress={() => start.mutate(s.drillId)} testID="drill-start" />
     )
 
   return (
-    <Frame date={s?.pack.incidentDate.slice(0, 10)} footer={action}>
+    <Frame date={s?.pack.incidentDate.slice(0, 10)} footer={rp.open ? undefined : action}>
       <Title>{t('drill.title.setup')}</Title>
+      {rp.open ? <View style={{ marginTop: space[4] }}><RedPhoneSheet onClose={rp.close} onProceed={rp.proceed} request={rp.request} status={rp.status} /></View> : null}
       <Steps>
         <Step desc={t(s ? 'drill.step.setup_done' : setup.isPending ? 'drill.step.setup_busy' : 'drill.step.setup_todo')} n="01" state={s ? 'done' : setup.isError ? 'failed' : 'active'} title={t('drill.step.setup')} />
-        <Step desc={s ? t('drill.step.buy_desc', { symbol: `$${s.symbol}` }) : t('drill.step.buy_desc_pre')} n="02" state={s ? 'active' : 'todo'} title={t('drill.step.buy')} todoLabel={t('drill.state.locked')} />
-        <Step desc={t('drill.step.start_desc')} n="03" state={s ? 'open' : 'todo'} title={t('drill.step.start')} todoLabel={t('drill.state.locked')} />
+        <Step desc={s ? t('drill.step.buy_desc', { symbol: `$${s.symbol}` }) : t('drill.step.buy_desc_pre')} n="02" state={armed ? 'done' : s ? 'active' : 'todo'} title={t('drill.step.buy')} todoLabel={t('drill.state.locked')} />
+        <Step desc={t(armed ? 'drill.step.start_desc' : 'drill.step.start_locked')} n="03" state={armed ? 'open' : 'todo'} title={t('drill.step.start')} todoLabel={t('drill.state.locked')} />
       </Steps>
       {s ? (
         <>
           <Note>{t('drill.pack', { title: s.pack.title })}</Note>
           <View style={{ marginTop: space[4] }}>
-            <TradeCard guardSupported mint={s.mint} />
+            {armed ? (
+              <View accessibilityLiveRegion="polite" style={{ alignItems: 'center', backgroundColor: color.bg100, borderRadius: radius.md, flexDirection: 'row', gap: space[3], padding: space[4] }} testID="drill-armed">
+                <Icon name="check" />
+                <Text style={{ flex: 1 }}>{t('drill.armed_summary', { symbol: `$${s.symbol}` })}</Text>
+              </View>
+            ) : arming ? <ArmGuardCard mint={s.mint} onDone={() => setArming(false)} /> : <TradeCard fixed={DRILL_AMOUNT} guardSupported key={tradeKey} mint={s.mint} onArm={() => setArming(true)} onDone={() => setTradeKey((k) => k + 1)} />}
           </View>
         </>
       ) : (
         <Note>{t('drill.note')}</Note>
       )}
+      {guards.isError ? <ErrorState body={t('drill.guards_error_body')} onRetry={() => void guards.refetch()} retryLabel={t('ui.try_again')} title={t('drill.guards_error')} /> : null}
       {setup.isError || start.isError ? (
         <Text style={{ marginTop: space[4] }} tone="danger" variant="bodySm">{t('drill.error', { msg: formatError(setup.error ?? start.error) })}</Text>
       ) : null}

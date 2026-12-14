@@ -8,7 +8,7 @@ name: Design v2 screenshots (mock)
     clearState: true
 - takeScreenshot: Wordmark
 - tapOn:
-    id: "onboarding-skip"
+    id: "onboarding-next"
 - takeScreenshot: Onboard2
 - tapOn:
     id: "onboarding-skip"
@@ -20,6 +20,9 @@ name: Design v2 screenshots (mock)
     optional: true
 - tapOn:
     id: "onboarding-next"
+- takeScreenshot: Scan
+- tapOn:
+    id: "tab-shields"
 - takeScreenshot: Shields
 - tapOn:
     text: "(?i)discover"

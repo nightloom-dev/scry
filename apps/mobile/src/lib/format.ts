@@ -1,30 +1,38 @@
 // Общее форматирование цен и сумм (X-Ray, инцидент, History).
 import { ApiClientError } from './api/client'
+import { fmt, formatUsd } from './usd'
 import { en } from './i18n/en'
 import { lang, t } from './i18n'
 
-const fmt = (n: number, o: Intl.NumberFormatOptions) => n.toLocaleString('en-US', o);
 /** Цена токена: < 1 — 4 значащие цифры (0.00042 -> $0.00042), >= 1 — 2 знака после запятой. */
 export const formatPrice = (n: number | null) =>
   n === null ? '-' : `$${fmt(n, n < 1 ? { maximumSignificantDigits: 4 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-/** Суммы: 2 знака, минус перед `$`. */
-export const formatUsd = (n: number | null, digits = 2) =>
-  n === null ? '-' : `${n < 0 ? '\u2212' : ''}$${fmt(Math.abs(n), { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+export { formatUsd };
 /** Проценты со знаком: 0.39 -> +0.39%, -1 -> −1% (U+2212, как в formatUsd). */
 export const formatPct = (n: number) => `${n > 0 ? '+' : n < 0 ? '\u2212' : ''}${Math.abs(n)}%`;
 /** Количества: до 4 знаков после запятой. */
 export const formatNum = (n: number) => fmt(n, { maximumFractionDigits: 4 });
-/** Сокращение адреса/минта: `AbCd...WxYz`. */
-export function ellipsify(value: string, length = 6) {
-  return value.length > length * 2 ? `${value.slice(0, length)}...${value.slice(-length)}` : value;
+/** Сокращение адреса/минта: 4 знака, U+2026, 4 знака (`AbCd…WxYz`). Единый формат: «...» в Geist Mono сливается в «. .». */
+export const ELLIPSIS = '\u2026';
+export function ellipsify(value: string) {
+  return value.length > 8 ? `${value.slice(0, 4)}${ELLIPSIS}${value.slice(-4)}` : value;
 }
 
 /** Ключ `error.<код сервера>` для ApiClientError, если он есть в словаре, иначе null. */
 export const apiErrorKey = (e: unknown) => (e instanceof ApiClientError && `error.${e.code}` in en ? `error.${e.code}` : null);
 
+/** «Try again in N min», больше часа — «N h»: по оставшимся секундам лимита. */
+export function retryInText(sec: number) {
+  const min = Math.ceil(sec / 60)
+  return min > 60 ? t('error.rate_limited_in_h', { h: String(Math.ceil(min / 60)) }) : t('error.rate_limited_in', { min: String(min) })
+}
+
 /** Текст ошибки (API, кошелёк) для показа пользователю. */
 export function formatError(error: unknown) {
   const key = apiErrorKey(error)
+  if (key === 'error.rate_limited' && error instanceof ApiClientError && error.retryAfterSec) {
+    return retryInText(error.retryAfterSec)
+  }
   if (key) {
     return t(key)
   }

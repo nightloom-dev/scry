@@ -1,36 +1,19 @@
 import { Stack, useRouter, type Href } from 'expo-router'
 import { Pressable, useWindowDimensions, View } from 'react-native'
 
-import { usePermissions } from '@/features/onboarding/data-access/use-permissions'
-import { bannerKind } from '@/features/onboarding/util/onboarding'
+import { useRedPhoneGate } from '@/features/onboarding/data-access/use-red-phone-gate'
+import { RedPhoneSheet } from '@/features/onboarding/ui/red-phone-sheet'
+import { redPhoneMissing } from '@/features/onboarding/util/onboarding'
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
+import { ModeCard } from './mode-card'
 import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
 import { ellipsify } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { Button } from '@/lib/ui/button'
 import { LabelRow } from '@/lib/ui/fact-row'
-import { Icon } from '@/lib/ui/icons'
 import { Screen } from '@/lib/ui/screen'
 import { Text } from '@/lib/ui/text'
-import { color, radius, space } from '@/lib/ui/tokens'
-
-function ModeCard({ n, onPress, testID, compact }: { n: 'sandbox' | 'drill'; onPress: () => void; testID: string; compact: boolean }) {
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={{ backgroundColor: color.bg100, borderColor: color.line, borderRadius: radius.md, borderWidth: 1, padding: 20 }} testID={testID}>
-      <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Text tone="inkMuted" variant="label">{t(`judge.${n}.label`)}</Text>
-        <Icon name="chevron" size={16} tone="inkFaint" />
-      </View>
-      <Text style={{ marginTop: space[2] }} variant="heading">{t(`judge.${n}.title`)}</Text>
-      {compact ? null : (
-        <>
-          <Text style={{ marginTop: space[2] }} tone="inkMuted" variant="bodySm">{t(`judge.${n}.desc`)}</Text>
-          <Text style={{ marginTop: space[3] }} tone="inkFaint" variant="label">{t(`judge.${n}.time`)}</Text>
-        </>
-      )}
-    </Pressable>
-  )
-}
+import { color, space } from '@/lib/ui/tokens'
 
 const Underlined = ({ label, onPress, testID }: { label: string; onPress: () => void; testID?: string }) => (
   <Pressable accessibilityRole="link" onPress={onPress} style={{ borderBottomColor: color.ink, borderBottomWidth: 1 }} testID={testID}>
@@ -45,9 +28,9 @@ const Underlined = ({ label, onPress, testID }: { label: string; onPress: () => 
 export function JudgeScreen() {
   const router = useRouter()
   const { account, connect } = useWalletSession()
-  const { status } = usePermissions()
+  const { status, request, open, gate, close, proceed } = useRedPhoneGate()
   const compact = useWindowDimensions().height < 700
-  const redPhoneAllowed = !!status && !bannerKind(status)
+  const redPhoneAllowed = !!status && redPhoneMissing(status).length === 0
 
   const cards = (
     <View style={{ gap: space[3], marginTop: 20 }}>
@@ -68,10 +51,11 @@ export function JudgeScreen() {
           {redPhoneAllowed ? (
             <Text variant="data">{t('permissions.granted')}</Text>
           ) : (
-            <Underlined label={t('judge.allow')} onPress={() => router.push('/onboarding/3' as Href)} testID="judge-allow" />
+            <Underlined label={t('judge.allow')} onPress={() => gate(() => {})} testID="judge-allow" />
           )}
         </LabelRow>
       </View>
+      {open ? <View style={{ marginTop: space[3] }}><RedPhoneSheet after onClose={close} onProceed={proceed} request={request} status={status} /></View> : null}
       {account ? null : (
         <View style={{ marginTop: space[3] }}>
           <WalletConnectButton button={<Button label={t('wallet.connect')} onPress={() => void connect()} testID="wallet-connect" variant="secondary" />} />

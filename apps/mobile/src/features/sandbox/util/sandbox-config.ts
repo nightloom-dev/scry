@@ -16,3 +16,6 @@ export const SandboxConfig = z.object({ posts: z.array(Post).length(4) })
 export type SandboxPost = z.infer<typeof Post>
 
 export const sandboxPosts: SandboxPost[] = SandboxConfig.parse(raw).posts
+
+/** Текст, который отдал бы PROCESS_TEXT/OCR для поста: у скриншота — надпись на картинке. */
+export const scanText = (p: SandboxPost) => p.imageText ?? p.text

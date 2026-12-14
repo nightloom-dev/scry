@@ -8,6 +8,7 @@ import { t } from '@/lib/i18n'
 import { Button } from '@/lib/ui/button'
 import { Text } from '@/lib/ui/text'
 import { color, space } from '@/lib/ui/tokens'
+import { type BuyLayout, actionLayout } from '../util/token-actions'
 import { ShareCardButton } from './share-card'
 
 type Notice = { text: string; danger: boolean }
@@ -24,35 +25,45 @@ type Props = {
   onArm?: () => void
   /** arm: открыть сделку сразу с Escape Hatch (Buy + Arm). */
   onTrade?: (arm: boolean) => void
-  /** Шторка (SheetClean): сначала Buy / Buy + Arm, ниже текстовый ряд Pin · Share · Receipt и «Full X-Ray» справа. */
+  /** Шторка (SheetClean): сначала кнопки по уровню вердикта (`actionLayout`: DANGER — оригинал/Close, Buy anyway текстом), ниже текстовый ряд Pin · Share · Receipt и «Full X-Ray» справа. */
   compact?: boolean
   onFull?: () => void
+  /** Закрыть шторку: главная кнопка DANGER без оригинала. */
+  onClose?: () => void
 }
 
 /** Действия (TokenCard): ряд Pin / Share card / Save receipt и Buy / Buy + Arm. Buy + Arm — только если пул поддерживает Escape Hatch. */
-export function TokenActions({ mint, token, verdict, receiptUrl, armed, original, onOpenToken, onArm, onTrade, compact, onFull }: Props) {
+export function TokenActions({ mint, token, verdict, receiptUrl, armed, original, onOpenToken, onArm, onTrade, compact, onFull, onClose }: Props) {
   const [notice, setNotice] = useState<Notice | null>(null)
   const notify = (text: string, danger = false) => setNotice(text ? { text, danger } : null)
-  const buy = onTrade ? (
-    <View style={{ flexDirection: 'row', gap: space[2] }}>
-      <View style={{ flex: 1 }}>
-        <Button label={t('trade.buy')} onPress={() => onTrade(false)} testID="xray-buy" variant="secondary" />
+  const layout = actionLayout(verdict.level, { canTrade: !!onTrade, guardSupported: token.guardSupported, hasOriginal: !!(original && onOpenToken) })
+  const buyBtn = (b: BuyLayout['buy'][number]) => {
+    const arm = b.kind === 'buy_arm'
+    const label = b.style === 'text' ? t('xray.action.buy_anyway') : arm ? t('xray.action.buy_arm_short') : t('trade.buy')
+    return (
+      <View key={b.kind} style={b.style === 'text' ? undefined : { flex: 1 }}>
+        <Button accessibilityLabel={b.style === 'text' && arm ? t('xray.action.buy_anyway_arm') : undefined} danger={b.style === 'text'} label={label} onPress={() => onTrade?.(arm)} testID={arm && b.style !== 'text' ? 'xray-buy-arm' : 'xray-buy'} variant={b.style} />
       </View>
-      {token.guardSupported ? (
-        <View style={{ flex: 1 }}>
-          <Button label={t('xray.action.buy_arm_short')} onPress={() => onTrade(true)} testID="xray-buy-arm" />
-        </View>
-      ) : null}
-    </View>
-  ) : null
+    )
+  }
+  const solid = layout.buy.filter((b) => b.style !== 'text')
+  const buy = (
+    <>
+      {solid.length ? <View style={{ flexDirection: 'row', gap: space[2] }}>{solid.map(buyBtn)}</View> : null}
+      {layout.buy.filter((b) => b.style === 'text').map(buyBtn)}
+    </>
+  )
   const noticeText = notice ? <Text tone={notice.danger ? 'danger' : 'inkMuted'} variant="bodySm">{notice.text}</Text> : null
-  const originalBtn = original && onOpenToken ? <Button label={t('ticker.switch_original')} onPress={() => onOpenToken(original)} variant="secondary" /> : null
+  const originalBtn = layout.original && original && onOpenToken ? <Button label={t('ticker.switch_original')} onPress={() => onOpenToken(original)} variant={layout.original} /> : null
+  const closeBtn = compact && layout.close && onClose ? <Button label={t('overlay.close')} onPress={onClose} testID="xray-close" /> : null
   if (compact) {
     return (
       <View style={{ gap: space[2] }}>
         {originalBtn}
+        {closeBtn}
         {buy}
-        <View style={{ alignItems: 'center', columnGap: space[4], flexDirection: 'row', flexWrap: 'wrap' }}>
+        {/* Линия отделяет покупку от нейтральных инструментов: «Buy anyway» не должен читаться как Pin/Share/Receipt. */}
+        <View style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, columnGap: space[4], flexDirection: 'row', flexWrap: 'wrap', marginTop: space[2] }}>
           <PinButton compact level={verdict.level} mint={mint} onNotice={notify} symbol={token.symbol} />
           <ShareCardButton compact receiptUrl={receiptUrl} symbol={token.symbol} verdict={verdict} />
           <SaveReceiptButton compact onNotice={notify} verdictId={verdict.id} />

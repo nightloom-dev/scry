@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react';
-import { Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { t } from '../i18n';
 
-import { HOLD_MS } from './controls-logic';
+import { HOLD_MS, startHold } from './controls-logic';
 import { Text } from './text';
 import { color, font, radius, space } from './tokens';
 
@@ -14,55 +14,71 @@ type ButtonProps = {
   accessibilityLabel?: string;
   onPress?: () => void;
   variant?: 'primary' | 'secondary' | 'text';
+  /** Рискованное или необратимое действие (продажа, «Buy anyway…»): подпись danger у любого варианта; у primary/secondary ещё и рамка danger (primary без заливки). */
+  danger?: boolean;
   /** small: 44 dp, body-sm (Components: «Small»); по умолчанию 48 dp, body. */
   small?: boolean;
   disabled?: boolean;
   /** Выбранное состояние для a11y (например, поданный голос). */
   selected?: boolean;
+  /** Идёт запрос: вместо подписи индикатор, кнопка неактивна (a11y busy). */
+  loading?: boolean;
   testID?: string;
 };
 
+/** Ripple нажатия (Kotlin IncomingAlarmActivity: ink/inkInverse, альфа 0x33). */
+const ripple = (c: string) => ({ color: `${c}33` });
+
 /** Кнопки макета: Primary (заливка ink), Secondary (рамка line-strong), Disabled, Small, Text button. */
-export function Button({ label, accessibilityLabel, onPress, variant = 'primary', small = false, disabled = false, selected, testID }: ButtonProps) {
-  const a11y = { accessibilityLabel: accessibilityLabel ?? label, accessibilityRole: 'button' as const, accessibilityState: { disabled, selected }, disabled, onPress, testID };
+export function Button({ label, accessibilityLabel, onPress, variant = 'primary', danger = false, small = false, disabled = false, selected, loading = false, testID }: ButtonProps) {
+  const off = disabled || loading;
+  const a11y = { accessibilityLiveRegion: loading ? ('polite' as const) : ('none' as const), accessibilityLabel: accessibilityLabel ?? label, accessibilityRole: 'button' as const, accessibilityState: { disabled: off, selected, busy: loading }, disabled: off, onPress, testID };
   if (variant === 'text') {
     return (
-      <Pressable {...a11y} style={{ alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', height: 44 }}>
-        <Text tone={disabled ? 'inkFaint' : 'inkMuted'} variant="label">{label}</Text>
+      <Pressable {...a11y} android_ripple={ripple(color.ink)} style={{ alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', height: 48 }}>
+        <Text tone={disabled ? 'inkFaint' : danger ? 'danger' : 'inkMuted'} variant="label">{label}</Text>
       </Pressable>
     );
   }
-  const primary = variant === 'primary' && !disabled;
+  const primary = variant === 'primary' && !disabled && !danger;
+  const red = danger && !disabled;
   return (
     <Pressable
       {...a11y}
+      hitSlop={small ? { bottom: 2, top: 2 } : undefined}
+      android_ripple={ripple(primary ? color.inkInverse : color.ink)}
       style={{
         alignItems: 'center',
         backgroundColor: disabled ? color.bg200 : primary ? color.ink : 'transparent',
-        borderColor: disabled ? color.line : primary ? color.ink : color.lineStrong,
+        borderColor: disabled ? color.line : red ? color.danger : primary ? color.ink : color.lineStrong,
         borderRadius: radius.md,
         borderWidth: 1,
         flexDirection: 'row',
-        height: small ? 44 : 48,
         justifyContent: 'center',
+        minHeight: small ? 44 : 48,
         paddingHorizontal: small ? space[4] : space[3],
+        paddingVertical: space[1],
       }}
     >
-      <Text numberOfLines={1} style={{ fontFamily: font.semibold }} tone={disabled ? 'inkFaint' : primary ? 'inkInverse' : 'ink'} variant={small ? 'bodySm' : 'body'}>
-        {label}
-      </Text>
+      {loading ? (
+        <ActivityIndicator color={primary ? color.inkInverse : color.ink} />
+      ) : (
+        <Text numberOfLines={2} style={{ fontFamily: font.semibold, textAlign: 'center' }} tone={disabled ? 'inkFaint' : red ? 'danger' : primary ? 'inkInverse' : 'ink'} variant={small ? 'bodySm' : 'body'}>
+          {label}
+        </Text>
+      )}
     </Pressable>
   );
 }
 
 /**
  * «Hold to confirm»: рамка caution, заливка caution-dim слева направо за 1.5 с (HOLD_MS), отпустил раньше — откат.
- * Reduced motion: заливка без анимации (заполняется по завершении), удержание 1.5 с сохраняется.
+ * Reduced motion: заливка ступенями 1/3 за 500 мс без анимации, удержание 1.5 с сохраняется.
  */
 export function HoldButton({ label, onConfirm, disabled = false, testID }: { label?: string; onConfirm: () => void; disabled?: boolean; testID?: string }) {
   const reduced = useReducedMotion();
   const progress = useSharedValue(0);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancel = useRef<(() => void) | null>(null);
   const confirm = useRef(onConfirm);
   confirm.current = onConfirm;
   const off = useRef(disabled);
@@ -71,8 +87,8 @@ export function HoldButton({ label, onConfirm, disabled = false, testID }: { lab
   const text = label ?? t('ui.hold_confirm');
 
   const stop = () => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
+    cancel.current?.();
+    cancel.current = null;
   };
   useEffect(() => stop, []);
 
@@ -80,14 +96,13 @@ export function HoldButton({ label, onConfirm, disabled = false, testID }: { lab
     stop();
     progress.set(0);
     if (!reduced) progress.set(withTiming(1, { duration: HOLD_MS, easing: Easing.linear }));
-    timer.current = setTimeout(() => {
-      timer.current = null;
-      progress.set(1);
+    cancel.current = startHold(reduced, (p) => progress.set(p), () => {
+      cancel.current = null;
       if (!off.current) confirm.current();
-    }, HOLD_MS);
+    });
   };
   const release = () => {
-    if (!timer.current) return;
+    if (!cancel.current) return;
     stop();
     cancelAnimation(progress);
     progress.set(reduced ? 0 : withTiming(0, { duration: 200, easing: Easing.out(Easing.quad) }));
@@ -100,6 +115,7 @@ export function HoldButton({ label, onConfirm, disabled = false, testID }: { lab
       accessibilityLabel={text}
       accessibilityRole="button"
       accessibilityState={{ disabled }}
+      android_ripple={ripple(color.ink)}
       disabled={disabled}
       onAccessibilityAction={(e) => {
         if (!off.current && e.nativeEvent.actionName === 'longpress') confirm.current();

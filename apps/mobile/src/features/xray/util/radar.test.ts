@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { ACCESS_TOKEN_KEY, clearSession, createApi } from '../../../lib/api/client';
 import { fixtures } from '../../../lib/api/fixtures';
 import { memoryStore } from '../../../lib/api/storage';
-import { castVote, hasSgt, radarNote, radarSummaryText, radarTotal, shouldSendVote } from './radar';
+import { hasSgt } from '../../wallet/data-access/sgt-query';
+import { castVote, radarNote, radarSummaryText, radarTotal, shouldSendVote } from './radar';
 
 const session = (sgtMints: string[]) => ({ ...(fixtures.siwsVerify as object), user: { address: 'A'.repeat(40), sgtMints } });
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });

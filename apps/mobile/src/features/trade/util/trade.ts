@@ -1,7 +1,9 @@
 // Чистая логика Guarded Trade §4.8: вердикт цены -> кнопка, батчи подписи, разбор bundle.
 import type { ArmRequest, TradeQuoteResponse } from '@scry/shared';
 import type { Fill } from '../../wallet/util/sign-bundle';
-import { formatPct, formatUsd } from '../../../lib/format';
+import { ApiClientError } from '../../../lib/api/client';
+import { apiErrorKey, formatPct, formatUsd } from '../../../lib/format';
+import { t } from '../../../lib/i18n';
 
 type Check = TradeQuoteResponse['check'];
 
@@ -61,3 +63,42 @@ export function parseAmount(s: string): number | null {
   const n = Number(s.replace(',', '.'));
   return n > 0 ? n : null;
 }
+
+/** Сумма в USD при первом открытии Trade; дальше — последняя подтверждённая. */
+export const DEFAULT_USD = 25;
+/** Ключ последней суммы: по сети, чтобы сумма Drill на devnet не подставлялась в mainnet. */
+export const lastUsdKey = (net: 'devnet' | 'mainnet') => `trade.lastUsd.${net}`;
+/** Начальный текст поля: последняя подтверждённая сумма из хранилища, иначе пресет по умолчанию. */
+export const initialAmount = (last: string | null | undefined) => (parseAmount(last ?? '') !== null ? (last as string) : String(DEFAULT_USD));
+
+/** Пауза перед повтором после сбоя обновления котировки, если Retry-After нет (запас от лимита 240/ч, ≈120/ч). */
+export const QUOTE_ERROR_RETRY_MS = 30_000;
+
+/** Retry-After 429 в мс; нет заголовка или не 429 — null. */
+const rateLimitMs = (e: unknown) => (e instanceof ApiClientError && e.status === 429 && e.retryAfterSec ? e.retryAfterSec * 1000 : null);
+
+/**
+ * `refetchInterval` котировки: до протухания (не чаще 5 с); после сбоя — Retry-After при 429, иначе 30 с, не 5 с подряд.
+ * Без данных: 429 с Retry-After — один перезапрос по его истечении, прочие сбои — вручную («Refresh»).
+ */
+export function quoteRefetchMs(state: { data?: { expiresAt: string }; error: unknown }, now = Date.now()): number | false {
+  if (!state.data) return rateLimitMs(state.error) ?? false;
+  if (state.error) return rateLimitMs(state.error) ?? QUOTE_ERROR_RETRY_MS;
+  return Math.max(5000, Date.parse(state.data.expiresAt) - now);
+}
+
+/** Сбой обновления (вызывать, когда котировка уже показана): она устарела, возраст — секунды с последнего успеха; иначе null. */
+export const staleQuote = (s: { isError: boolean; dataUpdatedAt: number }, now: number): { ageSec: number } | null =>
+  s.isError ? { ageSec: Math.max(0, Math.floor((now - s.dataUpdatedAt) / 1000)) } : null;
+
+/** Сколько секунд до конца Retry-After после 429 (с момента ошибки); 0 — можно обновлять. */
+export const retryWaitSec = (error: unknown, errorUpdatedAt: number, now: number) => {
+  const ms = rateLimitMs(error);
+  return ms === null ? 0 : Math.max(0, Math.ceil((errorUpdatedAt + ms - now) / 1000));
+};
+
+/** Причина сбоя для UI: только лимит (с Retry-After); общий «не удалось» не дублируем. */
+export const rateLimitText = (e: unknown) => (apiErrorKey(e) === 'error.rate_limited' ? t('error.rate_limited') : null);
+
+/** Текст сбоя котировки: на 429 — про лимит (срок — отсчётом на кнопке Refresh), иначе общий. */
+export const quoteErrorText = (e: unknown) => (apiErrorKey(e) === 'error.rate_limited' ? t('error.rate_limited') : t('trade.quote_error'));

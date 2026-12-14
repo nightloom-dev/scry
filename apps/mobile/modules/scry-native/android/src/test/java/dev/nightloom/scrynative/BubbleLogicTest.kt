@@ -2,7 +2,6 @@ package dev.nightloom.scrynative
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BubbleLogicTest {
@@ -39,11 +38,6 @@ class BubbleLogicTest {
     assertEquals("ABCD", BubbleLogic.tokenName(BubblePin("abcdef", null, 0, " ")))
   }
 
-  @Test fun pulseFromIncidentLevel() {
-    assertFalse(BubbleLogic.pulses(BubblePin("a", null, 0)))
-    assertTrue(BubbleLogic.pulses(BubblePin("a", null, 1)))
-  }
-
   @Test fun labelAndLink() {
     assertEquals("BONK", BubbleLogic.label(BubblePin("x", null, 0, "bonk")))
     assertEquals("ABCD", BubbleLogic.label(BubblePin("abcdef", null, 0)))
@@ -53,5 +47,12 @@ class BubbleLogicTest {
   @Test fun clampKeepsOnScreen() {
     assertEquals(Pair(0, 0), BubbleLogic.clamp(-5, -9, 50, 50, 1000, 2000))
     assertEquals(Pair(950, 1950), BubbleLogic.clamp(5000, 5000, 50, 50, 1000, 2000))
+  }
+
+  @Test fun incidentHasStaticTone() {
+    assertEquals(null, BubbleLogic.incidentTone(BubblePin("m", null, 0)))
+    assertEquals(LevelTone.CAUTION, BubbleLogic.incidentTone(BubblePin("m", null, 1)))
+    assertEquals(LevelTone.DANGER, BubbleLogic.incidentTone(BubblePin("m", null, 2)))
+    assertEquals(LevelTone.DANGER, BubbleLogic.incidentTone(BubblePin("m", null, 3)))
   }
 }

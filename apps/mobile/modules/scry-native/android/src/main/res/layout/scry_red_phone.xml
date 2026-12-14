@@ -30,6 +30,8 @@
 
       <TextView
           android:id="@+id/rp_label"
+          android:maxLines="1"
+          android:ellipsize="end"
           android:layout_width="0dp"
           android:layout_height="wrap_content"
           android:layout_weight="1"
@@ -97,6 +99,22 @@
             android:layout_height="wrap_content"
             android:lineHeight="20sp"
             android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/rp_drill"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:paddingLeft="6dp"
+            android:paddingRight="6dp"
+            android:paddingTop="2dp"
+            android:paddingBottom="2dp"
+            android:text="@string/scry_rp_drill"
+            android:textAllCaps="true"
+            android:letterSpacing="0.08"
+            android:textSize="11sp"
+            android:lineHeight="16sp"
+            android:visibility="gone" />
       </LinearLayout>
     </LinearLayout>
 
@@ -105,7 +123,10 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:fillViewport="false"
-        android:scrollbars="none">
+        android:fadeScrollbars="false"
+        android:fadingEdgeLength="32dp"
+        android:requiresFadingEdge="vertical"
+        android:scrollbars="vertical">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -188,10 +209,27 @@
         android:visibility="gone">
 
       <TextView
+          android:id="@+id/rp_ans_status"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="16dp"
+          android:accessibilityLiveRegion="polite"
+          android:lineHeight="34sp"
+          android:textSize="28sp" />
+
+      <TextView
+          android:id="@+id/rp_ans_status_sub"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="4dp"
+          android:textSize="13sp"
+          android:visibility="gone" />
+
+      <TextView
           android:id="@+id/rp_says"
           android:layout_width="wrap_content"
           android:layout_height="wrap_content"
-          android:layout_marginTop="32dp"
+          android:layout_marginTop="24dp"
           android:text="@string/scry_rp_says"
           android:textAllCaps="true"
           android:letterSpacing="0.08"
@@ -204,8 +242,18 @@
           android:layout_height="wrap_content"
           android:layout_marginTop="8dp"
           android:letterSpacing="-0.01"
-          android:lineHeight="32sp"
-          android:textSize="24sp" />
+          android:lineHeight="26sp"
+          android:textSize="18sp" />
+
+      <TextView
+          android:id="@+id/rp_test_note"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:layout_marginTop="16dp"
+          android:accessibilityLiveRegion="polite"
+          android:text="@string/scry_rp_test_note"
+          android:textSize="16sp"
+          android:visibility="gone" />
 
       <LinearLayout
           android:id="@+id/rp_voice"
@@ -341,7 +389,7 @@
           android:minHeight="0dp"
           android:padding="0dp"
           android:layout_width="match_parent"
-          android:layout_height="44dp"
+          android:layout_height="48dp"
           android:layout_marginTop="8dp"
           android:clickable="true"
           android:focusable="true"

@@ -1,7 +1,7 @@
 import { extractEntities, type EntityInput } from '@scry/shared'
 
 import type { LaunchSource } from '../../../../modules/scry-native'
-import { ellipsify } from '../../../lib/format'
+import { ELLIPSIS, ellipsify } from '../../../lib/format'
 import { type Decision, payloadText, type PayloadLike } from './overlay-flow'
 
 /** Какое состояние шторки рисуем (макеты SheetLoading/Ocr/Found/Tx/Empty/NotFound/Offline). */
@@ -50,9 +50,9 @@ export const REVEAL_MS = 2070
 
 const entityLabel = (e: EntityInput | ReturnType<typeof extractEntities>[number]): string | null => {
   switch (e.kind) {
-    case 'address': return ellipsify(e.value, 4)
+    case 'address': return ellipsify(e.value)
     case 'ticker': return `$${e.symbol}`
-    case 'truncated': return `${e.prefix}...${e.suffix}`
+    case 'truncated': return `${e.prefix}${ELLIPSIS}${e.suffix}`
     case 'link': return e.url.replace(/^\w+:\/\/(www\.)?/, '')
     default: return null
   }

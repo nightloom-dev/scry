@@ -30,10 +30,10 @@ export function CandidateRow({ c, onOpen, card = false }: { c: Candidate; onOpen
             <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.semibold }}>{`$${c.symbol ?? c.name ?? '?'}`}</Text>
             <TokenStatusBadge status={c.status} />
           </View>
-          <Text numberOfLines={1} tone="inkMuted" variant="data">{ellipsify(c.address, 4)}</Text>
+          <Text numberOfLines={1} tone="inkMuted" variant="data">{ellipsify(c.address)}</Text>
         </View>
         <View style={{ alignItems: 'flex-end', flexShrink: 0, gap: space[1], maxWidth: 112 }}>
-          {c.level ? <ScoreMark level={c.level} score={c.score} /> : <Text variant="data">{c.score}</Text>}
+          {c.level ? <ScoreMark level={c.level} score={c.score} /> : <Text accessibilityLabel={t('sheet.score_of', { score: c.score })} variant="data">{`${c.score}/100`}</Text>}
           <Text numberOfLines={2} style={{ textAlign: 'right' }} tone="inkFaint" variant="label">
             {t('sheet.ticker.liq', { usd: formatUsd(c.reserveUsd, 0), age: age ? t(age.key, { n: age.n }) : '-' })}
           </Text>

@@ -1,15 +1,17 @@
 import { Stack, useRouter } from 'expo-router'
-import { Alert, Image, Pressable, ScrollView, Share, View } from 'react-native'
+import { useCallback, useRef, useState } from 'react'
+import { Alert, Image, Modal, Pressable, ScrollView, Share, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { OverlaySheet } from '@/features/overlay/ui/overlay-root'
 import { t } from '@/lib/i18n'
 import { DevnetBadge } from '@/lib/ui/badge'
 import { Icon } from '@/lib/ui/icons'
 import { Text } from '@/lib/ui/text'
 import { color, font, space } from '@/lib/ui/tokens'
-import { ScryNative } from '../../../../modules/scry-native'
+import { ScryNative, type LaunchPayload } from '../../../../modules/scry-native'
 import { assetCacheFileUri } from '../util/asset-file'
-import { type IMAGE_KEYS, sandboxPosts, type SandboxPost } from '../util/sandbox-config'
+import { type IMAGE_KEYS, sandboxPosts, type SandboxPost, scanText } from '../util/sandbox-config'
 
 // Ключи IMAGE_KEYS -> ассеты (Metro: статический require).
 const IMAGES: Record<(typeof IMAGE_KEYS)[number], number> = {
@@ -28,22 +30,30 @@ async function shareImage(key: keyof typeof IMAGES) {
 }
 
 /** Пост макета SandboxChat: автор над пузырём, пузырь bg-200 с острым левым нижним углом; выделение текста и шаринг как раньше. */
-function Post({ post }: { post: SandboxPost }) {
+function Post({ post, onScan }: { post: SandboxPost; onScan: () => void }) {
   const { image } = post
   return (
     <View style={{ alignSelf: 'flex-start', maxWidth: 300 }}>
       <Text style={{ paddingBottom: space[1], paddingLeft: space[1] }} tone="inkFaint" variant="bodySm">{post.author}</Text>
-      <View style={{ backgroundColor: color.bg200, borderBottomLeftRadius: 4, borderBottomRightRadius: 16, borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingHorizontal: 14, paddingVertical: 10 }}>
+      <Pressable
+        accessibilityHint={t('sandbox.tap_hint')}
+        accessibilityRole="button"
+        // Долгое нажатие — системное выделение текста, не тап: без onLongPress Pressability не отменяет onPress, и шторка открылась бы поверх тулбара выделения.
+        onLongPress={() => {}}
+        onPress={onScan}
+        style={({ pressed }) => ({ backgroundColor: pressed ? color.line : color.bg200, borderBottomLeftRadius: 4, borderBottomRightRadius: 16, borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingHorizontal: 14, paddingVertical: 10 })}
+        testID={`sandbox-post-${post.id}`}>
         <Text selectable style={{ fontSize: 15 }}>{post.text}</Text>
         {image ? (
-          <Pressable accessibilityLabel={t('sandbox.image.share')} onLongPress={() => shareImage(image)} style={{ marginTop: space[2] }}>
+          // Картинка — 70% пузыря: тап по ней тоже сканирует пост, долгое нажатие делится (accessibilityLabel ищут e2e longPressOn).
+          <Pressable accessibilityHint={t('sandbox.tap_hint')} accessibilityLabel={t('sandbox.image.share')} onLongPress={() => shareImage(image)} onPress={onScan} style={({ pressed }) => ({ marginTop: space[2], opacity: pressed ? 0.7 : 1 })}>
             <Image resizeMode="contain" source={IMAGES[image]} style={{ borderRadius: 10, height: 128, width: 232 }} />
           </Pressable>
         ) : null}
-        <Pressable accessibilityRole="button" hitSlop={space[2]} onPress={() => (image ? shareImage(image) : Share.share({ message: post.text }))} style={{ alignSelf: 'flex-start', marginTop: space[2] }}>
+        <Pressable accessibilityRole="button" onPress={() => (image ? shareImage(image) : Share.share({ message: post.text }))} style={{ alignSelf: 'flex-start', justifyContent: 'center', marginTop: space[1], minHeight: 48, minWidth: 48 }}>
           <Text tone="inkMuted" variant="label">{t('sandbox.share')}</Text>
         </Pressable>
-      </View>
+      </Pressable>
     </View>
   )
 }
@@ -51,6 +61,14 @@ function Post({ post }: { post: SandboxPost }) {
 export function SandboxChat() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
+  const [scan, setScan] = useState<LaunchPayload | null>(null)
+  const closeSheet = useCallback(() => setScan(null), [])
+  // «Назад» как в OverlayActivity (ADR-0009): шторка подписывается, системный back снимает один кадр стека.
+  const backCb = useRef<(() => void) | null>(null)
+  const onBack = useCallback((cb: () => void) => {
+    backCb.current = cb
+    return { remove: () => { backCb.current = null } }
+  }, [])
   return (
     <View style={{ backgroundColor: color.bg000, flex: 1, paddingTop: insets.top }}>
       <Stack.Screen options={{ headerShown: false }} />
@@ -62,8 +80,9 @@ export function SandboxChat() {
         <Text accessibilityRole="header" style={{ fontFamily: font.semibold, marginLeft: space[2] }}>{t('sandbox.title')}</Text>
       </View>
       <ScrollView contentContainerStyle={{ alignItems: 'flex-start', gap: space[3], padding: space[4] }} style={{ flex: 1 }}>
+        <Text accessibilityLabel={t('sandbox.hint_a11y')} tone="inkMuted" variant="bodySm">{t('sandbox.hint')}</Text>
         {sandboxPosts.map((p) => (
-          <Post key={p.id} post={p} />
+          <Post key={p.id} onScan={() => setScan({ source: 'process_text', text: scanText(p) })} post={p} />
         ))}
       </ScrollView>
       <View style={{ backgroundColor: color.bg100, borderTopColor: color.line, borderTopWidth: 1, paddingBottom: insets.bottom + space[4], paddingHorizontal: space[6], paddingTop: space[4] }}>
@@ -73,6 +92,9 @@ export function SandboxChat() {
         </View>
         <Text style={{ marginTop: space[2] }} tone="inkMuted" variant="bodySm">{t('screen.sandbox.desc')}</Text>
       </View>
+      <Modal animationType="fade" onRequestClose={() => (backCb.current ? backCb.current() : closeSheet())} statusBarTranslucent transparent visible={scan !== null}>
+        {scan ? <OverlaySheet close={closeSheet} launch={scan} onBack={onBack} /> : null}
+      </Modal>
     </View>
   )
 }

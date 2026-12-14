@@ -4,7 +4,7 @@ import type { Guard, Level, Verdict } from '@scry/shared';
 import { canCancel } from './guard';
 import type { Position } from './positions';
 
-export type TokenInfo = { symbol: string; priceUsd: number | null };
+export type TokenInfo = { symbol: string; priceUsd: number | null; guardSupported?: boolean };
 
 export type ShieldRow = {
   mint: string;
@@ -28,6 +28,25 @@ export const monitoringOn = (heartbeatAt: string | null | undefined, now: number
 };
 
 const valueOf = (amount: number, token?: TokenInfo) => (token?.priceUsd != null ? amount * token.priceUsd : null);
+
+const LEVEL_RANK = { DANGER: 0, CAUTION: 1, CLEAN: 3 } as const;
+
+/** Меньше — выше в списке: DANGER, CAUTION, грузящиеся, CLEAN, в конце Guard без позиции (Executed/Cancelled). */
+const riskRank = (r: ShieldRow) => (r.level ? LEVEL_RANK[r.level] : r.pending ? 2 : r.amount === null ? 4 : 2);
+
+/** Sell: DANGER/CAUTION без живого on-chain Guard (CALL_ONLY — только watch, продать можно). */
+export const canSell = (r: Pick<ShieldRow, 'level' | 'guard'>) => (r.level === 'DANGER' || r.level === 'CAUTION') && !(r.guard && canCancel(r.guard));
+
+/** Arm: как Sell, плюс токен поддерживает Guard и нет Guard в ARMED/NEEDS_RESIGN/CALL_ONLY (иначе сервер откажет). */
+export const canArm = (r: Pick<ShieldRow, 'level' | 'guard'>, guardSupported: boolean | undefined) =>
+  canSell(r) && guardSupported === true && !(r.guard && (canCancel(r.guard) || r.guard.status === 'CALL_ONLY'));
+
+/** Сортировка по риску: уровень, внутри — без защиты выше, затем по стоимости. Стабильная. */
+export const sortByRisk = (rows: ShieldRow[]) =>
+  rows
+    .map((r, i) => ({ r, i }))
+    .sort((a, b) => riskRank(a.r) - riskRank(b.r) || Number(canSell(b.r)) - Number(canSell(a.r)) || (b.r.value ?? 0) - (a.r.value ?? 0) || a.i - b.i)
+    .map((x) => x.r);
 
 /** Живой Guard важнее, дальше — свежее по armedAt. ponytail: один Guard на минт в строке; несколько — показываем главный. */
 function guardByMint(guards: Guard[]) {
@@ -75,8 +94,11 @@ export function buildShields({ guards, pending, rated, spam, tokens, loaded = fa
   }
   const held = new Set([...pending, ...rated, ...spam].map((p) => p.mint));
   for (const g of guardOf.values()) if (!held.has(g.mint)) rows.push({ mint: g.mint, amount: null, value: loaded ? 0 : null, level: null, score: null, guard: g, pending: false });
-  return { rows, notRated, hidden };
+  return { rows: sortByRisk(rows), notRated, hidden };
 }
+
+/** Взведённые Guard (мониторинг: «Monitoring on · N armed»). */
+export const armedCount = (guards: Pick<Guard, 'status'>[]) => guards.filter((g) => g.status === 'ARMED').length;
 
 /** «Saved» — сумма известных savedUsd. */
 export const savedTotal = (guards: Pick<Guard, 'savedUsd'>[]) => guards.reduce((s, g) => s + (g.savedUsd ?? 0), 0);

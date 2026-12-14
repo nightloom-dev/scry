@@ -1,0 +1,44 @@
+name: Deploy landing
+
+# infra/landing is static files: every push to main that touches it goes to Vercel as is.
+# The app screenshots in docs/screenshots are copied next to the page as img/.
+# Needs the secret VERCEL_TOKEN and the variables VERCEL_ORG_ID and VERCEL_PROJECT_ID;
+# until the variables exist the job is skipped.
+on:
+  push:
+    branches: [main]
+    paths:
+      - infra/landing/**
+      - docs/screenshots/**
+      - .github/workflows/deploy-landing.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-landing
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Production on Vercel
+    if: vars.VERCEL_PROJECT_ID != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Screenshots next to the page
+        run: |
+          test -f infra/landing/index.html
+          mkdir -p infra/landing/img
+          cp docs/screenshots/*.png infra/landing/img/
+      - name: Deploy to production
+        working-directory: infra/landing
+        run: npx --yes vercel@54.9.1 deploy --prod --yes --token "$VERCEL_TOKEN"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}

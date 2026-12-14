@@ -27,6 +27,16 @@
   <string name="scry_chip_danger">SCRY: danger</string>
   <string name="scry_chip_unknown">SCRY: no verdict yet</string>
   <string name="scry_dismiss">Dismiss</string>
+  <string name="scry_rp_test_note">This was a test call. No real position was touched. Tap Done to close.</string>
+  <string name="scry_rp_ans_sold">Escape Hatch sold your position ✓</string>
+  <string name="scry_rp_ans_open">Your position is still open</string>
+  <string name="scry_rp_drill">DRILL · devnet</string>
+  <string name="scry_rp_test_tts">This is a test call from SCRY. Your Red Phone works.</string>
+  <string name="scry_rp_test_reason">Test alarm</string>
+  <string name="scry_rp_test_status">Test call · positions untouched</string>
+  <string name="scry_bubble_incident_caution">active incident, caution</string>
+  <string name="scry_bubble_incident_danger">active incident, danger</string>
+  <string name="scry_done">Done</string>
   <string name="scry_exit_pct">Exit %d%%</string>
   <string name="scry_channel_bubble">Token bubble</string>
   <string name="scry_bubble_notification">SCRY is watching your pinned tokens</string>
@@ -40,6 +50,13 @@
   <string name="scry_clip_none">No token or address in the clipboard</string>
   <style name="Theme.Scry.Probe" parent="@android:style/Theme.Translucent.NoTitleBar">
     <item name="android:windowAnimationStyle">@null</item>
+  </style>
+  <!-- Red Phone: фон макета сразу, без серого кадра и системного слайда после Answer. -->
+  <style name="Theme.Scry.RedPhone" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+    <item name="android:windowBackground">@color/scry_bg_000</item>
+    <item name="android:windowAnimationStyle">@null</item>
+    <item name="android:statusBarColor">@color/scry_bg_000</item>
+    <item name="android:navigationBarColor">@color/scry_bg_000</item>
   </style>
   <style name="Theme.Scry.Overlay" parent="Theme.AppCompat.DayNight.NoActionBar">
     <item name="android:windowIsTranslucent">true</item>

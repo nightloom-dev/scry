@@ -12,7 +12,12 @@
     "holders": 50000,
     "coingeckoCoinId": "gigachad-2",
     "score": 88,
-    "status": "ORIGINAL"
+    "status": "ORIGINAL",
+    "level": "CLEAN",
+    "note": {
+      "key": "note.ticker_listed",
+      "params": {}
+    }
   },
   "clones": [
     {
@@ -26,7 +31,14 @@
       "holders": 120,
       "coingeckoCoinId": null,
       "score": 21,
-      "status": "CLONE"
+      "status": "CLONE",
+      "level": "DANGER",
+      "note": {
+        "key": "note.ticker_clone_new",
+        "params": {
+          "hours": 3
+        }
+      }
     }
   ],
   "ambiguous": false,

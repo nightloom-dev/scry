@@ -31,7 +31,7 @@ export function walletView(w: W): WalletView {
   if (pc) lines.push({ key: 'past', label: 'wallet_xray.extra.past', value: v('wallet_xray.extra.past_value', { held: pc.stillHeld, total: pc.total }), tone: 'ink' });
   const y = w.viewer;
   if (y) {
-    const [a, b] = y.sharedTokens.map((s) => (s.symbol ? `$${s.symbol}` : ellipsify(s.mint, 4)));
+    const [a, b] = y.sharedTokens.map((s) => (s.symbol ? `$${s.symbol}` : ellipsify(s.mint)));
     const n = y.sharedTokens.length;
     if (a) lines.push({ key: 'you', label: 'wallet_xray.extra.you_share', value: v(`wallet_xray.extra.you_shared.${n > 2 ? 'many' : n > 1 ? 'two' : 'one'}`, { a, b: b ?? '', n: n - 2 }), tone: 'ink' });
     else if (y.heldCalls != null) lines.push({ key: 'you', label: 'wallet_xray.extra.you_hold', value: y.heldCalls > 0 ? v('wallet_xray.extra.you_held', { n: y.heldCalls }) : v('wallet_xray.extra.you_none'), tone: 'ink' });

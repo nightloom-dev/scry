@@ -4,7 +4,7 @@ import { useTheme } from '@/features/shell/data-access/use-theme'
 import { t } from '@/lib/i18n'
 import { TabBar } from '@/lib/ui/tab-bar'
 
-const TABS = ['shields', 'discover', 'history', 'settings']
+const TABS = ['scan', 'shields', 'discover', 'history', 'settings']
 
 export default function TabsLayout() {
   const { backgroundColor } = useTheme()

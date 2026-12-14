@@ -4,6 +4,8 @@ import { ellipsify } from '../../../lib/format'
 
 /** Бездействие = нет касаний карточки 10 мин (§4.6). */
 export const LIVE_IDLE_MS = 10 * 60 * 1000
+/** Сервер закрывает поток через 10 мин без текстового кадра клиента: шлём не чаще раза в минуту. */
+export const LIVE_KEEPALIVE_MS = 60 * 1000
 export const LIVE_MAX_TRADES = 20
 
 type Stats = Extract<LiveMessage, { type: 'stats' }>
@@ -44,22 +46,38 @@ export const buyerShare = (s: Stats | null) => {
  * Жизненный цикл потока: `connect` открывает источник и возвращает его закрытие.
  * close() — отписка (размонтирование); само закрывается через idleMs после последнего touch().
  */
-export function openLive(connect: () => () => void, idleMs = LIVE_IDLE_MS) {
+export function openLive(connect: () => () => void, idleMs = LIVE_IDLE_MS, send?: () => void) {
   const disconnect = connect()
+  let sentAt = Date.now() // соединение только открыто: серверный таймер идёт с этого момента
   let timer: ReturnType<typeof setTimeout>
+  let pending: ReturnType<typeof setTimeout> | undefined
   let done = false
   const close = () => {
     if (done) return
     done = true
     clearTimeout(timer)
+    clearTimeout(pending)
     disconnect()
   }
-  const touch = () => {
-    if (done) return
+  const arm = () => {
     clearTimeout(timer)
     timer = setTimeout(close, idleMs)
   }
-  touch()
+  const touch = () => {
+    if (done) return
+    arm()
+    if (!send || pending) return
+    const wait = sentAt + LIVE_KEEPALIVE_MS - Date.now()
+    const fire = () => {
+      pending = undefined
+      sentAt = Date.now()
+      send()
+    }
+    // последнее касание внутри минуты после кадра: кадр уходит в sentAt+минуту, а не теряется
+    if (wait <= 0) fire()
+    else pending = setTimeout(fire, wait)
+  }
+  arm() // открытие — не касание: кадров без касаний нет
   return { touch, close }
 }
 
@@ -77,7 +95,7 @@ export const flowTradeOfLive = (t: LiveTrade): FlowTrade => ({ key: t.tx, side: 
 export const flowTradeOf = (t: TradeRow): FlowTrade => ({ key: t.txHash, side: t.side, usd: t.valueUsd, sol: t.amountSol, wallet: t.trader, at: t.at })
 
 /** «Recent trades» кошелька: подпись строки — токен сделки (трейдер везде один — этот кошелёк). */
-export const walletTradeOf = (r: TradeRow): FlowTrade => ({ ...flowTradeOf(r), label: r.symbol ? `$${r.symbol}` : ellipsify(r.mint, 4) })
+export const walletTradeOf = (r: TradeRow): FlowTrade => ({ ...flowTradeOf(r), label: r.symbol ? `$${r.symbol}` : ellipsify(r.mint) })
 
 type LiveFlow = NonNullable<XrayRwaResponse['liveFlow']>
 export type FlowView = { pct: { buy: number; sell: number } | null; trades: FlowTrade[]; live: boolean }

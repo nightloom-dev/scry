@@ -8,7 +8,7 @@ import { space } from './tokens'
 export function ActionTile({ icon, label, onPress, disabled = false, testID, shortLabel }: { icon: IconName; label: string; onPress: () => void; disabled?: boolean; testID?: string; /** Шторка (SheetClean): только подпись label без иконки, строкой; текст — `shortLabel`. */ shortLabel?: string }) {
   if (shortLabel) {
     return (
-      <Pressable accessibilityLabel={label} accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} hitSlop={{ left: 8, right: 8 }} style={{ height: 44, justifyContent: 'center', minWidth: 44, opacity: disabled ? 0.5 : 1 }} testID={testID}>
+      <Pressable accessibilityLabel={label} accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} hitSlop={{ left: 8, right: 8 }} style={{ height: 48, justifyContent: 'center', minWidth: 48, opacity: disabled ? 0.5 : 1 }} testID={testID}>
         <Text tone="inkMuted" variant="label">{shortLabel}</Text>
       </Pressable>
     )
