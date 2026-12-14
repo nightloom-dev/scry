@@ -7,7 +7,7 @@ export const CG_TTL = {
   pool: 30,
   searchPools: 300,
   megafilter: 300,
-  // SPEC 5.10 says 5 minutes; to stay near 3.6k credits a day only fresh graduates refreshes that often (lead decision, assumption)
+  // SPEC 5.10 says 5 minutes; to stay near 3.6k credits a day only fresh graduates refresh that often (docs/spec/ASSUMPTIONS.md A-75)
   discoverFresh: 300,
   discoverCleanGainers: 900,
   discoverLpDumps: 900,

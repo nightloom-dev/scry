@@ -1,5 +1,5 @@
 // The on-chain half of the drill, used only by the worker process (the API holds no key). The real implementation is
-// scry-0ow.67 (mint, DAMM v2 pool, faucet transfer, liquidity pull, cleanup); tests use a fake.
+// DevnetDrillChain in chain-devnet.ts (mint, DAMM v2 pool, faucet transfer, liquidity pull, cleanup); tests use a fake.
 export type DrillSetupResult = {
   mint: string; pool: string; symbol: string;
   /** The drill authority: its liquidity removal on the pool is treated as the creator's own. */

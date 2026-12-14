@@ -1,5 +1,5 @@
 // Thresholds, penalties, windows and budgets of the X-Ray rules live here, not in rule code (SPEC 5.5.3).
-// Numbers marked "spec" come from the spec table; "assumed" ones are ours (see the task report) and calibrate on drill packs.
+// Numbers marked "spec" come from the spec table; "assumed" ones are ours and calibrate on drill packs.
 export const RULES_VERSION = 'r1-fast';
 export const RULES_VERSION_DEEP = 'r2';
 export const LEVEL_DANGER_BELOW = 40;

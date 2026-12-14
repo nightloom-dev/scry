@@ -18,8 +18,7 @@ const NET = '/onchain/networks/solana';
 const get = (cg: CgClient, path: string, query: Record<string, string | number | boolean>, ttlSec: number, priority: 0 | 2 | 3) =>
   within(cg.get(path, query, { ttlSec, priority }), CG_ATTRIBUTION_MS).then((r) => r.data);
 
-/** Pools whose DEX CoinGecko answered 400 "not tracked" on liquidity_events (pump-fun, DLMM, DBC, LaunchLab): never asked again in this process. */
-// ponytail: per pool, not per DEX id (the pool does not carry its DEX here); unbounded but one short string per pool seen.
+/** Pools whose DEX CoinGecko answered 400 "not tracked" on liquidity_events (pump-fun, DLMM, DBC, LaunchLab): never asked again in this process. Kept per pool, not per DEX id (the pool does not carry its DEX here); unbounded, but one short string per pool seen. */
 const noLiquidity = new Set<string>();
 const liquidity = (cg: CgClient, pool: string, query: Record<string, string | number>, prio: 0 | 3): Promise<unknown> =>
   noLiquidity.has(pool) ? Promise.resolve(undefined)

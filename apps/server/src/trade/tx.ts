@@ -59,7 +59,7 @@ export function compileV0(payer: Address, blockhash: Blockhash, instructions: In
 export const unsignedV0 = (payer: Address, blockhash: Blockhash, instructions: Instruction[]): string =>
   getBase64EncodedWireTransaction(compileV0(payer, blockhash, instructions));
 
-// ---- Classic SPL Token mint setup (drill training token, scry-0ow.67).
+// ---- Classic SPL Token mint setup (drill training token).
 
 /** Rent-exempt minimum for `space` bytes (the cluster's fixed rent parameters: 3480 lamports per byte-year x 2 years, 128 bytes of overhead). */
 export const rentExempt = (space: number): bigint => BigInt(space + 128) * 6960n;

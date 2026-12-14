@@ -155,7 +155,7 @@ export class CreditGovernor {
 
   allows(p: Priority): boolean {
     const l = this.level();
-    // No hard stop (lead decision): P0-P2 always allowed and counted; P2 degrades to polling via pollInsteadOfWs.
+    // No hard stop: P0-P2 always allowed and counted; P2 degrades to polling via pollInsteadOfWs.
     return p === 3 ? l === 'ok' : true;
   }
 

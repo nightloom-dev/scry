@@ -484,7 +484,7 @@ describe('limits, failures and links', () => {
     expect(hot.calls).toHaveLength(0); // a cached verdict needs no RPC either
   });
 
-  it('quick chip reads the feed record like the X-ray (scry-9t0.98): CLEAN without it, DANGER with it, CAUTION with a warn card', async () => {
+  it('quick chip reads the feed record like the X-ray: CLEAN without it, DANGER with it, CAUTION with a warn card', async () => {
     const clean = (u: string) => (u.includes('/info') ? res(200, { data: { attributes: { ...tokenInfo.data.attributes } } }) : res(200, market));
     const chip = async (flag?: LpFlag) => {
       const store = new Map<string, string>();

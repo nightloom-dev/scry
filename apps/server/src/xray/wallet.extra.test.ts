@@ -1,4 +1,4 @@
-// Wallet X-Ray, ADR-0024 fields (scry-9t0.60): recent trades, 30-day PnL, funded-by, rug links, past calls, viewer, verdict. Postgres for the SCRY side.
+// Wallet X-Ray, ADR-0024 fields: recent trades, 30-day PnL, funded-by, rug links, past calls, viewer, verdict. Postgres for the SCRY side.
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { routes } from '@scry/shared';
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
@@ -216,7 +216,7 @@ describe.skipIf(!DB)('wallet X-Ray: ADR-0024 fields', () => {
     expect(rug.verdict).toMatchObject({ score: 10, level: 'DANGER', headline: { key: 'headline.wallet_rug_links', params: { n: 1 } } }); // 100 - 65 - 25
   });
 
-  // ---- review round: a value shown as a fact is never better than the data ----
+  // ---- a value shown as a fact is never better than the data ----
   const withTable = async <T>(name: string, f: () => Promise<T>): Promise<T> => {
     await tdb.pg.unsafe(`alter table ${name} rename to ${name}_off`);
     try { return await f(); } finally { await tdb.pg.unsafe(`alter table ${name}_off rename to ${name}`); }

@@ -8,7 +8,7 @@ import { PINS_VERDICT_MAX_AGE_MS } from './config.js';
 /**
  * The bubble status of each mint: the level of its newest X-Ray verdict from the last hour (null = none) and the highest level among
  * the open incidents of this wallet on it (0 = none; the same visibility as `GET /v1/incidents`: the wallet's own watches).
- * No CoinGecko call. ponytail: one query pair per socket every 5 s; one shared query for all sockets if the number of bubbles grows.
+ * No CoinGecko call. Limit: one query pair per socket every 5 s; many bubbles would need one shared query for all sockets.
  */
 export async function readPins(db: PostgresJsDatabase, wallet: string, mints: string[], now: number): Promise<z.infer<typeof PinMessage>[]> {
   const [verdicts, open] = await Promise.all([

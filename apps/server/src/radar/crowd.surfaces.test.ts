@@ -1,4 +1,4 @@
-// R19 in the overlay (POST /v1/resolve/quick) and in Discover "Clean gainers" (scry-9t0.52): same verdict as the fast X-Ray, one batched radar read.
+// R19 in the overlay (POST /v1/resolve/quick) and in Discover "Clean gainers": same verdict as the fast X-Ray, one batched radar read.
 import { generateKeyPairSync } from 'node:crypto';
 import { routes } from '@scry/shared';
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';

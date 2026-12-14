@@ -87,7 +87,7 @@ export async function swapIx(a: {
   };
 }
 
-// ---- Pool creation and liquidity management (the drill authority's side; scry-0ow.67).
+// ---- Pool creation and liquidity management (the drill authority's side).
 // Layouts follow the public cp_amm source at Release 0.2.0 and were checked on LiteSVM against the real binary
 // (drill/chain-devnet.test.ts). Discriminators are sha256("global:<name>")[0..8].
 

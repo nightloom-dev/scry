@@ -440,7 +440,7 @@ describe('credits', () => {
   });
 });
 
-describe('round 2: a null input never reads as "no problem" (rule skipped, verdict partial)', () => {
+describe('a null input never reads as "no problem" (rule skipped, verdict partial)', () => {
   const partial = async (over: Table) => { const r = await run(over); expect(r.status).toBe(200); return r.v.partial; };
   it('R05 null creator share, R15 null gt_score, honeypot status unknown', async () => {
     expect(await partial([[re('/info'), infoDoc({ developer_holding_percentage: null })]])).toBe(true);
@@ -589,7 +589,7 @@ describe('established assets: a rule that cannot change the level cannot make th
   });
 });
 
-describe('round 3: skip only when the outcome depends on the missing data', () => {
+describe('skip only when the outcome depends on the missing data', () => {
   const acct = (mint: boolean, freeze: boolean) => ({ mintAccount: async () => ({ owner: SPL, dataB64: authMint(mint, freeze) }) });
   it('R01/R02 on the deep path come from the mint account, whatever CoinGecko says', async () => {
     const both = await run([[re('/info'), infoDoc({ mint_authority: null, freeze_authority: null })]], acct(true, true));
@@ -741,7 +741,7 @@ describe('live CoinGecko shapes (spike S4)', () => {
   });
 });
 
-describe('a started promise always has a handler (scry-9t0.93)', () => {
+describe('a started promise always has a handler', () => {
   /** Runs `fn` with a process listener; returns what the process saw as unhandled after a few event-loop turns. */
   const unhandled = async (fn: () => Promise<void>) => {
     const seen: unknown[] = [];

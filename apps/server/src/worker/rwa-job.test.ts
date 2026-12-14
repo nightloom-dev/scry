@@ -230,7 +230,7 @@ describe.skipIf(!DB)('rwa allow-list job (Postgres)', () => {
   });
 
 
-  // scry-9t0.100: the `stocks` feed document names stock tokens (quote side); the list has symbols only, so the asset is found by symbol (TSLAx -> TSLA).
+  // The `stocks` feed document names stock tokens (quote side); the list has symbols only, so the asset is found by symbol (TSLAx -> TSLA).
   const feedDoc = (rows: Array<[string, string]>) => ({
     data: rows.map(([mint], i) => ({ id: `solana_pool${i}`, attributes: { address: `ScrySynthPool${i}1111111111111111111111111111`.slice(0, 43), reserve_in_usd: '1000' }, relationships: { quote_token: { data: { id: `solana_${mint}` } }, dex: { data: { id: 'x' } } } })),
     included: rows.map(([mint, symbol]) => ({ type: 'token', id: `solana_${mint}`, attributes: { address: mint, symbol } })),

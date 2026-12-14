@@ -1,4 +1,4 @@
-// R07 on the fast path (scry-9t0.98): the Discover feed owns the fact. The feed writes a record per mint it shows; the fast verdict reads it.
+// R07 on the fast path: the Discover feed owns the fact. The feed writes a record per mint it shows; the fast verdict reads it.
 // A manual clock drives the client, its cache (TTL honoured) and the feed; no network.
 import { generateKeyPairSync } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';

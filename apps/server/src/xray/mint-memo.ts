@@ -1,6 +1,5 @@
-// The mint account read of the deep X-Ray (scry-9t0.105): live, 3 of 8 deep requests lost it to the 4 s budget while the public RPC answers in tens of ms.
-// Nothing remembered the answer, nothing retried it, and a late answer was thrown away. This keeps the call running past the budget, shares it between
-// concurrent requests, tries once more after a failure and remembers a good answer for a short time.
+// The mint account read of the deep X-Ray. The call keeps running past the 4 s budget (the public RPC usually answers in tens of ms), is shared between
+// concurrent requests, is tried once more after a failure, and a good answer is remembered for a short time.
 import { within } from '../api/errors.js';
 import type { MintAccount } from './deep.js';
 import { DEEP_SOURCE_TIMEOUT_MS } from './rules.config.js';

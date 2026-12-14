@@ -18,7 +18,7 @@ export const STATS_BACKOFF = { baseMs: 1000, maxMs: 60_000 } as const;
 export const STATS_MESSAGE_CREDITS = 0.1;
 /** Lowest priority (P3): the governor refuses it first when spending runs ahead of the daily pace. */
 export const STATS_PRIORITY = 3;
-// ponytail: the spec gives no length for "until the governor's next window"; a fixed hold, then the governor is asked again.
+// Fixed hold after a refusal (the spec gives no length for "until the governor's next window"); then the governor is asked again.
 export const STATS_REFUSED_HOLD_MS = 5 * 60_000;
 /** `{code: 2000}` answers a successful subscription (S4 row 7). */
 const STATS_CODE_OK = 2000;

@@ -13,7 +13,7 @@ import { metrics as defaultMetrics, type Metrics } from './metrics.js';
 import { noticeDetail, textsFor, type AlarmTexts } from './texts.js';
 
 /**
- * What the keeper's auto-exit entry point looks like (declared here structurally; the lead wires the keeper to it). The keeper is the
+ * What the keeper's auto-exit entry point looks like (declared here structurally; the worker wires the keeper to it). The keeper is the
  * only writer of the executions row, incidents.execution_id, incidents.saved_usd_est, the watch status and the `event.auto_exit` event.
  */
 export type AutoExitResult =

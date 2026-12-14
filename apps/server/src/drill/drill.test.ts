@@ -480,7 +480,7 @@ describe.skipIf(!DB || !REDIS)('Rug Drill: setup, start, worker job, read (Postg
     });
   });
 
-  describe('review round 2', () => {
+  describe('drill limits, pull timing and late results', () => {
     const readyRow = async (w: string, chain = new FakeChain(), o: { job?: ReturnType<typeof jobFor> } = {}) => {
       const job = o.job ?? jobFor(chain);
       await job();
@@ -488,7 +488,7 @@ describe.skipIf(!DB || !REDIS)('Rug Drill: setup, start, worker job, read (Postg
       return { chain, job, id: r.json().drillId as string, mint: r.json().mint as string, pool: r.json().pool as string };
     };
 
-    it('B1: deleting the account keeps the limits and the drip (delete, then setup inside the gap is 429; later no second drip), and the cleanup still closes the pool', async () => {
+    it('deleting the account keeps the limits and the drip (delete, then setup inside the gap is 429; later no second drip), and the cleanup still closes the pool', async () => {
       const { deleteWallet } = await import('../auth/delete-me.js');
       const w = wallet(50), chain = new FakeChain(), job = jobFor(chain);
       const d = await readyRow(w, chain, { job });
@@ -507,7 +507,7 @@ describe.skipIf(!DB || !REDIS)('Rug Drill: setup, start, worker job, read (Postg
       expect(chain.cleanups).toContainEqual({ pool: d.pool, mint: d.mint });
     });
 
-    it('B2: a setup that never resolves fails after its limit and the next setup is served; a hung pull does not stop another drill; a hung cleanup does not delay a pull', async () => {
+    it('a setup that never resolves fails after its limit and the next setup is served; a hung pull does not stop another drill; a hung cleanup does not delay a pull', async () => {
       const chain = new FakeChain(), job = jobFor(chain, { limitsMs: { setup: 80, pull: 80, cleanup: 400 } });
       await job();
       chain.hangSetups = 1;
@@ -551,7 +551,7 @@ describe.skipIf(!DB || !REDIS)('Rug Drill: setup, start, worker job, read (Postg
       await pass;
     });
 
-    it('B3: a due drill is pulled only once the detector tracks its mint; the job asks for one reread per pass; the real pull moment is stored and shown', async () => {
+    it('a due drill is pulled only once the detector tracks its mint; the job asks for one reread per pass; the real pull moment is stored and shown', async () => {
       const w = wallet(57), chain = new FakeChain();
       let tracked = false, rereads = 0;
       const job = jobFor(chain, { tracked: () => tracked, reread: async () => { rereads++; } });
@@ -570,7 +570,7 @@ describe.skipIf(!DB || !REDIS)('Rug Drill: setup, start, worker job, read (Postg
       clock = t;
     });
 
-    it('B4: a chain that fails after spending is stopped by the 60 s gap and the daily cap, and the drip is asked once', async () => {
+    it('a chain that fails after spending is stopped by the 60 s gap and the daily cap, and the drip is asked once', async () => {
       const w = wallet(58), chain = new FakeChain(), job = jobFor(chain), t = clock;
       await job();
       chain.setupError = () => Object.assign(new Error('second transaction ambiguous'), { mint: fake(60), pool: fake(61), stage: 'pool' });
@@ -611,7 +611,7 @@ describe.skipIf(!DB || !REDIS)('Rug Drill: setup, start, worker job, read (Postg
       expect((await rowsOf(w))[0]!.result).not.toMatchObject({ fundAttempted: true });
     });
 
-    it('N3: a requested row older than the API wait fails without a chain call and does not count', async () => {
+    it('a requested row older than the API wait fails without a chain call and does not count', async () => {
       const w = wallet(60), chain = new FakeChain(), job = jobFor(chain);
       const [r] = await db.insert(drills).values({ wallet: w, packSlug: 'fake-rug', status: 'requested', createdAt: new Date(clock - 50_000) }).returning();
       await job();
@@ -620,7 +620,7 @@ describe.skipIf(!DB || !REDIS)('Rug Drill: setup, start, worker job, read (Postg
       await withWorker(job, async () => expect((await setup(w)).statusCode).toBe(200));
     });
 
-    it('N4: the detection latency is real time: 2 s of latency still gives the zero-latency figure, 15 s moves past the drop', async () => {
+    it('the detection latency is real time: 2 s of latency still gives the zero-latency figure, 15 s moves past the drop', async () => {
       const w = wallet(61), d = await readyRow(w);
       const wt = await arm(w, d.mint, d.pool);
       const t = clock;
@@ -641,7 +641,7 @@ describe.skipIf(!DB || !REDIS)('Rug Drill: setup, start, worker job, read (Postg
       await quiesce();
     });
 
-    it('N7: a pack that drained 100% pulls 80%, while the app is told the real share', async () => {
+    it('a pack that drained 100% pulls 80%, while the app is told the real share', async () => {
       const dir = mkdtempSync(join(tmpdir(), 'drillfull-'));
       try {
         writeTestPack(dir, { slug: 'full', pct: 100, synthetic: true });

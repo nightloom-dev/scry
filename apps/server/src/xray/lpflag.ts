@@ -1,4 +1,4 @@
-// What the Discover feed `lp_dumps` last showed for a mint: the fast verdict reads it instead of recomputing the removal (scry-9t0.98).
+// What the Discover feed `lp_dumps` last showed for a mint: the fast verdict reads it instead of recomputing the removal.
 import type { CgClient } from '../cg/client.js';
 import { LP_WINDOW_SEC } from '../discover/discover.config.js';
 

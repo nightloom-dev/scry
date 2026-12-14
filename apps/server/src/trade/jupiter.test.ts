@@ -307,7 +307,7 @@ describe.skipIf(!DB)('mainnet quote (Postgres)', () => {
     expect(await err(mk({ rpc: mintRpc(null) }), body())).toEqual([409, 'pool_unsupported']);
   });
 
-  // ---- simulation of the transaction before it is handed over (scry-9t0.72)
+  // ---- simulation of the transaction before it is handed over
   const shape = (b64tx: string) => {
     const tx = getTransactionDecoder().decode(new Uint8Array(getBase64Encoder().encode(b64tx)));
     const m = getCompiledTransactionMessageDecoder().decode(tx.messageBytes) as { header: { numSignerAccounts: number; numReadonlySignerAccounts: number; numReadonlyNonSignerAccounts: number }; staticAccounts: string[]; lifetimeToken: string; addressTableLookups?: unknown; instructions: { programAddressIndex: number; accountIndices?: number[]; data?: Uint8Array }[] };
@@ -541,7 +541,7 @@ describe.skipIf(!DB)('mainnet quote (Postgres)', () => {
     expect(await err(mk({ rpc: run(11n) }), body())).toEqual([502, 'swap_unavailable']);
   });
 
-  // ---- review follow-ups (scry-9t0.87): general key rule, the fee of the simulation, the slot of the read
+  // ---- general key rule, the fee of the simulation, the slot of the read
   const heldBy = (w: string, at: number, size = 200) => { const d = new Uint8Array(size); d.set(getAddressEncoder().encode(address(w)), at); return d; };
   const keyed = (pre: Uint8Array<ArrayBuffer>, post: Uint8Array<ArrayBuffer> | null, o: { owner?: string; postOwner?: string } = {}) => (w: World) => {
     w.pre.set(OTHER_TOK, rawAcc(1_000_000n, o.owner ?? STRANGER, pre));
@@ -866,7 +866,7 @@ describe.skipIf(!DB || !REDIS)('quote limit per wallet (Postgres + Redis)', () =
     const far = routes.tradeQuote.response.parse((await qa(cgApp(countingCg({ prices: { [WSOL]: '150', [MINT]: '0.0131' } }).cg), B())).json());
     expect(far.check).toBe('BLOCK');
   });
-  it('the buy check reads the feed record like the X-ray (scry-9t0.98): verdictLevel and its reason follow the card, CAUTION only changes the level', async () => {
+  it('the buy check reads the feed record like the X-ray: verdictLevel and its reason follow the card, CAUTION only changes the level', async () => {
     const level = async (flag?: LpFlag) => {
       const store = new Map<string, string>();
       const cache: CgCache = { get: async (k) => store.get(k) ?? null, set: async (k, v) => { store.set(k, v); } };

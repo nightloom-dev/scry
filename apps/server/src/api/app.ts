@@ -47,7 +47,6 @@ const denyAll: preHandlerAsyncHookHandler = async (_req, reply) => {
   return fail(reply, 401, 'unauthorized', 'authentication unavailable');
 };
 
-// ponytail: hand-written Prometheus text; switch to prom-client (needs an ADR) when we need histograms
 export function buildApp(deps: Deps, opts: { logger?: boolean | { level: string; stream: { write(msg: string): void } }; trustProxy?: boolean | number | string } = {}): FastifyInstance {
   const logger = opts.logger ? { ...(opts.logger === true ? {} : opts.logger), serializers: { req: logRequest, err: logErr }, hooks: logHooks } : false;
   const app = Fastify({ logger, trustProxy: opts.trustProxy ?? false } as FastifyServerOptions);
@@ -104,6 +103,7 @@ export function buildApp(deps: Deps, opts: { logger?: boolean | { level: string;
     return reply.code(body.db && body.redis ? 200 : 503).send(body);
   });
 
+  // Limit: hand-written Prometheus text (one gauge, one counter); histograms would need prom-client (a new dependency).
   app.get('/metrics', async (_req, reply) => {
     const lines = [
       '# HELP scry_up Process is up.', '# TYPE scry_up gauge', 'scry_up 1',

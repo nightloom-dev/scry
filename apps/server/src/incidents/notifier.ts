@@ -95,7 +95,7 @@ export async function sweepRepeats(d: NotifierDeps, now: Date = new Date()): Pro
   return rows.length;
 }
 
-// --- Incident lifecycle for the detector (scry-0ow.38) ---
+// --- Incident lifecycle for the detector ---
 // Ownership: the detector writes the incident row, its signal events and the ring state (`call_status`, `last_ring_at`,
 // `ring_count`), the `call` event and the push. The keeper alone writes `executions`, `incidents.execution_id`,
 // `incidents.saved_usd_est`, the watch status and the `tx` event `event.auto_exit`.
@@ -236,7 +236,7 @@ export async function raiseAlarm(d: NotifierDeps, id: string, a: Alarm, opts: { 
 export async function updateAlarm(d: NotifierDeps, id: string, a: Alarm): Promise<{ pushed: number }> {
   const { push, wallet } = await pushOf(d, id, a);
   const exit = exitOf(a).exit ?? null;
-  // The stored kind: the marker, else (rows written before the marker existed) the old English prefix. ponytail: drop the fallback once old incidents are closed.
+  // The stored kind: the marker, else (rows written before the marker existed) the old English prefix. The fallback can go once those incidents are closed.
   const stored = sql`coalesce(data->>'exit', case when data->'push'->>'statusText' like 'Auto-exit did not run%' then 'did_not_run' end, '')`;
   const done = await d.db.execute(sql`
     update incident_events set data = jsonb_set(data, '{push}', ${JSON.stringify(push)}::jsonb) || ${JSON.stringify(exit ? { exit } : {})}::jsonb

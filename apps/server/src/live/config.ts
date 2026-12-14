@@ -7,7 +7,7 @@ export const LIVE_IDLE_MS = 10 * 60_000;
 /** Protocol ping interval; a socket that did not answer the previous ping is terminated. */
 export const LIVE_PING_MS = 30_000;
 export const LIVE_MAX_SOCKETS_PER_INSTALL = 3;
-// ponytail: P2 is never refused by the governor, so this cap bounds the worst case: 5 pools x 6 calls a minute = 30 credits a minute; raise it once the credit budget allows.
+// Limit: the governor never refuses P2, so this cap bounds the worst case: 5 pools x 6 calls a minute = 30 credits a minute.
 export const LIVE_MAX_POOLS = 5;
 /** A socket with more unsent bytes than this is terminated (a client that does not read). */
 export const LIVE_MAX_BUFFERED = 1024 * 1024;

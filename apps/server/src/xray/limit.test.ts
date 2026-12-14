@@ -8,7 +8,7 @@ import { CG_NEGATIVE_TTL_SEC } from '../cg/ttl.js';
 import { DEEP_CAPS, RESOLVE_CAPS, RESOLVE_QUICK_CAPS, ROUTE_CAPS, XRAY_CAPS } from './limit.js';
 import { MINT, OTHER, TOKEN, WALLET, fake, getJson, memRedis, withOver } from './testkit.js';
 
-// scry-9t0.107: a per-install limit on the X-Ray routes and a short negative cache for mints CoinGecko answers 404 for.
+// A per-install limit on the X-Ray routes and a short negative cache for mints CoinGecko answers 404 for.
 const OTHER_TOKEN = 'other-install-token';
 const ih = sha256(TOKEN).slice(0, 32);
 const key = (k: string) => `t:rl:${k}:${ih}`;

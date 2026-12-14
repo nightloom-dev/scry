@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MINT, TOKEN, addr, appWith, getJson, searchDoc, splMint, withOver, type Table } from './testkit.js';
 
-// scry-9t0.104: one info line per X-Ray request names the sources that did not arrive (names and codes only).
+// One info line per X-Ray request names the sources that did not arrive (names and codes only).
 const re = (s: string) => new RegExp(s);
 const full = Array.from({ length: 20 }, (_, i) => ({ a: i ? addr(i % 10) : MINT, symbol: i ? 'FILL' : 'GIGA' }));
 async function ask(path: 'deep' | 'fast', over: Table = [], xray: { deepBudgetMs?: number } = {}) {
