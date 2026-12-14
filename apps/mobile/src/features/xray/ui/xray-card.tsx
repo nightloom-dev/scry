@@ -57,13 +57,13 @@ export function XrayTokenCard({ mint, armed = false, compact = false, onFull, on
       <View style={{ gap: space[4] }}>
         <TokenHeader status={verdict.status} token={token} />
         <View style={{ backgroundColor: color.line, height: 1, marginHorizontal: -space[6] }} />
-        <ScoreBlock refined={refined} refining={refining} verdict={verdict} />
+        <ScoreBlock phase={{ refined, refining }} verdict={verdict} />
         <Text variant="heading">{t(verdict.headline)}</Text>
         {chart}
         {rows.length || hold ? (
           <FactList>
             {rows.map((f) => <FactRow key={f.rule} label={t(f.title)} source={sourceText(f.sources)} severity={f.severity} tone={factTone(f.severity)} />)}
-            {hold ? <FactRow indent label={t('overlay.sk.hold')} tone="ink" value={`${formatNum(hold.amount)} ${token.symbol}${hold.usd === null ? '' : ` · ${formatUsd(hold.usd)}`}`} /> : null}
+            {hold ? <FactRow indent label={t('overlay.sk.hold')} tone="ink" value={`${[formatNum(hold.amount), token.symbol].filter(Boolean).join(' ')}${hold.usd === null ? '' : ` · ${formatUsd(hold.usd)}`}`} /> : null}
           </FactList>
         ) : null}
         <TokenActions key={verdict.id} armed={armed} compact mint={mint} onArm={onArm} onClose={onClose} onFull={onFull} onOpenToken={onOpenToken} onTrade={onTrade} original={original} receiptUrl={receiptUrl} token={token} verdict={verdict} />
@@ -75,7 +75,7 @@ export function XrayTokenCard({ mint, armed = false, compact = false, onFull, on
     <View onTouchStart={live.touch} style={{ gap: space[6] }}>
       <TokenHeader status={verdict.status} token={token} />
       <View style={{ gap: space[4] }}>
-        <ScoreBlock refined={refined} refining={refining} verdict={verdict} />
+        <ScoreBlock phase={{ refined, refining }} verdict={verdict} />
         <Text variant="heading">{t(verdict.headline)}</Text>
       </View>
       {chart}

@@ -10,13 +10,14 @@ import { color, space } from './tokens';
 /**
  * Страница экрана макета v2: фон bg-000, поля 24, контент растягивается на высоту (низ с `marginTop: 'auto'` прижимается к краю).
  * `back` — подпись: сверху BackHeader со сдвигом макета (−12 по бокам, −10 сверху) и переходом «назад» (нет истории — на главную).
+ * `onBack` replaces the default «back» (for in-screen steps that are not routes).
  * `topGap` — отступ под статус-баром (вкладки — 16), `bottomInset: false` — без нижней зоны жестов (под таб-баром).
  * `scrollKey` — при смене прокрутка уходит наверх.
  * `scrollEndKey` — when it changes to a non-null value, scrolls to the end once (for example to the buy button below a long list).
  * `footer` — закреплён внизу вне прокрутки (с нижней зоной жестов).
  * Системную шапку маршрут скрывает.
  */
-export function Screen({ children, back, right, footer, testID, topGap = space[2], bottomInset = true, scrollKey, scrollEndKey }: { scrollEndKey?: string | null; children: ReactNode; back?: string; right?: ReactNode; footer?: ReactNode; testID?: string; topGap?: number; bottomInset?: boolean; scrollKey?: string }) {
+export function Screen({ children, back, onBack, right, footer, testID, topGap = space[2], bottomInset = true, scrollKey, scrollEndKey }: { scrollEndKey?: string | null; children: ReactNode; back?: string; onBack?: () => void; right?: ReactNode; footer?: ReactNode; testID?: string; topGap?: number; bottomInset?: boolean; scrollKey?: string }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const reduced = useReducedMotion();
@@ -37,7 +38,7 @@ export function Screen({ children, back, right, footer, testID, topGap = space[2
     >
       {back ? (
         <View style={{ marginHorizontal: -space[3], marginTop: -10 }}>
-          <BackHeader label={back} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} right={right} testID={testID ? `${testID}-header` : undefined} />
+          <BackHeader label={back} onBack={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))} right={right} testID={testID ? `${testID}-header` : undefined} />
         </View>
       ) : null}
       {children}
