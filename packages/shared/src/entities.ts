@@ -1,5 +1,5 @@
-// Извлечение сущностей на устройстве (SPEC §4.4). Грамматика общая с Kotlin; паритет — через
-// test-vectors/entities.json. Текст переписки на сервер не уходит: наружу только EntityInput.
+// On-device entity extraction. The grammar is shared with Kotlin; parity is enforced through
+// test-vectors/entities.json. Chat text never leaves the device: only EntityInput goes out.
 import type { EntityInput } from './api/index';
 
 export type ExtractedEntity = { start: number; end: number } & (
@@ -7,7 +7,7 @@ export type ExtractedEntity = { start: number; end: number } & (
   | { kind: 'truncated'; prefix: string; suffix: string }
   | { kind: 'ticker'; symbol: string; dollar: boolean }
   | { kind: 'link'; url: string }
-  // Только подсказка для Post-Time Alignment; в EntityInput его нет.
+  // Only a hint for Post-Time Alignment; EntityInput does not carry it.
   | { kind: 'post_time'; value: string }
 );
 
@@ -16,7 +16,7 @@ const B58_RE = '[1-9A-HJ-NP-Za-km-z]';
 const NO_ALNUM_BEFORE = '(?<![A-Za-z0-9])';
 const NO_ALNUM_AFTER = '(?![A-Za-z0-9])';
 
-/** Base58 → ровно 32 байта (ведущие «1» = нулевые байты). */
+/** Base58 decodes to exactly 32 bytes (leading «1» = zero bytes). */
 export function isBase58Pubkey(s: string): boolean {
   if (s.length < 32 || s.length > 44) return false;
   const bytes: number[] = []; // little-endian
@@ -43,10 +43,11 @@ const MAX_VARIANTS = 64;
 const MAX_SUBST = 3;
 
 /**
- * Варианты строки 32–44 символов, не прошедшей base58→32 байта (§4.4): замены по таблице
- * путаниц, ≤3 замены, ≤64 валидных варианта. Символы `0 O I l` вне base58, поэтому валиден
- * лишь вариант, где заменены ВСЕ путаемые позиции (их ≤3, иначе []). Порядок: первая позиция —
- * внешний цикл, символы в порядке таблицы. Валидная строка или не-кандидат → [].
+ * Variants of a 32–44 character string that does not decode to 32 base58 bytes: substitutions from the
+ * confusion table, at most 3 substitutions, at most 64 valid variants. The characters `0 O I l` are outside
+ * base58, so only a variant that replaces ALL confusable positions is valid (at most 3 of them, else []).
+ * Order: the first position is the outer loop, characters in table order. A valid string or a
+ * non-candidate gives [].
  */
 export function ocrVariants(s: string): string[] {
   if (s.length < 32 || s.length > 44 || isBase58Pubkey(s)) return [];
@@ -59,7 +60,7 @@ export function ocrVariants(s: string): string[] {
 
 const HOSTS =
   'geckoterminal\\.com|coingecko\\.com|dexscreener\\.com|birdeye\\.so|solscan\\.io|explorer\\.solana\\.com|pump\\.fun|meteora\\.ag|raydium\\.io|jup\\.ag|dial\\.to';
-// 1 — solana:/solana-action:; 2 — схема; 3 — хост; 4 — путь/запрос.
+// 1: solana:/solana-action:; 2: scheme; 3: host; 4: path/query.
 const LINK_RE = new RegExp(
   `((?<![\\w.-])solana(?:-action)?:[^\\s]+)|(?<![\\w@.-])(https?://)?((?:[a-z0-9-]+\\.)*(?:${HOSTS}))(?![\\w-]|\\.\\w)([/?#][^\\s]*)?`,
   'gi',
@@ -79,7 +80,7 @@ const TIME_RES = [
 
 const blank = (s: string, a: number, b: number) => s.slice(0, a) + ' '.repeat(b - a) + s.slice(b);
 
-/** Тикер из ссылки (A-25): coingecko /coins/<slug>, query symbol=/ticker=. */
+/** Ticker from a link: coingecko /coins/<slug>, query symbol=/ticker=. */
 function linkTickerHints(url: string): string[] {
   const hints: string[] = [];
   const slug = /\/coins\/([A-Za-z][A-Za-z0-9]{1,14})(?=[/?#]|$)/.exec(url)?.[1];
@@ -91,13 +92,13 @@ function linkTickerHints(url: string): string[] {
 
 export function extractEntities(text: string): ExtractedEntity[] {
   const out: ExtractedEntity[] = [];
-  let rest = text; // потреблённые фрагменты затираются пробелами, позиции сохраняются
+  let rest = text; // consumed fragments are blanked with spaces so positions stay valid
   const hints = new Set<string>();
 
   for (const m of text.matchAll(LINK_RE)) {
-    if (m[1] && !m[1].startsWith('solana')) continue; // схемы — только строчные
+    if (m[1] && !m[1].startsWith('solana')) continue; // schemes are lowercase only
     const raw = m[0].replace(TRAIL, '');
-    // Без схемы ссылка считается только с путём: голое «pump.fun» в тексте — не ссылка.
+    // Without a scheme a link counts only with a path: a bare «pump.fun» in text is not a link.
     if (!m[1] && !m[2] && raw.length <= (m[3] as string).length) continue;
     const url = m[1] || m[2] ? raw : `https://${raw}`;
     out.push({ kind: 'link', url, start: m.index, end: m.index + raw.length });
@@ -110,7 +111,7 @@ export function extractEntities(text: string): ExtractedEntity[] {
     const end = start + m[0].length;
     if (isBase58Pubkey(m[0])) out.push({ kind: 'address', value: m[0], start, end });
     else if (/\d/.test(m[0])) {
-      // OCR-кандидат: ≥1 цифра отсекает длинные слова (ASSUMPTIONS A-28).
+      // OCR candidate: requiring at least one digit rules out long words.
       const v = ocrVariants(m[0]);
       if (v.length) out.push({ kind: 'address', value: m[0], ocrVariants: v, start, end });
     } else continue;
@@ -118,7 +119,7 @@ export function extractEntities(text: string): ExtractedEntity[] {
   }
 
   for (const m of rest.matchAll(TRUNC_RE)) {
-    // Проза вроде «wait...what» отсекается: нужна цифра или заглавная буква.
+    // Prose like «wait...what» is rejected: a digit or an uppercase letter is required.
     if (!/[0-9A-Z]/.test((m[1] as string) + (m[3] as string))) continue;
     const end = m.index + m[0].length;
     out.push({ kind: 'truncated', prefix: m[1] as string, suffix: m[3] as string, start: m.index, end });
@@ -134,7 +135,7 @@ export function extractEntities(text: string): ExtractedEntity[] {
     out.push({ kind: 'ticker', symbol, dollar: true, start: m.index, end });
     rest = blank(rest, m.index, end);
   }
-  // Без «$» — только слово, совпадающее с тикером из ссылки в том же тексте (A-25).
+  // Without «$», only a word matching a ticker from a link in the same text.
   for (const h of hints) {
     if (seen.has(h)) continue;
     const m = new RegExp(`(?<![A-Za-z0-9_$])${h}(?![A-Za-z0-9_])`, 'i').exec(rest);
@@ -144,7 +145,7 @@ export function extractEntities(text: string): ExtractedEntity[] {
     }
   }
 
-  rest = rest.replace(/\$\d[\w.,]*/g, (m) => ' '.repeat(m.length)); // суммы «$5m» — не время
+  rest = rest.replace(/\$\d[\w.,]*/g, (m) => ' '.repeat(m.length)); // amounts like «$5m» are not times
   for (const re of TIME_RES)
     for (const m of rest.matchAll(re))
       out.push({ kind: 'post_time', value: m[0], start: m.index, end: m.index + m[0].length });
@@ -152,7 +153,7 @@ export function extractEntities(text: string): ExtractedEntity[] {
   return out.sort((a, b) => a.start - b.start || a.end - b.end);
 }
 
-/** Сущности → провод. Время не уходит; OCR-кандидат: value = первый вариант, остальные — ocrVariants. */
+/** Entities to wire format. The time is not sent; for an OCR candidate value is the first variant and the rest come from ocrVariants. */
 export function toEntityInputs(entities: ExtractedEntity[]): EntityInput[] {
   const res: EntityInput[] = [];
   for (const e of entities) {

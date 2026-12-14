@@ -1,5 +1,5 @@
-// Таблица маршрутов API v1 (SPEC §5.2): единый источник для клиента (apps/mobile) и сервера (apps/server).
-// Путь с параметрами — `:name`. Ответ сервера валидируется `response`, ошибка — ApiError.
+// API v1 route table: the single source for the client (apps/mobile) and the server (apps/server).
+// Path parameters are written `:name`. The server response is validated with `response`; errors are ApiError.
 import { z } from 'zod';
 import * as A from './auth';
 import * as C from './community';
@@ -40,13 +40,13 @@ export const routes = {
   guardUpdatePrepare: { method: 'POST', path: '/v1/guards/:id/update/prepare', auth: 'jwt', body: T.GuardUpdateRequest, response: T.GuardPrepareResponse },
   guardCancelPrepare: { method: 'POST', path: '/v1/guards/:id/cancel/prepare', auth: 'jwt', body: Empty, response: T.GuardPrepareResponse },
   guards: { method: 'GET', path: '/v1/guards', auth: 'jwt', query: T.GuardsQuery, response: T.GuardsResponse },
-  // ADR-0015: повтор по той же подписи — 200 с текущим status и тем же refId.
+  // ADR-0015: a repeat with the same signature returns 200 with the current status and the same refId.
   txConfirm: { method: 'POST', path: '/v1/tx/confirm', auth: 'jwt', body: T.TxConfirmRequest, response: T.TxConfirmResponse },
 
   devices: { method: 'POST', path: '/v1/devices', auth: 'install', body: I.DeviceRequest, response: Ok },
   incidents: { method: 'GET', path: '/v1/incidents', auth: 'jwt', response: I.IncidentsResponse },
   incident: { method: 'GET', path: '/v1/incidents/:id', auth: 'jwt', response: I.IncidentDetail },
-  // ADR-0007: ack шлёт натив из убитого процесса — installToken; сервер проверяет, что инцидент адресован устройству.
+  // ADR-0007: the ack is sent by native code from a killed process, so it uses installToken; the server checks that the incident was addressed to this device.
   incidentAck: { method: 'POST', path: '/v1/incidents/:id/ack', auth: 'install', body: I.IncidentAckRequest, response: Ok },
 
   discover: { method: 'GET', path: '/v1/discover', auth: 'install', query: C.DiscoverQuery, response: C.DiscoverResponse },
@@ -68,7 +68,7 @@ export type RouteResponse<N extends RouteName> = z.infer<Routes[N]['response']>;
 export type RouteBody<N extends RouteName> = Routes[N] extends { body: z.ZodType } ? z.infer<Routes[N]['body']> : never;
 export type RouteQuery<N extends RouteName> = Routes[N] extends { query: z.ZodType } ? z.input<Routes[N]['query']> : never;
 
-/** Подставляет `:params` в путь маршрута (с URL-кодированием). */
+/** Substitutes `:params` into the route path (URL-encoded). */
 export function buildPath(path: string, params: Record<string, string> = {}): string {
   return path.replace(/:(\w+)/g, (_, k: string) => {
     const v = params[k];
@@ -77,7 +77,7 @@ export function buildPath(path: string, params: Record<string, string> = {}): st
   });
 }
 
-/** WebSocket-эндпоинты (§5.2): сообщения — LiveMessage / PinMessage. JSON-RPC прокси `POST /v1/rpc/:cluster` — без схемы. */
+/** WebSocket endpoints: messages are LiveMessage / PinMessage. The JSON-RPC proxy `POST /v1/rpc/:cluster` has no schema. */
 export const wsRoutes = {
   live: { path: '/v1/live', auth: 'install', message: I.LiveMessage },
   livePins: { path: '/v1/live/pins', auth: 'jwt', message: I.PinMessage },
