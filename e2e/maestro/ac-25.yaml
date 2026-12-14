@@ -25,5 +25,5 @@ name: AC-25 voicemail (mock)
     timeout: 15000
 - tapOn:
     id: "history-voicemail-item"
-# The label is "Auto-exit executed · Missed call"; match a substring with a regex, because Maestro matches the whole text.
+# The status line is "Auto-exit executed · Missed call"; match a substring with a regex, because Maestro matches the whole text.
 - assertVisible: ".*Missed call.*"

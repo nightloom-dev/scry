@@ -53,7 +53,7 @@ name: README screenshots (mock)
     clearState: true
 - tapOn:
     id: "onboarding-sandbox"
-# The post with the image is below the fold (after the hint and the 48 dp Share); RN appends accessibilityHint to the label, so match by prefix.
+# The post with the image is below the fold (after the hint and the 48 dp Share), so scroll to it.
 - scrollUntilVisible:
     element:
       text: "Screenshot post, long-press to share.*"
