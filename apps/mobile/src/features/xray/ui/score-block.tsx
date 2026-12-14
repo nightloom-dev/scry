@@ -37,9 +37,9 @@ export function ScoreBlock({ verdict, refined = false, refining = false }: { ver
         <Text accessibilityLabel={t('badge.score_label', { level: t(verdictBadge(verdict.level).labelKey), score: verdict.score })} style={{ minWidth: 40 }} variant="score">{verdict.score}</Text>
         <View style={{ flex: 1, justifyContent: 'space-between', minWidth: 0 }}>
           {/* Два узла, чтобы «Computed by SCRY…» был отдельным элементом (e2e AC-9 ищет его по тексту). */}
-          <View style={{ flexDirection: 'row', gap: space[1] }}>
+          <View>
             <Text tone="inkFaint" variant="label">{t('score.safety_scale')}</Text>
-            <Text style={{ flexShrink: 1 }} tone="inkFaint" variant="label">{t('attribution.computed_by_scry')}</Text>
+            <Text tone="inkFaint" variant="label">{t('attribution.computed_by_scry')}</Text>
           </View>
           <TickStrip level={verdict.level} score={verdict.score} />
         </View>

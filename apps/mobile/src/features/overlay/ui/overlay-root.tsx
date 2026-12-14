@@ -28,7 +28,7 @@ const XrayWalletCard = lazy(() => import('@/features/xray/ui/wallet-card').then(
 
 const tokenTarget = (mint: string): Target => ({ kind: 'token', mint, symbol: null, name: null })
 
-function FrameView({ frame, push, back, onReady }: { frame: Frame; push: (f: Frame) => void; back: () => void; onReady: () => void }) {
+function FrameView({ frame, push, back, close, onReady }: { frame: Frame; push: (f: Frame) => void; back: () => void; close: () => void; onReady: () => void }) {
   // Кошелёк и тикер в шторке — компактные (SheetWallet/SheetTicker); «Full X-Ray» раскрывает полную карточку на месте.
   const [full, setFull] = useState(false)
   if (frame.name === 'armguard') return <ArmGuardCard mint={frame.mint} onDone={back} />
@@ -37,7 +37,7 @@ function FrameView({ frame, push, back, onReady }: { frame: Frame; push: (f: Fra
   const open = (x: Target) => push({ name: 'xray', target: x })
   switch (target.kind) {
     case 'token':
-      return <TokenFrame mint={target.mint} onReady={onReady} onArm={() => push({ name: 'armguard', mint: target.mint })} onOpenToken={(mint) => open(tokenTarget(mint))} onTrade={(arm) => push({ name: 'trade', mint: target.mint, arm })} />
+      return <TokenFrame mint={target.mint} onClose={close} onReady={onReady} onArm={() => push({ name: 'armguard', mint: target.mint })} onOpenToken={(mint) => open(tokenTarget(mint))} onTrade={(arm) => push({ name: 'trade', mint: target.mint, arm })} />
     case 'wallet':
       return full || target.postTimes?.length
         ? <XrayWalletCard address={target.address} onReady={onReady} postTimes={target.postTimes} token={target.token} />
@@ -62,7 +62,7 @@ function ResultSheet({ frame, label, canPop, back, push }: { frame: Frame; label
             <Button label={t('overlay.back')} onPress={back} variant="text" />
           </View>
         ) : null}
-        <Suspense fallback={null}><FrameView back={back} frame={frame} key={frame.name === 'xray' ? targetKey(frame.target) : frame.name} onReady={onReady} push={push} /></Suspense>
+        <Suspense fallback={null}><FrameView back={back} close={close} frame={frame} key={frame.name === 'xray' ? targetKey(frame.target) : frame.name} onReady={onReady} push={push} /></Suspense>
       </View>
     </SheetReveal>
   )

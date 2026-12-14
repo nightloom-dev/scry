@@ -42,7 +42,7 @@ export function TokenActions({ mint, token, verdict, receiptUrl, armed, original
     const label = b.style === 'text' ? t('xray.action.buy_anyway') : arm ? t('xray.action.buy_arm_short') : t('trade.buy')
     return (
       <View key={b.kind} style={b.style === 'text' ? undefined : { flex: 1 }}>
-        <Button label={label} onPress={() => onTrade?.(arm)} testID={arm && b.style !== 'text' ? 'xray-buy-arm' : 'xray-buy'} variant={b.style} />
+        <Button accessibilityLabel={b.style === 'text' && arm ? t('xray.action.buy_anyway_arm') : undefined} label={label} onPress={() => onTrade?.(arm)} testID={arm && b.style !== 'text' ? 'xray-buy-arm' : 'xray-buy'} variant={b.style} />
       </View>
     )
   }

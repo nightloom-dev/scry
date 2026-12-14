@@ -1,8 +1,6 @@
 import type { Level } from '@scry/shared'
 
 export type BuyLayout = {
-  /** Главная кнопка шторки (белая): оригинал клона / закрыть — только при DANGER и для безопасной покупки при CLEAN. */
-  primary: 'original' | 'close' | 'buy' | 'buy_arm' | null
   /** Какие кнопки покупки показать и как: `primary` — главная, `secondary` — рамка, `text` — «Buy anyway…» текстом. */
   buy: { kind: 'buy' | 'buy_arm'; style: 'primary' | 'secondary' | 'text' }[]
   /** Показывать «Switch to original» отдельной кнопкой (если не она главная — вторичной). */
@@ -20,7 +18,6 @@ export function actionLayout(level: Level, o: { hasOriginal: boolean; guardSuppo
       buy: o.canTrade ? [{ kind: arm ? 'buy_arm' : 'buy', style: 'text' }] : [],
       close: !o.hasOriginal,
       original: o.hasOriginal ? 'primary' : null,
-      primary: o.hasOriginal ? 'original' : 'close',
     }
   }
   const buy: BuyLayout['buy'] = !o.canTrade
@@ -30,5 +27,5 @@ export function actionLayout(level: Level, o: { hasOriginal: boolean; guardSuppo
         ? [{ kind: 'buy', style: 'secondary' }, { kind: 'buy_arm', style: 'primary' }]
         : [{ kind: 'buy', style: 'primary' }]
       : [{ kind: 'buy', style: 'secondary' }, ...(arm ? [{ kind: 'buy_arm' as const, style: 'secondary' as const }] : [])]
-  return { buy, close: false, original: o.hasOriginal ? 'secondary' : null, primary: buy.find((b) => b.style === 'primary')?.kind ?? null }
+  return { buy, close: false, original: o.hasOriginal ? 'secondary' : null }
 }
