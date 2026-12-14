@@ -2,7 +2,9 @@ import { TradeQuoteResponse } from '@scry/shared';
 import ok from '@scry/shared/fixtures/tradeQuote.json';
 import block from '@scry/shared/fixtures/tradeQuote.block.json';
 import { describe, expect, it } from 'vitest';
-import { buttonMode, CHECK_TONE, DEFAULT_ARM, deviationText, doneView, floorView, paidPriceUsd, parseAmount, isAmbiguousAmount, priceNote } from './trade';
+import { ApiClientError } from '../../../lib/api/client';
+import { t } from '../../../lib/i18n';
+import { buttonMode, quoteErrorText, quoteRefetchMs, QUOTE_ERROR_RETRY_MS, CHECK_TONE, DEFAULT_ARM, deviationText, doneView, floorView, paidPriceUsd, parseAmount, isAmbiguousAmount, priceNote } from './trade';
 
 const okQ = TradeQuoteResponse.parse(ok);
 const blockQ = TradeQuoteResponse.parse(block);
@@ -80,5 +82,28 @@ describe('doneView (ADR-0024)', () => {
   it('fill: получено и цена исполнения; без цены в fill — цена котировки', () => {
     expect(doneView(100, 0.25, { outUi: 98, priceUsd: 0.26 })).toEqual({ out: 98, price: 0.26, executed: true });
     expect(doneView(100, 0.25, { outUi: 98, priceUsd: null })).toEqual({ out: 98, price: 0.25, executed: false });
+  });
+});
+
+describe('quoteRefetchMs / quoteErrorText', () => {
+  const data = { expiresAt: okQ.expiresAt };
+  const now = Date.parse(okQ.expiresAt) - 20_000;
+  it('без ошибки — до протухания, не чаще 5 с; без данных — не опрашивать', () => {
+    expect(quoteRefetchMs({ data, error: null }, now)).toBe(20_000);
+    expect(quoteRefetchMs({ data, error: null }, Date.parse(okQ.expiresAt))).toBe(5000);
+    expect(quoteRefetchMs({ error: null }, now)).toBe(false);
+  });
+  it('429 с Retry-After — не раньше Retry-After', () => {
+    expect(quoteRefetchMs({ data, error: new ApiClientError('rate_limited', 'x', 429, 600) }, now)).toBe(600_000);
+  });
+  it('прочие ошибки и 429 без Retry-After — пауза 30 с, не 5 с', () => {
+    expect(quoteRefetchMs({ data, error: new ApiClientError('rate_limited', 'x', 429) }, now)).toBe(QUOTE_ERROR_RETRY_MS);
+    expect(quoteRefetchMs({ data, error: new ApiClientError('internal', 'x', 500, 3) }, now)).toBe(QUOTE_ERROR_RETRY_MS);
+    expect(quoteRefetchMs({ data, error: new Error('network') }, now)).toBe(QUOTE_ERROR_RETRY_MS);
+  });
+  it('текст: 429 — про лимит, иначе trade.quote_error', () => {
+    expect(quoteErrorText(new ApiClientError('rate_limited', 'x', 429, 600))).toBe(t('error.rate_limited_in', { min: '10' }));
+    expect(quoteErrorText(new ApiClientError('rate_limited', 'x', 429))).toBe(t('error.rate_limited'));
+    expect(quoteErrorText(new Error('boom'))).toBe(t('trade.quote_error'));
   });
 });
