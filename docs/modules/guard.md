@@ -12,7 +12,7 @@ SOL/USDC на кошелёк владельца. SPEC: §6 (651–779), инва
 
 ## Публичный API
 
-Program ID: `EZuZWTMjKjnWLRbKCUHMQRSgzppLVWhxAA2SXBKP3jkj` (`declare_id!`; боевой ключ задаёт человек). IDL для сервера:
+Program ID: `ACv6JJUf7vA3busnsjSJcbmzvHrSW1QdkcTCrBpML4Ac` (`declare_id!`; боевой ключ задаёт человек). IDL для сервера:
 `programs/scry-guard/idl/scry_guard.json` (копия `target/idl/scry_guard.json` после `anchor build`; тест
 `committed_idl_matches_the_fresh_build` краснеет, если копия устарела; обновить: `cp target/idl/scry_guard.json idl/`).
 
@@ -98,8 +98,8 @@ PumpSwap wSOL 165k-186k. Keeper всегда запрашивает `set_compute
 
 ### init_config и деплой
 
-`init_config` привязан к upgrade authority программы: `program_data.upgrade_authority_address == admin`, поэтому первым вызвать
-может только владелец ключа обновления; PDA `config` создаётся один раз. Порядок деплоя: деплой, затем `init_config` с ключом
+`init_config` привязан к upgrade authority программы: `program_data.upgrade_authority_address == admin`, поэтому вызвать
+может лишь владелец; PDA `config` создаётся один раз. Devnet: `guard-devnet.md`. Порядок: деплой, затем `init_config` с ключом
 upgrade authority (на mainnet - Squads), затем проверить `config.admin` и keepers; при передаче upgrade authority мультисигу
 `set_config` остаётся за `config.admin`.
 

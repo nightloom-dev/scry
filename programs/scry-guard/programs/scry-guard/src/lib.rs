@@ -16,7 +16,7 @@ use anchor_spl::token_interface::{
 pub mod dex;
 pub use dex::{DAMM_V2, PUMPSWAP};
 
-declare_id!("EZuZWTMjKjnWLRbKCUHMQRSgzppLVWhxAA2SXBKP3jkj");
+declare_id!("ACv6JJUf7vA3busnsjSJcbmzvHrSW1QdkcTCrBpML4Ac");
 
 /// Upper bound of `exec_fee_bps` (1%): a bad config can never take the proceeds.
 pub const MAX_EXEC_FEE_BPS: u16 = 100;

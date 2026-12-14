@@ -8,7 +8,10 @@ resolution = true
 skip-lint = false
 
 [programs.localnet]
-scry_guard = "EZuZWTMjKjnWLRbKCUHMQRSgzppLVWhxAA2SXBKP3jkj"
+scry_guard = "ACv6JJUf7vA3busnsjSJcbmzvHrSW1QdkcTCrBpML4Ac"
+
+[programs.devnet]
+scry_guard = "ACv6JJUf7vA3busnsjSJcbmzvHrSW1QdkcTCrBpML4Ac"
 
 [provider]
 cluster = "localnet"
