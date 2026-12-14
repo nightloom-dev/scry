@@ -21,7 +21,7 @@ Empty `POSTGRES_PASSWORD` (with empty `DATABASE_URL`) and empty `JWT_PRIVATE_KEY
 The generated database password works on a first start only: if the Postgres volume already exists with another password, put that password into `POSTGRES_PASSWORD` and `DATABASE_URL` by hand.
 The compose project is named `scry` (`name:` in the compose file), so `--remove-orphans` only touches this stack. The script never prunes: old images pile up with every deploy,
 remove them by hand when disk runs low (`docker image prune -f` for dangling ones; `docker image prune -a` also drops unused tagged images, mind other stacks on the host).
-A checkout that is ahead of or diverged from `origin/main` is left alone (the current commit keeps running); the script merges fast-forward only and its rollback is `git reset --keep`, so hand edits of tracked files survive.
+A checkout that is ahead of or diverged from `origin/main` is left alone: while the stack is up nothing is built, and if the stack is down the current commit is started as it is, with no rollback. The one exception is a commit that a killed run of the script was bringing up (marker `.git/scry-deploy-trying`): it is built, checked and kept or rejected like a new commit, even after a force-push. The script merges fast-forward only and its rollback is `git reset --keep`, so hand edits of tracked files survive.
 
 Journal of the timer: `journalctl -u scry-deploy.service -f` (`systemctl list-timers scry-deploy.timer` for the schedule).
 
