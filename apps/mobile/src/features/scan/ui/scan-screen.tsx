@@ -6,7 +6,7 @@ import { resolveText } from '@/features/overlay/data-access/use-overlay-resolve'
 import { scanOf, targetOfScan, type Decision, type Target } from '@/features/overlay/util/overlay-flow'
 import { Body, ChooseBody, MessageBody } from '@/features/overlay/ui/sheet-states'
 import { sheetKind } from '@/features/overlay/util/sheet-state'
-import { ModeCard } from '@/features/onboarding/ui/mode-card'
+import { ModeCards } from '@/features/onboarding/ui/mode-card'
 import { normalizeEntityText } from '@/features/onboarding/util/onboarding'
 import { ellipsify } from '@/lib/format'
 import { shortAgo, t } from '@/lib/i18n'
@@ -130,10 +130,17 @@ export function ScanScreen() {
         <EmptyState body={t('scan.empty_body')} testID="scan-empty" title={t('scan.empty_title')} />
       )}
 
-      <View style={{ gap: space[3], marginTop: space[6] }}>
-        <ModeCard compact n="sandbox" onPress={() => router.push('/sandbox' as Href)} testID="scan-sandbox" />
-        <ModeCard compact n="drill" onPress={() => router.push('/drill' as Href)} testID="scan-drill" />
-      </View>
+      <Pressable
+        accessibilityLabel={t('scan.judge_a11y')}
+        accessibilityRole="button"
+        onPress={() => router.push('/judge' as Href)}
+        style={({ pressed }) => ({ alignItems: 'center', backgroundColor: pressed ? color.bg100 : 'transparent', flexDirection: 'row', justifyContent: 'space-between', marginTop: space[6], minHeight: 48 })}
+        testID="scan-judge"
+      >
+        <Text tone="inkMuted" variant="label">{t('onboarding.judge')}</Text>
+        <Icon name="chevron" size={16} tone="inkMuted" />
+      </Pressable>
+      <ModeCards compact prefix="scan" />
     </TabPage>
   )
 }

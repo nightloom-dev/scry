@@ -1,11 +1,11 @@
-import { Stack, useRouter, type Href } from 'expo-router'
+import { Stack } from 'expo-router'
 import { Pressable, useWindowDimensions, View } from 'react-native'
 
 import { useRedPhoneGate } from '@/features/onboarding/data-access/use-red-phone-gate'
 import { RedPhoneSheet } from '@/features/onboarding/ui/red-phone-sheet'
 import { redPhoneMissing } from '@/features/onboarding/util/onboarding'
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
-import { ModeCard } from './mode-card'
+import { ModeCards } from './mode-card'
 import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
 import { ellipsify } from '@/lib/format'
 import { t } from '@/lib/i18n'
@@ -26,16 +26,14 @@ const Underlined = ({ label, onPress, testID }: { label: string; onPress: () => 
  * На низком экране (эмулятор e2e 320x640) чек-лист идёт выше карточек, карточки без описаний: цели помещаются без прокрутки.
  */
 export function JudgeScreen() {
-  const router = useRouter()
   const { account, connect } = useWalletSession()
   const { status, request, open, gate, close, proceed } = useRedPhoneGate()
   const compact = useWindowDimensions().height < 700
   const redPhoneAllowed = !!status && redPhoneMissing(status).length === 0
 
   const cards = (
-    <View style={{ gap: space[3], marginTop: 20 }}>
-      <ModeCard compact={compact} n="sandbox" onPress={() => router.push('/sandbox' as Href)} testID="judge-sandbox" />
-      <ModeCard compact={compact} n="drill" onPress={() => router.push('/drill' as Href)} testID="judge-drill" />
+    <View style={{ marginTop: 20 }}>
+      <ModeCards compact={compact} prefix="judge" />
     </View>
   )
   const checklist = (

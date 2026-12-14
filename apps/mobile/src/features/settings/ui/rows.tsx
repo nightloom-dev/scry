@@ -20,7 +20,7 @@ export function Section({ title, right, children, testID }: { title: string; rig
 
 
 /** Строка 52 dp: подпись слева, значение mono и шеврон справа. Без onPress — не интерактивна и без шеврона. */
-export function ValueRow({ label, value, onPress, valueTestID, testID }: { label: string; value?: string; onPress?: () => void; valueTestID?: string; testID?: string }) {
+export function ValueRow({ label, value, onPress, valueTestID, testID, accessibilityLabel }: { label: string; value?: string; onPress?: () => void; valueTestID?: string; testID?: string; accessibilityLabel?: string }) {
   const body = (
     <>
       <Text style={{ flex: 1 }}>{label}</Text>
@@ -30,7 +30,7 @@ export function ValueRow({ label, value, onPress, valueTestID, testID }: { label
   )
   const style = { alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[3], height: 52 } as const
   return onPress ? (
-    <Pressable accessibilityLabel={value ? `${label}, ${value}` : label} accessibilityRole="button" onPress={onPress} style={style} testID={testID}>{body}</Pressable>
+    <Pressable accessibilityLabel={accessibilityLabel ?? (value ? `${label}, ${value}` : label)} accessibilityRole="button" onPress={onPress} style={style} testID={testID}>{body}</Pressable>
   ) : (
     <View accessible style={style} testID={testID}>{body}</View>
   )
