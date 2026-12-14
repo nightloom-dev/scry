@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { Cluster } from '@scry/shared';
 import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import {
@@ -77,3 +78,7 @@ export async function deleteWallet(db: PostgresJsDatabase, wallet: string): Prom
 /** Redis rate-limit keys that carry the wallet (votes, SKR tips) or its SGT mints. */
 export const voteLimitKeys = (pre: string, wallet: string, mints: string[]) =>
   [`${pre}rl:tip:${wallet}`, ...[UNWEIGHTED_PREFIX + wallet, ...mints].map((k) => `${pre}rl:vote:${k}`)];
+
+/** Quote-limit keys of a wallet (trade/routes.ts: per cluster, hour and minute windows). */
+export const quoteLimitKeys = (pre: string, wallet: string) =>
+  Cluster.options.flatMap((c) => [`${pre}rl:quote:${c}:${wallet}`, `${pre}rl:quote-min:${c}:${wallet}`]);

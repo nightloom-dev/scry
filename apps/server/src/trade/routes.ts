@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import { Address as AddressSchema, routes, type Cluster, type Guard, type TxBundle, type UnsignedTx } from '@scry/shared';
+import { Address as AddressSchema, INSTALL_HEADER, routes, type Cluster, type Guard, type TxBundle, type UnsignedTx } from '@scry/shared';
 import { address, isSolanaError, type Address, type Signature } from '@solana/kit';
 import { and, desc, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import type { Redis } from 'ioredis';
 import type { z } from 'zod';
 import type { FastifyInstance, FastifyReply, FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
 import { fail } from '../api/errors.js';
-import { hourlyHit } from '../api/rate-limit.js';
+import { retryAfter, windowHit } from '../api/rate-limit.js';
+import { sha256 } from '../auth/delete-me.js';
+import type { AuthDeps } from '../auth/index.js';
 import type { CgClient } from '../cg/client.js';
 import { CG_TTL } from '../cg/ttl.js';
 import { PoolError, WSOL } from '../dex/damm-v2.js';
@@ -33,8 +34,15 @@ export const B_TRIGGER_BPS = 3000; // SPEC 6.2 default
 export const CONFIRM_WAIT_MS = 20_000; // after this tx/confirm answers `pending` and the client retries (ADR-0015)
 export const CONFIRM_POLL_MS = 1_000;
 export const CONFIRM_GRACE_MS = 3_000; // after the polling window: one last call, and everything that follows a confirmation (about 23 s in all)
-/** Quotes per wallet and cluster in the one-hour window of `hourlyHit` (the mobile sheet re-quotes about once a minute and on each amount edit; a loop hits this in a minute). */
+/** Quote quotas (SPEC 5, scry-9t0.92); each is a fixed window counted before any upstream call. Wallet and cluster: the mobile sheet re-quotes about once a minute and on each amount edit. */
 export const QUOTES_PER_HOUR = 240;
+export const QUOTES_PER_MINUTE = 20;
+/** Per install token (one install may sign in with many wallets) and per client address. */
+export const QUOTES_PER_INSTALL_HOUR = 480;
+export const QUOTES_PER_INSTALL_MINUTE = 40;
+export const QUOTES_PER_IP_HOUR = 1200;
+const HOUR_S = 3600;
+const MINUTE_S = 60;
 export const MAX_AMOUNT = (1n << 63n) - 1n; // watches.protected_amount is a signed bigint
 
 export type TradeDeps = {
@@ -49,10 +57,6 @@ export type TradeDeps = {
   jupiter?: JupiterClient;
   /** A real mainnet RPC is configured (hasMainnetRpc): mainnet buys are simulated on it; without it they answer 501, never an unsimulated transaction. */
   mainnetRpc?: boolean;
-  /** Counts quotes per wallet; absent = no limit (tests of other routes). Production passes the api Redis. */
-  redis?: Redis;
-  /** Redis key prefix of the limiter (default `scry:`). */
-  keyPrefix?: string;
   now?: () => Date;
   confirmWaitMs?: number;
   /** Test override of CONFIRM_GRACE_MS. */
@@ -80,7 +84,10 @@ export const createFindPool = (db: PostgresJsDatabase, envPools: Record<string, 
   return row?.pool ?? envPools[mint] ?? null;
 };
 
-export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: preHandlerAsyncHookHandler }) {
+/** The limiter's Redis and key prefix come from `deps.auth`, as for the other limited routes (and DELETE /v1/me's cleanup). */
+export type QuoteLimit = Pick<AuthDeps, 'redis' | 'prefix'>;
+
+export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: preHandlerAsyncHookHandler; limit?: QuoteLimit }) {
   const now = d.now ?? (() => new Date());
   const programId = guardProgramId(d.idl, d.programId);
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -232,12 +239,23 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
     const mainnet = b.cluster === 'mainnet' && !!d.jupiter && !!d.mainnetRpc;
     const bad = prepareCommon(reply, req.wallet, b.wallet, b.cluster, mainnet);
     if (bad) return bad;
-    // before any upstream call (Jupiter, CoinGecko, RPC); the wallet is the session's, never the body's
-    if (d.redis) {
-      const key = `${d.keyPrefix ?? 'scry:'}rl:quote:${b.cluster}:${req.wallet}`;
-      if (await hourlyHit(d.redis, key) > QUOTES_PER_HOUR) {
-        const ttl = await d.redis.ttl(key);
-        void reply.header('retry-after', String(ttl > 0 ? ttl : 3600));
+    // all counters before any upstream call (Jupiter, CoinGecko, RPC); the first one over its limit answers, the rest are not counted
+    if (!d.limit) return fail(reply, 503, 'unavailable', 'rate limiter unavailable'); // unreachable without auth (denyAll): never an open route
+    const { redis } = d.limit;
+    const pre = d.limit.prefix ?? 'scry:';
+    const install = req.headers[INSTALL_HEADER];
+    const ih = typeof install === 'string' && install.length > 0 ? sha256(install).slice(0, 32) : null; // the token is a credential: its hash names the key
+    const wallet = `${b.cluster}:${req.wallet}`;
+    // wallet first, address last: a request refused by an earlier counter must not drain the address bucket shared by everyone behind that address
+    const counters: [key: string, limit: number, windowS: number][] = [
+      [`${pre}rl:quote-min:${wallet}`, QUOTES_PER_MINUTE, MINUTE_S],
+      [`${pre}rl:quote:${wallet}`, QUOTES_PER_HOUR, HOUR_S],
+      ...(ih ? [[`${pre}rl:quote-install-min:${ih}`, QUOTES_PER_INSTALL_MINUTE, MINUTE_S], [`${pre}rl:quote-install:${ih}`, QUOTES_PER_INSTALL_HOUR, HOUR_S]] as typeof counters : []),
+      [`${pre}rl:quote-ip:${req.ip}`, QUOTES_PER_IP_HOUR, HOUR_S],
+    ];
+    for (const [key, limit, windowS] of counters) {
+      if (await windowHit(redis, key, windowS) > limit) {
+        void reply.header('retry-after', String(await retryAfter(redis, key, windowS)));
         return fail(reply, 429, 'rate_limited', 'too many quotes');
       }
     }
