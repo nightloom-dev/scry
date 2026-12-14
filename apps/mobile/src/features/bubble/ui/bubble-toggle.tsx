@@ -7,7 +7,7 @@ import { Switch } from '@/lib/ui/controls'
 import { color, font, space } from '@/lib/ui/tokens'
 import { setBubbleEnabled, useBubbleEnabled } from '../data-access/bubble-store'
 
-/** Settings bubble on/off. Without the overlay permission, enabling opens the system screen; the status refreshes on return. */
+/** Settings: bubble on/off. Without the overlay permission, enabling opens the system screen; the status refreshes on return. */
 export function BubbleToggle() {
   const on = useBubbleEnabled()
   const { status, request } = usePermissions()

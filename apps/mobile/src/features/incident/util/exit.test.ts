@@ -11,7 +11,7 @@ describe('parseExitParams', () => {
     expect(parseExitParams('test-1', '50')).toEqual({ incidentId: 'test-1', pct: 50 });
     expect(parseExitParams(['a', 'b'], ' 100 ')).toEqual({ incidentId: 'a', pct: 100 });
   });
-  it('refuses: no incident, foreign pct, garbage', () => {
+  it('refuses: no incident, unsupported pct, garbage', () => {
     for (const pct of [undefined, '', '0', '25', '101', '50.5', '5e1', '-50', 'abc']) expect(parseExitParams('x', pct)).toBeNull();
     expect(parseExitParams(undefined, '50')).toBeNull();
     expect(parseExitParams('  ', '50')).toBeNull();

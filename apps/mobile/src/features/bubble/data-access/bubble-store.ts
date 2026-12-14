@@ -55,7 +55,7 @@ export function startBubbleSync() {
   started = true
   const apply = () => {
     const pins = getPins()
-    // show is idempotent; without the permission/service the promise rejects, so retry when the app returns to the foreground.
+    // show is idempotent; without the permission/service the promise rejects; it is retried when the app returns to the foreground.
     const p = bubbleCommand(isBubbleEnabled(), pins) === 'show' ? ScryNative.bubble.show(pins) : ScryNative.bubble.hide()
     p.catch(() => {})
   }
