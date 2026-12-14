@@ -28,6 +28,7 @@ export function FactGroups({ facts }: { facts: Fact[] }) {
             key={f.rule}
             label={t(f.title)}
             source={sourceText(f.sources)}
+            severity={f.severity}
             tone={factTone(f.severity)}
             value={f.detail ? t(f.detail) : undefined}
           />

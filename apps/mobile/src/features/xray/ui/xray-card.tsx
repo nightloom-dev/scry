@@ -59,7 +59,7 @@ export function XrayTokenCard({ mint, armed = false, compact = false, onFull, on
         {chart}
         {rows.length || hold ? (
           <FactList>
-            {rows.map((f) => <FactRow key={f.rule} label={t(f.title)} source={sourceText(f.sources)} tone={factTone(f.severity)} />)}
+            {rows.map((f) => <FactRow key={f.rule} label={t(f.title)} source={sourceText(f.sources)} severity={f.severity} tone={factTone(f.severity)} />)}
             {hold ? <FactRow indent label={t('overlay.sk.hold')} tone="ink" value={`${formatNum(hold.amount)} ${token.symbol}${hold.usd === null ? '' : ` · ${formatUsd(hold.usd)}`}`} /> : null}
           </FactList>
         ) : null}
