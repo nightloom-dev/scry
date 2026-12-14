@@ -4,7 +4,7 @@ import { color, type TextVariant, typography } from './tokens';
 
 export type TextProps = RNTextProps & { variant?: TextVariant; tone?: keyof typeof color };
 
-/** Текст по стилям макета (ADR-0021): hero/title/heading/body/bodySm — Geist; score/data/label — Geist Mono. */
+/** Text styles (ADR-0021): hero/title/heading/body/bodySm use Geist; score/data/label use Geist Mono. */
 export function Text({ variant = 'body', tone = 'ink', style, ...rest }: TextProps) {
   return <RNText {...rest} style={[typography[variant], { color: color[tone] }, style]} />;
 }

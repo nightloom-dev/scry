@@ -1,4 +1,4 @@
-// Токены дизайн-системы v2 (docs/design/v2/tokens.json, ADR-0021).
+// Design system v2 tokens (docs/design/v2/tokens.json, ADR-0021).
 import type { TextStyle } from 'react-native';
 
 export const color = {
@@ -17,7 +17,7 @@ export const color = {
   cleanDim: '#0b2622',
   cautionDim: '#2b2008',
   dangerDim: '#33120e',
-  // Нет в tokens.json, есть только в Components.dc.html (статус Guard «Executed»).
+  // Not in tokens.json; used by the Guard "Executed" status.
   info: '#6ea8ff',
   infoDim: '#10203a',
 } as const;
@@ -25,7 +25,7 @@ export const color = {
 export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 6: 24, 8: 32, 12: 48 } as const;
 export const radius = { sm: 4, md: 8, lg: 20 } as const;
 
-// На Android каждое начертание — своё семейство (имя файла без расширения), fontWeight с ними не смешивать.
+// On Android each weight is its own font family (file name without extension); do not mix fontWeight with them.
 export const font = {
   regular: 'Geist-Regular',
   medium: 'Geist-Medium',
@@ -34,7 +34,7 @@ export const font = {
   monoMedium: 'GeistMono-Medium',
 } as const;
 
-/** letterSpacing макета в em → px от размера шрифта. */
+/** letterSpacing in em -> px of the font size. */
 const em = (size: number, k: number) => Math.round(size * k * 100) / 100;
 
 export type TextVariant = 'hero' | 'title' | 'heading' | 'body' | 'bodySm' | 'score' | 'data' | 'label';

@@ -2,12 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { factTone, HOLD_MS, loopRuns, sliderValue, startHold, thumbLeft } from './controls-logic';
 
-describe('логика контролов v2', () => {
-  it('удержание: 1.5 с (A-79)', () => {
+describe('controls v2 logic', () => {
+  it('hold lasts 1.5 s', () => {
     expect(HOLD_MS).toBe(1500);
   });
 
-  it('слайдер: значение монотонно растёт по x и всегда в границах', () => {
+  it('slider: value grows monotonically with x and stays in bounds', () => {
     let prev = 15;
     for (let x = -20; x <= 320; x += 4) {
       const v = sliderValue(x, 300, 15, 60);
@@ -19,7 +19,7 @@ describe('логика контролов v2', () => {
     expect(sliderValue(292, 300, 15, 60)).toBe(60);
   });
 
-  it('слайдер 15–60: края, середина, вне трека; бегунок обратен значению', () => {
+  it('slider 15-60: edges, middle, off the track; thumb inverts the value', () => {
     expect(sliderValue(0, 300, 15, 60)).toBe(15);
     expect(sliderValue(300, 300, 15, 60)).toBe(60);
     expect(sliderValue(150, 300, 15, 60)).toBe(38);
@@ -30,24 +30,24 @@ describe('логика контролов v2', () => {
     expect(sliderValue(thumbLeft(35, 300, 15, 60) + 8, 300, 15, 60)).toBe(35);
   });
 
-  it('тон факта по серьёзности', () => {
+  it('fact tone by severity', () => {
     expect(factTone('critical')).toBe('danger');
     expect(factTone('warn')).toBe('caution');
     expect(factTone('info')).toBe('ink');
     expect(factTone('positive')).toBe('ink');
   });
 
-  it('цикл идёт только в фокусе и без reduced motion', () => {
+  it('loop runs only when focused and without reduced motion', () => {
     expect(loopRuns(false, true)).toBe(true);
     expect(loopRuns(false, false)).toBe(false);
     expect(loopRuns(true, true)).toBe(false);
   });
 
-  describe('startHold (фейковые таймеры)', () => {
+  describe('startHold (fake timers)', () => {
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => vi.useRealTimers());
 
-    it('reduced: заливка ступенями 1/3, 2/3, 1, подтверждение на 1.5 с', () => {
+    it('reduced: fill in steps of 1/3, 2/3, 1, confirm at 1.5 s', () => {
       const steps: number[] = [];
       const done = vi.fn();
       startHold(true, (p) => steps.push(p), done);
@@ -63,7 +63,7 @@ describe('логика контролов v2', () => {
       expect(done).toHaveBeenCalledOnce();
     });
 
-    it('не reduced: ступеней нет, подтверждение на 1.5 с; отмена гасит всё', () => {
+    it('not reduced: no steps, confirm at 1.5 s; cancel clears everything', () => {
       const set = vi.fn();
       const done = vi.fn();
       const cancel = startHold(false, set, done);

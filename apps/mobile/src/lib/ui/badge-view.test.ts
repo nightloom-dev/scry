@@ -14,32 +14,32 @@ const lum = (hex: string) => {
 };
 const contrast = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
 
-describe('доступность GUARD_BADGE', () => {
-  it('иконка и текст статуса дают контраст >=3:1 с плашкой', () => {
+describe('GUARD_BADGE accessibility', () => {
+  it('status icon and text have contrast >=3:1 against the plate', () => {
     for (const v of Object.values(GUARD_BADGE)) expect(contrast(color[v.fg], color[v.bg])).toBeGreaterThanOrEqual(3);
   });
 });
 
-describe('бейджи Components v2', () => {
-  it('вид есть для каждого значения контракта', () => {
+describe('badges v2', () => {
+  it('every contract value has a view', () => {
     expect(Object.keys(VERDICT_BADGE).sort()).toEqual([...Level.options].sort());
     expect(Object.keys(GUARD_BADGE).sort()).toEqual([...GuardStatus.options].sort());
     expect(Object.keys(INCIDENT_BADGE).sort()).toEqual([...Incident.shape.status.options].sort());
     expect(Object.keys(TOKEN_BADGE).sort()).toEqual(TokenStatus.options.filter((s) => s !== 'UNKNOWN').sort());
   });
 
-  it('§11.5: цвет вердикта дублируется формой — формы трёх уровней разные', () => {
+  it('verdict color is duplicated by shape: the three levels have different shapes', () => {
     expect(new Set(Object.values(VERDICT_BADGE).map((v) => v.shape)).size).toBe(3);
   });
 
-  it('вердикт без уровня — Unrated; UNKNOWN токена — без бейджа', () => {
+  it('verdict without a level is Unrated; token UNKNOWN has no badge', () => {
     expect(verdictBadge(null)).toBe(UNRATED_BADGE);
     expect(verdictBadge('DANGER')).toBe(VERDICT_BADGE.DANGER);
     expect(tokenBadge('UNKNOWN')).toBeNull();
     expect(tokenBadge('CLONE')?.fg).toBe('danger');
   });
 
-  it('ключи текста и цвета существуют (en + ru)', () => {
+  it('text and color keys exist (en + ru)', () => {
     for (const v of [...all, ...Object.values(TOKEN_BADGE)]) {
       expect(en).toHaveProperty([v.labelKey]);
       expect(ru).toHaveProperty([v.labelKey]);
@@ -48,7 +48,7 @@ describe('бейджи Components v2', () => {
     }
   });
 
-  it('label: uppercase, 0.08em от 11px = 0.88px; data/score — tabular-nums', () => {
+  it('label: uppercase, 0.08em of 11px = 0.88px; data/score use tabular-nums', () => {
     expect(typography.label).toMatchObject({ textTransform: 'uppercase', letterSpacing: 0.88 });
     expect(typography.data.fontVariant).toEqual(['tabular-nums']);
     expect(typography.score.fontVariant).toEqual(['tabular-nums']);
@@ -56,7 +56,7 @@ describe('бейджи Components v2', () => {
 });
 
 describe('toneShape', () => {
-  it('тяжесть факта формой, как в бейджах: danger ■, caution ▲, clean ●, остальное без глифа', () => {
+  it('fact severity by shape, as in badges: danger square, caution triangle, clean circle, others no glyph', () => {
     expect(toneShape('danger')).toBe(VERDICT_BADGE.DANGER.shape);
     expect(toneShape('caution')).toBe(VERDICT_BADGE.CAUTION.shape);
     expect(toneShape('clean')).toBe(VERDICT_BADGE.CLEAN.shape);

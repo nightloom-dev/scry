@@ -7,7 +7,7 @@ import { loopRuns } from './controls-logic';
 import { color } from './tokens';
 import { TRANSITION_BEZIER, TRANSITION_MS } from './transition-spec';
 
-/** В ScryOverlay навигатора нет (useIsFocused бросает) — считаем, что в фокусе; наличие навигатора за время жизни не меняется. */
+/** ScryOverlay has no navigator (useIsFocused throws), so treat it as focused; navigator presence never changes during the lifetime. */
 function useFocused() {
   try {
     return useIsFocused();
@@ -16,7 +16,7 @@ function useFocused() {
   }
 }
 
-/** Бесконечный проход 0 -> 1 заданной длительности; стоит на 0 при reduced motion и пока экран вне фокуса. */
+/** Endless 0 -> 1 sweep of a given duration; stays at 0 under reduced motion and while the screen is unfocused. */
 export function useLoop(durationMs: number, reduced: boolean) {
   const p = useSharedValue(0);
   const run = loopRuns(reduced, useFocused());
@@ -32,7 +32,7 @@ export function useLoop(durationMs: number, reduced: boolean) {
   return p;
 }
 
-/** k-blink макета: 1 с, 0–49% opacity 1, 50–100% 0.25, шаговая. Reduced motion — без мигания. */
+/** 1 s blink: opacity 1 for 0-49%, 0.25 for 50-100%, stepped. No blinking under reduced motion. */
 export function Blink({ children }: { children: ReactNode }) {
   const reduced = useReducedMotion();
   const p = useLoop(1000, reduced);
@@ -40,7 +40,7 @@ export function Blink({ children }: { children: ReactNode }) {
   return <Animated.View style={style}>{children}</Animated.View>;
 }
 
-/** k-scan макета: линия 1px сверху вниз по родителю, linear, `seconds` на проход (1.6/1.8). Reduced motion — линии нет. */
+/** 1px line sweeping top to bottom over the parent, linear, `seconds` per pass. No line under reduced motion. */
 export function ScanLine({ seconds = 1.6, tone = 'ink', opacity = 0.6 }: { seconds?: number; tone?: keyof typeof color; opacity?: number }) {
   const reduced = useReducedMotion();
   const p = useLoop(seconds * 1000, reduced);
@@ -53,7 +53,7 @@ export function ScanLine({ seconds = 1.6, tone = 'ink', opacity = 0.6 }: { secon
   );
 }
 
-/** Мигающий квадрат 6x6 ink — точка живого статуса (k-blink): шапка, шаги входа, права. */
+/** Blinking 6x6 ink square: the live-status dot (header, onboarding steps, permissions). */
 export function BlinkDot() {
   return (
     <Blink>

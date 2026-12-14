@@ -4,7 +4,7 @@ import { color } from './tokens';
 
 export type IconName = 'shields' | 'discover' | 'history' | 'settings' | 'info' | 'back' | 'scan' | 'search' | 'check' | 'close' | 'chevron' | 'phone' | 'pin' | 'share' | 'receipt';
 
-/** Иконки макета Components.dc.html: viewBox 20x20, обводка 1.5, round. Цвет — токен. */
+/** Icons: 20x20 viewBox, 1.5 stroke, round caps. Color comes from a token. */
 export function Icon({ name, size = 20, tone = 'ink' }: { name: IconName; size?: number; tone?: keyof typeof color }) {
   const c = color[tone];
   return (

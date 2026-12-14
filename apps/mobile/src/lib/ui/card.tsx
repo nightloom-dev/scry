@@ -3,10 +3,10 @@ import { View, type ViewProps } from 'react-native';
 
 import { color, radius, space } from './tokens';
 
-/** Стиль карточки макета: фон bg-100, рамка line 1 px, radius-md, поля 16 (для Pressable-карточек). */
+/** Card style: bg-100 background, 1 px line border, radius-md, 16 padding (for Pressable cards). */
 export const cardStyle = { backgroundColor: color.bg100, borderColor: color.line, borderRadius: radius.md, borderWidth: 1, padding: space[4] } as const;
 
-/** Карточка макета (блок «You», токены RWA). */
+/** Card ("You" block, RWA tokens). */
 export function Card({ children, style, ...rest }: ViewProps & { children: ReactNode }) {
   return <View {...rest} style={[cardStyle, style]}>{children}</View>;
 }
