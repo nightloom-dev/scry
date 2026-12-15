@@ -123,10 +123,18 @@ function Running({ setup, onAgain, fromJudge }: { setup: DrillSetupResponse; onA
     return (
       <Frame
         footer={
-          <View style={{ flexDirection: 'row', gap: space[2] }}>
-            <View style={{ flex: 1 }}><Button fill label={t('drill.again')} onPress={onAgain} variant="secondary" /></View>
-            <View style={{ flex: 1 }}>{fromJudge ? <Button fill label={t('tour.back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/judge' as Href))} testID="drill-back-to-judge" /> : <Button fill label={t('drill.done')} onPress={() => router.replace('/(tabs)/shields' as Href)} />}</View>
-          </View>
+          fromJudge ? (
+            // Stacked: "Back to Judge mode" does not fit a half-width button on one line.
+            <View style={{ gap: space[2] }}>
+              <Button label={t('tour.back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/judge' as Href))} testID="drill-back-to-judge" />
+              <Button label={t('drill.again')} onPress={onAgain} variant="secondary" />
+            </View>
+          ) : (
+            <View style={{ flexDirection: 'row', gap: space[2] }}>
+              <View style={{ flex: 1 }}><Button fill label={t('drill.again')} onPress={onAgain} variant="secondary" /></View>
+              <View style={{ flex: 1 }}><Button fill label={t('drill.done')} onPress={() => router.replace('/(tabs)/shields' as Href)} /></View>
+            </View>
+          )
         }
       >
         <Result data={data} setup={setup} />
