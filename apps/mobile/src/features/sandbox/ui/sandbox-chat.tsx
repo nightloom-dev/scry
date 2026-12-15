@@ -17,7 +17,7 @@ import { type IMAGE_KEYS, sandboxPosts, type SandboxPost, scanText } from '../ut
 // IMAGE_KEYS to assets (Metro needs a static require).
 const IMAGES: Record<(typeof IMAGE_KEYS)[number], number> = {
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- Metro needs a static require for bundled images
-  'jup-post': require('@/assets/sandbox/jup-post.png') as number,
+  'gem-post': require('@/assets/sandbox/gem-post.png') as number,
 }
 
 async function shareImage(key: keyof typeof IMAGES) {

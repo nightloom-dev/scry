@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import raw from '../sandbox.config.json'
 
-export const IMAGE_KEYS = ['jup-post'] as const
+export const IMAGE_KEYS = ['gem-post'] as const
 
 // The PNG is drawn with ImageMagick (see the feature README); imageText is the text in the picture, which OCR reads.
 const Post = z.object({
