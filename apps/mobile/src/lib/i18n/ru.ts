@@ -89,6 +89,8 @@ export const ru: Record<keyof typeof en, string> = {
   'drill.result.saved': 'Сохранили бы',
   'drill.result.per100': 'на $100',
   'drill.result.note': 'Этот rug записан в mainnet.',
+  'drill.result.recorded': 'В записанном rug {pct}% ликвидности ушло одной транзакцией.',
+  'drill.result.recorded_all': 'В записанном rug вся ликвидность ушла одной транзакцией. Без выхода на $100 не было покупателя.',
   'drill.fact.tx': 'Транзакция выхода',
   'drill.btn.start_locked': 'Сначала купите и включите',
   'drill.fact.pull': 'Ликвидность выведена',

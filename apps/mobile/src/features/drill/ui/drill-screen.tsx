@@ -27,7 +27,7 @@ import { Text } from '@/lib/ui/text'
 import { color, font, radius, space } from '@/lib/ui/tokens'
 import { clearDrillSession, useDrillSession } from '../data-access/drill-session'
 import { useDrillSetup, useDrillStart, useDrillStatus, useSetupRunning, useStartRunning } from '../data-access/use-drill'
-import { DRILL_AMOUNT, DRILL_CLUSTER, isArmed, isDone, isPollTimeout, pullSeconds, runSteps, withoutHatchUsd, type StepState } from '../util/drill'
+import { DRILL_AMOUNT, DRILL_CLUSTER, isArmed, isDone, isPollTimeout, pullSeconds, recordedNote, runSteps, withoutHatchUsd, type StepState } from '../util/drill'
 
 /** Screen frame: header with DEVNET, a "Drill: ..." strip with Leave, a scrollable body and a pinned bottom. */
 function Frame({ children, footer, date, scrollEndKey }: { children: ReactNode; footer?: ReactNode; date?: string; scrollEndKey?: string | null }) {
@@ -73,6 +73,7 @@ function Result({ setup, data }: { setup: DrillSetupResponse; data: DrillRespons
   const saved = data.savedPer100Usd
   const pull = pullSeconds(data)
   const without = withoutHatchUsd(data)
+  const recorded = recordedNote(data)
   return (
     <>
       <View style={{ alignSelf: 'flex-start' }}>
@@ -90,6 +91,7 @@ function Result({ setup, data }: { setup: DrillSetupResponse; data: DrillRespons
           </View>
         </>
       )}
+      {recorded ? <Text style={{ marginTop: space[4] }} testID="drill-recorded">{t(recorded)}</Text> : null}
       <Text style={{ marginTop: space[2] }} tone="inkMuted" variant="bodySm">{t('drill.result.note')}</Text>
       <View style={{ alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: space[2], marginTop: space[3] }}>
         <ComputedBySCRY />
