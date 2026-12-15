@@ -460,7 +460,9 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
     const q = rg.query.safeParse(req.query);
     if (!q.success) return fail(reply, 400, 'bad_request', 'invalid query');
     const rows = await d.db.select({
-      w: watches, symbol: tokenIndex.symbol,
+      w: watches,
+      // a drill token is made on devnet and never reaches the token index: its name is in the drill's own row
+      symbol: sql<string | null>`coalesce(${tokenIndex.symbol}, (select ${drills.result}->>'symbol' from ${drills} where ${drills.drillMint} = ${watches.mint} limit 1))`,
       executedTx: sql<string | null>`(select signature from ${executions} where ${executions.watchId} = ${watches.id} and ${executions.status} = 'confirmed' order by ${executions.id} limit 1)`,
     }).from(watches).leftJoin(tokenIndex, eq(tokenIndex.mint, watches.mint))
       .where(and(eq(watches.wallet, req.wallet!), eq(watches.cluster, q.data.cluster), inArray(watches.mode, ['auto', 'call_only'])))
