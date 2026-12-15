@@ -1,7 +1,7 @@
-# AC-19 (mock): clean start, Judge Tour: wallet, scan in the Sandbox, automatic Start, the exit result, then the full Drill result with the Explorer link.
+# Mock API: clean start, Judge Tour: wallet, scan in the Sandbox, automatic Start, the exit result, then the full Drill result with the Explorer link.
 # Before the run: APK with EXPO_PUBLIC_API_MOCK=1 (fixtures drill*.json, statuses running -> triggered -> executed),
-# fakewallet-v1-debug.apk. Buy + Arm (hold the button + sign) is not covered in the mock: the mock guards already list the drill token as armed (AC-14 on devnet).
-# With the artem server on devnet, up to 3 minutes: manual run.
+# fakewallet-v1-debug.apk. Buy + Arm (hold the button + sign) is not covered in the mock: the mock guards already list the drill token as armed (Buy + Arm itself is checked on devnet).
+# Run by hand against a server on devnet; the drill finishes within 3 min.
 # Run: maestro test e2e/maestro/ac-19.yaml
 appId: dev.nightloom.scry
 name: AC-19 judge tour drill (mock)
