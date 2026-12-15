@@ -140,7 +140,7 @@ export function ScanScreen() {
         <Text tone="inkMuted" variant="label">{t('onboarding.judge')}</Text>
         <Icon name="chevron" size={16} tone="inkMuted" />
       </Pressable>
-      <ModeCards compact prefix="scan" />
+      <ModeCards prefix="scan" />
     </TabPage>
   )
 }

@@ -1,4 +1,4 @@
-import { Stack, useRouter } from 'expo-router'
+import { Stack, useLocalSearchParams, useRouter, type Href } from 'expo-router'
 import { useCallback, useRef, useState } from 'react'
 import { Alert, Image, Modal, Pressable, ScrollView, Share, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { OverlaySheet } from '@/features/overlay/ui/overlay-root'
 import { t } from '@/lib/i18n'
 import { DevnetBadge } from '@/lib/ui/badge'
+import { Button } from '@/lib/ui/button'
 import { Icon } from '@/lib/ui/icons'
 import { Text } from '@/lib/ui/text'
 import { color, font, space } from '@/lib/ui/tokens'
@@ -61,6 +62,7 @@ function Post({ post, onScan }: { post: SandboxPost; onScan: () => void }) {
 export function SandboxChat() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
+  const tourActive = useLocalSearchParams<{ from?: string }>().from === 'judge'
   const [scan, setScan] = useState<LaunchPayload | null>(null)
   const closeSheet = useCallback(() => setScan(null), [])
   // Back as in OverlayActivity (ADR-0009): the sheet subscribes, and system back pops one stack frame.
@@ -91,6 +93,11 @@ export function SandboxChat() {
           <DevnetBadge />
         </View>
         <Text style={{ marginTop: space[2] }} tone="inkMuted" variant="bodySm">{t('screen.sandbox.desc')}</Text>
+        {tourActive ? (
+          <View style={{ marginTop: space[3] }}>
+            <Button label={t('tour.back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/judge' as Href))} testID="sandbox-back-to-judge" variant="secondary" />
+          </View>
+        ) : null}
       </View>
       <Modal animationType="fade" onRequestClose={() => (backCb.current ? backCb.current() : closeSheet())} statusBarTranslucent transparent visible={scan !== null}>
         {scan ? <OverlaySheet close={closeSheet} launch={scan} onBack={onBack} /> : null}

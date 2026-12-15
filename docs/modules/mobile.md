@@ -17,7 +17,8 @@ Routes under `src/app/`:
 
 | Route | Screen |
 | --- | --- |
-| `onboarding/[step]`, `judge` | Onboarding (permissions, wallet), and the quick path for reviewers |
+| `onboarding/[step]` | Onboarding (permissions, wallet) |
+| `judge` | Judge Tour: five steps from scan to result (`features/drill/ui/judge-screen`) |
 | `(tabs)/scan` (home), `shields`, `discover`, `history`, `settings` | Tabs |
 | `xray/token/[mint]`, `xray/wallet/[address]`, `xray/ticker/[symbol]`, `xray/rwa/[id]` | X-Ray screens |
 | `incident/[id]`, `exit`, `receipt/[hash]` | Incident, exit from the Red Phone (`scry://exit?incident=&pct=`), receipt |
