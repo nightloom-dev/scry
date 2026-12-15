@@ -85,7 +85,7 @@ describe('UTC formats of the incident and receipt screens', () => {
     expect(formatUtcClock('2026-12-12T14:02:11.640Z', true)).toBe('14:02:11.6');
     expect(formatUtcDate('2026-12-12T23:59:59.000Z')).toBe('12 Dec');
     expect(formatUtcDate('2026-12-12T00:00:00.000Z', true)).toBe('12 Dec 2026');
-    expect(formatUtcDate('2026-12-12T00:00:00.000Z', true, 'ru-RU')).toBe('12 дек. 2026');
+    expect(formatUtcDate('2026-12-12T00:00:00.000Z', true, 'en-US')).toBe('Dec 12 2026');
   });
 });
 

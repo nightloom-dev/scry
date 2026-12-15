@@ -1,4 +1,4 @@
-# (mock) Missed call (no ack within 45 s) -> entry in "Voicemail" (History) -> incident.
+# (mock) Missed call (not answered within 45 s) -> entry in "Voicemail" (History) -> incident.
 # Before running: an APK with EXPO_PUBLIC_API_MOCK=1 (incidents fixture: inc_2 call missed; inc_2 detail is missed).
 # A real missed call on a device (45 s unanswered -> "Missed SCRY call") is checked by hand against a server.
 # Run: maestro test e2e/maestro/ac-25.yaml

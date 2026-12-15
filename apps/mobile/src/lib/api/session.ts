@@ -48,7 +48,7 @@ export async function ensureDevice(api: Api, push: Push, appVersion: string, sen
     return;
   }
   const d = (device = {
-    prefs: { locale: lang, sensitivity } satisfies DevicePrefs, // the locale is fixed at start, sensitivity comes from Settings
+    prefs: { locale: lang, sensitivity } satisfies DevicePrefs, // the locale is always en (English-only app), sensitivity comes from Settings
     token: '',
     ok: false as boolean,
     send: async () => {

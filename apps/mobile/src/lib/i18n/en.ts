@@ -1,4 +1,4 @@
-// EN dictionary. The server sends the keys as I18n.key (§5.5.4).
+// The app's English dictionary. The server sends these keys as I18n.key.
 export const en = {
   'alignment.bought_after_post': 'Bought {pct}% of supply {min} min after the post',
   'alignment.no_buy': 'No purchase of this token in the period',
@@ -706,7 +706,7 @@ export const en = {
   'trade.token_fallback': 'the token',
   'trade.close': 'Done',
   'trade.confirmed': 'Confirmed',
-  // SKR §9.4–9.5
+  // SKR: staking link and tips
   'skr.stake': 'Stake SKR at stake.solanamobile.com',
   'skr.tip.amount': '{amount} SKR',
   'skr.tip.done': 'Tip sent. Thank you.',

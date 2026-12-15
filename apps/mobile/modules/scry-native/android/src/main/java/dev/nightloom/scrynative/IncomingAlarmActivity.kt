@@ -329,7 +329,8 @@ class IncomingAlarmActivity : Activity() {
       val t = tts ?: return@TextToSpeech
       if (status != TextToSpeech.SUCCESS) return@TextToSpeech
       t.setAudioAttributes(routeAudio())
-      t.setLanguage(Locale.getDefault())
+      // The alarm text is always English (the server renders it in English), so the voice is pinned to match.
+      t.setLanguage(Locale.US)
       // Release the headset (SCO) right after speech instead of waiting for onDestroy.
       t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
         override fun onStart(id: String?) { runOnUiThread { setVoice(true) } }

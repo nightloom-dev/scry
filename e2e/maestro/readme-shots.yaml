@@ -1,6 +1,11 @@
-# README screenshots (docs/screenshots: xray, discover, red-phone) from the mock build.
+# Three screenshots of the mock build (fixture data, no server):
+#   red-phone: the incoming Red Phone test call started from Settings, before it is answered;
+#   discover:  the Discover tab once its list has loaded;
+#   xray:      the X-Ray verdict sheet over the Sandbox chat, after sharing the screenshot post to SCRY (as in ac-3.yaml).
 # takeScreenshot writes PNGs to the debug output: maestro artifact debug/.maestro/tests/*/README screenshots (mock)/takeScreenshot/.
-# Red Phone is a test call from Settings, not from onboarding; it may not open on the emulator, so those steps are optional.
+# The PNGs in docs/screenshots were captured on a phone against the hosted API; this flow gives mock-build counterparts
+# of red-phone.png and verdict-sheet.png, plus the Discover tab.
+# The test call may not open on the emulator, so the Red Phone steps are optional.
 appId: dev.nightloom.scry
 name: README screenshots (mock)
 ---

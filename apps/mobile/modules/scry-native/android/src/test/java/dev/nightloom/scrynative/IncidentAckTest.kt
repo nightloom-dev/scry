@@ -5,7 +5,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class IncidentAckTest {
-  private val s = Session("https://api.scry.dev/", "inst-token-1234567", "jwt.abc", "ru")
+  private val s = Session("https://api.scry.dev/", "inst-token-1234567", "jwt.abc", "en")
 
   @Test fun buildsUrlHeadersBody() {
     val r = IncidentAck.build(s, "inc 1", "exit_50")

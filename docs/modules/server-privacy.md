@@ -6,13 +6,13 @@ What the server keeps about a user, how an account is deleted, what logs may con
 
 | Scope | Data |
 | --- | --- |
-| Install | install token, platform, app version, install time; device row: FCM token, device locale, alarm preferences |
+| Install | install token, platform, app version, install time; device row: FCM token, `locale` (always `en`: the app is English-only), alarm preferences |
 | Install, after sign-in | the wallet it last signed in with (`installs.wallet`) |
 | Wallet | user row, refresh-token hashes, SGT claims, watches, incidents and events, executions, Crowd Radar votes and views, tips, receipts, drills |
 | Audit log | action name, wallet and a small data object for guard and keeper actions |
 | No wallet link | token index, RWA allow-list, stored X-Ray verdicts, insider sets, examined-wallet requests (`wallet_calls`: examined wallet and token, no requester) |
 
-- The device locale is on the device row only. Nothing writes `users.locale`, `skr_payments` or `entitlements`.
+- The `locale` field (always `en`) is on the device row only. Nothing writes `users.locale`, `skr_payments` or `entitlements`.
 - Refresh tokens are stored hashed. Redis holds sign-in nonces, rate-limit counters (some keyed by wallet, deleted with the account), deletion markers (hashed) and cached CoinGecko answers; wallet balances and PnL stay up to 15 min and deletion does not purge them.
 - Verdicts have no owner. A receipt links a wallet to a verdict; the verdict stays.
 
@@ -24,7 +24,7 @@ JWT auth. Answers `200 {"ok":true}`. Order: Redis marker, one database transacti
 | --- | --- |
 | Deleted | watches, incidents, incident events, executions of the wallet; device rows (FCM tokens) of every install signed in with it; sessions; SGT claims; Crowd Radar votes and views; receipts; SKR payments; entitlements; the user row |
 | Unlinked | `installs.wallet` becomes null; the install row and token stay |
-| Anonymised | tips: the wallet side becomes `deleted` (a tip between two deleted wallets is removed); audit log: wallet and data become null, including keeper rows found through the wallet's incidents and signatures; drills: wallet becomes `deleted:<sha256>`, rows stay for setup limits and pool cleanup, rows still waiting for setup become `failed` |
+| Anonymized | tips: the wallet side becomes `deleted` (a tip between two deleted wallets is removed); audit log: wallet and data become null, including keeper rows found through the wallet's incidents and signatures; drills: wallet becomes `deleted:<sha256>`, rows stay for setup limits and pool cleanup, rows still waiting for setup become `failed` |
 | Kept | the tables with no wallet link (storage table, last row) |
 | Not touched | the chain: an armed guard stays until the user cancels it |
 

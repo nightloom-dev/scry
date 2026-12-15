@@ -10,7 +10,7 @@ describe('formatCheckedAt', () => {
     expect(formatCheckedAt('2026-01-05T04:07:00+03:00')).toBe('5 Jan 2026 · 01:07 UTC');
   });
   it('returns a non-date as is', () => {
-    expect(formatCheckedAt('вчера')).toBe('вчера');
+    expect(formatCheckedAt('yesterday')).toBe('yesterday');
   });
 });
 

@@ -66,7 +66,7 @@ Exact-once ledger. Each push is a job (process id, sequence number, day, delta).
 1. No API key: the call fails with a `config` error. Then the governor check by priority; a refusal still serves a cached answer.
 2. Cache read in Redis (key from the sorted query, never the API key). A hit older than the caller's own TTL is a miss; a read slower than 500 ms is a miss. Entries live at least 900 s in Redis, and the caller's TTL decides freshness.
 3. Single-flight: concurrent calls for one key share one request.
-4. Up to 4 attempts. Timeout 4 s per attempt (deep-path sources use 15 s and do not retry a timeout). Retries on 429, 5xx, timeouts and network errors; other 4xx fail at once. Backoff: 250 ms doubling, with jitter; `Retry-After` is honoured up to 10 s.
+4. Up to 4 attempts. Timeout 4 s per attempt (deep-path sources use 15 s and do not retry a timeout). Retries on 429, 5xx, timeouts and network errors; other 4xx fail at once. Backoff: 250 ms doubling, with jitter; `Retry-After` is honored up to 10 s.
 5. The answer is cached without waiting, so a slow Redis never delays a paid answer.
 
 Lookups of user-supplied mints ask for a negative cache: a 404 is remembered for 60 s and a repeat costs no call.

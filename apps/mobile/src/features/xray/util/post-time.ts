@@ -17,7 +17,7 @@ export function parsePostTime(raw: string, now: Date = new Date()): string | nul
   }
   const rel = /^(\d+)\s?(m|min|h|hr|d)$/i.exec(raw)
   if (rel) return new Date(now.getTime() - Number(rel[1]) * REL_MS[rel[2]!.toLowerCase() as keyof typeof REL_MS]).toISOString()
-  if (/^(вчера|yesterday)$/i.test(raw)) return new Date(now.getTime() - REL_MS.d).toISOString()
+  if (/^yesterday$/i.test(raw)) return new Date(now.getTime() - REL_MS.d).toISOString()
   return null
 }
 

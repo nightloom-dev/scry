@@ -8,7 +8,7 @@ import type { color } from '../../../lib/ui/tokens';
 export function formatCheckedAt(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  // The month is English on purpose: the UTC stamp in the mono header is the same in every language.
+  // The locale is pinned to en-GB on purpose: the UTC stamp in the mono header always has the `12 Dec 2026` form.
   return `${formatUtcDate(iso, true, 'en-GB')} · ${formatUtcClock(iso).slice(0, 5)} UTC`;
 }
 

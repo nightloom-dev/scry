@@ -60,7 +60,7 @@ class ScryNativeModule : Module() {
     AsyncFunction("bubbleHide") { BubbleService.hide(appContext.reactContext ?: error("no context")) }
     AsyncFunction("alarmTest") { payload: Map<String, Any?>? ->
       val ctx = appContext.reactContext ?: error("no context")
-      // Test alarm texts come from resources (en/ru) if JS did not pass them.
+      // Test alarm texts come from the string resources if JS did not pass them.
       val withText = withTestDefaults(payload, mapOf(
         "tts" to ctx.getString(R.string.scry_rp_test_tts),
         "reason" to ctx.getString(R.string.scry_rp_test_reason),
