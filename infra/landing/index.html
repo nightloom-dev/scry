@@ -1377,7 +1377,7 @@ body{margin:0; background:var(--table); color:var(--ink); font-family:var(--sans
       facts.forEach(function (n, i) { n.textContent = t.facts[i][0]; n.dataset.s = t.facts[i][1]; });
     }
     document.addEventListener('scry:verdict', function (e) { var t = byAddr[e.detail.addr]; if (t) load(t); });
-    $('.sc-btn', sc).addEventListener('click', function () {
+    function play() {
       cancelAnimationFrame(raf);
       if (reduce.matches) { sc.style.setProperty('--t', 1); clock.textContent = '2.0 s'; return; }
       var t0 = performance.now();
@@ -1386,7 +1386,13 @@ body{margin:0; background:var(--table); color:var(--ink); font-family:var(--sans
         sc.style.setProperty('--t', k.toFixed(4)); clock.textContent = (k * 2).toFixed(1) + ' s';
         if (k < 1) raf = requestAnimationFrame(step);
       })(t0);
-    });
+    }
+    $('.sc-btn', sc).addEventListener('click', play);
+    // The trace plays once by itself when it scrolls into view. Without the observer it stays drawn in full, as before.
+    if ('IntersectionObserver' in window && !reduce.matches) {
+      var seen = new IntersectionObserver(function (es) { if (es[0].isIntersecting) { seen.disconnect(); play(); } }, { threshold: 0.4 });
+      seen.observe(sc);
+    }
     body.addEventListener('pointermove', function (e) { // a hairline reads the time under the pointer
       var r = grid.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
       if (e.pointerType !== 'mouse' || x < 0 || x > 1) { body.classList.remove('is-hover'); return; }
