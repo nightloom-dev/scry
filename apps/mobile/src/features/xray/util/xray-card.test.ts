@@ -1,7 +1,7 @@
 import { FactGroup, type Fact, type Verdict } from '@scry/shared';
 import { describe, expect, it } from 'vitest';
 import { en } from '../../../lib/i18n/en';
-import { GROUP_ORDER, groupFacts, isProvisional, pickVerdict, scoreNote, topFacts } from './xray-card';
+import { factValue, GROUP_ORDER, groupFacts, isProvisional, pickVerdict, scoreNote, topFacts } from './xray-card';
 import { LEVEL_VIEW } from '../../../lib/level-view';
 
 const src = [{ endpoint: '/x', fetchedAt: '2026-12-11T00:00:00Z' }];
@@ -21,6 +21,15 @@ describe('groupFacts', () => {
     expect(g[1]!.titleKey).toBe('xray.group.liquidity');
   });
   it('empty list -> no groups', () => expect(groupFacts([])).toEqual([]));
+});
+
+describe('factValue', () => {
+  it('a detail is the row value, except a link detail (news, insight)', () => {
+    const value = { key: 'fact.x_detail', params: { usd: 5 } };
+    expect(factValue({ ...fact('a', 'context', 'info'), detail: value })).toBe(value);
+    expect(factValue({ ...fact('N01', 'context', 'info'), detail: { key: 'fact.news_link', params: { url: 'https://example.com/a' } } })).toBeUndefined();
+    expect(factValue(fact('b', 'context', 'info'))).toBeUndefined();
+  });
 });
 
 describe('pickVerdict', () => {
