@@ -27,6 +27,8 @@ The APK talks to our hosted API, which holds the CoinGecko key. There is nothing
 **Wallet** (no funds needed). On Seeker, SCRY uses Seeker Connect (Seed Vault Wallet). On an emulator, first install
 [Fake Wallet](https://github.com/solana-mobile/mobile-wallet-adapter/releases/download/%40solana-mobile/wallet-standard-mobile%400.7.2/fakewallet-v1-debug.apk)
 (`adb install fakewallet-v1-debug.apk`); SCRY connects to it, or to any other Mobile Wallet Adapter wallet.
+Phantom does not know the app yet, so it shows red warnings when you connect and on Buy + Arm, where you approve an
+on-chain delegate for the bought token. Fake Wallet runs the same devnet drill without them.
 
 ### Judge path (about 5 minutes)
 
@@ -48,7 +50,7 @@ the result. The same path by hand, with more to try:
    pool on devnet and sends your wallet 0.05 devnet SOL, so you need no faucet. Setup takes up to a minute.
 4. **Buy + Arm.** One signature buys the drill token and arms Escape Hatch. **Start** replays the recorded ICE rug and
    pulls the same share of liquidity from the devnet pool; the keeper sells your position through `scry_guard` and the
-   phone rings (Red Phone). Answer it. The result shows what the exit would have saved per $100 in the real rug, and
+   phone rings (Red Phone). Answer it. The result shows how much of the liquidity left in the recorded rug, and
    **Exit tx** opens the transaction on Solana Explorer.
 5. **Your own token.** Paste any Solana token address or `$TICKER` on the Scan tab and tap **Scan**, or select one in
    any app and choose **Scan with SCRY**. **Discover** lists live CoinGecko feeds: New on DEX, Clean gainers,

@@ -195,8 +195,8 @@ owner approves as SPL delegate for a set amount.
 
 ## Enforced rules
 
-`scripts/verify` (typecheck, lint, depcruise, tests) runs in CI on every pull request and every push to main. Rule texts:
-[INVARIANTS.md](INVARIANTS.md).
+CI runs typecheck, lint, dependency-cruiser and the tests on every pull request and every push to main; `pnpm check` runs
+the same locally.
 
 | Rule | Check |
 | --- | --- |
