@@ -30,9 +30,9 @@ The APK talks to our hosted API, which holds the CoinGecko key. There is nothing
 
 ### Judge path (about 5 minutes)
 
-The short way: **Judge mode · ~2 min**, on the welcome screen, the Scan tab and in Settings, is a guided tour. It sets
-up the drill while you scan the first Sandbox post, then takes you through Buy + Arm, the Red Phone call and the
-result. The same path by hand, with more to try:
+The short way is **Judge mode · ~2 min** (on the welcome screen, the Scan tab and in Settings), a guided tour. It
+sets up the drill while you scan the first Sandbox post, then takes you through Buy + Arm, the Red Phone call and
+the result. The same path by hand, with more to try:
 
 1. **Onboarding.** Open SCRY and tap **Set up wallet & alerts**. Tap **Connect wallet** (on Seeker, the Seeker sign-in
    button), approve, and sign the Sign In With Solana message (it moves nothing and costs nothing), then tap
@@ -53,7 +53,6 @@ result. The same path by hand, with more to try:
 5. **Your own token.** Paste any Solana token address or `$TICKER` on the Scan tab and tap **Scan**, or select one in
    any app and choose **Scan with SCRY**. **Discover** lists live CoinGecko feeds: New on DEX, Clean gainers,
    Liquidity pulled · 1h, Stocks.
-
 
 ## How CoinGecko API is used
 
@@ -94,8 +93,9 @@ reads (SGT, SKR) on the server.
 - **Sign In With Solana**: the wallet signs a one-time server nonce, verified server-side, to start a session.
 - **Seeker Genesis Token**: checked on chain after sign-in; Crowd Radar counts only checks and votes from SGT holders.
 - **SKR**: the server reads SKR balances; a confirmed flag can be tipped in SKR through a server-prepared transaction.
-- **Receipts**: the server signs verdict receipts with Ed25519, and the wallet can anchor one in a devnet memo; the
-  public key is `H1MPgrkct32K2UFsfHTYBVmhhYACMUgEamKSWpAMYdfW`.
+- **Receipts**: the server signs verdict receipts with Ed25519, and the wallet can anchor one in a devnet memo. The
+  public key (base58) is `H1MPgrkct32K2UFsfHTYBVmhhYACMUgEamKSWpAMYdfW`, the "Public key" row of every `/r/<hash>`
+  page. How to verify one: [docs/RUN_SERVER.md](docs/RUN_SERVER.md#verify-a-receipt).
 - **Template**: SCRY started from the official Solana Mobile template (`npx solana-mobile@latest create`,
   `expo-kit-wallet`: Expo, `@solana/kit`, MWA) and extended it with a Kotlin module for system entry points (text selection, Share,
   the assistant gesture, a floating bubble), OCR and
@@ -165,8 +165,9 @@ cp infra/.env.example infra/.env      # fill in the required names; values never
 docker compose -f infra/docker-compose.yml up -d --build
 ```
 
-Required: `DOMAIN`, the Postgres and Redis settings, `JWT_PRIVATE_KEY` (Ed25519 PKCS8 PEM:
-`openssl genpkey -algorithm ed25519 | awk '{printf "%s\\n", $0}'`) and `COINGECKO_API_KEY`. The rest is optional and
+Required, or compose refuses to start: `DOMAIN`, the Postgres and Redis settings and `JWT_PRIVATE_KEY` (Ed25519 PKCS8
+PEM: `openssl genpkey -algorithm ed25519 | awk '{printf "%s\\n", $0}'`). Set `COINGECKO_API_KEY` too: without it
+X-Ray and Discover answer 503. The rest is optional and
 explained in [`infra/.env.example`](infra/.env.example). Every variable, key files, health checks and logs:
 [docs/RUN_SERVER.md](docs/RUN_SERVER.md); auto-deploy and reverse proxies: [infra/README.md](infra/README.md).
 Without Docker: Postgres 16 and Redis 7, the same variables exported, then `pnpm --filter @scry/server api` and

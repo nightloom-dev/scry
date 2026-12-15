@@ -49,3 +49,14 @@ Logs: `docker compose -f infra/docker-compose.yml logs -f api worker`. Stop: `do
 (4) Optional daily backup: the `backup` profile dumps Postgres into `BACKUP_DIR`
 (`docker compose -f infra/docker-compose.yml run --rm backup`, e.g. from cron); copy the directory off the host.
 Mainnet keys never go into the repository or an image: they live only in `infra/.env` and `infra/secrets/` on the VPS.
+
+## Verify a receipt
+
+Verdict receipts are signed by the server with Ed25519. The public signing key (base58) is
+`H1MPgrkct32K2UFsfHTYBVmhhYACMUgEamKSWpAMYdfW`; it is the "Public key" row of every `/r/<hash>` page, and the
+"Signature" row is a signature by it over the canonical JSON of the receipt payload.
+
+To check a receipt, take the `payload` and `signature` that `POST /v1/receipts` returns (the page does not show `v`
+and `headlineKey`, and shows times without milliseconds), serialise the payload as canonical JSON (keys sorted at
+every level, no whitespace, UTF-8; `apps/server/src/receipts/canonical.ts`) and verify the base58 signature (64 bytes)
+against this key with any Ed25519 library.
