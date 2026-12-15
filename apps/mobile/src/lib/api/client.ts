@@ -55,9 +55,11 @@ export type ApiConfig = {
   /** true: responses come from the @scry/shared fixtures with no network (EXPO_PUBLIC_API_MOCK=1). */
   mock?: boolean;
   fetch?: typeof fetch;
+  /** Asked when fetch throws: true once the app is back in the foreground, and the request is sent once more (see `whenResumed`). */
+  resumed?: () => Promise<boolean>;
 };
 
-export function createApi({ baseUrl, store, mock = false, fetch: f = fetch }: ApiConfig) {
+export function createApi({ baseUrl, store, mock = false, fetch: f = fetch, resumed }: ApiConfig) {
   async function request<N extends RouteName>(name: N, opts: Opts<N> = {}): Promise<RouteResponse<N>> {
     const route: RouteDef = routes[name];
     const parse = (data: unknown) => {
@@ -86,12 +88,17 @@ export function createApi({ baseUrl, store, mock = false, fetch: f = fetch }: Ap
       const timer = setTimeout(() => ctl.abort(), ROUTE_TIMEOUT_MS[name] ?? REQUEST_TIMEOUT_MS);
       let res: Response;
       let json: unknown;
-      try {
-        res = await f(baseUrl + buildPath(route.path, opts.params) + (qs ? `?${qs}` : ''), {
+      const send = () =>
+        f(baseUrl + buildPath(route.path, opts.params) + (qs ? `?${qs}` : ''), {
           method: route.method,
           headers,
           body: route.body ? JSON.stringify(opts.body ?? {}) : undefined,
           signal: ctl.signal,
+        });
+      try {
+        res = await send().catch(async (e: unknown) => {
+          if (ctl.signal.aborted || !(await resumed?.())) throw e;
+          return send();
         });
         json = await res.json().catch(() => undefined);
         // The body read swallows its own failure, so a stall mid-body shows up only here.
@@ -164,5 +171,5 @@ export const apiEnv = { baseUrl: process.env.EXPO_PUBLIC_API_URL, mock: process.
 /** API address with a fallback (emulator -> host). */
 export const apiBase = ({ baseUrl }: { baseUrl?: string } = apiEnv) => baseUrl ?? 'http://10.0.2.2:8787';
 
-export const defaultApi = (store: TokenStore) =>
-  createApi({ baseUrl: apiBase(), store, mock: apiEnv.mock });
+export const defaultApi = (store: TokenStore, resumed?: ApiConfig['resumed']) =>
+  createApi({ baseUrl: apiBase(), store, mock: apiEnv.mock, resumed });

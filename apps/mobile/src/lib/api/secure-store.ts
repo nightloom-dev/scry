@@ -1,7 +1,9 @@
 import * as SecureStore from 'expo-secure-store';
+import { AppState } from 'react-native';
 import { ScryNative } from '../../../modules/scry-native';
 import { defaultApi } from './client';
 import { syncNativeSession } from './native-sync';
+import { whenResumed } from './resumed';
 import type { TokenStore } from './storage';
 
 const secureStore: TokenStore = {
@@ -14,4 +16,4 @@ const secureStore: TokenStore = {
 export const secureTokenStore: TokenStore = syncNativeSession(secureStore, ScryNative.setSession);
 
 /** The app's only API instance. */
-export const api = defaultApi(secureTokenStore);
+export const api = defaultApi(secureTokenStore, () => whenResumed(AppState));
