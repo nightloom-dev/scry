@@ -15,8 +15,8 @@ const schema = z.object({
   RECEIPT_SIGNING_KEY: z.string().min(1).optional(), // Ed25519 PKCS8 PEM ("\n" escapes allowed) that signs receipts; unset = POST /v1/receipts answers 503
   RECEIPT_CLUSTER: z.enum(['mainnet', 'devnet']).default('mainnet'), // where receipt memos go and the page's explorer links point
   RECEIPT_BASE_URL: z.string().optional(), // origin of receipt links; unset = the origin of SIWS_URI
-  SIWS_DOMAIN: z.string().default('scry.nightloom.dev'),
-  SIWS_URI: z.string().default('https://scry.nightloom.dev'),
+  SIWS_DOMAIN: z.string().default('scry.nightloom-dev.com'),
+  SIWS_URI: z.string().default('https://scry.nightloom-dev.com'),
   SOLANA_RPC_URL: z.string().optional(), // mainnet RPC override: the SGT lookup and the simulation of mainnet buys (MUST be a mainnet URL: a devnet one makes every mainnet buy 502); else Helius if keyed, else the public endpoint
   TRUST_PROXY: z.string().optional(), // Fastify trustProxy: comma-separated IPs, CIDRs or loopback/linklocal/uniquelocal; unset = never trust forwarded headers
   COINGECKO_API_KEY: z.string().optional(),
