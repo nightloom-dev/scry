@@ -1,55 +1,59 @@
-# ADR-0022: Пуш без звонка (L1 тихое, L2 heads-up с выходом) и повторный AlarmPush по инциденту
+# ADR-0022: Push without a call (L1 quiet, L2 heads-up with exit) and repeated AlarmPush for one incident
 
-- Статус: accepted (ack artem 2026-12-12T22:27Z, scry-wisp-wqj)
-- Дата: 2026-12-12
-- Машина/автор: naezo
-- Задача: scry-wisp-wqj (запрос artem из ревью детектора scry-0ow.38)
+- Status: accepted
+- Date: 2026-12-12
 
-## Контекст
+## Context
 
-SPEC §7.4: при чувствительности Quiet/Normal уровни L1/L2 — тихое уведомление и heads-up с кнопкой выхода,
-звонок — только L3 (или выше по чувствительности Combat). В контракте есть только `AlarmPush`, а
-`ScryMessagingService` на любой `type=alarm` звонит (`AlarmController.ring`). Поэтому сервер для действий
-silent/headsup пуш не шлёт. Макет `docs/design/v2/Notifications.dc.html` (ADR-0021) рисует оба вида:
-«Heads-up with exit · level 2» (заголовок `$VESSEL · Insiders are selling now`, вторая строка, кнопки
-`Exit 100%` и `Open`) и «Quiet · level 1» (только шторка, без звука).
+Below the call threshold, the detector's action for an incident is a bubble-only update (L1 at Quiet),
+a silent notification or a heads-up with an exit button; a call is for L3 at every sensitivity and for
+L2 at Combat (the matrix is in `apps/server/src/detector/detector.config.ts`). The contract had only
+`AlarmPush`, and `ScryMessagingService` rang (`AlarmController.ring`) on any `type=alarm`, so the server
+sent no push for the detector's silent and heads-up actions. The mockup
+`docs/design/v2/Notifications.dc.html` (ADR-0021) shows both kinds: "Heads-up with exit · level 2" (title
+`$VESSEL · Insiders are selling now`, a second line, buttons `Exit 100%` and `Open`) and
+"Quiet · level 1" (notification shade only, no sound).
 
-Второй вопрос: детектор шлёт `AlarmPush` `manual_needed`, а когда keeper подтверждает поздний авто-выход
-(до ~20 с), — второй `AlarmPush` по тому же `incidentId` со статусом `auto_executed`. Сейчас второй пуш снова
-вызывает `ring` (уведомление с `FLAG_INSISTENT` и full-screen intent), а `IncomingAlarmActivity.onNewIntent`
-делает `recreate()` — отвеченный звонок с речью TTS начинается заново.
+Second issue: the detector sends an `AlarmPush` with `manual_needed`, and when the keeper confirms a late
+auto-exit (up to about 20 s later) it sends a second `AlarmPush` for the same `incidentId` with
+`auto_executed`. The second push called `ring` again (a notification with `FLAG_INSISTENT` and a
+full-screen intent), and `IncomingAlarmActivity.onNewIntent` called `recreate()`: an answered call with
+TTS speech started over.
 
-## Варианты
+## Options
 
-1. Поле в `AlarmPush` (`ring: '0'|'1'`) — у тихого пуша нет `status/statusText/tts`, поля стали бы
-   необязательными по смыслу, нативный разбор усложняется.
-2. Новый тип `notice` в объединении `Push` со своими полями; `alarm` остаётся звонком.
+1. A field in `AlarmPush` (`ring: '0'|'1'`): a silent push has no `status`, `statusText` or `tts`, so
+   those fields would become optional in meaning, and native parsing gets more complex.
+2. A new `notice` type in the `Push` union with its own fields; `alarm` stays a call.
 
-## Решение
+## Decision
 
-Вариант 2. `NoticePush` в `packages/shared/src/api/incidents.ts` (фикстура `push.notice.json`):
-`type: 'notice'`, `incidentId`, `level: '1'|'2'`, `style: 'quiet'|'headsup'`, `mint`, `symbol`, `logoUrl?`,
-`reason` (локализованная главная причина), `detail?` (локализованная вторая строка), `exit: '0'|'1'`
-(показывать `Exit 100%`), `cluster`, `drill`. Все значения — строки (FCM data).
+Option 2. `NoticePush` in `packages/shared/src/api/incidents.ts` (fixture `push.notice.json`):
+`type: 'notice'`, `incidentId`, `level: '1'|'2'`, `style: 'quiet'|'headsup'`, `mint`, `symbol`,
+`logoUrl?`, `reason` (localized main reason), `detail?` (localized second line), `exit: '0'|'1'` (show
+`Exit 100%`), `cluster`, `drill`. All values are strings (FCM data).
 
-Поведение приложения (нативно, без JS):
+App behavior (native, no JS):
 
-- `notice` + `quiet`: канал `scry_quiet` (IMPORTANCE_LOW, без звука и вибрации), только шторка.
-  `notice` + `headsup`: канал `scry_headsup` (IMPORTANCE_HIGH, звук уведомления по умолчанию, без full-screen).
-  Заголовок `$SYMBOL · reason`, текст `detail` + «Data: CoinGecko» (§4.13). Нажатие → `scry://incident/{id}`;
-  `exit='1'` у `headsup` → действие `Exit 100%` → тот же deep link выхода, что у звонка (`exitDeepLink(id, 100)`).
-  Id уведомления — свой у каждого инцидента; повторный `notice` по тому же инциденту обновляет его без звука
-  (`setOnlyAlertOnce`).
-- `alarm` по инциденту, у которого есть `notice`, снимает `notice` и звонит.
-- Повторный `alarm` по инциденту, который уже звонит или отвечен: второго звонка нет. Уведомление звонка
-  обновляется с `setOnlyAlertOnce(true)` без перезапуска таймера пропущенного, а открытый
-  `IncomingAlarmActivity` с тем же `incidentId` обновляет статус и текст на месте (без `recreate`, речь TTS не
-  прерывается; после ответа новый `tts` не читается заново). `alarm` с другим `incidentId` — как сейчас.
-- Сервер (artem): шлёт `notice` для действий silent/headsup детектора; `alarm` — только для звонка.
+- `notice` + `quiet`: channel `scry_quiet` (`IMPORTANCE_LOW`, no sound or vibration), shade only.
+  `notice` + `headsup`: channel `scry_headsup` (`IMPORTANCE_HIGH`, default notification sound, no
+  full-screen intent). Title `$SYMBOL · reason`, text `detail` plus "Data: CoinGecko". A tap opens
+  `scry://incident/{id}`; `exit='1'` on `headsup` adds an `Exit 100%` action with the same exit deep link
+  as the call (`exitDeepLink(id, 100)`). Each incident has its own notification id; a repeated `notice`
+  for the same incident updates it silently (`setOnlyAlertOnce`).
+- An `alarm` for an incident that has a `notice` dismisses the `notice` and rings.
+- A repeated `alarm` for an incident that is already ringing or answered does not ring again. The call
+  notification is updated with `setOnlyAlertOnce(true)` without restarting the missed-call timer, and an
+  open `IncomingAlarmActivity` with the same `incidentId` updates its status and text in place (no
+  `recreate`, TTS is not interrupted; after the answer the new `tts` is not read). An `alarm` with a
+  different `incidentId` works as before.
+- Server: sends `notice` for the detector's silent and heads-up actions; `alarm` only for a call.
 
-## Последствия
+## Consequences
 
-- Инварианты: новых нет; Kotlin-копия ключей `NoticePush` — кейс в `contract.test.ts` (INV-11, ADR-0010).
-- Зависимости: нет.
-- Контракт: `NoticePush`, `Push` = `alarm | notice | widget`. Задачи: mobile/native naezo (разбор `notice`,
-  каналы, вид по макету Notifications, повторный `alarm`), server artem (отправка `notice`).
+- `contract.test.ts` checks the Kotlin copy of `NoticePush` (keys, values, channels) in `NoticeLogic`
+  (INV-11, ADR-0010).
+- Contract: `NoticePush`; `Push` = `alarm | notice | widget`.
+- Code: `NoticeLogic.kt`, `NoticeNotifier.kt`, `NoticeActionActivity.kt`, `IncomingAlarmActivity.kt`,
+  `AlarmController.kt` in `scry-native`; `apps/server/src/incidents/notifier.ts` on the server.
+- No new dependencies.

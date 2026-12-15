@@ -1,51 +1,49 @@
-# ADR-0012: «Connect with Seeker» — официальный @solana-mobile/seeker-connect-react-native
+# ADR-0012: "Connect with Seeker" through the official @solana-mobile/seeker-connect-react-native
 
-- Статус: accepted
-- Дата: 2026-12-12
-- Машина/автор: naezo
-- Задача: scry-vuw
+- Status: accepted
+- Date: 2026-12-12
 
-## Контекст
+## Context
 
-SPEC §4.7:323: на Seeker (рецепт Solana Mobile «Detecting Seeker Users») — кнопка «Connect with Seeker»
-(`SeekerConnect.configure/connect/restore`), на прочих устройствах — MWA `[ПРОВЕРИТЬ]`. Сейчас кошелёк —
-только MWA через `@wallet-ui/react-native-kit` (`useMobileWallet` в 6 местах). Задача scry-9t0.19 ждёт
-выбора пакета.
+On a Seeker phone (Solana Mobile recipe "Detecting Seeker Users"), the app should offer a "Connect with Seeker" button
+(`SeekerConnect.configure/connect/restore`); other devices use MWA. At the time the wallet was MWA only, through
+`@wallet-ui/react-native-kit` (`useMobileWallet` in 6 places).
 
-Проверено 2026-12-12 (npm, github.com/solana-mobile/seeker-connect): `@solana-mobile/seeker-connect-react-native`
-0.2.0, Apache-2.0, peer `react-native >=0.81`; требует compileSdk 36, AGP ≥ 8.9.1, Kotlin ≥ 2.0. API:
-`SeekerConnect.configure({identity, chain?})`, `walletAvailability()` (`certified|other|none`), `restore()`
-(кэш без запуска кошелька), `connect()`, `signIn(payload?)` (SIWS), `signAndSendTransactions(payloads)`,
-`disconnect()`; нативная кнопка `SeekerConnectButton` (`variant: connect|sign-in`, высота 56). Кошелёк
-запускается из текущей Activity. Android-зависимости приходят с пакетом: `com.solanamobile:seeker-connect`,
+Checked on 2026-12-12 (npm, github.com/solana-mobile/seeker-connect): `@solana-mobile/seeker-connect-react-native`
+0.2.0, Apache-2.0, peer `react-native >=0.81`; requires compileSdk 36, AGP 8.9.1 or later, Kotlin 2.0 or later. API:
+`SeekerConnect.configure({identity, chain?})`, `walletAvailability()` (`certified|other|none`), `restore()` (cached
+session without launching the wallet), `connect()`, `signIn(payload?)` (SIWS), `signAndSendTransactions(payloads)`,
+`disconnect()`; a native button `SeekerConnectButton` (`variant: connect|sign-in`, height 56). The wallet is launched
+from the current Activity. Android dependencies come with the package: `com.solanamobile:seeker-connect`,
 `seeker-connect-compose`, `androidx.compose.foundation`.
 
-## Варианты
+## Options
 
-1. Официальный `@solana-mobile/seeker-connect-react-native` только на Seeker, MWA — на остальных.
-2. Только MWA (Seed Vault Wallet понимает MWA) — без кнопки «Connect with Seeker»: расходится с §4.7.
-3. Своя обёртка Android SDK в `scry-native` — дубль официального модуля.
+1. The official `@solana-mobile/seeker-connect-react-native` on Seeker only, MWA everywhere else.
+2. MWA only (Seed Vault Wallet speaks MWA): no "Connect with Seeker" button on Seeker.
+3. Our own wrapper of the Android SDK in `scry-native`: duplicates the official module.
 
-## Решение
+## Decision
 
-Вариант 1.
-- Детект — по рецепту: `Platform.constants.Model === 'Seeker'`. Только для UI; доверие — SGT на сервере (§9.1).
-- На Seeker: `SeekerConnect.configure({ identity: walletIdentity, chain })` один раз на процесс (chain по
-  `useNet`; SDK требует configure раньше любого вызова, кошелёк он не запускает), затем `walletAvailability()`:
-  `'none'` → MWA; иначе `restore()` при запуске, кнопка `SeekerConnectButton variant="sign-in"`
-  → `signIn` (SIWS, тот же payload, что для MWA), `signAndSendTransactions`, `disconnect`. Смена сети —
-  повторный `configure` с новым chain и `connect` (как `use-net-reauth`).
-- Иначе — MWA как сейчас.
-- Выбор прячет один хук `features/wallet/data-access/use-wallet.ts` (account, connect, signIn,
-  signAndSendTransactions, disconnect); 6 вызовов `useMobileWallet` переходят на него.
+Option 1.
+- Detection follows the recipe: `Platform.constants.Model === 'Seeker'`. It drives the UI only; trust comes from the
+  server's Seeker Genesis Token (SGT) check.
+- On Seeker: `SeekerConnect.configure({ identity: walletIdentity, chain })` once per process (chain from `useNet`; the
+  SDK requires `configure` before any other call, and it does not launch the wallet), then `walletAvailability()`:
+  `'none'` falls back to MWA; otherwise `restore()` at startup, the `SeekerConnectButton variant="sign-in"` button,
+  then `signIn` (SIWS, the same payload as for MWA), `signAndSendTransactions`, `disconnect`. A network switch calls
+  `configure` again with the new chain, then `connect` (like `use-net-reauth`).
+- Everywhere else: MWA as before.
+- One hook, `features/wallet/data-access/use-wallet.ts`, hides the choice (account, connect, signIn,
+  signAndSendTransactions, disconnect); the 6 `useMobileWallet` call sites move to it.
 
-## Последствия
+## Consequences
 
-- Инварианты: нет.
-- Зависимости: `@solana-mobile/seeker-connect-react-native ADR-0012` в `deps.allow` (у пакета 0.2.0 нет npm-зависимостей).
-- Коды ошибок SDK строковые (`cancelled`, `authorization-declined`, `request-declined`, …) — числовых кодов MWA
-  (-4 статус неизвестен, -5 слишком много) нет; правило денег — A-60.
-- Затронутые модули и контракты: `mobile` (scry-9t0.19). Контракт API не меняется. Сборка: Compose и AAR
-  Seeker Connect в APK — проверит CI android. На эмуляторе путь не меняется (Model ≠ Seeker); на Seeker —
-  только ручная проверка (§13: SGT, Seeker Connect, Seed Vault) — в список S человеку. Кошелёк из шторки
-  (§4.6:306) — та же оговорка, что для MWA (спайк S1).
+- No new rules.
+- New dependency: `@solana-mobile/seeker-connect-react-native` (0.2.0 has no npm dependencies).
+- SDK error codes are strings (`cancelled`, `authorization-declined`, `request-declined`, ...); the numeric MWA codes
+  (-4 status unknown, -5 too many payloads) do not exist there.
+- Affected module: mobile. The API contract does not change. Build: Compose and the Seeker Connect AAR go into the APK,
+  which the CI `android` job checks. On the emulator the path does not change (Model is not Seeker); on a Seeker the
+  path (SGT, Seeker Connect, Seed Vault) is checked by hand only. Launching the wallet from the overlay sheet carries
+  the same caveat as with MWA: an early prototype proved it on the emulator, not on a Seeker.

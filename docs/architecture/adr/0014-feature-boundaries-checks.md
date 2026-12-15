@@ -1,47 +1,42 @@
-# ADR-0014: Машинные проверки границ — кошелёк, классификатор ошибок, граф фич
+# ADR-0014: Machine-checked boundaries: wallet, error classifier, feature graph
 
-- Статус: accepted
-- Дата: 2026-12-12
-- Машина/автор: naezo (лид)
-- Задача: арх-аудит M2 (scry-9t0.25, scry-9t0.26)
+- Status: accepted
+- Date: 2026-12-12
 
-## Контекст
+## Context
 
-Аудиты M1 и M2 дважды находили одни и те же нарушения, которые ревью пропускало:
+Three boundary violations in `apps/mobile` kept coming back and passed code review:
 
-- импорт `@wallet-ui/react-native-kit` вне кошелька (`features/incident/util/incident.ts`) — обход границы
-  ADR-0012 (Seeker Connect / MWA только через `use-wallet`);
-- своя классификация ошибок кошелька вне `features/wallet` (`receipt-screen.tsx`) — третий источник правды
-  для денег (A-60);
-- циклы между фичами (cluster↔wallet, onboarding↔settings в M1; guard↔xray, xray→receipt→incident→guard в M2).
-  `no-circular` в depcruise видит только циклы файлов, не фич.
+- imports of `@wallet-ui/react-native-kit` outside the wallet feature, bypassing ADR-0012 (Seeker
+  Connect and MWA only through `use-wallet`);
+- wallet error classification outside `features/wallet`, yet another source of truth for how a
+  money-moving signing result is classified;
+- import cycles between features (for example cluster and wallet, guard and xray). depcruise
+  `no-circular` sees only file-level cycles, not feature-level ones.
 
-Для `mobile` также устарела формулировка INV-11: после scry-0ow.43 тест сверяет все Kotlin-копии и содержит мета-кейс.
+## Options
 
-## Варианты
+1. Rely on code review: it already missed these twice.
+2. jscpd or extra ESLint plugins: new dependencies, slower and noisier.
+3. depcruise rules (ADR-0003) plus one vitest feature-graph test: no new dependencies.
 
-1. Оставить ревью — уже дважды не сработало.
-2. jscpd / eslint-плагины — новые зависимости, медленнее, шумнее.
-3. Правила depcruise (уже в ADR-0003) + один vitest-тест графа фич — без новых зависимостей.
+## Decision
 
-## Решение
+Option 3.
 
-Вариант 3.
+| Rule | Check |
+| --- | --- |
+| INV-13: `@solana-mobile/seeker-connect-react-native` and `@wallet-ui/react-native-kit` are imported only from `features/wallet`, `features/core` and `features/cluster` | depcruise `wallet-sdk-only-in-wallet` in `.dependency-cruiser.cjs` |
+| INV-14: `features/wallet/util/wallet-error` is imported only inside `features/wallet`; other code shows signing results through `SignErrorText` and the `wallet/ui` helpers | depcruise `wallet-errors-only-in-wallet` |
+| INV-12: the import graph between `apps/mobile/src/features/*` is acyclic | `apps/mobile/src/lib/feature-graph.test.ts` (builds the graph from `@/features/<x>` and relative imports) |
 
-- depcruise, правило `wallet-sdk-only-in-wallet`: `@solana-mobile/seeker-connect-react-native` и
-  `@wallet-ui/react-native-kit` импортируются только из `features/wallet`, `features/core`, `features/cluster`.
-  Для этого `node_modules` убирается из `options.exclude` (остаётся в `doNotFollow`).
-- depcruise, правило `wallet-errors-only-in-wallet`: `features/wallet/util/wallet-error` импортируется только
-  изнутри `features/wallet`; остальные показывают итог подписи через `SignErrorText` / хелперы `wallet/ui`.
-- INV-12: граф импортов между фичами `apps/mobile/src/features/*` ацикличен; проверка —
-  `apps/mobile/src/lib/feature-graph.test.ts` (строит граф по импортам `@/features/<x>` и относительным путям).
+For the wallet SDK rule, `node_modules` is not in `options.exclude` (it stays in `doNotFollow`), so
+depcruise sees imports of package paths. Test files are exempt from both wallet rules.
 
-Правила вводятся сразу после PR, что устраняют текущие нарушения (`wallet-sdk-only-in-wallet` и `wallet-errors-only-in-wallet` внесены) (иначе verify красный); `.dependency-cruiser.cjs` — путь лида, правило добавляет лид: scry-9t0.25 — граф фич и
-`wallet-sdk-only-in-wallet`, scry-9t0.26 — `wallet-errors-only-in-wallet`. Строку INV-12 в INVARIANTS.md лид
-добавляет после мержа scry-9t0.25.
+## Consequences
 
-## Последствия
-
-- Инварианты: INV-11 — формулировка обновлена (все Kotlin-копии + мета-кейс); INV-12 — после scry-9t0.25.
-- Зависимости: нет.
-- Затронутые модули: `mobile` (`.dependency-cruiser.cjs`, `features/*`). Контракты не меняются.
+- The rules run in `pnpm arch` and `pnpm test`, and are listed under "Enforced rules" in
+  [ARCHITECTURE.md](../ARCHITECTURE.md).
+- INV-11 (Kotlin contract copies) now covers every Kotlin copy, and `contract.test.ts` has a meta case
+  that fails when a Kotlin file that reads contract keys is neither checked nor listed as an exception.
+- No new dependencies; contracts do not change.

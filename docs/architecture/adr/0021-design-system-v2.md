@@ -1,73 +1,72 @@
-# ADR-0021: Дизайн-система v2 — токены, шрифты Geist, только тёмная тема, анимации
+# ADR-0021: Design system v2: tokens, Geist fonts, dark-only theme, motion
 
-- Статус: accepted
-- Дата: 2026-12-12
-- Машина/автор: naezo
-- Задача: эпик «Дизайн v2» (bd)
+- Status: accepted
+- Date: 2026-12-12
 
-## Контекст
+## Context
 
-Человек (naezo) сделал дизайн-систему и макеты всех экранов: артефакт «SCRY key screens v2»
-(55 макетов, токены, анимации). Копия лежит в `docs/design/v2/` — это источник правды по виду экранов
-(`README.md` там же — карта «макет → экран/код → задача»). Сейчас приложение свёрстано на uniwind-классах
-и `heroui-native` со светлой и тёмной темой, системным шрифтом и без анимаций; нативные поверхности
-(`IncomingAlarmActivity`, уведомления, пузырь, чипы ассистента, скелет шторки) — на своих цветах.
+The mockups of every screen, the tokens and the animations live in
+[`docs/design/v2/`](../../design/v2/README.md): the source of truth for how screens look. The app
+previously used uniwind classes and `heroui-native` with light and dark themes, the system font and no
+animation, while the native surfaces (`IncomingAlarmActivity`, notifications, bubble, assistant
+chips, sheet skeleton) used colors of their own.
 
-Макеты задают одну тёмную тему, два шрифта (Geist, Geist Mono), шкалы отступов и радиусов и CSS-анимации:
-`k-blink` (точка «живого» статуса), `k-scan` (линия сканирования), `c-reveal`/`c-scan` (логотип онбординга),
-`s-sheet`/`s-scrim`/`s-scan` (вход шторки и проявление результата за линией скана), `r-ring`/`r-v`/`r-t`
-(звонок Red Phone: линия, полосы голоса, счётчик), удержание кнопки «Hold to confirm».
-Всё это выключается при `prefers-reduced-motion`.
+The mockups define one dark theme, two fonts (Geist, Geist Mono), spacing and radius scales, and CSS
+animations: `k-blink` (live-status dot), `k-scan` (scan line), `c-reveal`/`c-scan` (onboarding logo),
+`s-sheet`/`s-scrim`/`s-scan` (sheet entrance and result reveal behind the scan line),
+`r-ring`/`r-v`/`r-t` (Red Phone call: ring line, voice bars, counter) and the "Hold to confirm" button.
+All of them turn off under reduced motion.
 
-## Варианты
+## Options
 
-1. Оставить `heroui-native` с темой под токены — его компоненты не совпадают с макетами
-   (факты, бейджи, удержание), писать всё равно свои.
-2. Свои примитивы в `apps/mobile/src/lib/ui/` на токенах, анимации на `react-native-reanimated` 4
-   (уже в `deps.allow`, ADR-0003), шрифты — файлами в репо через config plugin `expo-font` (уже подключён).
-3. Шрифты пакетом `@expo-google-fonts/geist` — новая зависимость ради пяти файлов.
+1. Keep `heroui-native` with a token theme: its components do not match the mockups (facts, badges,
+   hold-to-confirm), so custom components are needed anyway.
+2. Own primitives in `apps/mobile/src/lib/ui/` on the tokens, animations on `react-native-reanimated` 4,
+   fonts as files in the repo through the `expo-font` config plugin.
+3. Fonts from the `@expo-google-fonts/geist` package: a new dependency for five files.
 
-## Решение
+## Decision
 
-Вариант 2.
+Option 2.
 
-- **Токены** — `docs/design/v2/tokens.json` без изменений значений: цвета `bg-000…danger-dim`, типографика
-  (sans: hero/title/heading/body/body-sm; mono: score/data/label), отступы `space-1…space-12`, радиусы
-  `radius-sm/md/lg`. В коде — одно место: `@theme` в `apps/mobile/src/global.css` (классы uniwind) и
-  `apps/mobile/src/lib/ui/tokens.ts` (для SVG, reanimated, нативного кода), значения совпадают; в Kotlin —
-  `scry-native/android/src/main/res/values/colors.xml` с теми же именами (`scry_bg_000` …).
-  _Дополнение 2026-12-13 (scry-8b8): uniwind/tailwindcss и `global.css` удалены — className в коде нет;
-  токены в JS живут только в `lib/ui/tokens.ts`, тёмную тему процесса держит `Appearance.setColorScheme('dark')`._
-- **Только тёмная тема.** `userInterfaceStyle: "dark"`, фон сплэша `#07090b`, переключатель темы убран
-  (в макете Settings его нет), `values-night` в `scry-native` не нужен. Светлой темы нет — это решение человека.
-- **Шрифты** Geist (Regular, Medium, SemiBold) и Geist Mono (Regular, Medium), OFL 1.1, файлы в
-  `apps/mobile/assets/fonts/` (лицензия `OFL.txt` рядом), встраиваются при сборке через `expo-font`
-  (`plugins: [["expo-font", { "fonts": [...] }]]`) — без загрузки в рантайме, поэтому работают и во второй
-  RN-точке (`OverlayActivity`). На Android каждое начертание — своё имя семейства (`Geist-SemiBold` и т. п.),
-  `fontWeight` с ними не смешивать. Нативный код берёт те же файлы из assets (`Typeface.createFromAsset`).
-- **Примитивы** — `apps/mobile/src/lib/ui/`: текстовые стили, кнопки (primary, secondary, disabled, small,
-  text, hold-to-confirm), сегменты, слайдер, переключатель, чипы, таб-бар, шапка страницы, баннер разрешения,
-  пустое и ошибочное состояние, строка факта с источником, бейджи (вердикт со счётом, Guard, проверка цены,
-  звонок, статус токена), атрибуция CoinGecko (inline/badge/footer), плашка «Computed by SCRY», бейдж DEVNET —
-  по `docs/design/v2/Components.dc.html`. Экраны собираются только из них; `heroui-native` уходит из экранов
-  по мере переноса и удаляется из зависимостей последней задачей эпика.
-- **Анимации RN** — reanimated 4 (CSS-анимации `animationName`/keyframes или `withRepeat`/`withTiming`),
-  длительности, задержки и кривые — как в макете (`cubic-bezier(0.2,0.8,0.2,1)` у входа шторки). Зацикленный
-  показ из макета (9 с, 7 с) в приложении — один проход по событию (вход шторки, загрузка → результат), кроме
-  явно бесконечных (`k-blink`, `k-scan`, `r-ring`, `r-v` пока идёт речь). Общие анимации — в `lib/ui`
-  (`Blink`, `ScanLine`), без копий по экранам.
-- **Анимации Kotlin** — `ValueAnimator`/`ObjectAnimator` платформы, без библиотек.
-- **Reduced motion** — RN `useReducedMotion()`; Kotlin `motionOk()`: 0 у `ANIMATOR_DURATION_SCALE` или
-  `TRANSITION_ANIMATION_SCALE` → конечное состояние; признак статичен, анимация поверх; таймеры тикают.
-- **Тексты** макета — ключи i18n en + ru (`SheetRu` — образец русского), не строки в коде. Данные макета —
-  примеры: экран берёт поля контракта; поле, которого нет в `@scry/shared`, не выдумывается — задача `decision`.
-- Публичная страница квитанции (`PublicReceipt.dc.html`) — сервер, машина artem.
+- **Tokens**: `docs/design/v2/tokens.json`, values unchanged: colors `bg-000` ... `danger-dim`, type
+  (sans: hero, title, heading, body, body-sm; mono: score, data, label), spacing `space-1` ...
+  `space-12`, radii `radius-sm/md/lg`. JS reads them only from `apps/mobile/src/lib/ui/tokens.ts`
+  (plus `info`/`info-dim` for the Guard "Executed" status, which `tokens.json` lacks); Kotlin reads
+  `scry-native/android/src/main/res/values/colors.xml` with the same names (`scry_bg_000`, ...).
+- **Dark only**: `userInterfaceStyle: "dark"` in `app.json`, splash background `#07090b`,
+  `Appearance.setColorScheme('dark')` for the process (`features/shell/data-access/use-theme.ts`). No
+  theme switch, no `values-night` in `scry-native`.
+- **Fonts**: Geist (Regular, Medium, SemiBold) and Geist Mono (Regular, Medium), OFL 1.1, in
+  `apps/mobile/assets/fonts/` with `OFL.txt`. They are embedded at build time through the `expo-font`
+  config plugin, not loaded at runtime, so they also work in the second React Native entry point
+  (`OverlayActivity`). On Android each weight is its own family name (`Geist-SemiBold`, ...); do not
+  mix them with `fontWeight`. Native code loads the same files from assets
+  (`ScryUi.font`, `Typeface.createFromAsset`).
+- **Primitives** in `apps/mobile/src/lib/ui/`, following `docs/design/v2/Components.dc.html`: text
+  styles, buttons (primary, secondary, disabled, small, text, hold-to-confirm), segments, slider,
+  switch, chips, tab bar, page header, permission banner, empty and error states, fact row with source,
+  badges (verdict with score, Guard, price check, call, token status), CoinGecko attribution, "Computed
+  by SCRY", DEVNET badge. Screens are built only from these.
+- **React Native motion**: reanimated 4; durations, delays and curves as in the mockup (sheet entrance
+  `cubic-bezier(0.2, 0.8, 0.2, 1)`, `lib/ui/transition-spec.ts`). Mockup loops (9 s, 7 s) play once per
+  event in the app (sheet entrance, loading to result), except the endless ones (`k-blink`, `k-scan`,
+  `r-ring`, and `r-v` while speech plays). Shared animations live in `lib/ui/motion.tsx` (`Blink`,
+  `ScanLine`), not copied per screen.
+- **Kotlin motion**: platform `ValueAnimator`/`ObjectAnimator`, no libraries.
+- **Reduced motion**: React Native `useReducedMotion()`; Kotlin `ScryUi.motionOk()`: a zero
+  `ANIMATOR_DURATION_SCALE` or `TRANSITION_ANIMATION_SCALE` shows the end state. The static state is
+  complete on its own, animation is layered on top, and timers keep running.
+- **Texts and data**: mockup texts become i18n keys in `apps/mobile/src/lib/i18n/en.ts`, not inline
+  strings. Mockup data is an example: screens use contract fields, and a field missing from
+  `@scry/shared` is not invented (see ADR-0024).
 
-## Последствия
+## Consequences
 
-- Инварианты: нет новых (проверки границ фич ADR-0014 и `deps.allow` уже есть).
-- Зависимости: новых нет (`react-native-reanimated`, `react-native-svg`, `expo-font` — ADR-0003).
-  `heroui-native` удалить из `deps.allow` после переноса последнего экрана.
-- Затронутые модули: `mobile` (все экраны, `lib/ui`, `global.css`, `app.json`), `native` (Red Phone,
-  уведомления, пузырь, чипы, скелет шторки, `colors.xml`). Контракты не меняются. Тихие уведомления L1/L2
-  (макет Notifications) — смена контракта пуша, отдельный ADR. Виджет и плитка — отдельный ADR.
+- No new dependencies: `react-native-reanimated`, `react-native-svg` and `expo-font` come from ADR-0003.
+  `heroui-native`, uniwind/tailwindcss and `global.css` were removed once every screen was moved; the code
+  has no `className`.
+- Affects every mobile screen, `lib/ui` and `app.json`, and the native surfaces (Red Phone,
+  notifications, bubble, chips, sheet skeleton, `colors.xml`). Contracts do not change.
+- Silent L1/L2 notifications (ADR-0022) and the widget and tile (ADR-0023) have their own ADRs. The
+  public receipt page (`PublicReceipt.dc.html`) is rendered by the server.

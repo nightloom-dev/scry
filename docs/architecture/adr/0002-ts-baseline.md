@@ -1,24 +1,23 @@
-# ADR-0002: Базовый тулчейн профиля TS
+# ADR-0002: TypeScript toolchain baseline
 
-- Статус: accepted; раскладка `src/modules` и Playwright заменены ADR-0003
-- Дата: 2026-12-11
-- Машина/автор: шаблон Longhaul (профиль ts)
+- Status: accepted; the `src/modules` layout and Playwright replaced by ADR-0003
+- Date: 2026-12-11
 
-## Контекст
+## Context
 
-`scripts/verify` — единственный гейт Done: билд, линт, тесты, e2e и архитектура должны проверяться
-машиной одинаково локально и в CI.
+Build, lint, tests, end-to-end scenarios and architecture boundaries must be checked by a machine, the same way
+locally and in CI.
 
-## Решение
+## Decision
 
-- `typescript` (`tsc --noEmit`, strict) — билд; `eslint` + `@eslint/js` + `typescript-eslint` — линт.
-- `dependency-cruiser` — границы модулей: `src/modules/<m>/` импортирует другие модули только через
-  `src/contracts/`; без циклов; прод-код не импортирует тесты.
-- `vitest` — unit/integration, `vitest list` даёт счётчик тестов для `verify:test-count`.
-- `@playwright/test` — e2e по сценариям `ACCEPTANCE.md`, файлы `e2e/ac-<n>.spec.ts`.
-- `@types/node` — типы рантайма.
+- `typescript` (`tsc --noEmit`, strict) is the build; `eslint` with `@eslint/js` and `typescript-eslint` is the lint.
+- `dependency-cruiser` enforces module boundaries: `src/modules/<m>/` imports other modules only through
+  `src/contracts/`; no cycles; production code does not import tests.
+- `vitest` runs unit and integration tests.
+- `@playwright/test` runs end-to-end scenarios, one file per acceptance scenario: `e2e/ac-<n>.spec.ts`.
+- `@types/node` provides runtime types.
 
-## Последствия
+## Consequences
 
-- Все перечисленные пакеты — в `deps.allow` со ссылкой на этот ADR; любая новая зависимость — новый ADR.
-- Структура кода: `src/contracts/`, `src/modules/<модуль>/`, `tests/`, `e2e/`.
+- Every package above is a dependency recorded by this ADR; any other new dependency needs a new ADR.
+- Code layout: `src/contracts/`, `src/modules/<module>/`, `tests/`, `e2e/`.

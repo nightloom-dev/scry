@@ -1,36 +1,40 @@
-# ADR-0019: Голос Crowd Radar без SGT принимается как невзвешенный
+# ADR-0019: A Crowd Radar vote without an SGT is accepted as unweighted
 
-- Статус: accepted (ack artem 2026-12-12, scry-wisp-5ld; сервер — PR #161)
-- Дата: 2026-12-12
-- Машина/автор: naezo
-- Задача: scry-40v
+- Status: accepted
+- Date: 2026-12-12
 
-## Контекст
+## Context
 
-SPEC §9.2: «Без SGT … голос не учитывается („unweighted“)», AC-24: «голос с SGT → учтён один раз на минт;
-без SGT → `unweighted`». В контракте `routes.radarVote.auth = 'jwt_sgt'`: без SGT сервер отвечает 403,
-и `weighted: false` бывает только у dev-кошельков (SGT_DEV_ALLOWLIST). Mobile прячет голосование, если в
-сессии нет `sgtMints` (`hasSgt`), поэтому на эмуляторе голос не проходит насквозь (scry-wisp-65h,
-scry-wisp-bx5).
+The product requirement: a vote from a wallet with a Seeker Genesis Token (SGT) counts once per mint; a
+vote without an SGT is accepted but "unweighted". The contract had `routes.radarVote.auth = 'jwt_sgt'`:
+without an SGT the server answered 403, and `weighted: false` only happened for development wallets
+(`SGT_DEV_ALLOWLIST`). Mobile hid voting when the session had no `sgtMints` (`hasSgt`), so on an
+emulator a vote never went through end to end.
 
-## Варианты
+## Options
 
-1. Оставить `jwt_sgt`, AC-24 понимать как «без SGT голосовать нельзя». Противоречит формулировке AC-24
-   и §9.2 («unweighted» — состояние голоса, а не отказ).
-2. `auth: 'jwt'`: голос без SGT принимается, ответ `weighted: false`, в сводку (доли меток, «спасительные
-   флаги») не входит. Mobile показывает голосование любому вошедшему и подписывает невзвешенный голос.
-3. Флаг «dev SGT» в сессии (`Session.user`) — чинит только демо, AC-24 не закрывает.
+1. Keep `jwt_sgt` and read the requirement as "no SGT, no vote". This contradicts the requirement:
+   "unweighted" is a state of a vote, not a refusal.
+2. `auth: 'jwt'`: a vote without an SGT is accepted, the response is `weighted: false`, and the vote does
+   not enter the summary (label shares, "saving flags"). Mobile shows voting to any signed-in user and
+   submits the unweighted vote.
+3. A "dev SGT" flag in the session (`Session.user`): fixes only the demo, not the requirement.
 
-## Решение
+## Decision
 
-Вариант 2. `routes.radarVote.auth` → `'jwt'`. Сервер: с SGT — как сейчас (один голос на пару
-`sgt_mint`+`mint`, повторная проверка владения > 24 ч, анти-абьюз); без SGT — 200 с `weighted: false`,
-голос в сводку не входит (хранить ли его отдельно — решение сервера). Mobile: голосование видно при
-наличии сессии; без SGT — пометка «unweighted» до и после голоса.
+Option 2. `routes.radarVote.auth` becomes `'jwt'`.
 
-## Последствия
+- Server: with an SGT, as before (one vote per `sgt_mint` + `mint` pair, ownership re-checked after
+  24 h, abuse limits); without an SGT, 200 with `weighted: false`, and the vote stays out of the summary.
+- Mobile: voting is visible whenever there is a session; without an SGT the block shows an "unweighted"
+  note before and after the vote.
 
-- Инварианты: нет.
-- Зависимости: нет.
-- Затронутые модули и контракты: `packages/shared/src/api/routes.ts` (radarVote.auth) — после ack artem;
-  server (radar, artem) — ветка без SGT; mobile (xray radar-block) — показ голосования без `hasSgt`.
+## Consequences
+
+- Contract: `radarVote.auth` in `packages/shared/src/api/routes.ts` is `'jwt'`.
+- Server (`apps/server/src/radar`): an unweighted vote is stored under a synthetic `unweighted:<wallet>`
+  key, and every synthetic key is excluded from the public summary. A token's creator always votes as
+  unweighted. `SGT_DEV_ALLOWLIST` is gone; old development rows under `dev:<wallet>` count as synthetic
+  keys too.
+- Mobile: `features/xray/ui/radar-block.tsx` shows voting without `hasSgt`.
+- No new dependencies.

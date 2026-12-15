@@ -1,55 +1,54 @@
-# ADR-0024: Поля макетов v2 в контракте X-Ray и сделки
+# ADR-0024: Design v2 fields in the X-Ray and trade contracts
 
-- Статус: accepted (решение человека 2026-12-13 по scry-qtf; artem уведомлён сообщением)
-- Дата: 2026-12-13
-- Машина/автор: naezo
-- Задача: scry-qtf
+- Status: accepted
+- Date: 2026-12-13
 
-## Контекст
+## Context
 
-Макеты v2 (ADR-0021, `docs/design/v2`) показывают данные, которых нет в контракте `@scry/shared`
-(A-97): у кошелька — вердикт и счёт, тип TRADER/SHILLER, PnL 30D с графиком, «Funded by», переводы
-с rug-создателями, «Past calls», «You share», «Recent trades»; у токена — «Price · 1h» и «Live flow»;
-у кандидата тикера — уровень и строка-описание; у RWA — вердикт и счёт, «Backing», «Redeemable», 24h,
-«Live flow», «You»; у сделки — «Fee ≈» и цена исполнения. Перенос дизайна (scry-edi) эти блоки не
-показывает: полей нет, а выдумывать данные нельзя.
+The v2 mockups (ADR-0021, `docs/design/v2`) show data that the `@scry/shared` contract did not have.
+For a wallet: verdict and score, TRADER/SHILLER type, 30-day PnL with a chart, "Funded by", transfers
+with rug creators, "Past calls", "You share", "Recent trades". For a token: "Price · 1h" and "Live
+flow". For a ticker candidate: a level and a description line. For an RWA: verdict and score,
+"Backing", "Redeemable", 24h change, "Live flow", "You". For a trade: "Fee ≈" and the fill price.
+Screens could not show these blocks: the fields did not exist, and data is never invented.
 
-## Варианты
+## Options
 
-1. Оставить контракт, блоки не показывать (A-97 как есть). Экраны беднее макетов.
-2. Добавить поля как обязательные. Ломает сервер и его тесты сразу, всё в одном большом PR artem.
-3. Добавить поля как необязательные: сервер заполняет по мере готовности, mobile показывает блок,
-   только если поле пришло. Ничего не ломается, обе половины работают параллельно.
+1. Keep the contract and hide the blocks. Screens stay poorer than the mockups.
+2. Add the fields as required. This breaks the server and its tests at once and forces one large
+   server change.
+3. Add the fields as optional: the server fills them as they become ready, and mobile shows a block only
+   when its field is present. Nothing breaks, and client and server work proceeds in parallel.
 
-## Решение
+## Decision
 
-Вариант 3 (человек: «да, добавь в контракт»). Все новые поля — `.optional()`, без поля UI блок не
-показывает (как сейчас).
+Option 3. Every new field is `.optional()`; without the field the UI does not show the block.
 
-- `xray.ts`: `TradeRow`, `LiveFlow` (доля покупок + последние сделки пула), `Assessment` (уровень,
-  счёт, фраза, `computedBy: 'SCRY'`) для сущностей без минта.
-- `TokenSummary.price1h` — ряд `PricePoint` топ-пула за час. `XrayTokenResponse.liveFlow`.
+- `xray.ts`: `TradeRow`, `LiveFlow` (buy share and the pool's latest trades), `Assessment` (level,
+  score, phrase, `computedBy: 'SCRY'`) for entities without a mint.
+- `TokenSummary.price1h`: a `PricePoint` series of the top pool for the last hour.
+  `XrayTokenResponse.liveFlow`.
 - `CloneCandidate.level`, `CloneCandidate.note`.
-- `XrayWalletQuery.viewer`; `XrayWalletResponse`: `verdict` (`Assessment` + `kind`
-  TRADER/SHILLER/UNKNOWN), `pnl30d` (USD: итог, накопительный ряд, число сделок, доля прибыльных),
-  `fundedBy`, `rugDeployerTransfers`, `pastCalls`, `viewer` (общие токены, сколько его «звонков»
-  держит пользователь), `recentTrades`.
-- `XrayRwaQuery.wallet` (маршрут `xrayRwa` получает `query`); `XrayRwaResponse`: `verdict`,
+- `XrayWalletQuery.viewer`. `XrayWalletResponse`: `verdict` (`Assessment` plus `kind`
+  TRADER/SHILLER/UNKNOWN), `pnl30d` (USD: total, cumulative series, trade count, share of profitable
+  trades), `fundedBy`, `rugDeployerTransfers`, `pastCalls`, `viewer` (shared tokens, how many of the
+  wallet's calls the user holds), `recentTrades`.
+- `XrayRwaQuery.wallet` (the `xrayRwa` route takes a `query`). `XrayRwaResponse`: `verdict`,
   `change24hPct`, `backing`, `redeemable`, `liveFlow`, `personal`.
-- `trade.ts`: `TradeQuoteResponse.feeUsd`, `TxConfirmResponse.fill` (получено и цена исполнения).
+- `trade.ts`: `TradeQuoteResponse.feeUsd`, `TxConfirmResponse.fill` (amount received and fill price).
 
-PnL кошелька — в USD, как `realizedPnlUsd` (макет рисует SOL; UI показывает USD). «Past calls» —
-только данные SCRY: токены, по которым пользователи строили Post-Time Alignment этого кошелька;
-соцсетей сервер не читает. Crowd Radar кошелька и действия RWA (Pin/Share/Receipt/Buy) в контракт не
-входят: радар — по минту (§9.2), действия — чисто клиентские.
+Wallet PnL is in USD, like `realizedPnlUsd` (the mockup draws SOL; the UI shows USD). "Past calls" uses
+SCRY data only: tokens for which users built this wallet's Post-Time Alignment; the server reads no
+social networks. Crowd Radar for a wallet and the RWA actions (Pin, Share, Receipt, Buy) stay out of the
+contract: the radar is per mint, and the actions are client-only.
 
-Фикстуры `packages/shared/fixtures` новых полей пока не получают: тесты сервера сверяют ключи ответа
-с ключами фикстуры. Сервер добавляет поле в фикстуру вместе с его заполнением; до того mobile держит
-примеры в моке `apps/mobile/src/lib/api/fixtures.ts`.
+The server tests compare response keys with fixture keys, so a new field goes into
+`packages/shared/fixtures` together with the server code that fills it. Until then the mobile mock
+(`apps/mobile/src/lib/api/fixtures.ts`) holds examples.
 
-## Последствия
+## Consequences
 
-- Инварианты: нет.
-- Зависимости: нет.
-- Затронутые модули и контракты: `packages/shared/src/api/{xray,trade,routes}.ts`; server (artem) —
-  заполнение полей и фикстуры; mobile — блоки шторки и X-Ray, RWA, сделки по макетам. A-97 закрыто.
+- Contracts: `packages/shared/src/api/{xray,trade,routes}.ts`.
+- Server: fills the fields and adds them to the fixtures. Mobile: sheet and X-Ray blocks, RWA and trade
+  screens per the mockups.
+- No new dependencies.

@@ -1,37 +1,35 @@
-# ADR-0025: Сервер WebSocket для `/v1/live` — библиотека `ws`
+# ADR-0025: WebSocket server for `/v1/live`: the `ws` library
 
-- Статус: accepted
-- Дата: 2026-12-13
-- Машина/автор: artem (лид)
-- Задача: scry-9t0.5 (WS `/v1/live?pool=` и `/v1/live/pins`)
+- Status: accepted
+- Date: 2026-12-13
 
-## Контекст
+## Context
 
-§4.6 и §4.3.4 требуют два WebSocket-эндпоинта на процессе `api` (контракт `wsRoutes` в `@scry/shared`).
-В Node 24 есть только клиент WebSocket, сервера нет; Fastify 5 сам WebSocket не обслуживает. В
-`deps.allow` нет библиотеки для серверной стороны.
+The `api` process serves two WebSocket endpoints, `/v1/live?pool=` (live pool data) and `/v1/live/pins`
+(pinned tokens), defined as `wsRoutes` in `@scry/shared`. Node 24 has only a WebSocket client, no
+server, and Fastify 5 does not serve WebSocket by itself. The server had no library for the server
+side.
 
-## Варианты
+## Options
 
-1. `@fastify/websocket` — плагин Fastify. Тянет `ws`, `duplexify` и ещё несколько пакетов; маршруты
-   WebSocket живут внутри Fastify.
-2. `ws` напрямую: `WebSocketServer({ noServer: true })` и событие `upgrade` HTTP-сервера Fastify.
-   `ws` 8 уже есть в lock-файле (зависимость `@solana/kit`), новая загрузка — только типы `@types/ws`.
-3. Своя реализация RFC 6455. Без зависимостей, но кадры, маски, ping и закрытие придётся писать и
-   проверять самим.
+1. `@fastify/websocket`, the Fastify plugin. It pulls in `ws`, `duplexify` and several more packages;
+   WebSocket routes live inside Fastify.
+2. `ws` directly: `WebSocketServer({ noServer: true })` and the `upgrade` event of the Fastify HTTP
+   server. `ws` 8 was already in the lockfile (a dependency of `@solana/kit`); the only new download
+   is the `@types/ws` types.
+3. Our own RFC 6455 implementation. No dependencies, but frames, masking, ping and close would have to
+   be written and tested by hand.
 
-## Решение
+## Decision
 
-Вариант 2. Сервер только отдаёт короткие JSON-сообщения и закрывает соединение; плагин ради двух
-путей не нужен, а писать протокол самим рискованно. Проверка доступа (`install` и JWT) выполняется до
-`handleUpgrade` теми же функциями, что у HTTP-маршрутов; без доступа ответ — обычный HTTP 401 на
-запрос upgrade. Токены в строке запроса не передаются.
+Option 2. The server only sends short JSON messages and closes connections; a plugin is not worth it for
+two paths, and writing the protocol ourselves is risky. Access (`install` token and JWT) is checked
+before `handleUpgrade` with the same functions as the HTTP routes; without access the upgrade request
+gets a plain HTTP 401. Auth tokens are never passed in the query string.
 
-Установку `@types/ws` разрешил человек (artem) 2026-12-13.
+## Consequences
 
-## Последствия
-
-- Инварианты: нет.
-- Зависимости: `ws` (prod) и `@types/ws` (dev) у `@scry/server` → строки в `deps.allow`.
-- Затронутые модули и контракты: server (`api`); контракт `wsRoutes`, `LiveMessage`, `PinMessage` не
-  меняется.
+- `@scry/server` adds `ws` 8.23.2 (prod) and `@types/ws` ^8.18.2 (dev). The worker also uses the `ws`
+  client for the CoinGecko WebSocket stream.
+- Code: `apps/server/src/live/live.ts`. The contracts `wsRoutes`, `LiveMessage` and `PinMessage` do not
+  change.

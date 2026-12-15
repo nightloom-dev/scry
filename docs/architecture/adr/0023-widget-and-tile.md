@@ -1,48 +1,54 @@
-# ADR-0023: Виджет щитов — нативный RemoteViews; плитка и ClipboardProbeActivity
+# ADR-0023: Shield widget as native RemoteViews; Quick Settings tile and ClipboardProbeActivity
 
-- Статус: accepted
-- Дата: 2026-12-12
-- Машина/автор: naezo
-- Задача: эпик «Дизайн v2» (scry-edi), SPEC §4.3.4, §4.11
+- Status: accepted
+- Date: 2026-12-12
 
-## Контекст
+## Context
 
-SPEC §4.11: виджет показывает число активных Guard, связь с мониторингом (время последнего heartbeat) и
-последнее критическое событие; обновление — FCM `type=widget` (`WidgetPush` уже в контракте) +
-`updatePeriodMillis` 30 мин. Стек §3 называет `react-native-android-widget` с пометкой `[ПРОВЕРИТЬ совместимость
-с Expo 58]`. §4.3.4: плитка — короткое нажатие → `ClipboardProbeActivity`, долгое → `MainActivity` (щиты).
-Ни виджета, ни плитки, ни `ClipboardProbeActivity` в коде нет. Макеты: `docs/design/v2/Widget.dc.html`,
+The home-screen widget shows the number of active guards, the monitoring link (time of the last
+heartbeat) and the latest critical event. It is updated by an FCM push with `type=widget` (`WidgetPush`
+is already in the contract) and by `updatePeriodMillis` every 30 minutes. The planned stack named
+`react-native-android-widget`, with its Expo 58 compatibility unverified. The Quick Settings tile opens
+`ClipboardProbeActivity` on a tap and `MainActivity` (shields) on a long press. None of the widget, the
+tile or `ClipboardProbeActivity` existed in code. Mockups: `docs/design/v2/Widget.dc.html` and
 `Tile.dc.html` (ADR-0021).
 
-## Варианты
+## Options
 
-1. `react-native-android-widget`: виджет рисуется JS-кодом в headless-задаче — новая зависимость с
-   непроверенной совместимостью, запуск JS ради трёх строк текста.
-2. `AppWidgetProvider` + `RemoteViews` в `scry-native` (платформа, без зависимостей), данные — нативно.
+1. `react-native-android-widget`: the widget is drawn by JS code in a headless task. A new dependency
+   with unverified compatibility, and a JS start for three lines of text.
+2. `AppWidgetProvider` and `RemoteViews` in `scry-native` (platform APIs, no dependencies), with native
+   data loading.
 
-## Решение
+## Decision
 
-Вариант 2.
+Option 2.
 
-- **Виджет** `ScryWidgetProvider` (`scry-native`, манифест модуля), разметка по макету Widget (цвета токенов,
-  ADR-0021; шрифт в RemoteViews — системный, Geist в RemoteViews недоступен без растеризации — допустимо).
-  Данные в `SharedPreferences` виджета: (1) `WidgetPush` из `ScryMessagingService` (`armed`, `heartbeatAt`,
-  `lastEvent`); (2) по `updatePeriodMillis` 30 мин и при включении виджета — `GET /v1/guards` с сессией
-  `Session` (как `IncidentAck`): число Guard в статусе `ARMED` и `heartbeatAt`. Ошибка/401 — показываются
-  последние данные с временем. «Monitoring on», если heartbeat не старше 60 с на момент получения
-  (§ надёжность), иначе предупреждение. Тап → приложение (щиты). Атрибуция «Data: CoinGecko» (§4.13).
-- **Плитка** `ScryTileService` (`BIND_QUICK_SETTINGS_TILE`): нажатие → `ClipboardProbeActivity`
-  (API 34+ — `startActivityAndCollapse(PendingIntent)`); долгое нажатие — системное
-  `QS_TILE_PREFERENCES` на `MainActivity`. Предложение добавить плитку — `StatusBarManager.requestAddTileService`
-  (API 33+) из карточки разрешения `tile` (`tile` добавлен в `PermissionKind` задачей scry-edi.19; запрос резолвится из колбэка `requestAddTileService`, scry-edi.23). Вид — по макету Tile (иконка, подпись).
-- **`ClipboardProbeActivity`**: прозрачная, `noHistory`, `excludeFromRecents`; читает буфер только в
-  `onWindowFocusChanged(true)`, извлекает сущности (`EntityGrammar`), открывает `OverlayActivity` с текстом,
-  `finish()`. Буфер не логируется и не уходит на сервер целиком (§4.3.4). Пусто — короткий тост и `finish()`.
-- Сервер (artem): `WidgetPush` по §4.11 (не чаще 1 раза в 15 мин, кроме уровня 3).
+- **Widget**: `ScryWidgetProvider` (`scry-native`, declared in the module manifest), laid out after the
+  Widget mockup with the token colors (ADR-0021). RemoteViews use the system font: Geist is not
+  available in RemoteViews without rasterizing, which is acceptable. Data lives in the widget's
+  `SharedPreferences`, from two sources: (1) `WidgetPush` from `ScryMessagingService` (`armed`,
+  `heartbeatAt`, `lastEvent`); (2) on `updatePeriodMillis` (30 minutes) and when the widget is added,
+  `GET /v1/guards` with the native `Session` (as in `IncidentAck`): the number of guards in status
+  `ARMED` and `heartbeatAt`. On an error or 401 the last data is shown with its time. "Monitoring on"
+  when the heartbeat was at most 60 s old when received, otherwise a warning. A tap opens the app
+  (shields). The widget carries the CoinGecko attribution ("Powered by CoinGecko API").
+- **Tile**: `ScryTileService` (`BIND_QUICK_SETTINGS_TILE`). A tap opens `ClipboardProbeActivity`
+  (`startActivityAndCollapse(PendingIntent)` on API 34+); a long press uses the system
+  `QS_TILE_PREFERENCES` on `MainActivity`. The app offers to add the tile with
+  `StatusBarManager.requestAddTileService` (API 33+) from the `tile` permission card (`tile` is a
+  `PermissionKind`; the request resolves from the `requestAddTileService` callback). Icon and label
+  follow the Tile mockup.
+- **`ClipboardProbeActivity`**: transparent, `noHistory`, `excludeFromRecents`. It reads the clipboard
+  only in `onWindowFocusChanged(true)`, extracts entities (`EntityGrammar`), opens `OverlayActivity`
+  with the text and calls `finish()`. The clipboard is never logged and never sent to the server whole.
+  An empty clipboard shows a short toast and finishes.
+- **Server**: may send `WidgetPush` at most once per 15 minutes, except for level 3 incidents.
 
-## Последствия
+## Consequences
 
-- Инварианты: новых нет; Kotlin-копия ключей `WidgetPush` — кейс в `contract.test.ts` (INV-11).
-- Зависимости: нет (`react-native-android-widget` не берём).
-- Контракты не меняются (`WidgetPush`, `routes.guards` уже есть). Задачи: native naezo (плитка + буфер,
-  виджет), server artem (`WidgetPush`).
+- `contract.test.ts` checks the Kotlin copy of `WidgetPush` keys in `WidgetLogic` (INV-11).
+- `react-native-android-widget` is not used; no new dependencies.
+- Contracts do not change (`WidgetPush` and `routes.guards` already exist).
+- The server does not send `widget` pushes yet: the widget works from the periodic refresh alone, and
+  the latest-event line appears only with a push. See [native.md](../../modules/native.md#widget).

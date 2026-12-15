@@ -1,35 +1,38 @@
-# ADR-0016: Параметр текста `ago` — число секунд, форматирует клиент
+# ADR-0016: The `ago` text parameter is a number of seconds; the client formats it
 
-- Статус: accepted (ack artem 2026-12-12 06:23, scry-wisp-5pb)
-- Дата: 2026-12-12
-- Машина/автор: naezo (лид)
-- Задача: scry-164 (закрыта); реализация: scry-9t0.37 (клиент), scry-g9b (сервер)
+- Status: accepted
+- Date: 2026-12-12
 
-## Контекст
+## Context
 
-Тексты вердикта приходят ключом + параметрами (`TextKey.params: record<string, string | number>`, common.ts:17).
-Фикстуры и, значит, сервер отдают `"ago": "4m"` — уже отформатированную по-английски строку. После RU-локализации
-(scry-ub6.2, §11.5) экран показывает «4m назад».
+Verdict texts arrive as a key plus parameters (`I18n.params: record<string, string | number>` in
+`packages/shared/src/api/common.ts`). The fixtures, and so the server, sent `"ago": "4m"`: a string
+already formatted in English. The client renders the sentence from its own dictionary, so one fragment
+of it would be formatted on the server, outside the client's control over wording and language.
 
-## Варианты
+## Options
 
-1. `ago` — число секунд (number); клиент форматирует по локали (`Intl.RelativeTimeFormat` в Hermes или
-   короткий формат «4 мин» / «4m» из i18n).
-2. Сервер форматирует по `devices.locale` — нужен locale в каждом запросе вердикта, кэш вердикта на локаль.
-3. Оставить EN-формат в RU-интерфейсе.
+1. `ago` is a number of seconds; the client formats it (`Intl.RelativeTimeFormat` in Hermes, or a short
+   "4m" form from the i18n dictionary).
+2. The server formats by `devices.locale`: every verdict request needs the locale, and the verdict cache
+   is split per locale.
+3. Keep the server-formatted string.
 
-## Решение
+## Decision
 
-Вариант 1. Zod-схема не меняется (`number` уже разрешён), меняется соглашение: `ago` — целое число секунд.
-Клиент до перехода сервера принимает оба вида: строку показывает как есть, число форматирует.
+Option 1. The Zod schema does not change (`number` is already allowed); the convention does: `ago` is a
+whole number of seconds. During the transition the client accepts both forms: a string is shown as is,
+a number is formatted.
 
-## Последствия
+## Consequences
 
-- Инварианты: нет.
-- Контракты: фикстуры `xrayToken*.danger.json` — `"ago": 240` (после ack, вместе с сервером).
-- Задачи после ack: mobile — форматтер в `lib/format` + тест; server — `ago` числом.
+- The fixtures `xrayToken*.danger.json` carry `"ago": 240`; the server sends numbers.
+- The client formats with `shortAgo` in `apps/mobile/src/lib/i18n` from the `time.*` keys ("4m", "2h",
+  "3d"), without relying on `Intl.RelativeTimeFormat` under Hermes.
+- No new dependencies.
 
-## Дополнение (2026-12-12, scry-9t0.46)
+## Amendment (2026-12-12)
 
-То же соглашение для параметра `age` (возраст токена или пула в серверных текстах `fact.*` и `headline.*`):
-число секунд, клиент форматирует через `shortAgo` (`t()` в `apps/mobile/src/lib/i18n`).
+The same convention applies to the `age` parameter (age of a token or pool in the server texts `fact.*`
+and `headline.*`): a number of seconds, formatted by `shortAgo` (through `t()` in
+`apps/mobile/src/lib/i18n`).

@@ -1,40 +1,40 @@
-# ADR-0013: События пузыря в JS, `Pin.symbol`, источник `bubble`
+# ADR-0013: Bubble events in JS, `Pin.symbol`, launch source `bubble`
 
-- Статус: accepted
-- Дата: 2026-12-12
-- Машина/автор: naezo
-- Задача: scry-9t0.10 (ревью)
+- Status: accepted
+- Date: 2026-12-12
 
-## Контекст
+## Context
 
-SPEC §4.2 задаёт `bubble: { show, update, hide }` без обратного канала, а меню пузыря §4.3.4 меняет
-состояние на нативной стороне: «Открепить» убирает пин, «Скрыть» останавливает сервис. Без событий JS
-(закрепления, переключатель scry-9t0.11) расходится с реальным состоянием. Подписи кружка нужен символ,
-а `Pin` по A-33 повторяет `PinMessage` (символа нет). Тап по кружку — `LaunchSource 'bubble'` (§4.2:202).
+The `scry-native` JS API defined `bubble: { show, update, hide }` with no channel back to JS, but the
+bubble menu changes state on the native side: "Unpin" removes a pin and "Hide" stops the service.
+Without events, the JS state (pinned tokens, the bubble switch) drifts from what is on screen. The
+circle label needs the token symbol, but `Pin` mirrored `PinMessage`, which has no symbol. A tap on a
+circle also needs its own `LaunchSource`.
 
-## Варианты
+## Options
 
-1. Одно событие `onBubble` с дискриминатором (`unpin` | `hidden`) и один слушатель.
-2. Отдельное событие и слушатель на каждое действие меню.
-3. Без событий: JS опрашивает состояние. Лишний метод и опрос.
+1. One `onBubble` event with a discriminator (`unpin` | `hidden`) and one listener.
+2. A separate event and listener for each menu action.
+3. No events: JS polls the state. An extra method and a poll loop.
 
-## Решение
+## Decision
 
-Вариант 1. JS API `scry-native` расширяется:
+Option 1. The `scry-native` JS API gains:
 
 ```ts
 type BubbleEvent = { type: 'unpin'; mint: string } | { type: 'hidden' };
-bubble.addListener(cb: (e: BubbleEvent) => void): Subscription; // Expo-событие onBubble
-type Pin = { mint: string; level: Level | null; incidentLevel: number; symbol?: string }; // symbol — подпись кружка из кэша клиента
+bubble.addListener(cb: (e: BubbleEvent) => void): Subscription; // Expo event onBubble
+type Pin = { mint: string; level: Level | null; incidentLevel: number; symbol?: string }; // symbol: circle label from the client cache
 ```
 
-Тап по кружку открывает шторку с `source: 'bubble'`. `bubble.show` ниже API 26 отклоняется ошибкой
-(`TYPE_APPLICATION_OVERLAY`, каналы уведомлений).
+A tap on a circle opens the sheet with `source: 'bubble'`. `bubble.show` rejects below API 26
+(`TYPE_APPLICATION_OVERLAY` and notification channels need it).
 
-## Последствия
+## Consequences
 
-- Инварианты: INV-11 дополняется `BubbleLogic` (ключи `Pin` в `fromMap`, строки `Level` в `ringColor`) —
-  кейс в `contract.test.ts`.
-- Зависимости: нет.
-- Затронутые модули и контракты: `native` (scry-9t0.10), `mobile` (scry-9t0.11 слушает `onBubble`). A-33
-  уточнён, A-59.
+- `apps/mobile/modules/scry-native/contract.test.ts` checks that the keys `BubbleLogic.fromMap` reads
+  match `Pin` (INV-11).
+- `features/bubble` (`bubble-store.ts`) applies `onBubble` events to the pin list and the bubble switch.
+- The tap now goes through `ClipboardProbeActivity` first (ADR-0023): entities in the clipboard open the
+  sheet with that text; otherwise the pinned token's X-Ray opens with `source: 'bubble'`.
+- No new dependencies.

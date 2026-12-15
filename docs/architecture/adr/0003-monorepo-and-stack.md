@@ -1,98 +1,78 @@
-# ADR-0003: pnpm-монорепо, стек и адаптация verify
+# ADR-0003: pnpm monorepo and stack
 
-- Статус: accepted; стек уточнён ADR-0020, ADR-0026
-- Дата: 2026-12-11
-- Машина/автор: naezo (лид, фаза 0)
-- Задача: фаза 0 (PHASE0.md п.8)
+- Status: accepted; stack refined by ADR-0020 and ADR-0026
+- Date: 2026-12-11
 
-## Контекст
+## Context
 
-Шаблон Longhaul — однопакетный TS (`src/contracts`, `src/modules`, Playwright). ТЗ (§3.2–3.3) требует
-pnpm-монорепо: Expo-приложение с нативным Kotlin-модулем, сервер на Fastify, Anchor-программа на Rust,
-CLI и общий пакет схем. `scripts/verify` должен одинаково гонять проверки локально и в CI, не требуя
-Android SDK и Solana-тулчейна там, где они не нужны.
+The system has an Expo app with a native Kotlin module, a Fastify server, an Anchor program in Rust, a CLI and a
+shared schema package. The single-package layout of ADR-0002 does not fit it. Checks must run the same way locally
+and in CI without needing the Android SDK or the Solana toolchain where they are not used.
 
-## Варианты
+## Options
 
-1. **pnpm workspaces по §3.2** (`node-linker=hoisted`), корневой оркестратор скриптов, корневой
-   vitest с проектами. Один `scripts/verify`, тяжёлые шаги (Android, anchor) — по условию.
-2. Отдельные репозитории mobile/server/program. Проще CI, но контракт `packages/shared` пришлось бы
-   публиковать пакетом — лишний цикл при 3.5 днях срока.
-3. npm workspaces (как в шаблоне). Expo/Metro в монорепо официально описан для pnpm/yarn с hoisting;
-   ТЗ прямо называет pnpm.
+1. **pnpm workspaces** (`node-linker=hoisted`), scripts orchestrated from the root, one root vitest config with
+   projects. Heavy steps (Android, `anchor test`) run only when their paths change.
+2. Separate repositories for mobile, server and program. Simpler CI, but the `packages/shared` contract would have
+   to be published as a package: an extra release cycle in a 3.5-day build.
+3. npm workspaces. Expo and Metro document monorepos for pnpm and yarn with hoisting.
 
-## Решение
+## Decision
 
-Вариант 1.
+Option 1.
 
-**Раскладка.** `pnpm-workspace.yaml`: `apps/*`, `packages/*`, `tools/*` и `nodeLinker: hoisted` (pnpm ≥ 10 читает настройки оттуда, не из `.npmrc`).
-Пакеты: `apps/mobile` (`@scry/mobile`), `apps/server` (`@scry/server`), `packages/shared`
-(`@scry/shared`), `tools/drill-capture` (`@scry/drill-capture`). `programs/scry-guard` — Anchor-воркспейс
-вне pnpm (Cargo), его TS-клиент/тесты — внутри `programs/scry-guard`. `drill-packs/`, `infra/` — данные и
-конфиги. Node 24 (локально и CI); рантайм сервера в Docker — по выбору владельца `server`.
+**Layout.** `pnpm-workspace.yaml` lists `apps/*`, `packages/*`, `tools/*` and sets `nodeLinker: hoisted`
+(pnpm 10 and later read settings from there, not from `.npmrc`). Packages: `apps/mobile` (`@scry/mobile`),
+`apps/server` (`@scry/server`), `packages/shared` (`@scry/shared`), `tools/drill-capture` (`@scry/drill-capture`).
+`programs/scry-guard` is an Anchor workspace outside pnpm (Cargo); its tests live inside `programs/scry-guard`.
+`drill-packs/` and `infra/` hold data and configs. Node 24, locally and in CI.
 
-**Шаблонные файлы.** `src/`, `tests/`, `playwright.config.ts`, корневой `tsconfig.json` удаляются.
-Контракты живут в `packages/shared` (код), `docs/architecture/contracts/README.md` указывает туда.
-Корневой `tsconfig.base.json` (strict) расширяют пакеты; у каждого пакета скрипт `typecheck`.
-`e2e/`: `e2e/maestro/ac-*.yaml` (мобильные сценарии) и `e2e/api/ac-*.test.ts` (vitest).
+**TypeScript.** The single-package scaffold of ADR-0002 (`src/`, `tests/`, `playwright.config.ts`, root
+`tsconfig.json`) is removed. Contracts live in `packages/shared` as code; `docs/architecture/contracts/README.md`
+points there. Packages extend the strict root `tsconfig.base.json`, and each has a `typecheck` script. `e2e/` holds
+`e2e/maestro/ac-*.yaml` (mobile flows) and `e2e/api/ac-*.test.ts` (vitest). Playwright is dropped.
 
-**Мобильный шаблон.** `npx solana-mobile@latest create -t expo-kit-wallet` генерируется в `apps/mobile`
-без изменений в M0 (обязательное требование трека). Continuous Native Generation: `android/` не
-коммитится, создаётся `expo prebuild`. Нативные компоненты §4.1 (Activity, Service) живут в Android-
-библиотеке модуля `apps/mobile/modules/scry-native/android` со своим `AndroidManifest.xml` (manifest
-merger); config plugin — только для того, что нельзя объявить в библиотеке (`google-services.json`,
-правки `MainApplication`). Это упрощение §4.1 (там `withDangerousMod` для Kotlin-файлов).
+**Mobile template.** `apps/mobile` starts from `npx solana-mobile@latest create -t expo-kit-wallet`, first committed
+unchanged (the hackathon track requires this template). Continuous Native Generation: `android/` is not committed, `expo prebuild` creates it.
+Native components (Activities, Services) live in the Android library of the module
+`apps/mobile/modules/scry-native/android` with its own `AndroidManifest.xml`, merged by the manifest merger. The
+config plugin handles only what a library cannot declare (`google-services.json`, `MainApplication` changes). This is
+simpler than writing Kotlin files into the generated project with `withDangerousMod`.
 
-**Шаги `.longhaul/verify.toml`** (порядок):
-1. `build` — `pnpm -s -r --if-present typecheck` (tsc --noEmit по пакетам).
-2. `lint` — `pnpm -s exec eslint .` из корня (flat config, typescript-eslint; игнор `android/`, `.expo/`,
-   `target/`, `dist/`).
-3. `arch` — `depcruise apps packages tools e2e` с правилами ниже.
-4. `test` — `pnpm -s exec vitest run` из корня (проекты: пакеты + `e2e/api`).
-5. `program` — `anchor test` в `programs/scry-guard`, только если в ветке менялся `programs/`
-   (иначе пропуск); `when = "programs/scry-guard/Anchor.toml"`.
-6. `test-count` — `vitest list --json` из корня (все TS-тесты). JUnit и anchor-тесты не считаются
-   (ponytail: верхняя граница принята, добавить счётчик при регрессиях).
+**Checks.** `pnpm check` runs, in order: `typecheck` in every package; `eslint .` from the root (flat config,
+typescript-eslint; `android/`, `.expo/`, `target/`, `dist/` ignored); dependency-cruiser over `apps`, `packages`,
+`tools`, `e2e`; `vitest run` from the root (projects: the packages and `e2e/api`). CI runs the same steps, plus
+`anchor test` in `programs/scry-guard` when `programs/` changes.
 
-**Android и Maestro вне `scripts/verify`.** Сборка APK требует Android SDK и 10+ минут, поэтому:
-- CI-джоб `android` (тот же workflow, если менялись `apps/mobile/**` или `packages/shared/**`, и на push в
-  main): `expo prebuild -p android` → `./gradlew assembleDebug testDebugUnitTest` → APK артефактом.
-  Для задач модулей `native`/`mobile` лид мержит PR только при зелёном `android`.
-- Локально (машина naezo): Android SDK в `~/Android/Sdk`, JDK 21 (ASSUMPTIONS A-1).
-- Maestro-флоу `e2e/maestro/` гоняет лид на эмуляторе API 35 + Fake Wallet перед закрытием вехи;
-  результат — в `MILESTONES.md`. Playwright удаляется.
+**Android and Maestro.** An APK build needs the Android SDK and takes 10+ minutes, so it is a separate CI job,
+`android`, that runs on pull requests that change mobile paths (`apps/mobile/`, `packages/shared/`,
+`pnpm-lock.yaml`) and on manual runs (CI minutes are limited): `expo prebuild -p android`, then
+`./gradlew assembleDebug :scry-native:testDebugUnitTest` on JDK 21, with the APK uploaded as an artifact. Maestro flows
+in `e2e/maestro/` run on an API 35 emulator with Fake Wallet, outside `pnpm check`.
 
-**Границы (depcruise)**, заменяют правила шаблона:
-- `no-cross-app` — `apps/mobile` и `apps/server` не импортируют друг друга, `programs/`, `tools/`;
-  общаются только через `@scry/shared` (заменяет INV-6).
-- `shared-is-leaf` — `packages/shared` не импортирует `apps/`, `tools/`, `programs/` (заменяет INV-7).
-- `no-circular`, `no-test-imports-in-src` (прод-код не импортирует `*.test.ts`, `e2e/`),
-  `not-to-unresolvable` — как в шаблоне.
+**Boundaries (dependency-cruiser):**
+- `no-cross-app`: `apps/mobile` and `apps/server` do not import each other, `programs/` or `tools/`; they share code
+  only through `@scry/shared` (INV-6).
+- `shared-is-leaf`: `packages/shared` does not import `apps/`, `tools/` or `programs/` (INV-7).
+- `no-circular`, `no-test-imports-in-src` (production code does not import `*.test.ts` or `e2e/`),
+  `not-to-unresolvable`.
 
-**Контракт.** `packages/shared/src/api/` — zod-схемы DTO (§5.2, §5.5.5), фикстуры
-`packages/shared/fixtures/`, тест-векторы `packages/shared/test-vectors/entities.json`. Путь `src/api/` —
-защищённый для воркеров (`worker_protected`), меняется лидом через ADR + сообщение соседу.
+**Contract.** `packages/shared/src/api/` holds the zod DTO schemas, `packages/shared/fixtures/` the fixtures,
+`packages/shared/test-vectors/entities.json` the test vectors. A change to `packages/shared/src/api/` needs an ADR.
 
-## Последствия
+## Consequences
 
-- `INVARIANTS.md` (в M0, вместе с конфигами): INV-6 → `depcruise:no-cross-app`, INV-7 →
-  `depcruise:shared-is-leaf`; новый INV-10 «DTO-контракт `packages/shared/src/api/` воркер не меняет»,
-  `check: verify:protected-paths`.
-- `worker_protected` в `verify.toml`: `docs/spec/`, `packages/shared/src/api/`, `tsconfig.base.json`,
-  `eslint.config.js`, `.dependency-cruiser.cjs`, `vitest.config.ts`, `pnpm-workspace.yaml`.
-- `deps.allow` — пакеты стека §3.3 ниже со ссылкой на ADR-0003; прямые зависимости сгенерированного
-  шаблона `expo-kit-wallet` разрешены этим ADR и вносятся списком в M0 после генерации.
-  Любая другая новая зависимость — отдельный ADR.
-  - Общие: `zod`; тесты — `vitest` (ADR-0002).
-  - Мобильные (§3.3): `@gorhom/bottom-sheet`, `react-native-reanimated`, `react-native-gesture-handler`,
-    `victory-native`, `@shopify/react-native-skia`, `react-native-view-shot`, `expo-secure-store`,
-    `expo-localization`, `expo-sharing`. Gradle (не проверяется verify, фиксируем здесь):
-    `com.google.mlkit:text-recognition`, `com.google.firebase:firebase-messaging`,
+- The stack packages are accepted by this ADR, together with the direct dependencies of the generated
+  `expo-kit-wallet` template. Any other new dependency needs its own ADR. ADR-0026 later removed the packages that were
+  never used.
+  - Shared: `zod`; tests: `vitest` (ADR-0002).
+  - Mobile: `@gorhom/bottom-sheet`, `react-native-reanimated`, `react-native-gesture-handler`, `victory-native`,
+    `@shopify/react-native-skia`, `react-native-view-shot`, `expo-secure-store`, `expo-localization`, `expo-sharing`.
+    Gradle: `com.google.mlkit:text-recognition`, `com.google.firebase:firebase-messaging`,
     `androidx.security:security-crypto`, `androidx.core:core-ktx`.
-  - Серверные (§3.3): `fastify`, `drizzle-orm`, `drizzle-kit`, `postgres`, `ioredis`, `pino`,
-    `@coingecko/coingecko-typescript`, `@solana/kit`, `firebase-admin`, `@meteora-ag/cp-amm-sdk`,
-    `@pump-fun/pump-swap-sdk`, `tsx`. Rust: `anchor-lang`, `anchor-spl`, `litesvm`.
-- i18n без библиотеки: словари `en`/`ru` + функция `t(key, params)` в `apps/mobile/src/lib/i18n`
-  (ponytail: заменить на i18next при плюрализации сложнее `{n}`).
-- `android` в CI запускается только по путям (лимит CI-минут).
-- Затронутые модули: все (раскладка). Контракт — `packages/shared`.
+  - Server: `fastify`, `drizzle-orm`, `drizzle-kit`, `postgres`, `ioredis`, `pino`, `@coingecko/coingecko-typescript`,
+    `@solana/kit`, `firebase-admin`, `@meteora-ag/cp-amm-sdk`, `@pump-fun/pump-swap-sdk`, `tsx`.
+    Rust: `anchor-lang`, `anchor-spl`, `litesvm`.
+- i18n without a library: a string dictionary and a `t(key, params)` function in `apps/mobile/src/lib/i18n`. Switch
+  to i18next if plurals ever need more than `{n}`.
+- Every module is affected by the layout. The contract is `packages/shared`.

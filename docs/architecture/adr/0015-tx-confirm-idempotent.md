@@ -1,35 +1,37 @@
-# ADR-0015: `POST /v1/tx/confirm` идемпотентен по подписи
+# ADR-0015: `POST /v1/tx/confirm` is idempotent by signature
 
-- Статус: accepted (ack artem 2026-12-12 06:23, scry-wisp-5pb)
-- Дата: 2026-12-12
-- Машина/автор: naezo (лид)
-- Задача: scry-h3p (закрыта); сервер: scry-g9b
+- Status: accepted
+- Date: 2026-12-12
 
-## Контекст
+## Context
 
-Клиент (scry-9t0.23) повторяет подтверждение вручную: исход `unconfirmed` при 4xx/401 и `unknown` при сети/5xx
-дают кнопку «Проверить ещё раз», которая шлёт `txConfirm` повторно по тем же подписям (только нефинальным).
-Контракт (`routes.ts` txConfirm, `TxConfirmResponse {status, refId}`) и SPEC §5.2 не говорят, что сервер
-делает с повторным вызовом по уже известной подписи и какие коды ошибок возможны. Если сервер ответит 409/422
-на повтор, клиент покажет «SCRY could not confirm it» для транзакции, которая на деле подтверждена.
+The client retries confirmation by hand: the `unconfirmed` outcome (4xx/401) and the `unknown` outcome
+(network error, 5xx) show a "Check again" button that sends `txConfirm` again for the same signatures
+(only the ones that are not final). The contract (`routes.ts` `txConfirm`,
+`TxConfirmResponse {status, refId}`) did not say what the server does with a repeat call for a
+signature it already knows, or which error codes are possible. If the server answered a repeat with
+409 or 422, the client would show "SCRY could not confirm it" for a transaction that is in fact
+confirmed.
 
-## Варианты
+## Options
 
-1. Идемпотентный повтор: тот же `{signature, purpose, refId}` → 200 с текущим `status`; 4xx только для
-   неверного запроса (схема, чужой JWT, неизвестный `refId`).
-2. 409 на повтор, клиент маппит 409 → `confirmed` — особая обработка, легко разойтись.
-3. Оставить неописанным.
+1. Idempotent repeat: the same `{signature, purpose, refId}` returns 200 with the current `status`; 4xx
+   only for an invalid request (schema, another wallet's JWT, unknown `refId`).
+2. 409 on a repeat, and the client maps 409 to `confirmed`: special handling that is easy to get wrong.
+3. Leave it undefined.
 
-## Решение
+## Decision
 
-Вариант 1. Контракт (Zod) не меняется — меняется описание маршрута:
-- повтор по той же подписи → 200, `status` — текущий (`confirmed` | `failed` | `pending`);
-- `refId` в ответе тот же, что при первом вызове;
-- 4xx — только неверный запрос; клиент показывает `unconfirmed` и даёт ручной повтор (как сейчас).
+Option 1. The Zod contract does not change; the route description does:
 
-## Последствия
+- a repeat with the same signature returns 200 with the current `status` (`confirmed` | `failed` |
+  `pending`);
+- `refId` in the response is the same as on the first call;
+- 4xx means an invalid request only; the client shows `unconfirmed` and offers a manual retry.
 
-- Инварианты: нет (проверка — тест сервера на повтор, задача artem после ack).
-- Зависимости: нет.
-- Контракты: комментарий у `txConfirm` в `packages/shared/src/api/routes.ts` — после ack.
-- Клиент: изменений не требует (scry-9t0.23 уже так работает).
+## Consequences
+
+- The rule is a comment on `txConfirm` in `packages/shared/src/api/routes.ts`.
+- `apps/server/src/trade/trade.test.ts` checks that a repeat returns 200 with the same body.
+- The client (`features/wallet/util/sign-bundle.ts`) needs no changes.
+- No new dependencies.

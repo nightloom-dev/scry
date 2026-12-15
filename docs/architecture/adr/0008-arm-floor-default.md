@@ -1,31 +1,31 @@
-# ADR-0008: порог Arm по умолчанию считает сервер
+# ADR-0008: The server computes the default Arm floor
 
-- Статус: accepted (ack artem 2026-12-12 06:23)
-- Дата: 2026-12-11
-- Машина/автор: naezo (лид)
-- Задача: scry-a20 (decision), scry-0ow.12 (Guarded Trade), scry-0ow.13 (Escape Hatch UI)
+- Status: accepted
+- Date: 2026-12-11
 
-## Контекст
+## Context
 
-§4.9 требует порог по умолчанию от волатильности (§6.4: clamp(2.5·σ15, 15%, 50%)). В
-`packages/shared/src/api/trade.ts` поле `ArmParams.floorPct` обязательно (15–60), поэтому клиенту
-приходится присылать число. Волатильность σ15 знает только сервер: у него свечи CoinGecko.
+The default Arm floor depends on volatility: clamp(2.5·σ15, 15%, 50%). In `packages/shared/src/api/trade.ts`,
+`ArmParams.floorPct` was required (15 to 60), so the client had to send a number. Only the server knows σ15: it has
+the CoinGecko candles.
 
-## Варианты
+## Options
 
-1. `floorPct` nullable (`z.number().min(15).max(60).nullable()`). При null сервер считает порог по
-   §6.4 и возвращает его в `tradeQuote`/`guardPrepare`, а UI его показывает.
-2. Сервер отдаёт `suggestedFloorPct` в `tradeQuote`, клиент присылает его обратно. Это лишний круг и
-   дублирование.
-3. Фиксированные 30% на клиенте (как сейчас): это противоречит §4.9.
+1. A nullable `floorPct` (`z.number().min(15).max(60).nullable()`). With null, the server computes the floor and
+   returns it in `tradeQuote` and `guardPrepare`, and the UI shows it.
+2. The server returns `suggestedFloorPct` in `tradeQuote` and the client sends it back: an extra round trip and
+   duplicated logic.
+3. A fixed 30% on the client (the behavior at the time): ignores volatility.
 
-## Решение
+## Decision
 
-Вариант 1, после accept artem. До этого клиент шлёт 30% (A-45). UI порога в scry-0ow.13 показывает
-серверное значение, а ручной выбор порога шлёт число.
+Option 1. The floor UI shows the server's value; a floor the user picks by hand is sent as a number.
 
-## Последствия
+## Consequences
 
-- Контракт: `ArmParams.floorPct` становится nullable, в ответе квоты появляется итоговый
-  `floorPct`. Владельцы: server (artem), mobile (naezo).
-- Допущение A-45.
+- Contract: the Arm request (`ArmRequest`, which extends `ArmParams`) carries a nullable `floorPct`; inside a `Guard`,
+  `ArmParams.floorPct` is the final value. The quote and `guardPrepare` responses return the final `floorPct`.
+- With a null floor the server currently uses a fixed 30% (`FLOOR_PCT_NO_CANDLES` in
+  `apps/server/src/trade/pricecheck.ts`): the volatility formula needs CoinGecko candles, and a devnet training pool
+  has none.
+- Affected modules: server, mobile.

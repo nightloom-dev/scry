@@ -1,35 +1,32 @@
-# ADR-0011: RadarSummary отдаёт подтверждённые флаги (id) для чаевых SKR
+# ADR-0011: RadarSummary exposes confirmed flag ids for SKR tips
 
-- Статус: accepted (ack artem 2026-12-12 06:23)
-- Дата: 2026-12-12
-- Машина/автор: naezo
-- Задача: scry-i9x
+- Status: accepted
+- Date: 2026-12-12
 
-## Контекст
+## Context
 
-SPEC §9.4–9.5: подтверждённый флаг `danger` (бейдж «Saving flag») доступен для чаевых 10/50/100 SKR;
-клиент вызывает `POST /v1/skr/tip/prepare {flagId, amount}`. Но ни один ответ контракта `@scry/shared`
-не отдаёт `flagId`: `RadarSummary` (в ответе X-Ray и `GET /v1/radar/token/{mint}`) несёт только счётчик
-`savingFlags`. Клиентская задача scry-9t0.17 заблокирована.
+A confirmed `danger` flag (the "Saving flag" badge) can receive a tip of 10, 50 or 100 SKR; the client calls
+`POST /v1/skr/tip/prepare {flagId, amount}`. But no response in the `@scry/shared` contract carried a `flagId`:
+`RadarSummary` (in the X-Ray response and in `GET /v1/radar/token/{mint}`) had only the `savingFlags` counter, so the
+client could not show tip buttons.
 
-## Варианты
+## Options
 
-1. Добавить в `RadarSummary` необязательный список `savingFlagIds` (до 5 последних подтверждённых флагов
-   по токену: `id`, `confirmedAt`). Аддитивно: старый сервер его не шлёт — кнопок чаевых нет.
-2. Новый эндпоинт `GET /v1/radar/token/{mint}/flags`. Лишний запрос и маршрут ради одного списка.
-3. Чаевые по `mint` вместо `flagId` — сервер сам выбирает флаг. Меняет `SkrTipRequest` и смысл §9.5
-   (чаевые автору конкретного флага).
+1. Add an optional `savingFlagIds` list to `RadarSummary`: up to 5 latest confirmed flags for the token, each with
+   `id` and `confirmedAt`. Additive: an older server does not send it, and the client shows no tip buttons.
+2. A new endpoint `GET /v1/radar/token/{mint}/flags`: an extra request and route for one list.
+3. Tip by `mint` instead of `flagId` and let the server pick the flag: changes `SkrTipRequest` and the meaning of a
+   tip, which goes to the author of one specific flag.
 
-## Решение
+## Decision
 
-Вариант 1: `RadarSummary.savingFlags` остаётся счётчиком; добавляется
+Option 1. `RadarSummary.savingFlags` stays a counter, and a new field is added:
 `savingFlagIds: z.array(z.object({ id: z.string(), confirmedAt: IsoTime })).max(5).optional()`.
-Автор флага клиенту не раскрывается (приватность §11.3) — сервер знает его по `id`.
+The flag's author is not disclosed to the client, for privacy; the server finds the author by `id`.
 
-## Последствия
+## Consequences
 
-- Инварианты: нет.
-- Зависимости: нет.
-- Затронутые модули и контракты: `shared` (`packages/shared/src/api/xray.ts` RadarSummary, фикстуры
-  `xrayToken*.json`/`radarToken.json` — пример списка), `server` (artem: заполнять список, scry-9t0.4),
-  `mobile` (scry-9t0.17 — кнопки чаевых на подтверждённом флаге). До `accepted` (ack artem) задачи стоят.
+- No new rules or dependencies.
+- Affected modules and contracts: `shared` (`RadarSummary` in `packages/shared/src/api/xray.ts`; the fixtures
+  `xrayToken*.json` and `radarToken.json` carry a sample list), `server` (fills the list), `mobile` (tip buttons on a
+  confirmed flag).

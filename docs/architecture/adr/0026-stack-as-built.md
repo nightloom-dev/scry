@@ -1,45 +1,42 @@
-# ADR-0026: Стек как построен — без SDK CoinGecko, DEX-SDK, графиков и шторок из ADR-0003
+# ADR-0026: Stack as built: no CoinGecko SDK, DEX SDKs, chart or sheet libraries from ADR-0003
 
-- Статус: accepted
-- Дата: 2026-12-14
-- Машина/автор: naezo (лид)
-- Задача: scry-reg.50 (архитектурный аудит перед сабмитом)
+- Status: accepted
+- Date: 2026-12-14
 
-## Контекст
+## Context
 
-ADR-0003 разрешил стек из ТЗ §3.3 заранее, до кода. Часть пакетов так и не понадобилась, и
-`deps.allow` разрешал зависимости, которых нет ни в одном манифесте. Проверка `deps-allowlist`
-односторонняя: лишние разрешения она не ловит, поэтому расхождение копилось молча.
+ADR-0003 set the stack in advance, before any code. Several of the packages it listed were never
+needed, so ADR-0003 no longer described the stack that was actually built.
 
-## Варианты
+## Options
 
-1. Оставить разрешения «на будущее». Минус: allowlist врёт о стеке, читатель ищет несуществующий код.
-2. Зафиксировать стек как построен и вычистить `deps.allow` до фактических манифестов.
+1. Keep the packages listed "for later". The architecture docs then misdescribe the stack, and readers
+   look for code that does not exist.
+2. Record the stack as built and drop the packages that no manifest uses.
 
-## Решение
+## Decision
 
-Вариант 2. Фактический стек отличается от ADR-0003 так:
+Option 2. The stack as built differs from ADR-0003 as follows:
 
-- **CoinGecko** — собственный клиент на `fetch` (`apps/server/src/cg`): кэш с TTL по эндпоинту,
-  общий через Redis дневной бюджет кредитов (`CreditGovernor`), защитный разбор ответов
-  (неожиданная форма даёт меньше строк, а не исключение). SDK `@coingecko/coingecko-typescript`
-  не нужен: кэш, бюджет кредитов и разбор on-chain документов всё равно свои.
-- **DEX** — инструкции DAMM v2 собираются напрямую на `@solana/kit` (`apps/server/src/dex`), покупка
-  на mainnet идёт через Jupiter API. `@meteora-ag/cp-amm-sdk` и `@pump-fun/pump-swap-sdk` не нужны.
-- **Графики и шторка** — график на `react-native-svg` (`apps/mobile/src/lib/ui`), шторка — нативная
-  `OverlayActivity` и `react-native-reanimated` (`apps/mobile/src/features/overlay`). `victory-native`,
-  `@shopify/react-native-skia`, `@gorhom/bottom-sheet` не нужны.
-- **Локаль** — `Intl` вместо `expo-localization`: без пересборки натива (`apps/mobile/src/lib/i18n`).
-- **Шаринг** — `scry-native.shareImage` вместо `expo-sharing` (ADR-0020).
-- **e2e** — vitest-проекты и Maestro вместо Playwright (ADR-0002 в этой части заменён ADR-0003).
-- **Шаблон `expo-kit-wallet`** — неиспользуемые зависимости шаблона (`@expo/vector-icons`,
-  `@solana-mobile/skr-domain`, `@solana-program/memo`) удалены из манифеста.
+- **CoinGecko**: an own client on `fetch` (`apps/server/src/cg`): a cache with a TTL per endpoint, a
+  daily credit budget shared through Redis (`CreditGovernor`), and defensive response parsing (an
+  unexpected shape yields fewer rows, not an exception). The SDK `@coingecko/coingecko-typescript` is not
+  needed: the cache, the credit budget and the parsing of on-chain documents are custom anyway.
+- **DEX**: DAMM v2 instructions are built directly on `@solana/kit` (`apps/server/src/dex`); mainnet buys
+  go through the Jupiter API. `@meteora-ag/cp-amm-sdk` and `@pump-fun/pump-swap-sdk` are not needed.
+- **Charts and sheet**: charts on `react-native-svg` (`apps/mobile/src/lib/ui`); the sheet is the native
+  `OverlayActivity` plus `react-native-reanimated` (`apps/mobile/src/features/overlay`).
+  `victory-native`, `@shopify/react-native-skia` and `@gorhom/bottom-sheet` are not needed.
+- **Locale**: no `expo-localization`; the app ships English only (`apps/mobile/src/lib/i18n`).
+- **Sharing**: `scry-native.shareImage` instead of `expo-sharing` (ADR-0020).
+- **e2e**: vitest projects and Maestro instead of Playwright (this part of ADR-0002 was replaced by
+  ADR-0003).
+- **`expo-kit-wallet` template**: the template's unused dependencies (`@expo/vector-icons`,
+  `@solana-mobile/skr-domain`, `@solana-program/memo`) are removed from the manifest.
 
-## Последствия
+## Consequences
 
-- Зависимости: из `deps.allow` удаляются строки без манифеста. Вернуть пакет — новый ADR.
-- В статусе ADR-0002 сказано, что раскладку и Playwright заменил ADR-0003; статус ADR-0003 ссылается
-  на ADR-0020 и этот ADR.
-- INV-6 и INV-12 переформулированы под фактические правила depcruise и тест графа фич; проверки не
-  меняются.
-- Затронутые модули и контракты: нет.
+- Bringing back any of the dropped packages needs a new ADR.
+- ADR-0002 is partly replaced by ADR-0003 (layout, Playwright); ADR-0003 is amended by ADR-0020 and this
+  ADR.
+- Modules and contracts are not affected.

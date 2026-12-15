@@ -1,37 +1,41 @@
-# ADR-0017: Тестовые Rust-крейты для LiteSVM-тестов scry_guard
+# ADR-0017: Rust test crates for the scry_guard LiteSVM tests
 
-- Статус: accepted
-- Дата: 2026-12-12
-- Машина/автор: artem (лид)
-- Задача: scry-2ez.14 (скелет scry_guard, LiteSVM-харнесс)
+- Status: accepted
+- Date: 2026-12-12
 
-## Контекст
+## Context
 
-ADR-0003 разрешает для программы `anchor-lang`, `anchor-spl` и `litesvm`. Тесты на LiteSVM 0.18 собирают
-транзакции сами: нужны ключи в памяти, сообщение, транзакция и тип аккаунта для `set_account`. После
-разбиения `solana-sdk` на отдельные крейты (линия v3/v4) эти типы живут в своих крейтах, а
-`deps-allowlist` сверяет каждое имя из `Cargo.toml`, включая dev-зависимости.
+ADR-0003 allows `anchor-lang`, `anchor-spl` and `litesvm` for the program. Tests on LiteSVM 0.18 build
+transactions themselves: they need in-memory keypairs, a message, a transaction and the account type for
+`set_account`. Since `solana-sdk` was split into separate crates (the v3/v4 line), these types live in
+their own crates.
 
-## Варианты
+## Options
 
-1. Пять узких крейтов в `[dev-dependencies]` тестового крейта: `solana-keypair`, `solana-signer`,
-   `solana-message`, `solana-transaction`, `solana-account`. В бинарь программы не попадают.
-2. Один зонтичный `solana-sdk`: тянет лишнее, версии расходятся с тем, что ждёт litesvm 0.18
-   (message 4, transaction 4).
-3. Тесты через `solana-test-validator` и TypeScript: медленно, нужен валидатор в CI, расходится с
-   ADR-0003 (LiteSVM).
+1. Five narrow crates in `[dev-dependencies]` of the test crate: `solana-keypair`, `solana-signer`,
+   `solana-message`, `solana-transaction`, `solana-account`. None of them reach the program binary.
+2. The umbrella `solana-sdk`: pulls in more than needed, and its versions differ from what litesvm 0.18
+   expects (message 4, transaction 4).
+3. Tests through `solana-test-validator` and TypeScript: slow, needs a validator in CI, and departs from
+   LiteSVM (ADR-0003).
 
-## Решение
+## Decision
 
-Вариант 1. Разрешены только как dev-зависимости `programs/scry-guard/tests`:
-`solana-keypair`, `solana-signer`, `solana-message`, `solana-transaction`, `solana-account`.
-В зависимости самой программы (`programs/scry-guard/programs/scry-guard/Cargo.toml`) они не добавляются;
-любой другой крейт требует нового ADR.
+Option 1. These crates are allowed only as dev-dependencies of `programs/scry-guard/tests/Cargo.toml`:
 
-## Последствия
+| Crate | Version |
+| --- | --- |
+| `solana-keypair` | 3 |
+| `solana-signer` | 3 |
+| `solana-message` | 4 |
+| `solana-transaction` | 4 |
+| `solana-account` | 4 |
 
-- Инварианты: без новой машинной проверки; `deps-allowlist` уже сверяет имена, ревьюер сверяет, что
-  крейты стоят только в `[dev-dependencies]` тестового крейта.
-- Зависимости (deps.allow): `solana-keypair`, `solana-signer`, `solana-message`, `solana-transaction`,
-  `solana-account` с меткой ADR-0017.
-- Затронутые модули и контракты: guard. Контракты и размер программы не меняются.
+They are not added to the program itself (`programs/scry-guard/programs/scry-guard/Cargo.toml`); any
+other crate needs a new ADR.
+
+## Consequences
+
+- The test crate pins `litesvm = "0.18.4"` next to these five crates.
+- Reviews check that the crates stay in `[dev-dependencies]` of the test crate.
+- Affects the guard program only. Contracts and program size do not change.

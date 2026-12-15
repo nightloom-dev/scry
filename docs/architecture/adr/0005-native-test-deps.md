@@ -1,28 +1,26 @@
-# ADR-0005: Тестовые Gradle-зависимости модуля scry-native
+# ADR-0005: Test dependencies of the scry-native module
 
-- Статус: accepted
-- Дата: 2026-12-11
-- Машина/автор: naezo (лид)
-- Задача: scry-0ow.5 (Red Phone, AlarmPayloadTest), scry-0ow.7 (JUnit на ack/статусы)
+- Status: accepted
+- Date: 2026-12-11
 
-## Контекст
+## Context
 
-ADR-0004 перечисляет разрешённые Gradle-зависимости `scry-native` и требует ADR на любую другую.
-Чистую Kotlin-логику модуля (разбор payload тревоги, сборка запроса ack) нужно покрывать
-юнит-тестами (`./gradlew :scry-native:testDebugUnitTest`), а для этого нужен JUnit.
+ADR-0004 lists the allowed Gradle dependencies of `scry-native` and requires an ADR for any other. The module's pure
+Kotlin logic (parsing the alarm payload, building the ack request) needs unit tests
+(`./gradlew :scry-native:testDebugUnitTest`), and those need JUnit.
 
-## Варианты
+## Options
 
-1. `testImplementation 'junit:junit:4.13.2'`: стандарт для Android-модулей, в APK не попадает.
-2. Не тестировать Kotlin, проверять только на эмуляторе: медленно, нет регрессий в CI.
+1. `testImplementation 'junit:junit:4.13.2'`: the standard for Android modules; it does not ship in the APK.
+2. No Kotlin unit tests, emulator checks only: slow, and CI catches no regressions.
 
-## Решение
+## Decision
 
-Вариант 1. В `testImplementation` разрешён только `junit:junit` (4.13.x). Robolectric, Mockito и
-прочие тестовые библиотеки требуют нового ADR.
+Option 1. `junit:junit` (4.13.x) is the only allowed `testImplementation` dependency. Robolectric, Mockito and other
+test libraries need a new ADR.
 
-## Последствия
+## Consequences
 
-- Инварианты: без машинной проверки, ревьюер сверяет `build.gradle` модуля с ADR-0004 и ADR-0005.
-- Зависимости (deps.allow): никаких изменений, npm не затронут.
-- Затронутые модули: native. Release-APK не меняется.
+- No automated check; code review compares the module's `build.gradle` with ADR-0004 and ADR-0005.
+- npm dependencies do not change.
+- Affected module: native. The release APK does not change. The CI `android` job runs these tests.

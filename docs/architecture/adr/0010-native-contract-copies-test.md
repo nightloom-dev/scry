@@ -1,32 +1,32 @@
-# ADR-0010: Kotlin-копии контракта сверяются арх-тестом (INV-11)
+# ADR-0010: Kotlin contract copies are checked by a test (INV-11)
 
-- Статус: accepted (внутри naezo: native и packages/shared — одна машина)
-- Дата: 2026-12-12
-- Машина/автор: naezo (лид)
-- Задача: scry-0ow.27 (арх-аудит M0)
+- Status: accepted
+- Date: 2026-12-12
 
-## Контекст
+## Context
 
-Натив не может импортировать `@scry/shared`, поэтому Kotlin держит копии контракта: `IncidentAck.kt`
-(заголовки `INSTALL_HEADER`, `AUTH_HEADER`, действия ← `IncidentAckRequest.action`), `AlarmPayload.fromMap`
-(ключи FCM data ← `AlarmPush`), `Permissions.kt` `KINDS` (← `PERMISSION_KINDS` в `modules/scry-native/src/types.ts`).
-Если копии разойдутся, тревога сломается молча: Red Phone покажет значения по умолчанию, ack отклонят.
+Native code cannot import `@scry/shared`, so Kotlin keeps copies of the contract: `IncidentAck.kt` (the
+`INSTALL_HEADER` and `AUTH_HEADER` headers, and the actions from `IncidentAckRequest.action`), `AlarmPayload.fromMap`
+(the FCM data keys from `AlarmPush`), and `KINDS` in `Permissions.kt` (from `PERMISSION_KINDS` in
+`modules/scry-native/src/types.ts`). If a copy drifts, the alarm breaks silently: Red Phone shows default values and
+the ack is rejected.
 
-## Варианты
+## Options
 
-1. Генерировать Kotlin из zod-схем — генератор и шаг сборки ради трёх списков.
-2. vitest читает `.kt` как текст и сверяет литералы с экспортами `@scry/shared` и `types.ts`; пустое
-   совпадение regex — падение (ложно-зелёного нет). Реализован в scry-0ow.27 (#43).
+1. Generate Kotlin from the zod schemas: a generator and a build step for three lists.
+2. A vitest test reads the `.kt` files as text and compares the literals with the exports of `@scry/shared` and
+   `types.ts`. An empty regex match fails the test, so it cannot pass by accident.
 
-## Решение
+## Decision
 
-Вариант 2. Новый инвариант:
+Option 2, as a new rule:
 
-- **INV-11** Kotlin-копии контракта (IncidentAck, AlarmPayload.fromMap, Permissions.KINDS) совпадают с
-  `@scry/shared` и `types.ts`. check: test:apps/mobile/modules/scry-native/contract.test.ts
+- **INV-11**: the Kotlin contract copies (`IncidentAck`, `AlarmPayload.fromMap`, `Permissions.KINDS`) match
+  `@scry/shared` and `types.ts`. Check: `apps/mobile/modules/scry-native/contract.test.ts`.
 
-## Последствия
+## Consequences
 
-- Изменение `AlarmPush`, `IncidentAckRequest.action` или `PERMISSION_KINDS` требует правки Kotlin в той же
-  ветке; поля `AlarmPush` `type`, `signature`, `cluster` экран тревоги не читает (§4.10 п.3) — исключены в тесте.
-- Зависимости: нет. Затронутые модули: native (только тест).
+- A change to `AlarmPush`, `IncidentAckRequest.action` or `PERMISSION_KINDS` needs the matching Kotlin change in the
+  same branch. The `AlarmPush` fields `type`, `signature` and `cluster` are not read by the alarm screen and are
+  excluded in the test.
+- No new dependencies. Affected module: native (test only).

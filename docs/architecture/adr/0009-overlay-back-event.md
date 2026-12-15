@@ -1,37 +1,36 @@
-# ADR-0009: «Назад» шторки маршрутизирует натив (событие onOverlayBack)
+# ADR-0009: Overlay "back" is routed natively (onOverlayBack event)
 
-- Статус: accepted (граница A/B внутри naezo: mobile и native — одна машина)
-- Дата: 2026-12-12
-- Машина/автор: naezo (лид)
-- Задача: scry-0ow.21
+- Status: accepted
+- Date: 2026-12-12
 
-## Контекст
+## Context
 
-Обе Activity (MainActivity и OverlayActivity) работают на общем JS-рантайме (один `ReactHost`, SPEC §4.5).
-`BackHandler` в RN один на рантайм: (1) шторка в фоне, открыта MainActivity — слушатель шторки глотает
-«назад» в приложении; (2) MainActivity смонтирована после шторки — «назад» в шторке листает стек
-приложения. `AppState` не различает Activity (общий на процесс). Источник: ревью scry-0ow.10.
+Both Activities, `MainActivity` and `OverlayActivity`, run on one shared JS runtime (one `ReactHost`). React Native has
+one `BackHandler` per runtime, which breaks in two ways: (1) the sheet is in the background and `MainActivity` is open:
+the sheet's listener swallows "back" in the app; (2) `MainActivity` mounts after the sheet: "back" in the sheet pops the
+app's navigation stack. `AppState` cannot tell the Activities apart (it is per process).
 
-## Варианты
+## Options
 
-1. JS-эвристика (`AppState` / фокус окна) — ненадёжна, Activity не различаются.
-2. `OverlayActivity` перехватывает «назад» нативно (`OnBackPressedDispatcher` callback) и шлёт событие
-   в JS; шторка не использует `BackHandler`. MainActivity и expo-router остаются на `BackHandler`.
+1. A JS heuristic (`AppState`, window focus): unreliable, since the Activities look the same to JS.
+2. `OverlayActivity` intercepts "back" natively (an `OnBackPressedDispatcher` callback) and sends an event to JS; the
+   sheet does not use `BackHandler`. `MainActivity` and expo-router keep `BackHandler`.
 
-## Решение
+## Decision
 
-Вариант 2. JS API `scry-native` (SPEC §4.2) расширяется:
+Option 2. The `scry-native` JS API gains:
 
 ```ts
-addOverlayBackListener(cb: () => void): Subscription; // «назад» в OverlayActivity (жест/кнопка)
+addOverlayBackListener(cb: () => void): Subscription; // "back" in OverlayActivity (gesture or button)
 ```
 
-Колбэк включён, пока шторка смонтирована и есть подписчик; без подписчика `OverlayActivity` закрывается
-сама (`finish()`). JS: стек шторки не пуст → pop, иначе `finishOverlay()`.
+The event goes to JS while the sheet is mounted and has a subscriber; with no subscriber, `OverlayActivity` closes
+itself (`finish()`). In JS: if the sheet's stack is not empty, pop it; otherwise call `finishOverlay()`.
 
-## Последствия
+## Consequences
 
-- Инварианты: без новых; шторка не вызывает `BackHandler` (ревьюер, `rg BackHandler src/features/overlay`).
-- Зависимости: нет.
-- Затронутые модули и контракты: native (`OverlayActivity`, `ScryNativeModule`), mobile
-  (`features/overlay`), `modules/scry-native/index.ts`. Допущение A-50 (расширение §4.2).
+- No new machine-checked rule. The sheet does not call `BackHandler`; code review checks it
+  (`rg BackHandler apps/mobile/src/features/overlay`).
+- No new dependencies.
+- Affected modules and contracts: native (`OverlayActivity`, `ScryNativeModule`), mobile (`features/overlay`),
+  `modules/scry-native/index.ts`.

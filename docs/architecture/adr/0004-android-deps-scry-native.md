@@ -1,46 +1,36 @@
-# ADR-0004: Android-зависимости (Gradle) модуля scry-native
+# ADR-0004: Gradle dependencies of the scry-native module
 
-- Статус: accepted
-- Дата: 2026-12-11
-- Машина/автор: naezo (лид)
-- Задача: scry-2ez.5 (спайк S8), подготовка scry-0ow.4 (OCR), scry-0ow.6 (FCM)
+- Status: accepted
+- Date: 2026-12-11
 
-## Контекст
+## Context
 
-`deps.allow` и `verify:deps-allowlist` покрывают манифесты npm и Cargo, но не Gradle. Нативный модуль
-`apps/mobile/modules/scry-native` (ADR-0003: компоненты в Android-библиотеке модуля, манифест через
-merger) тянет Android-библиотеки напрямую в своём `android/build.gradle`. Спайк S8 показал, что
-`OverlayActivity : ReactActivity` требует AppCompat-тему → прямая зависимость `androidx.appcompat`.
-SPEC §3.3 уже называет для модуля ML Kit Text Recognition v2 (bundled) и Firebase Cloud Messaging
-с собственным `FirebaseMessagingService`.
+The native module `apps/mobile/modules/scry-native` (ADR-0003: components in the module's Android library, manifest
+merged) pulls Android libraries directly in its `android/build.gradle`. These are outside the npm and Cargo
+manifests. An early overlay prototype showed that `OverlayActivity : ReactActivity` needs an AppCompat theme, hence
+a direct `androidx.appcompat` dependency. The module also needs ML Kit Text Recognition v2 (bundled) for OCR and
+Firebase Cloud Messaging with its own `FirebaseMessagingService`.
 
-## Варианты
+## Decision
 
-1. Разрешить список Gradle-зависимостей модуля этим ADR; новая — только через ADR.
-2. Расширить `verify:deps-allowlist` на `build.gradle` — правка `scripts/verify` (только человек),
-   для 5 зависимостей не окупается в срок хакатона.
+The allowed Gradle dependencies of `scry-native` (latest stable versions at the time, compatible with React Native
+0.88 and the template's AGP; pinned in the module's `build.gradle`):
 
-## Решение
+- `androidx.appcompat:appcompat`: the `ReactActivity` theme for `OverlayActivity` (already transitive through
+  `react-android`; direct for clarity).
+- `com.google.mlkit:text-recognition`: OCR with the bundled model (works without Google Play services on the
+  emulator).
+- `com.google.firebase:firebase-messaging` (plus the `com.google.gms.google-services` plugin through the config plugin
+  and prebuild): FCM; the alarm is handled natively, without JS.
+- `androidx.security:security-crypto`: `EncryptedSharedPreferences` for `setSession`, so the native incident ack
+  works without JS.
+- `com.facebook.react:react-android`: `compileOnly` only (the `ReactActivity` and `ReactHost` APIs; at runtime it
+  comes from the app, ADR-0003).
 
-Вариант 1. Разрешённые Gradle-зависимости `scry-native` (версии — актуальные стабильные на момент
-задачи, совместимые с RN 0.88 / AGP шаблона):
+Any other Gradle dependency of the module needs a new ADR.
 
-- `androidx.appcompat:appcompat` — тема `ReactActivity` для `OverlayActivity` (уже транзитивно через
-  `react-android`; прямая — для явности).
-- `com.google.mlkit:text-recognition` — OCR §4.4, bundled-модель (работает без GMS на эмуляторе).
-- `com.google.firebase:firebase-messaging` (+ плагин `com.google.gms.google-services` через
-  config-plugin/prebuild) — FCM §4.10, тревога обрабатывается нативно без JS.
-- `androidx.security:security-crypto` — `EncryptedSharedPreferences` для `setSession` (§4.2, §4.10 п.7:
-  нативный ack инцидента без JS).
+## Consequences
 
-- `com.facebook.react:react-android` — только `compileOnly` (API ReactActivity/ReactHost; в рантайме
-  приходит из приложения, ADR-0003). Дописано по арх-аудиту M0, 2026-12-11.
-
-Любая другая Gradle-зависимость модуля — новый ADR.
-
-## Последствия
-
-- Инварианты: без машинной проверки (Gradle вне `deps-allowlist`); ревьюер сверяет `build.gradle`
-  модуля с этим списком.
-- Зависимости (добавить в deps.allow): — (npm/Cargo не меняются).
-- Затронутые модули и контракты: native. `google-services.json` не коммитится (ждёт человека, Firebase).
+- No automated check covers Gradle; code review compares the module's `build.gradle` with this list.
+- npm and Cargo dependencies do not change.
+- Affected module: native. `google-services.json` is not committed; without it the build has no FCM.
