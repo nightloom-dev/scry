@@ -82,7 +82,7 @@ export function PermissionsSection() {
         <SkeletonRegion testID="permissions-loading">
           <FactList>
             {[...PERMISSION_ORDER, 'tile'].map((kind) => (
-              <View key={kind} style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[3], height: 44, justifyContent: 'space-between' }}>
+              <View key={kind} style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[3], minHeight: 48, justifyContent: 'space-between' }}>
                 <Bone h={14} w="45%" />
                 <Bone h={14} w={56} />
               </View>
