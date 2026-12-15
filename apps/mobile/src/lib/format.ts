@@ -36,8 +36,12 @@ export const isTimeout = (e: unknown) => e instanceof TypeError && e.message ===
 /** Query `retry` predicate: up to `max` retries, none after a timeout (it would only stretch the wait). */
 export const retryUnlessTimeout = (max: number) => (failures: number, e: unknown) => failures < max && !isTimeout(e)
 
-/** A failed fetch: no response from the server at all. */
-export const isNetworkError = (e: unknown) => e instanceof TypeError && /network request failed|failed to fetch/i.test(e.message)
+/**
+ * A failed fetch: no response from the server at all. The app's fetch is expo/fetch, which rejects with
+ * Error "fetch failed: …"; React Native's own fetch and the client timeout reject with TypeError "Network request failed".
+ */
+export const isNetworkError = (e: unknown) =>
+  e instanceof Error && !(e instanceof ApiClientError) && /network request failed|failed to fetch|^fetch failed/i.test(e.message)
 
 /** Error text (API, wallet) to show the user. */
 export function formatError(error: unknown) {

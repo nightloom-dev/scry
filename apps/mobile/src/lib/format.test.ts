@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ApiClientError, TIMEOUT_MESSAGE } from './api/client';
 import { t } from './i18n';
-import { ellipsify, formatError, retryInText, formatHm, formatNum, formatPct, formatPrice, formatShortDate, formatUtcClock, formatUtcDate, formatUsd, isTimeout, retryUnlessTimeout } from './format';
+import { ellipsify, formatError, retryInText, formatHm, formatNum, formatPct, formatPrice, formatShortDate, formatUtcClock, formatUtcDate, formatUsd, isNetworkError, isTimeout, retryUnlessTimeout } from './format';
 
 describe('formatting', () => {
   it('price: 4 significant digits', () => {
@@ -102,5 +102,14 @@ describe('retryUnlessTimeout', () => {
     expect(isTimeout(timeout)).toBe(true);
     expect(isTimeout(offline)).toBe(false);
     expect(retryUnlessTimeout(3)(0, timeout)).toBe(false);
+  });
+});
+
+describe('isNetworkError', () => {
+  it('expo/fetch, React Native fetch and the client timeout are network errors; a server answer and other errors are not', () => {
+    const lost = [new Error('fetch failed: Unable to resolve host "api.example": No address associated with hostname'), new TypeError('Network request failed'), new TypeError(TIMEOUT_MESSAGE)];
+    expect(lost.map(isNetworkError)).toEqual([true, true, true]);
+    expect(lost.map((e) => formatError(e))).toEqual(lost.map(() => t('error.network')));
+    expect([new ApiClientError('http_error', 'fetch failed: upstream', 502), new Error('The wallet closed'), null].map(isNetworkError)).toEqual([false, false, false]);
   });
 });

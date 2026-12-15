@@ -1,7 +1,7 @@
 import { extractEntities, type EntityInput } from '@scry/shared'
 
 import type { LaunchSource } from '../../../../modules/scry-native'
-import { ELLIPSIS, ellipsify } from '../../../lib/format'
+import { ELLIPSIS, ellipsify, isNetworkError } from '../../../lib/format'
 import { type Decision, payloadText, type PayloadLike } from './overlay-flow'
 
 /** Which sheet state to draw. */
@@ -9,8 +9,8 @@ export type SheetKind = 'ocr' | 'loading' | 'result' | 'choose' | 'tx' | 'empty'
 
 type PendingPayload = (PayloadLike & { imageUri?: string | null; source?: LaunchSource }) | null | undefined
 
-/** A fetch network failure in RN is a TypeError "Network request failed"; a server response (ApiClientError) never lands here. */
-export const isOffline = (e: unknown) => e instanceof TypeError && /network request/i.test(e.message)
+/** No response from the server at all; a server response (ApiClientError) never lands here. */
+export const isOffline = isNetworkError
 
 /** resolve hint without candidates: a "not found" screen with retry (ticker_not_found, not_found, truncated_none); *_unavailable and failed are an error with retry; anything else is an empty state with the hint text. */
 const NOT_FOUND_HINTS = new Set(['resolve.ticker_not_found', 'resolve.not_found', 'resolve.truncated_none'])
