@@ -96,10 +96,10 @@ export function createDrillJob(d: DrillJobDeps): () => Promise<void> {
         }).where(eq(drills.id, r.id)).returning({ id: drills.id });
         if (!done) await limited(lim.cleanup, 'cleanup', () => d.chain.cleanup({ pool: s.pool, mint: s.mint })); // the row is gone: nobody owns the pool
       } catch (e) {
-        d.log.error(errName(e), 'drill setup failed');
         // the chain's error carries mint, pool and stage (read structurally). stage 'token': the second transaction was never sent, no pool, no drip; stage 'balance': nothing was sent.
         // Any other error that carries a mint or a pool: they may exist, the cleanup must find them and the drip counts as made.
-        const x = e as { mint?: unknown; pool?: unknown; stage?: unknown };
+        const x = e as { mint?: unknown; pool?: unknown; stage?: unknown; reason?: unknown };
+        d.log.error({ ...errName(e), stage: x.stage, reason: x.reason }, 'drill setup failed');
         await failRow(x.stage === 'token' || x.stage === 'balance' ? {} : { mint: typeof x.mint === 'string' ? x.mint : undefined, pool: typeof x.pool === 'string' ? x.pool : undefined });
         if (isTimeout(e) && attempt) late(r.id, attempt);
       }

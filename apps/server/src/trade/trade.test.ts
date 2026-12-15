@@ -33,7 +33,7 @@ function fakeRpc(o: { sim?: Sim; statuses?: Map<string, unknown>; userBalance?: 
       return o.userBalance ? acc(tokenAcc(o.userBalance), TOKEN_2022_PROGRAM) : null; // the wallet's token account
     }) }),
     getAccountInfo: (a: string, cfg: unknown) => (o.calls?.push(cfg), o.hang && a !== MINT ? { send: () => new Promise(() => {}) } : wrap({ value: a === MINT ? acc(mintAcc(), TOKEN_2022_PROGRAM) : ((o.accounts?.get(a) as never) ?? null) })),
-    getLatestBlockhash: () => wrap({ value: { blockhash: BLOCKHASH, lastValidBlockHeight: 1n } }),
+    getLatestBlockhash: (c: unknown) => { expect(c).toEqual({ commitment: 'confirmed' }); return wrap({ value: { blockhash: BLOCKHASH, lastValidBlockHeight: 1n } }); },
     simulateTransaction: () => ({ send: async () => {
       if (o.sim === 'fail') throw new Error('rpc down');
       return { value: { err: null, accounts: [acc(tokenAcc(OUT), TOKEN_2022_PROGRAM)] } };
@@ -392,6 +392,14 @@ describe.skipIf(!DB)('trade routes (Postgres)', () => {
     await db.execute(sql`insert into executions (watch_id, stage, signature, status) select id, 'B', ${sig('4')}, 'confirmed' from watches where wallet = ${w}`);
     const g = routes.guards.response.parse((await call(app, 'GET', `${routes.guards.path}?cluster=devnet`, undefined, w)).json()).guards;
     expect(g.find((x) => x.id === guard)?.executedTx).toBe(sig('4'));
+  });
+
+  it('GET /v1/guards names a drill token from its drill; a token nobody knows stays null', async () => {
+    const w = rnd(), drill = rnd(), other = rnd();
+    for (const mint of [drill, other]) await db.execute(sql`insert into watches (wallet, mint, pool, dex, cluster, mode, sensitivity, status) values (${w}, ${mint}, ${POOL}, 'damm_v2', 'devnet', 'call_only', 'quiet', 'NEEDS_RESIGN')`);
+    await db.execute(sql`insert into drills (wallet, pack_slug, status, drill_mint, result) values (${w}, 'fake-rug', 'ready', ${drill}, ${'{"symbol":"DRILL"}'}::jsonb)`);
+    const g = routes.guards.response.parse((await call(mk(), 'GET', `${routes.guards.path}?cluster=devnet`, undefined, w)).json()).guards;
+    expect(Object.fromEntries(g.map((x) => [x.mint, x.symbol]))).toEqual({ [drill]: 'DRILL', [other]: null });
   });
 
   it('GET /v1/guards reports the worker heartbeat; absent or failing is null', async () => {

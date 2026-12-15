@@ -117,6 +117,13 @@ describe('GET /v1/discover', () => {
       expect(governor.byPriority[1]).toBe(0);
     });
 
+    it('a 24 h change above the cap is left out before any verdict call; one at the cap stays', async () => {
+      const doc = poolsDoc([pool(M1, { h24: '1000' }), pool(M2, { h24: '1000.01', address: M3 })], [tokenInc(M1, 'GIGA'), tokenInc(M2, 'ABC')]);
+      const { app, urls } = mk((u) => (u.includes('megafilter') ? res(200, doc) : isInfo(u) ? res(200, infoFor()) : res(200, marketFor())));
+      expect((await parse(app, 'clean_gainers')).items.map((i) => i.mint)).toEqual([M1]);
+      expect(urls.some((u) => u.includes(M2))).toBe(false);
+    });
+
     it('verdict calls are refused like any P3 call when the governor says so', async () => {
       const governor = new CreditGovernor(100, () => NOW + 3_600_000); // an hour into the day
       governor.charge(3, 60); // far ahead of the linear pace: P3 off

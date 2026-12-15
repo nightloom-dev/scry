@@ -52,7 +52,7 @@ function chain(toks: Tok[], wallet: string, balances: Map<string, bigint>, hang 
     rpc: {
       getMultipleAccounts: (addrs: Address[]) => wrap('getMultipleAccounts', addrs, () => ({ value: addrs.map((a) => accounts.get(a) ?? null) })),
       getAccountInfo: (a: Address) => wrap('getAccountInfo', [a], () => ({ value: accounts.get(a) ?? null })),
-      getLatestBlockhash: () => wrap('getLatestBlockhash', [], () => ({ value: { blockhash: BLOCKHASH, lastValidBlockHeight: 1n } })),
+      getLatestBlockhash: (c: unknown) => { expect(c).toEqual({ commitment: 'confirmed' }); return wrap('getLatestBlockhash', [], () => ({ value: { blockhash: BLOCKHASH, lastValidBlockHeight: 1n } })); },
       getSignatureStatuses: () => wrap('getSignatureStatuses', [], () => ({ value: [beh.statusNull ? null : { err: null, confirmationStatus: 'confirmed', slot: 9n }] })),
     } as unknown as Rpc,
   };

@@ -39,7 +39,7 @@ describe.skipIf(!DB || !REDIS)('auth (Postgres + Redis)', () => {
     app = buildApp({
       pingDb: async () => 1, pingRedis: async () => 1,
       auth: {
-        db, redis, jwtKey: jwt, domain: 'scry.nightloom.dev', uri: 'https://scry.nightloom.dev', prefix,
+        db, redis, jwtKey: jwt, domain: 'scry.nightloom-dev.com', uri: 'https://scry.nightloom-dev.com', prefix,
         now: () => clock,
         sgtMints: async () => { const m = mints; if (m === 'hang') return new Promise<string[]>(() => {}); if (m instanceof Error) throw m; return m; },
         sgtSignInTimeoutMs: 50,
@@ -78,7 +78,7 @@ describe.skipIf(!DB || !REDIS)('auth (Postgres + Redis)', () => {
     mints = ['SgtMint1111111111111111111111111111111111', 'SgtMint2222222222222222222222222222222222'];
     const t = await installToken();
     const input = await challenge(t);
-    expect(input).toMatchObject({ domain: 'scry.nightloom.dev', uri: 'https://scry.nightloom.dev', chainId: 'solana:mainnet' });
+    expect(input).toMatchObject({ domain: 'scry.nightloom-dev.com', uri: 'https://scry.nightloom-dev.com', chainId: 'solana:mainnet' });
     expect(Date.parse(input.expirationTime!) - Date.parse(input.issuedAt)).toBe(5 * 60 * 1000);
 
     const w = newWallet();

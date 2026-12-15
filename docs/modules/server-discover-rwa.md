@@ -9,13 +9,13 @@ One cached answer per filter, shared by all users, single flight on a miss (`dis
 | Filter | Source and filter | Cache |
 | --- | --- | --- |
 | `fresh` | megafilter, PumpSwap and DAMM v2, pools under `FRESH_MAX_AGE_HOURS` 24, `h1_trending`, `good_gt_score` | 5 min |
-| `clean_gainers` | megafilter by 24 h gain, reserve at least `GAINERS_MIN_RESERVE_USD` 50,000, volume at least `GAINERS_MIN_VOLUME_24H_USD` 100,000; the top `GAINERS_CANDIDATES` 5 get the fast X-Ray verdict (2 calls each); only a CLEAN, non-partial verdict is listed | 15 min |
+| `clean_gainers` | megafilter by 24 h gain, reserve ≥ `GAINERS_MIN_RESERVE_USD` 50,000, volume ≥ `GAINERS_MIN_VOLUME_24H_USD` 100,000, gain ≤ `GAINERS_MAX_CHANGE_24H_PCT` 1,000; the top `GAINERS_CANDIDATES` 5 get the fast X-Ray verdict (2 calls each); only a CLEAN, non-partial verdict is listed | 15 min |
 | `lp_dumps` | top `LP_POOLS` 20 trending pools, one `liquidity_events` call each; removals in `LP_WINDOW_SEC` 1 h, listed from `LP_MIN_PCT` 20, DANGER from `LP_DANGER_PCT` 40, else CAUTION | 15 min |
 | `stocks` | megafilter with `quote_token_preset=rwa_stock`, by 24 h volume | 15 min |
 | `radar` | Postgres: most checked and voted mints of the last one to two hours (`RADAR_WINDOW_SEC`, hour buckets); at least `RADAR_MIN_ACTIVITY` 1; then `tokens/multi` and `token_price` for up to 50 mints | 15 min |
 
 - **Stocks are the quote side.** The preset filters the quote token, so the stock is the quote token of each pool and the base is usually a memecoin. `parsePools(doc, valid, 'quote')` reads the quote token and `quote_token_price_usd`; the feed decides the side, not a mint list. `change24hPct` is `null`: the pool's 24 h change belongs to the base token. A stock in several pools is shown once, with its largest-reserve pool.
-- **Clean gainers and R19.** The Crowd Radar votes of all candidates are read in one query (`radarVotes`). A token flagged by R19 is not CLEAN and stays out. A failed or late read makes every verdict partial, so the feed is incomplete.
+- **Clean gainers and R19.** Crowd Radar votes of all candidates are one query (`radarVotes`). A token flagged by R19 is not CLEAN and stays out. A failed or late read makes every verdict partial, so the feed is incomplete.
 - **Incomplete feeds** (a source failed or was late) are cached `INCOMPLETE_FEED_TTL_SEC` 60 s, so a degraded source is retried at most once a minute. A token flagged after a complete feed was built leaves it within 15 minutes; there is no invalidation.
 - **LP flag.** Each card `lp_dumps` shows is also written per mint for `LP_WINDOW_SEC`, so the fast verdicts (X-Ray route, buy check, overlay chip) read it as R07 ([server-xray.md](server-xray.md)).
 - **Views** (radar counts): one `xray_views` row per viewer, mint and hour; key: fresh SGT, else `unweighted:` wallet, else an install-token hash, never the token.

@@ -118,7 +118,7 @@ export async function exitRoutes(app: FastifyInstance, d: TradeDeps & { auth: pr
     };
 
     try {
-      const { value: blockhash } = await t(rpc.getLatestBlockhash());
+      const { value: blockhash } = await t(rpc.getLatestBlockhash({ commitment: 'confirmed' }));
       const sells: Sell[] = [];
       let firstSkip: Failure | undefined;
       for (const p of positions) {

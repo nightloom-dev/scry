@@ -30,7 +30,8 @@ import { buildXray, fetchFastSources, sane } from '../xray/token.js';
 import { FAST_PATH_BUDGET_MS } from '../xray/rules.config.js';
 import { ata, createAtaIdempotent, TOKEN_2022_PROGRAM, TOKEN_PROGRAM, unsignedV0 } from './tx.js';
 
-export const QUOTE_TTL_MS = 60_000;
+/** Shorter than the life of the blockhash inside the quote (about 60 s from its block), so a fresh quote leaves time to sign in the wallet. */
+export const QUOTE_TTL_MS = 30_000;
 export const DEFAULT_SLIPPAGE_BPS = 100;
 export const B_TRIGGER_BPS = 3000; // the spec default
 export const CONFIRM_WAIT_MS = 20_000; // after this tx/confirm answers `pending` and the client retries (ADR-0015)
@@ -326,7 +327,7 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
     if (lamports <= 0n) return fail(reply, 400, 'bad_request', 'amount too small');
     try {
       const m = await loadMarket(rpc, poolAddr, b.mint, b.wallet);
-      const { value: blockhash } = await rpc.getLatestBlockhash().send();
+      const { value: blockhash } = await rpc.getLatestBlockhash({ commitment: 'confirmed' }).send();
       const q = await quoteBuy(rpc, m, b.wallet, lamports, blockhash);
       const quotedOutUi = Number(q.out) / 10 ** m.decimals;
       const solUi = Number(lamports) / 1e9;
@@ -395,7 +396,7 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
       const floorPct = b.params.floorPct ?? FLOOR_PCT_NO_CANDLES;
       const c = await ctxOf(m, b.wallet);
       const guard = await guardPda(programId, c.owner, m.mint);
-      const { value: blockhash } = await rpc.getLatestBlockhash().send();
+      const { value: blockhash } = await rpc.getLatestBlockhash({ commitment: 'confirmed' }).send();
       const ixs = [
         createAtaIdempotent(c.owner, c.tokenAccount, c.owner, m.mint, m.tokenProgram),
         await armIx(d.idl, programId, { ...c, quoteMint: WSOL, pool: m.pool, quoteVault: m.quoteVault }, paramsOf(m, b.params, floorPct, protectedAmount)),
@@ -422,7 +423,7 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
       const m = await loadMarket(rpc, row.pool, row.mint, row.wallet);
       const protectedAmount = amount ?? row.protectedAmount ?? m.userBalance;
       const floorPct = body.data.params.floorPct ?? FLOOR_PCT_NO_CANDLES;
-      const { value: blockhash } = await rpc.getLatestBlockhash().send();
+      const { value: blockhash } = await rpc.getLatestBlockhash({ commitment: 'confirmed' }).send();
       const c = await ctxOf(m, row.wallet);
       const ix = await updateIx(d.idl, programId, c, paramsOf(m, body.data.params, floorPct, protectedAmount));
       await audit(row.wallet, 'guard.update.prepare', { guardId: req.params.id, sensitivity: body.data.params.sensitivity, floorPct });
@@ -445,7 +446,7 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
       const owner = address(row.wallet);
       const mint = address(row.mint);
       const tokenProgram = mintAcc.owner as Address;
-      const { value: blockhash } = await rpc.getLatestBlockhash().send();
+      const { value: blockhash } = await rpc.getLatestBlockhash({ commitment: 'confirmed' }).send();
       const ix = await cancelIx(d.idl, programId, { owner, mint, tokenProgram, tokenAccount: await ata(owner, mint, tokenProgram) });
       return reply.send(rc.response.parse({ bundle: bundle(row.cluster as Cluster, [tx('cancel', unsignedV0(owner, blockhash, [ix]), req.params.id)]) }));
     } catch (e) {
@@ -459,7 +460,9 @@ export async function tradeRoutes(app: FastifyInstance, d: TradeDeps & { auth: p
     const q = rg.query.safeParse(req.query);
     if (!q.success) return fail(reply, 400, 'bad_request', 'invalid query');
     const rows = await d.db.select({
-      w: watches, symbol: tokenIndex.symbol,
+      w: watches,
+      // a drill token is made on devnet and never reaches the token index: its name is in the drill's own row
+      symbol: sql<string | null>`coalesce(${tokenIndex.symbol}, (select ${drills.result}->>'symbol' from ${drills} where ${drills.drillMint} = ${watches.mint} limit 1))`,
       executedTx: sql<string | null>`(select signature from ${executions} where ${executions.watchId} = ${watches.id} and ${executions.status} = 'confirmed' order by ${executions.id} limit 1)`,
     }).from(watches).leftJoin(tokenIndex, eq(tokenIndex.mint, watches.mint))
       .where(and(eq(watches.wallet, req.wallet!), eq(watches.cluster, q.data.cluster), inArray(watches.mode, ['auto', 'call_only'])))
