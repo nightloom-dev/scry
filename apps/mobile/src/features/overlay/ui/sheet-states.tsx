@@ -7,14 +7,14 @@ import { t } from '@/lib/i18n'
 import { OutlineBadge } from '@/lib/ui/badge'
 import { Button } from '@/lib/ui/button'
 import { Icon } from '@/lib/ui/icons'
-import { ScanLine } from '@/lib/ui/motion'
+import { ScanLine, Smooth } from '@/lib/ui/motion'
 import { Text } from '@/lib/ui/text'
 import { color, font, radius, space } from '@/lib/ui/tokens'
 import { tokenTitle } from '@/features/xray/util/xray-views'
 import { targetKey, type Target } from '../util/overlay-flow'
 
 /** Body of a state without a result. */
-export const Body = ({ children }: { children: ReactNode }) => <View style={{ paddingBottom: space[6], paddingHorizontal: space[6], paddingTop: 20 }}>{children}</View>
+export const Body = ({ children }: { children: ReactNode }) => <Smooth fade style={{ paddingBottom: space[6], paddingHorizontal: space[6], paddingTop: 20 }}>{children}</Smooth>
 
 const Bar = ({ w }: { w: number }) => <View style={{ backgroundColor: color.bg200, borderRadius: radius.sm, height: 16, width: w }} />
 const line = { backgroundColor: color.line, borderRadius: radius.sm, height: 8 } as const

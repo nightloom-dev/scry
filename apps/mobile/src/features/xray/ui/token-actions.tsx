@@ -7,6 +7,7 @@ import { PinButton } from '@/features/bubble/ui/pin-button'
 import { SaveReceiptButton } from '@/features/receipt/ui/save-receipt-button'
 import { t } from '@/lib/i18n'
 import { Button } from '@/lib/ui/button'
+import { Smooth } from '@/lib/ui/motion'
 import { Text } from '@/lib/ui/text'
 import { color, space } from '@/lib/ui/tokens'
 import { type BuyLayout, actionLayout } from '../util/token-actions'
@@ -68,13 +69,13 @@ export function TokenActions({ mint, token, verdict, receiptUrl, armed, provisio
       {net === 'mainnet' && layout.buy.length ? <Text tone="inkMuted" variant="bodySm">{t('xray.mainnet_note')}</Text> : null}
     </>
   )
-  const holdText = provisional ? <Text tone="inkMuted" variant="bodySm">{t('xray.action.hold')}</Text> : null
-  const noticeText = notice ? <Text tone={notice.danger ? 'danger' : 'inkMuted'} variant="bodySm">{notice.text}</Text> : null
+  const holdText = provisional ? <Smooth fade><Text tone="inkMuted" variant="bodySm">{t('xray.action.hold')}</Text></Smooth> : null
+  const noticeText = notice ? <Smooth exit fade><Text tone={notice.danger ? 'danger' : 'inkMuted'} variant="bodySm">{notice.text}</Text></Smooth> : null
   const originalBtn = layout.original && original && onOpenToken ? <Button label={t('ticker.switch_original')} onPress={() => onOpenToken(original)} variant={layout.original} /> : null
   const closeBtn = compact && layout.close && onClose ? <Button label={t('overlay.close')} onPress={onClose} testID="xray-close" /> : null
   if (compact) {
     return (
-      <View style={{ gap: space[2] }}>
+      <Smooth fade style={{ gap: space[2] }}>
         {originalBtn}
         {closeBtn}
         {buy}
@@ -88,11 +89,11 @@ export function TokenActions({ mint, token, verdict, receiptUrl, armed, provisio
         </View>
         {holdText}
         {noticeText}
-      </View>
+      </Smooth>
     )
   }
   return (
-    <View style={{ borderTopColor: color.line, borderTopWidth: 1, gap: space[2], paddingTop: space[2] }}>
+    <Smooth fade style={{ borderTopColor: color.line, borderTopWidth: 1, gap: space[2], paddingTop: space[2] }}>
       <View style={{ flexDirection: 'row' }}>
         <PinButton level={verdict.level} mint={mint} onNotice={notify} symbol={token.symbol} />
         <ShareCardButton disabled={provisional} receiptUrl={receiptUrl} symbol={token.symbol} verdict={verdict} />
@@ -103,6 +104,6 @@ export function TokenActions({ mint, token, verdict, receiptUrl, armed, provisio
       {originalBtn}
       {onArm && token.guardSupported && net === 'devnet' && !armed ? <Button label={t('guard.arm')} onPress={onArm} variant="secondary" /> : null}
       {buy}
-    </View>
+    </Smooth>
   )
 }

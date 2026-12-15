@@ -1,9 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { View } from 'react-native'
+import { LayoutAnimationConfig } from 'react-native-reanimated'
 
 import { t } from '@/lib/i18n'
 import { useRecordScan } from '@/lib/recent-scans'
 import { Button } from '@/lib/ui/button'
+import { Smooth } from '@/lib/ui/motion'
 import { ErrorState } from '@/lib/ui/states'
 import { space } from '@/lib/ui/tokens'
 import { ScryNative, type LaunchPayload } from '../../../../modules/scry-native'
@@ -60,11 +62,11 @@ function ResultSheet({ frame, label, canPop, back, close, push }: { frame: Frame
     <SheetReveal label={label} ready={ready}>
       <View style={{ paddingBottom: space[6], paddingHorizontal: space[6], paddingTop: 20 }}>
         {canPop ? (
-          <View style={{ marginBottom: space[2] }}>
+          <Smooth fade style={{ marginBottom: space[2] }}>
             <Button label={t('overlay.back')} onPress={back} variant="text" />
-          </View>
+          </Smooth>
         ) : null}
-        <Suspense fallback={null}><FrameView back={back} close={close} frame={frame} key={frame.name === 'xray' ? targetKey(frame.target) : frame.name} onReady={onReady} push={push} /></Suspense>
+        <Suspense fallback={null}><Smooth fade key={frame.name === 'xray' ? targetKey(frame.target) : frame.name}><FrameView back={back} close={close} frame={frame} onReady={onReady} push={push} /></Smooth></Suspense>
       </View>
     </SheetReveal>
   )
@@ -157,9 +159,12 @@ export function OverlaySheet({ launch, close, onBack }: { launch: LaunchPayload 
       break
   }
 
+  // skipEntering: whatever is on screen at the first frame (the native skeleton hands over) is not faded in; later state changes are.
   return (
-    <SheetFrame header={header} onClose={close}>
-      {body}
-    </SheetFrame>
+    <LayoutAnimationConfig skipEntering>
+      <SheetFrame header={header} onClose={close}>
+        {body}
+      </SheetFrame>
+    </LayoutAnimationConfig>
   )
 }
