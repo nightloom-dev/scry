@@ -2,8 +2,8 @@ name: Deploy landing
 
 # infra/landing is static files: every push to main that touches it goes to Vercel as is.
 # The app screenshots in docs/screenshots are copied next to the page as img/.
-# Needs the secret VERCEL_TOKEN and the variables VERCEL_ORG_ID and VERCEL_PROJECT_ID
-# (machine artem sets them); until the variables exist the job is skipped.
+# Needs the secret VERCEL_TOKEN and the variables VERCEL_ORG_ID and VERCEL_PROJECT_ID;
+# until the variables exist the job is skipped.
 on:
   push:
     branches: [main]
