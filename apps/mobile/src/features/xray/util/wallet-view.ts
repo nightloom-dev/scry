@@ -28,7 +28,7 @@ export function walletView(w: W): WalletView {
   const rug = w.rugDeployerTransfers;
   if (rug != null) lines.push({ key: 'rug', label: 'wallet_xray.extra.rug', value: rug === 0 ? v('wallet_xray.extra.rug_none') : v('wallet_xray.extra.rug_n', { n: rug }), tone: rug === 0 ? 'ink' : 'danger' });
   const pc = w.pastCalls;
-  if (pc) lines.push({ key: 'past', label: 'wallet_xray.extra.past', value: v('wallet_xray.extra.past_value', { held: pc.stillHeld, total: pc.total }), tone: 'ink' });
+  if (pc && pc.total > 0) lines.push({ key: 'past', label: 'wallet_xray.extra.past', value: v('wallet_xray.extra.past_value', { held: pc.stillHeld, total: pc.total }), tone: 'ink' });
   const y = w.viewer;
   if (y) {
     const [a, b] = y.sharedTokens.map((s) => (s.symbol ? `$${s.symbol}` : ellipsify(s.mint)));

@@ -9,6 +9,9 @@ describe('walletView', () => {
     expect(walletView(none)).toEqual({ kind: null, verdict: null, pnl: null, lines: [] })
     expect(walletView({ ...none, verdict: null, pnl30d: null, fundedBy: null, rugDeployerTransfers: null, pastCalls: null, viewer: null }).lines).toEqual([])
   })
+  it('no past calls: no "0 of 0 still held" line', () => {
+    expect(walletView({ ...none, pastCalls: { total: 0, stillHeld: 0 } }).lines).toEqual([])
+  })
 
   it('builds the blocks of a trader wallet', () => {
     const w = walletView({

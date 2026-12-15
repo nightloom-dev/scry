@@ -33,7 +33,7 @@ export const ru: Record<keyof typeof en, string> = {
   'check.no_verdict': 'Вердикт токена сейчас недоступен',
   'check.pool_share': 'Сделка — {pct}% пула',
   'check.verdict_danger': 'Вердикт X-Ray: ОПАСНО',
-  'clones.ambiguous': 'У нескольких токенов этот тикер, и оригинал среди них не выделяется',
+  'clones.ambiguous': 'Ни один из них не выделяется как оригинал',
   'clones.incomplete': 'Список может быть неполным: часть данных не загрузилась',
   'clones.none': 'Токенов с этим тикером не найдено',
   'clones.note': 'Другие токены копируют это имя или лого',

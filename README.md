@@ -40,9 +40,9 @@ the result. The same path by hand, with more to try:
 2. **Sandbox.** On the Scan tab, open **01 · Sandbox**, a prepared chat. Tap a post to X-Ray it, or long-press its
    text → ⋮ → **Scan with SCRY**, the item SCRY adds to text selection in every app. The first post, `$ICE`, is a real
    token rugged on 2026-12-05: expect **DANGER**, each fact with its CoinGecko source. Then a screenshot (long-press it
-   and share it to SCRY; on-device OCR reads it), a cut
-   address `DezXAZ…B263 $BONK`, a trader's wallet (realized PnL, share of profitable trades, top winners) and `$NVDA`, a tokenised stock. The app
-   starts on Devnet, so on a real token the sheet offers **Open Rug Drill** instead of Buy.
+   and share it to SCRY; on-device OCR reads it), a cut address `DezXAZ…B263 $BONK`, a trader's wallet (realized PnL,
+   share of profitable tokens, top winners) and `$NVDA`, a tokenised stock. The app starts on Devnet, so on a real
+   token the sheet offers **Open Rug Drill** instead of Buy.
 3. **Rug Drill.** Back on the Scan tab, open **02 · Drill**. Connect the wallet if asked, then tap **Set up drill**
    and grant the Red Phone permissions it asks for (each is optional). The server mints a test token and a DAMM v2
    pool on devnet and sends your wallet 0.05 devnet SOL, so you need no faucet. Setup takes up to a minute.
