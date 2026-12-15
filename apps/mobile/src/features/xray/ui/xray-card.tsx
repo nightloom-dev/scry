@@ -57,7 +57,7 @@ export function XrayTokenCard({ mint, armed = false, compact = false, onFull, on
     const hold = holdView(data.personal, token.priceUsd)
     const rows = sheetFacts(verdict.facts, verdict)
     return (
-      <View style={{ gap: space[4] }}>
+      <View key="compact" style={{ gap: space[4] }}>
         <TokenHeader status={verdict.status} token={token} />
         <View style={{ backgroundColor: color.line, height: 1, marginHorizontal: -space[6] }} />
         <ScoreBlock phase={{ refined, refining }} verdict={verdict} />
@@ -67,7 +67,7 @@ export function XrayTokenCard({ mint, armed = false, compact = false, onFull, on
           <Smooth>
             <FactList>
               {rows.map((f) => <Smooth fade key={f.rule}><FactRow label={t(f.title)} source={sourceText(f.sources)} severity={f.severity} tone={factTone(f.severity)} /></Smooth>)}
-              {hold ? <Smooth exit fade><FactRow indent label={t('overlay.sk.hold')} tone="ink" value={`${[formatNum(hold.amount), token.symbol].filter(Boolean).join(' ')}${hold.usd === null ? '' : ` · ${formatUsd(hold.usd)}`}`} /></Smooth> : null}
+              {hold ? <Smooth fade><FactRow indent label={t('overlay.sk.hold')} tone="ink" value={`${[formatNum(hold.amount), token.symbol].filter(Boolean).join(' ')}${hold.usd === null ? '' : ` · ${formatUsd(hold.usd)}`}`} /></Smooth> : null}
             </FactList>
           </Smooth>
         ) : null}
@@ -77,7 +77,7 @@ export function XrayTokenCard({ mint, armed = false, compact = false, onFull, on
     )
   }
   return (
-    <View onTouchStart={live.touch} style={{ gap: space[6] }}>
+    <View key="full" onTouchStart={live.touch} style={{ gap: space[6] }}>
       <TokenHeader status={verdict.status} token={token} />
       <Smooth style={{ gap: space[4] }}>
         <ScoreBlock phase={{ refined, refining }} verdict={verdict} />

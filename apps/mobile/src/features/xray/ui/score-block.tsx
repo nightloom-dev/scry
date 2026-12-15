@@ -24,7 +24,7 @@ function TickStrip({ score, level, muted }: { score: number; level: Verdict['lev
           <View key={i} style={{ backgroundColor: color.lineStrong, height: 8, marginRight: 5, width: 1 }} />
         ))}
       </View>
-      <Animated.View layout={tr.layout} style={{ backgroundColor: color[muted ? 'inkMuted' : verdictBadge(level).fg], bottom: 0, left: markerLeft(score, w), position: 'absolute', top: 0, width: MARKER_W }} />
+      {w > 0 ? <Animated.View layout={tr.layout} style={{ backgroundColor: color[muted ? 'inkMuted' : verdictBadge(level).fg], bottom: 0, left: markerLeft(score, w), position: 'absolute', top: 0, width: MARKER_W }} /> : null}
     </View>
   )
 }
@@ -52,7 +52,7 @@ export function ScoreBlock({ verdict, phase }: { verdict: Pick<Verdict, 'level' 
     <View style={{ gap: space[3] }}>
       <View style={{ alignItems: 'center', columnGap: space[3], flexDirection: 'row', justifyContent: 'space-between', minHeight: 32 }}>
         {/* Keyed so the quick -> deep switch fades the new badge and note in instead of swapping at once. */}
-        <Smooth fade key={provisional ? 'checking' : verdict.level}><VerdictBadge checking={provisional} level={verdict.level} /></Smooth>
+        <Smooth fade key={provisional ? 'checking' : verdict.level} style={{ alignSelf: 'flex-start' }}><VerdictBadge checking={provisional} level={verdict.level} /></Smooth>
         {note ? <Smooth fade key={note} style={{ flexShrink: 1 }}>{note === 'updated' ? <UpdatedNote asOf={verdict.dataAsOf!} /> : <Text style={{ flexShrink: 1, textAlign: 'right' }} tone="inkMuted" variant="label">{t(note)}</Text>}</Smooth> : null}
       </View>
       <View style={{ flexDirection: 'row', gap: space[4], minHeight: 56 }}>

@@ -70,12 +70,12 @@ export function TokenActions({ mint, token, verdict, receiptUrl, armed, provisio
     </>
   )
   const holdText = provisional ? <Smooth fade><Text tone="inkMuted" variant="bodySm">{t('xray.action.hold')}</Text></Smooth> : null
-  const noticeText = notice ? <Smooth exit fade><Text tone={notice.danger ? 'danger' : 'inkMuted'} variant="bodySm">{notice.text}</Text></Smooth> : null
+  const noticeText = notice ? <Smooth fade><Text tone={notice.danger ? 'danger' : 'inkMuted'} variant="bodySm">{notice.text}</Text></Smooth> : null
   const originalBtn = layout.original && original && onOpenToken ? <Button label={t('ticker.switch_original')} onPress={() => onOpenToken(original)} variant={layout.original} /> : null
   const closeBtn = compact && layout.close && onClose ? <Button label={t('overlay.close')} onPress={onClose} testID="xray-close" /> : null
   if (compact) {
     return (
-      <Smooth fade style={{ gap: space[2] }}>
+      <Smooth style={{ gap: space[2] }}>
         {originalBtn}
         {closeBtn}
         {buy}
@@ -93,7 +93,7 @@ export function TokenActions({ mint, token, verdict, receiptUrl, armed, provisio
     )
   }
   return (
-    <Smooth fade style={{ borderTopColor: color.line, borderTopWidth: 1, gap: space[2], paddingTop: space[2] }}>
+    <Smooth style={{ borderTopColor: color.line, borderTopWidth: 1, gap: space[2], paddingTop: space[2] }}>
       <View style={{ flexDirection: 'row' }}>
         <PinButton level={verdict.level} mint={mint} onNotice={notify} symbol={token.symbol} />
         <ShareCardButton disabled={provisional} receiptUrl={receiptUrl} symbol={token.symbol} verdict={verdict} />

@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useMemo } from 'react';
 import { useIsFocused } from 'expo-router';
 import { type StyleProp, View, type ViewStyle } from 'react-native';
-import Animated, { cancelAnimation, Easing, FadeIn, FadeOut, LinearTransition, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, FadeIn, LinearTransition, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 
 import { loopRuns } from './controls-logic';
 import { color } from './tokens';
@@ -64,16 +64,15 @@ export function BlinkDot() {
 
 const EASE = Easing.bezierFn(...TRANSITION_BEZIER);
 
-/** Layout, enter and exit presets for content changes; all undefined with reduced motion, so the change is instant. */
+/** Layout, and enter presets for content changes; all undefined with reduced motion, so the change is instant. */
 export function useTransitions() {
   const reduced = useReducedMotion();
   return useMemo(
     () => (reduced
-      ? { layout: undefined, enter: undefined, exit: undefined }
+      ? { layout: undefined, enter: undefined }
       : {
           layout: LinearTransition.duration(TRANSITION_MS.layout).easing(EASE),
           enter: FadeIn.duration(TRANSITION_MS.enter).easing(EASE),
-          exit: FadeOut.duration(TRANSITION_MS.exit),
         }),
     [reduced],
   );
@@ -81,13 +80,12 @@ export function useTransitions() {
 
 /**
  * A block whose position or size can change when content changes: it glides to its new frame.
- * `fade` also fades it in when it mounts (a keyed change re-fades), `exit` fades it out when it is removed.
- * Use `exit` only on non-interactive blocks, the removed node lingers for TRANSITION_MS.exit.
+ * `fade` also fades it in when it mounts (a keyed change re-fades). There is no exit animation: a removed node would linger with its ancestors.
  */
-export function Smooth({ children, style, fade = false, exit = false }: { children: ReactNode; style?: StyleProp<ViewStyle>; fade?: boolean; exit?: boolean }) {
+export function Smooth({ children, style, fade = false }: { children: ReactNode; style?: StyleProp<ViewStyle>; fade?: boolean }) {
   const tr = useTransitions();
   return (
-    <Animated.View entering={fade ? tr.enter : undefined} exiting={exit ? tr.exit : undefined} layout={tr.layout} style={style}>
+    <Animated.View entering={fade ? tr.enter : undefined} layout={tr.layout} style={style}>
       {children}
     </Animated.View>
   );
