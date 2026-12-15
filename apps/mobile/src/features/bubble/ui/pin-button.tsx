@@ -6,7 +6,7 @@ import { t } from '@/lib/i18n'
 import { getPins, isBubbleEnabled, setPins, usePins } from '../data-access/bubble-store'
 import { refreshPin, togglePin } from '../util/pins'
 
-/** §4.6 п.4 Pin: закрепляет токен в пузыре (≤5), повторное нажатие открепляет. Подсказки (полный пузырь, включить пузырь) — через onNotice. */
+/** Pins a token to the bubble (max 5); pressing again unpins. Hints (bubble full, enable bubble) go through onNotice. */
 export function PinButton({ mint, symbol, level, onNotice, compact }: { mint: string; symbol: string; level: Level; onNotice?: (text: string, danger?: boolean) => void; compact?: boolean }) {
   const pins = usePins()
   const pinned = pins.some((p) => p.mint === mint)

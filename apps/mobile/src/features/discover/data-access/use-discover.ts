@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api/secure-store'
 import type { Filter } from '../util/discover'
 
-/** §5.10: лента кешируется сервером раз в 5 мин, клиент не опрашивает чаще. */
+/** The feed is cached by the server for 5 minutes; the client does not poll more often. */
 export function useDiscover(filter: Filter) {
   return useQuery({
     queryKey: ['discover', filter],

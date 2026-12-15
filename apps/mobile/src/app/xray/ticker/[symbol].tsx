@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { XrayScreen } from '@/features/shell/ui/xray-screen'
 import { XrayTickerCard } from '@/features/xray/ui/ticker-card'
 
-/** Полный X-Ray тикера (XRayTicker). */
+/** Full ticker X-Ray (XRayTicker). */
 export default function Screen() {
   const { symbol } = useLocalSearchParams<{ symbol: string }>()
   const router = useRouter()

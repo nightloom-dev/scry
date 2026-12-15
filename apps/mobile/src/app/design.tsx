@@ -15,8 +15,8 @@ import { TabBar } from '@/lib/ui/tab-bar';
 import { Text } from '@/lib/ui/text';
 import { color, font, space, type TextVariant } from '@/lib/ui/tokens';
 
-// Витрина дизайн-системы v2 (deep link scry://design, ссылок из UI нет). Раскладка — Components.dc.html;
-// по ней лид снимает скриншот в e2e CI. Заголовки секций — служебные, не часть продукта (без i18n).
+// Design-system showcase (deep link scry://design, no links from the UI).
+// Section titles are internal, not part of the product (no i18n).
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <View style={{ marginTop: space[8] }}>

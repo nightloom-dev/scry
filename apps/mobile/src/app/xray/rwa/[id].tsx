@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { XrayScreen } from '@/features/shell/ui/xray-screen'
 import { XrayRwaCard } from '@/features/xray/ui/rwa-card'
 
-/** Полный X-Ray реального актива (XRayRwa). */
+/** Full real-world asset X-Ray (XRayRwa). */
 export default function Screen() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const router = useRouter()

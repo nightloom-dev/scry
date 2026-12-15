@@ -16,7 +16,7 @@ import { outcomeKey } from '@/features/wallet/util/sign-bundle'
 import { useAnchorReceipt, useReceipts } from '../data-access/use-receipts'
 import { WRONG_CLUSTER } from '../util/receipts'
 
-/** Длинное значение (хэш, подпись, минт): подпись label и моноширинный перенос по символам, выделяемый для сверки. */
+/** Long value (hash, signature, mint): labeled, monospace, wraps per character, selectable for verification. */
 const Hash = ({ k, v }: { k: string; v: string }) => (
   <View style={{ borderTopColor: color.line, borderTopWidth: 1, gap: space[1], paddingVertical: space[3] }}>
     <Text tone="inkFaint" variant="label">{t(k)}</Text>
@@ -24,7 +24,7 @@ const Hash = ({ k, v }: { k: string; v: string }) => (
   </View>
 )
 
-/** Квитанция §9.3 (Receipt.dc.html): карточка вердикта, подпись сервера, статус и Explorer-ссылка memo-транзакции, атрибуции. Данные — локальный список. */
+/** Receipt: verdict card, server signature, status and Explorer link of the memo transaction, attributions. Data comes from the local list. */
 export function ReceiptScreen({ hash }: { hash: string }) {
   const { data, isLoading } = useReceipts()
   const { anchor, prep, sign } = useAnchorReceipt()
@@ -37,7 +37,7 @@ export function ReceiptScreen({ hash }: { hash: string }) {
   const err = prep.error ?? sign.error
   const outcome = sign.data ? outcomeKey(sign.data, 'receipt') : r.memoSignature ? 'receipt.done' : null
   const busy = prep.isPending || sign.isPending
-  // «Отправлено, статус неизвестен»: повторная подпись спрятана до перезахода, чтобы не слать memo дважды.
+  // "Sent, status unknown": re-signing is hidden until the screen is reopened, so the memo is not sent twice.
   const canAnchor = !r.memoSignature && !busy && outcome !== 'receipt.pending' && outcome !== 'sign.unconfirmed' && outcome !== 'receipt.done'
   return (
     <Screen back={back} testID="receipt-screen">

@@ -6,7 +6,7 @@ import { t } from '@/lib/i18n'
 import { DevnetBadge } from '@/lib/ui/badge'
 import { space } from '@/lib/ui/tokens'
 
-/** Плашка DEVNET в шапке (§3.4, Components.dc.html); на mainnet не показывается. */
+/** DEVNET badge in the header; hidden on mainnet. */
 export function NetworkBadge({ style = { marginRight: space[3] } }: { style?: StyleProp<ViewStyle> }) {
   const { cluster } = useAppCluster()
   if (cluster.id !== 'solana:devnet') return null

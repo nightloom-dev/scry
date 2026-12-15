@@ -1,4 +1,4 @@
-// Локальный список сохранённых квитанций (§9.3): хранилище — MMKV за узким интерфейсом, в тестах — Map.
+// Local list of saved receipts: storage is MMKV behind a narrow interface, a Map in tests.
 import type { RouteResponse } from '@scry/shared'
 import type { Confirm } from '../../wallet/util/sign-bundle'
 
@@ -20,7 +20,7 @@ export function readReceipts(kv: KV): StoredReceipt[] {
   }
 }
 
-/** Новая квитанция сверху; тот же хэш заменяет старую запись (без дублей), сохраняя подпись memo. */
+/** New receipt goes on top; the same hash replaces the old entry (no duplicates), keeping the memo signature. */
 export function upsertReceipt(kv: KV, r: StoredReceipt): StoredReceipt[] {
   const list = readReceipts(kv)
   const prev = list.find((x) => x.hash === r.hash)
@@ -29,7 +29,7 @@ export function upsertReceipt(kv: KV, r: StoredReceipt): StoredReceipt[] {
   return next
 }
 
-/** POST /v1/receipts + запись в список. Без кошелька — отказ до сети (JWT выдаётся только после SIWS). */
+/** POST /v1/receipts + add to the list. Without a wallet, refuse before the network (the JWT is issued only after SIWS). */
 export async function saveReceipt(
   d: { account?: string; request: (verdictId: string) => Promise<ReceiptResponse>; kv: KV },
   verdictId: string,
@@ -42,7 +42,7 @@ export async function saveReceipt(
 
 export const WRONG_CLUSTER = 'receipt.wrong_cluster'
 
-/** Свежий memo перед подписью (blockhash устаревает): тот же POST по verdictId; кластер memo должен совпасть с сетью приложения. */
+/** Fresh memo before signing (the blockhash goes stale): the same POST by verdictId; the memo cluster must match the app network. */
 export async function prepareAnchor(
   d: { account?: string; net: string; request: (verdictId: string) => Promise<ReceiptResponse>; kv: KV },
   r: StoredReceipt,
@@ -52,7 +52,7 @@ export async function prepareAnchor(
   return fresh
 }
 
-/** Подпись memo сохраняем только после подтверждённой транзакции; unknown/failed/-4/отказ — нет. */
+/** The memo signature is stored only after a confirmed transaction; unknown/failed/-4/refusal store nothing. */
 export function signatureToStore(res: { signatures: string[]; confirms: Confirm[]; unknown: boolean } | undefined): string | undefined {
   return res && !res.unknown && res.confirms[0] === 'confirmed' ? res.signatures[0] : undefined
 }
@@ -62,7 +62,7 @@ export const withMemoSignature = (kv: KV, hash: string, memoSignature: string) =
   if (r) upsertReceipt(kv, { ...r, memoSignature })
 }
 
-/** Подпись memo в список — только для confirmed. */
+/** Memo signature into the list: only for confirmed. */
 export function storeMemoSignature(kv: KV, hash: string, res: Parameters<typeof signatureToStore>[0]): void {
   const sig = signatureToStore(res)
   if (sig) withMemoSignature(kv, hash, sig)
