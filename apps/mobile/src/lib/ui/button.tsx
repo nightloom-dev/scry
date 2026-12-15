@@ -130,7 +130,7 @@ export function HoldButton({ label, onConfirm, disabled = false, neutral = false
       style={{ alignItems: 'center', borderColor: neutral ? color.lineStrong : color.caution, borderRadius: radius.md, borderWidth: 1, height: 48, justifyContent: 'center', overflow: 'hidden', paddingHorizontal: space[3] }}
       testID={testID}
     >
-      <Animated.View pointerEvents="none" style={[{ backgroundColor: neutral ? color.bg200 : color.cautionDim, bottom: 0, left: 0, position: 'absolute', top: 0 }, fill]} />
+      <Animated.View pointerEvents="none" style={[{ backgroundColor: neutral ? color.lineStrong : color.cautionDim, bottom: 0, left: 0, position: 'absolute', top: 0 }, fill]} />
       <View pointerEvents="none">
         <Text numberOfLines={1} style={{ fontFamily: font.semibold }}>{text}</Text>
       </View>
