@@ -1,40 +1,53 @@
-# AC-19 (мок): чистый запуск → режим судьи (§8.2) → setup → Start → опрос → ссылка Explorer.
-# Перед прогоном: APK с EXPO_PUBLIC_API_MOCK=1 (фикстуры drill*.json, статусы running → triggered → executed),
-# fakewallet-v1-debug.apk. Buy + Arm (удержание кнопки + подпись) в моке не проверяется — AC-14 на devnet.
-# С сервером artem на devnet ≤ 3 мин — ручной прогон.
-# Запуск: maestro test e2e/maestro/ac-19.yaml
+# AC-19 (mock): clean start, Judge Tour: wallet, scan in the Sandbox, automatic Start, the exit result, then the full Drill result with the Explorer link.
+# Before the run: APK with EXPO_PUBLIC_API_MOCK=1 (fixtures drill*.json, statuses running -> triggered -> executed),
+# fakewallet-v1-debug.apk. Buy + Arm (hold the button + sign) is not covered in the mock: the mock guards already list the drill token as armed (AC-14 on devnet).
+# With the artem server on devnet, up to 3 minutes: manual run.
+# Run: maestro test e2e/maestro/ac-19.yaml
 appId: dev.nightloom.scry
-name: AC-19 judge mode drill (mock)
+name: AC-19 judge tour drill (mock)
 ---
 - launchApp:
     clearState: true
 - tapOn:
     id: "onboarding-judge"
-# Дизайн v2 (scry-edi.3): экран Judge mode — карточка Drill ведёт на /drill; до него кнопки нет (optional).
+- scrollUntilVisible:
+    element:
+      id: "wallet-connect"
+    direction: DOWN
 - tapOn:
-    id: "judge-drill"
-    optional: true
-- tapOn: "(?i)connect.*"
+    id: "wallet-connect"
 - tapOn:
     text: "(?i)sign in"
-- tapOn:
-    id: "drill-setup"
-# A-100: без прав Red Phone перед настройкой открывается лист (на эмуляторе прав нет) — идём дальше без них.
-# Лист в теле экрана, на 320×640 «Continue» ниже края — сначала прокрутка.
+# Step 1: the Sandbox opens from the tour; the first post is the DANGER rug post.
 - scrollUntilVisible:
     element:
-      id: "red-phone-sheet-continue"
+      id: "judge-tour-action"
     direction: DOWN
-    optional: true
 - tapOn:
-    id: "red-phone-sheet-continue"
-    optional: true
+    id: "judge-tour-action"
+- tapOn:
+    id: "sandbox-post-rug"
+- extendedWaitUntil:
+    visible:
+      text: "Computed by SCRY.*"
+    timeout: 20000
+# Close the sheet, then leave the Sandbox.
+- back
+- back
+# The drill was set up in the background and the mock guards are armed, so Start runs by itself.
 - scrollUntilVisible:
     element:
-      id: "drill-banner"
-    direction: UP
+      id: "judge-tour-result"
+    direction: DOWN
+    timeout: 40000
+- assertVisible: "(?i)exit confirmed.*"
+- scrollUntilVisible:
+    element:
+      id: "judge-tour-action"
+    direction: DOWN
+    timeout: 40000
 - tapOn:
-    id: "drill-start"
+    id: "judge-tour-action"
 - extendedWaitUntil:
     visible:
       id: "drill-explorer"

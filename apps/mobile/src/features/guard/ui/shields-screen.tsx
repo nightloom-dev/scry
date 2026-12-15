@@ -36,7 +36,7 @@ function TryDrill() {
   return (
     <View style={{ gap: space[2] }} testID="shields-try">
       <Text tone="inkMuted" variant="label">{t('shields.try_label')}</Text>
-      <ModeCard compact n="drill" onPress={() => router.push('/drill' as Href)} testID="shields-drill" />
+      <ModeCard n="drill" onPress={() => router.push('/drill' as Href)} testID="shields-drill" />
     </View>
   )
 }
