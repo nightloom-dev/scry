@@ -2,7 +2,7 @@
 import { ApiClientError, TIMEOUT_MESSAGE } from './api/client'
 import { fmt, formatUsd } from './usd'
 import { en } from './i18n/en'
-import { lang, t } from './i18n'
+import { t } from './i18n'
 
 /** Token price: below 1, 4 significant digits (0.00042 -> $0.00042); 1 and above, 2 decimals. */
 export const formatPrice = (n: number | null) =>
@@ -81,8 +81,8 @@ export function formatUtcClock(iso: string, tenths = false) {
   const d = new Date(iso);
   return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}${tenths ? `.${Math.floor(d.getUTCMilliseconds() / 100)}` : ''}`;
 }
-/** UTC date: `12 Dec` / `12 Dec 2026`; the locale supplies the short month, and the year suffix some locales add (as in Russian) is dropped. */
-export function formatUtcDate(iso: string, year = false, locale = lang === 'ru' ? 'ru-RU' : 'en-GB') {
+/** UTC date: `12 Dec` / `12 Dec 2026` (en-GB by default); the locale supplies the short month, and only the day, month and year parts are kept (separators such as the en-US comma are dropped). */
+export function formatUtcDate(iso: string, year = false, locale = 'en-GB') {
   const parts = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}), timeZone: 'UTC' }).formatToParts(new Date(iso));
   return parts.filter((p) => ['day', 'month', 'year'].includes(p.type)).map((p) => p.value).join(' ');
 }

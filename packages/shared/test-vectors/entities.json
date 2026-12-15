@@ -40,8 +40,8 @@
     ]
   },
   {
-    "name": "address: in quotes and Cyrillic text",
-    "text": "адрес: «DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263» ок",
+    "name": "address: in quotes and accented Latin text",
+    "text": "dirección: «DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263» sí",
     "expect": [
       {
         "kind": "address",
@@ -575,8 +575,8 @@
     ]
   },
   {
-    "name": "time: yesterday and Russian",
-    "text": "yesterday вчера",
+    "name": "time: yesterday in any case, not inside a word with accented letters",
+    "text": "yesterday Yesterday éyesterday yesterdayñ",
     "expect": [
       {
         "kind": "post_time",
@@ -584,7 +584,7 @@
       },
       {
         "kind": "post_time",
-        "value": "вчера"
+        "value": "Yesterday"
       }
     ]
   },

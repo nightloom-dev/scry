@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { IncidentAckRequest } from '@scry/shared';
 import incident from '@scry/shared/fixtures/incident.json';
 import incidentCalls from '@scry/shared/fixtures/incident.calls.json';
@@ -7,8 +7,7 @@ import quoteBlock from '@scry/shared/fixtures/tradeQuote.block.json';
 import quoteReasons from '@scry/shared/fixtures/tradeQuote.reasons.json';
 import resolveHints from '@scry/shared/fixtures/resolve.hints.json';
 import { en } from './en';
-import { pickLang, shortAgo, t } from './index';
-import { ru } from './ru';
+import { lang, shortAgo, t } from './index';
 
 const ph = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 /** A server key exists in en, and its placeholders equal params. */
@@ -16,12 +15,6 @@ const expectText = (k: string, params: object = {}) =>
   expect([k, k in en, ph((en as Record<string, string>)[k] ?? '')]).toEqual([k, true, Object.keys(params).sort()]);
 
 describe('i18n', () => {
-  it('ru and en key sets match', () => {
-    expect(Object.keys(ru).sort()).toEqual(Object.keys(en).sort());
-  });
-  it('{x} placeholders match for every key', () => {
-    for (const k of Object.keys(en) as (keyof typeof en)[]) expect([k, ph(ru[k])]).toEqual([k, ph(en[k])]);
-  });
   it('quick X-Ray: server facts and headline (headline.<main fact suffix>) are in the dictionary', () => {
     const keys = quick.verdict.facts.flatMap((f) => (f.severity === 'critical' || f.severity === 'warn' ? [f.title.key, f.title.key.replace(/^fact\./, 'headline.')] : [f.title.key]));
     expect(keys).toContain(quick.verdict.headline.key);
@@ -35,9 +28,8 @@ describe('i18n', () => {
   it('price check: checkReasons keys from the quote fixtures are in en', () => {
     for (const r of [...quoteBlock.checkReasons, ...quoteReasons.checkReasons]) expectText(r.key, r.params);
   });
-  it('price check: reason check.no_verdict (the server sets it on a quote without a verdict) is in en and ru', () => {
+  it('price check: reason check.no_verdict (the server sets it on a quote without a verdict) is in en', () => {
     expectText('check.no_verdict', {});
-    expect((ru as Record<string, string>)['check.no_verdict']).toBe('Вердикт токена сейчас недоступен');
   });
   it('resolve hints: hint keys from the fixture (built by server code) are in en', () => {
     for (const { hint } of resolveHints.results) expectText(hint.key, hint.params);
@@ -71,7 +63,7 @@ describe('i18n', () => {
     const d = en as Record<string, string>;
     for (const s of suffixes) {
       const f = `fact.${s}`, h = `headline.${s}`;
-      expect([h, h in en, h in ru]).toEqual([h, true, true]);
+      expect([h, h in en]).toEqual([h, true]);
       if (f in d) expect([h, ph(d[h]!).filter((x) => !ph(d[f]!).includes(x))]).toEqual([h, []]);
     }
     expectText('alignment.bought_after_post', { pct: 1, min: 1 });
@@ -84,41 +76,9 @@ describe('i18n', () => {
     expect(t('fact.lp_removed', { usd: 1, pct: 2, ago: '4m' })).toBe('$1 liquidity (2%) removed 4m ago');
     expect(t('fact.pool_young', { age: 1800 })).toBe('Pool is only 30m old');
   });
-  it('ago in Russian', async () => {
-    const orig = Intl.DateTimeFormat.prototype.resolvedOptions;
-    Intl.DateTimeFormat.prototype.resolvedOptions = function (this: Intl.DateTimeFormat) {
-      return { ...orig.call(this), locale: 'ru-RU' };
-    };
-    try {
-      vi.resetModules();
-      const m = await import('./index');
-      expect([30, 240, 7200, 3 * 86400].map(m.shortAgo)).toEqual(['30 с', '4 мин', '2 ч', '3 д']);
-    } finally {
-      Intl.DateTimeFormat.prototype.resolvedOptions = orig;
-    }
-  });
-  it('locale choice', () => {
-    expect(pickLang('ru-RU')).toBe('ru');
-    expect(pickLang('ru')).toBe('ru');
-    expect(pickLang('ru_RU')).toBe('ru');
-    expect(pickLang('de-DE')).toBe('en');
-    expect(pickLang('en-US')).toBe('en');
-    expect(pickLang(undefined)).toBe('en');
-  });
-  it('t() takes the language from the device locale', async () => {
-    const orig = Intl.DateTimeFormat.prototype.resolvedOptions;
-    const load = async (locale: string) => {
-      Intl.DateTimeFormat.prototype.resolvedOptions = function (this: Intl.DateTimeFormat) {
-        return { ...orig.call(this), locale };
-      };
-      vi.resetModules();
-      return (await import('./index')).t;
-    };
-    try {
-      expect((await load('ru-RU'))('trade.buy')).toBe('Купить');
-      expect((await load('de-DE'))('trade.buy')).toBe('Buy');
-    } finally {
-      Intl.DateTimeFormat.prototype.resolvedOptions = orig;
-    }
+  it('English only: lang is en, t() returns the English text, an unknown key comes back as is', () => {
+    expect(lang).toBe('en');
+    expect(t('trade.buy')).toBe('Buy');
+    expect(t('no.such.key')).toBe('no.such.key');
   });
 });

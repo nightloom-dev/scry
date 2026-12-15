@@ -80,7 +80,7 @@ fun showDrillMarker(p: AlarmPayload) = p.drill && !isLocalTest(p.incidentId)
 /** Delay to the next stopwatch tick: to the nearest second boundary from t0 (no postDelayed drift). */
 fun nextTickDelayMs(t0Ms: Long, nowMs: Long): Long = 1000L - (nowMs - t0Ms).coerceAtLeast(0) % 1000L
 
-/** alarm.test: fields JS did not pass (missing or empty) come from string resources (en/ru). */
+/** alarm.test: fields JS did not pass (missing or empty) come from the string resources. */
 fun withTestDefaults(payload: Map<String, Any?>?, defaults: Map<String, String>): Map<String, Any?> {
   val out = payload.orEmpty().toMutableMap()
   for ((k, d) in defaults) if (out[k]?.toString().isNullOrEmpty()) out[k] = d

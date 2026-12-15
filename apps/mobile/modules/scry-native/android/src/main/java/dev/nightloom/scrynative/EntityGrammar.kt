@@ -87,7 +87,7 @@ object EntityGrammar {
   private val TIME_RES = listOf(
     Pattern.compile("(?<![0-9:])(?:[01]?[0-9]|2[0-3]):[0-5][0-9](?![0-9:])"),
     Pattern.compile("(?<![\\p{L}\\p{N}])[0-9]+[$WS]?(?:m|min|h|hr|d)(?![\\p{L}\\p{N}])", Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE),
-    Pattern.compile("(?<![\\p{L}\\p{N}])(?:вчера|yesterday)(?![\\p{L}\\p{N}])", Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE),
+    Pattern.compile("(?<![\\p{L}\\p{N}])yesterday(?![\\p{L}\\p{N}])", Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE),
   )
   private val AMOUNT = Pattern.compile("\\$[0-9][A-Za-z0-9_.,]*")
   private val COINS_SLUG = Pattern.compile("/coins/([A-Za-z][A-Za-z0-9]{1,14})(?=[/?#]|\\z)")

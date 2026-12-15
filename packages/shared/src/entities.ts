@@ -75,7 +75,7 @@ const TICKER_RE = /(?<![\w$])\$([A-Za-z][A-Za-z0-9]{1,14})(?![A-Za-z0-9_])/g;
 const TIME_RES = [
   /(?<![\d:])(?:[01]?\d|2[0-3]):[0-5]\d(?![\d:])/g,
   /(?<![\p{L}\p{N}])\d+\s?(?:m|min|h|hr|d)(?![\p{L}\p{N}])/giu,
-  /(?<![\p{L}\p{N}])(?:вчера|yesterday)(?![\p{L}\p{N}])/giu,
+  /(?<![\p{L}\p{N}])yesterday(?![\p{L}\p{N}])/giu,
 ];
 
 const blank = (s: string, a: number, b: number) => s.slice(0, a) + ' '.repeat(b - a) + s.slice(b);

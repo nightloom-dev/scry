@@ -2,7 +2,6 @@ import { GuardStatus, Incident, Level, TokenStatus } from '@scry/shared';
 import { describe, expect, it } from 'vitest';
 
 import { en } from '../i18n/en';
-import { ru } from '../i18n/ru';
 import { CALL_BADGE, CHECK_BADGE, GUARD_BADGE, INCIDENT_BADGE, TOKEN_BADGE, toneShape, tokenBadge, UNRATED_BADGE, VERDICT_BADGE, verdictBadge } from './badge-view';
 import { color, typography } from './tokens';
 
@@ -39,10 +38,9 @@ describe('badges v2', () => {
     expect(tokenBadge('CLONE')?.fg).toBe('danger');
   });
 
-  it('text and color keys exist (en + ru)', () => {
+  it('text and color keys exist', () => {
     for (const v of [...all, ...Object.values(TOKEN_BADGE)]) {
       expect(en).toHaveProperty([v.labelKey]);
-      expect(ru).toHaveProperty([v.labelKey]);
       expect(color).toHaveProperty([v.fg]);
       if ('bg' in v) expect(color).toHaveProperty([String(v.bg)]);
     }
