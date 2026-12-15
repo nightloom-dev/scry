@@ -1,6 +1,6 @@
 /** The part of react-native AppState this needs (injected, so the logic runs in tests without the native module). */
 export type AppStateLike = {
-  currentState: string;
+  currentState?: string | null;
   addEventListener: (type: 'change', listener: (state: string) => void) => { remove: () => void };
 };
 
