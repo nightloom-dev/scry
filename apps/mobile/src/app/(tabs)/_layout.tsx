@@ -12,7 +12,7 @@ export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
-        // Все вкладки рисуют свою шапку PageHeader (дизайн v2).
+        // Every tab draws its own PageHeader.
         headerShown: false,
         sceneStyle: { backgroundColor },
       }}

@@ -15,7 +15,7 @@ import { space } from '@/lib/ui/tokens'
 
 const Title = ({ k }: { k: string }) => <Text accessibilityRole="header" style={{ marginTop: space[6] }} variant="title">{t(k)}</Text>
 const Proof = () => <Text style={{ marginTop: space[4] }} tone="inkMuted" variant="bodySm">{t('onboarding.wallet.proof')}</Text>
-/** Строка 03: до входа «проверим после», после подписи — результат (SGT необязателен, поэтому «не найден» — не ошибка). */
+/** Row 03: before sign-in "we will check later", after signing the result (SGT is optional, so "not found" is not an error). */
 function SgtRow({ signedIn = false }: { signedIn?: boolean }) {
   const sgt = useHasSgt(signedIn)
   if (!signedIn || sgt.data === undefined) return <SignStepRow dim={!signedIn} mark={signedIn ? 'active' : 'idle'} n="03" sub={t(signedIn ? 'onboarding.wallet.sgt_checking' : 'onboarding.wallet.sgt_sub')} title={t('onboarding.wallet.sgt')} />
@@ -25,16 +25,16 @@ function SgtRow({ signedIn = false }: { signedIn?: boolean }) {
 }
 
 /**
- * Шаг 2: подключение кошелька. Состояния — по useWalletSession: ждём подпись (ConnectSigning, busy),
- * отказ (ConnectDeclined, `declined`), иначе выбор / подключено. Отмены посреди подписи нет: MWA/Seeker сессию не прерываем.
+ * Step 2: wallet connection. States follow useWalletSession: waiting for the signature (ConnectSigning, busy),
+ * declined (ConnectDeclined, `declined`), otherwise choice / connected. There is no cancel mid-signing: the MWA/Seeker session is not interrupted.
  */
 export function StepWallet({ onNext }: { onNext: () => void }) {
   const { account, busy, connect, declined, path } = useWalletSession()
-  // Адрес, показанный в строке 01, переживает откат сессии при отказе (leave() чистит account).
+  // The address shown in row 01 survives the session rollback on decline (leave() clears account).
   const seen = useRef<string | null>(null)
   if (account) seen.current = account.address
   const address = seen.current ? ellipsify(seen.current) : undefined
-  useEffect(() => setDeclined(false), []) // старый отказ не показываем при повторном заходе на шаг
+  useEffect(() => setDeclined(false), []) // do not show an old decline when the step is entered again
   const header = <StepHeader step={2} />
 
   if (busy) {

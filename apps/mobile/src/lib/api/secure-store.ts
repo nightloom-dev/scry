@@ -1,7 +1,9 @@
 import * as SecureStore from 'expo-secure-store';
+import { AppState } from 'react-native';
 import { ScryNative } from '../../../modules/scry-native';
 import { defaultApi } from './client';
 import { syncNativeSession } from './native-sync';
+import { whenResumed } from './resumed';
 import type { TokenStore } from './storage';
 
 const secureStore: TokenStore = {
@@ -10,8 +12,8 @@ const secureStore: TokenStore = {
   remove: (k) => SecureStore.deleteItemAsync(k),
 };
 
-/** Хранилище токенов; вне мока каждое изменение зеркалится в натив (setSession). */
+/** Token store; outside the mock every change is mirrored to native (setSession). */
 export const secureTokenStore: TokenStore = syncNativeSession(secureStore, ScryNative.setSession);
 
-/** Единственный экземпляр API приложения. */
-export const api = defaultApi(secureTokenStore);
+/** The app's only API instance. */
+export const api = defaultApi(secureTokenStore, () => whenResumed(AppState));

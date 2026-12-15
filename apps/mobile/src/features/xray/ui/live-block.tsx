@@ -10,7 +10,7 @@ import { type FlowTrade, type FlowView, isInsiderSelling, tradeAgeSec } from '..
 
 const rowStyle = { alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[3], height: 44 } as const
 
-/** Строка ленты сделок; сумма — в SOL, если известна, иначе USD. */
+/** Trade feed row; the amount is in SOL when known, otherwise USD. */
 export function TradeRow({ trade }: { trade: FlowTrade }) {
   const age = shortAgo(tradeAgeSec(trade.at, Date.now()))
   const buy = trade.side === 'buy'
@@ -43,7 +43,7 @@ export function TradeRow({ trade }: { trade: FlowTrade }) {
   )
 }
 
-/** «Live flow» (TokenCard, XRayRwa): полоса покупатели/продавцы и лента сделок; мигающий «Live» — только у живого потока. */
+/** "Live flow" (TokenCard, XRayRwa): buyers/sellers bar and trade feed; the blinking "Live" marker shows only for a live stream. */
 export function LiveBlock({ view }: { view: FlowView | null }) {
   if (!view) return null
   const { pct, trades } = view
@@ -77,7 +77,7 @@ export function LiveBlock({ view }: { view: FlowView | null }) {
   )
 }
 
-/** «Recent trades» кошелька (XRayWallet): та же лента сделок, без метки Live. */
+/** Wallet "Recent trades" (XRayWallet): the same trade feed, without the Live marker. */
 export function RecentTrades({ trades }: { trades: FlowTrade[] }) {
   if (!trades.length) return null
   return (

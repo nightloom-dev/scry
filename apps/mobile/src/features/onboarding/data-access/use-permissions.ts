@@ -6,7 +6,7 @@ import { ScryNative, type PermissionKind, type PermissionStatus } from '../../..
 
 export type PermissionMap = Record<PermissionKind, PermissionStatus>
 
-/** Статусы прав; обновляются при возврате в приложение (после системного экрана настроек). */
+/** Permission statuses; refreshed on return to the app (after the system settings screen). */
 export function usePermissions() {
   const [status, setStatus] = useState<PermissionMap | null>(null)
   const refresh = useCallback(() => ScryNative.permissions.status().then((s) => {

@@ -5,12 +5,15 @@ const none = { verdict: undefined, pnl30d: undefined, fundedBy: undefined, rugDe
 const head = { key: 'h', params: {} }
 
 describe('walletView', () => {
-  it('нет полей — нет блоков', () => {
+  it('no fields, no blocks', () => {
     expect(walletView(none)).toEqual({ kind: null, verdict: null, pnl: null, lines: [] })
     expect(walletView({ ...none, verdict: null, pnl30d: null, fundedBy: null, rugDeployerTransfers: null, pastCalls: null, viewer: null }).lines).toEqual([])
   })
+  it('no past calls: no "0 of 0 still held" line', () => {
+    expect(walletView({ ...none, pastCalls: { total: 0, stillHeld: 0 } }).lines).toEqual([])
+  })
 
-  it('трейдер из макета XRayWallet', () => {
+  it('builds the blocks of a trader wallet', () => {
     const w = walletView({
       verdict: { kind: 'TRADER', level: 'CLEAN', score: 81, headline: head, computedBy: 'SCRY' },
       pnl30d: { realizedUsd: 6000, series: [[1, 0], [2, 6000]], trades: 213, winRate: 0.61 },
@@ -31,7 +34,7 @@ describe('walletView', () => {
     ])
   })
 
-  it('шиллер, UNKNOWN без подписи, rug и «ничего из его коллов»', () => {
+  it('shiller, UNKNOWN without a label, rug, and "none of his calls"', () => {
     expect(walletView({ ...none, verdict: { kind: 'SHILLER', level: 'DANGER', score: 12, headline: head, computedBy: 'SCRY' } }).kind).toBe('SHILLER')
     expect(walletView({ ...none, verdict: { kind: 'UNKNOWN', level: 'CAUTION', score: 50, headline: head, computedBy: 'SCRY' } }).kind).toBeNull()
     const w = walletView({ ...none, rugDeployerTransfers: 3, fundedBy: { address: 'A'.repeat(32), kind: 'deployer', label: 'Dev X', at: null }, viewer: { sharedTokens: [], heldCalls: 0 }, pnl30d: { realizedUsd: -5, series: [], trades: 0, winRate: null } })
@@ -42,7 +45,7 @@ describe('walletView', () => {
     ])
   })
 
-  it('You: держит звоны и heldCalls null при пустых общих токенах', () => {
+  it('You: holds calls, and heldCalls null with no shared tokens', () => {
     const y = (heldCalls: number | null) => walletView({ ...none, viewer: { sharedTokens: [], heldCalls } }).lines
     expect(y(2)).toMatchObject([{ label: 'wallet_xray.extra.you_hold', value: { key: 'wallet_xray.extra.you_held', params: { n: 2 } } }])
     expect(y(null)).toEqual([])

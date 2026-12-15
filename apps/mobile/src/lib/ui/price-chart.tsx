@@ -9,10 +9,9 @@ import { t } from '../i18n';
 import { Text } from './text';
 import { color, space } from './tokens';
 
-/** Линия рисуется под строкой подписи: строка label (16) + зазор. */
+/** The line is drawn below the caption row: label row (16) + gap. */
 const top = space[4] + space[1];
 
-/** График цены макета (Incident.dc.html): линия ink 1.5, подпись и изменение за период слева сверху, нижняя линия line. */
 export function PriceChart({ chart, label, height = 120, value, valueTone }: { chart: [number, number][]; label: string; height?: number; value?: string; valueTone?: keyof typeof color }) {
   const [w, setW] = useState(0);
   const { points, changePct } = chartView(chart);

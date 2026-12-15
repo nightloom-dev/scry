@@ -1,8 +1,8 @@
-# AC-26 (мок): X-Ray → «Share card» → системный лист «Поделиться» с PNG карточки.
-# Перед прогоном: APK с EXPO_PUBLIC_API_MOCK=1 (фикстура xrayToken).
-# Размер 1080×1350 и содержимое (вердикт, 3 факта, Computed by SCRY, Powered by CoinGecko API) — вручную:
-#   adb shell run-as dev.nightloom.scry ls cache | grep ReactNative-snapshot-image → файл есть; adb pull и посмотреть.
-# Запуск: maestro test e2e/maestro/ac-26.yaml
+# (mock) X-Ray -> "Share card" -> system share sheet with the card PNG.
+# Before running: an APK with EXPO_PUBLIC_API_MOCK=1 (xrayToken fixture).
+# The 1080x1350 size and the content (verdict, 3 facts, Computed by SCRY, Powered by CoinGecko API) are checked by hand:
+#   adb shell run-as dev.nightloom.scry ls cache | grep ReactNative-snapshot-image -> the file exists; adb pull it and look.
+# Run: maestro test e2e/maestro/ac-26.yaml
 appId: dev.nightloom.scry
 name: AC-26 share card (mock)
 ---
@@ -10,13 +10,13 @@ name: AC-26 share card (mock)
     clearState: true
 - tapOn:
     id: "onboarding-sandbox"
-# Пост с картинкой ниже сгиба (после подсказки и Share 48 dp); к подписи RN дописывает accessibilityHint — совпадение по префиксу.
+# The post with the image is below the fold (after the hint and the 48 dp Share), so scroll to it.
 - scrollUntilVisible:
     element:
       text: "Screenshot post, long-press to share.*"
     direction: DOWN
 - longPressOn: "Screenshot post, long-press to share.*"
-# Цель может быть ниже первого ряда приложений листа — прокрутить до неё.
+# The SCRY target may be below the first row of apps in the share sheet, so scroll to it.
 - scrollUntilVisible:
     element:
       text: "(?i)(scan with scry|scry)"
@@ -31,15 +31,15 @@ name: AC-26 share card (mock)
 - scrollUntilVisible:
     element: "Powered by CoinGecko API"
     direction: DOWN
-# Кнопка «Share card» внизу карточки X-Ray — прокрутить до неё.
+# The "Share card" button is at the bottom of the X-Ray card, so scroll to it.
 - scrollUntilVisible:
     element:
       id: "xray-share-card"
     direction: DOWN
 - tapOn:
     id: "xray-share-card"
-# Системный лист с превью PNG. Android 10+ не показывает заголовок chooser для ACTION_SEND (ADR-0020),
-# вместо него «Sharing image»; на старых версиях — заголовок «Share card». При ошибке — Alert «Could not share the card».
+# System sheet with the PNG preview. Android 10+ shows no chooser title for ACTION_SEND, so it says "Sharing image";
+# older versions show the title "Share card". On error an Alert "Could not share the card" appears.
 - extendedWaitUntil:
     visible: "(Sharing image|Share card)"
     timeout: 10000

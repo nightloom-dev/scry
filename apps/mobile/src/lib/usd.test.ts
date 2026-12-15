@@ -17,12 +17,12 @@ describe('formatUsdShort', () => {
   ])('%d -> %s', (n, s) => expect(formatUsdShort(n)).toBe(s));
 });
 
-describe('t(): числовой usd', () => {
-  it('число форматируется коротко, знак $ даёт форматтер, а не шаблон', () => {
+describe('t(): numeric usd', () => {
+  it('a number is formatted short; the $ sign comes from the formatter, not the template', () => {
     expect(t('fact.lp_removed', { usd: 18000, pct: 42, ago: 240 })).toBe('$18K liquidity (42%) removed 4m ago');
     expect(t('headline.low_liquidity', { usd: 4231 })).toBe('Low liquidity: $4.2K in the pool');
   });
-  it('строка usd (уже отформатированная) остаётся как есть', () => {
+  it('a string usd (already formatted) is left as is', () => {
     expect(t('guard.saved', { usd: '$1.00' })).toBe('Saved $1.00');
   });
 });

@@ -1,5 +1,5 @@
 // Shared formatting of prices and amounts (X-Ray, incident, History).
-import { ApiClientError } from './api/client'
+import { ApiClientError, TIMEOUT_MESSAGE } from './api/client'
 import { fmt, formatUsd } from './usd'
 import { en } from './i18n/en'
 import { lang, t } from './i18n'
@@ -8,8 +8,11 @@ import { lang, t } from './i18n'
 export const formatPrice = (n: number | null) =>
   n === null ? '-' : `$${fmt(n, n < 1 ? { maximumSignificantDigits: 4 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 export { formatUsd };
-/** Signed percent: 0.39 -> +0.39%, -1 -> −1% (U+2212, as in formatUsd). */
-export const formatPct = (n: number) => `${n > 0 ? '+' : n < 0 ? '\u2212' : ''}${Math.abs(n)}%`;
+/** Signed percent, at most 2 decimals: 0.39 -> +0.39%, -4.3523 -> −4.35%, -1 -> −1% (U+2212, as in formatUsd). */
+export function formatPct(n: number) {
+  const abs = Math.round(Math.abs(n) * 100) / 100;
+  return `${abs === 0 ? '' : n > 0 ? '+' : '\u2212'}${abs}%`;
+}
 /** Quantities: up to 4 decimals. */
 export const formatNum = (n: number) => fmt(n, { maximumFractionDigits: 4 });
 /** Shortened address/mint: 4 chars, U+2026, 4 chars (`AbCd…WxYz`). One format: "..." in Geist Mono merges into ". .". */
@@ -27,8 +30,18 @@ export function retryInText(sec: number) {
   return min > 60 ? t('error.rate_limited_in_h', { h: String(Math.ceil(min / 60)) }) : t('error.rate_limited_in', { min: String(min) })
 }
 
-/** A failed fetch: no response from the server at all. */
-export const isNetworkError = (e: unknown) => e instanceof TypeError && /network request failed|failed to fetch/i.test(e.message)
+/** The client gave up waiting: the same network error, marked so that retries can skip it. */
+export const isTimeout = (e: unknown) => e instanceof TypeError && e.message === TIMEOUT_MESSAGE
+
+/** Query `retry` predicate: up to `max` retries, none after a timeout (it would only stretch the wait). */
+export const retryUnlessTimeout = (max: number) => (failures: number, e: unknown) => failures < max && !isTimeout(e)
+
+/**
+ * A failed fetch: no response from the server at all. The app's fetch is expo/fetch, which rejects with
+ * Error "fetch failed: …"; React Native's own fetch and the client timeout reject with TypeError "Network request failed".
+ */
+export const isNetworkError = (e: unknown) =>
+  e instanceof Error && !(e instanceof ApiClientError) && /network request failed|failed to fetch|^fetch failed/i.test(e.message)
 
 /** Error text (API, wallet) to show the user. */
 export function formatError(error: unknown) {

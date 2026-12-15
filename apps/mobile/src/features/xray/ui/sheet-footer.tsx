@@ -5,7 +5,7 @@ import { t } from '@/lib/i18n'
 import { Button } from '@/lib/ui/button'
 import { space } from '@/lib/ui/tokens'
 
-/** Низ компактной карточки шторки (SheetTicker, SheetWallet): атрибуция слева, «Full X-Ray» справа раскрывает полную карточку. */
+/** Bottom of the compact sheet card (SheetTicker, SheetWallet): attribution on the left, "Full X-Ray" on the right expands the full card. */
 export function SheetFooter({ onFull }: { onFull?: () => void }) {
   return (
     <View style={{ alignItems: 'center', columnGap: space[4], flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>

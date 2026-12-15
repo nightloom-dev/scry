@@ -4,11 +4,9 @@ import { Appearance } from 'react-native'
 
 import { color } from '@/lib/ui/tokens'
 
-// ADR-0021: тема только тёмная. Шторка (OverlayActivity) без expo-system-ui: без этого вызова в светлой
-// системе Alert, TextInput и Appearance.getColorScheme() в ней станут светлыми.
+// ADR-0021: dark theme only. The sheet (OverlayActivity) has no expo-system-ui: without this call, on a light
+// system Alert, TextInput and Appearance.getColorScheme() would turn light there.
 Appearance.setColorScheme('dark')
-
-// ADR-0021: тема только тёмная; переключателя нет.
 
 const theme = {
   backgroundColor: color.bg000,

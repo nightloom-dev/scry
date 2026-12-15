@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { retryUnlessTimeout } from '@/lib/format'
 import { useEffect, useState } from 'react'
 
 import { api, secureTokenStore } from '@/lib/api/secure-store'
@@ -7,7 +8,7 @@ import packageJson from '../../../../package.json'
 import { ScryNative, type LaunchPayload } from '../../../../modules/scry-native'
 import { resolvePayload, type ResolveDeps } from '../util/overlay-flow'
 
-/** Первичный payload + новые запуски при живой шторке (singleTask → onLaunch). */
+/** Initial payload + new launches while the sheet is alive (singleTask → onLaunch). */
 export function useLaunchPayload() {
   const [payload, setPayload] = useState<LaunchPayload | null | undefined>(undefined)
   useEffect(() => {
@@ -26,7 +27,7 @@ const deps = {
   resolve: (body: Parameters<ResolveDeps['resolve']>[0]) => api('resolve', { body }),
 }
 
-/** Ручной ввод (вкладка Scan): тот же резолв, что у шторки, без картинки. */
+/** Manual input (Scan tab): the same resolve as the sheet, without an image. */
 export const resolveText = (text: string) => resolvePayload({ text }, deps, ocrCache)
 
 const resolve = (p: LaunchPayload) =>
@@ -42,6 +43,6 @@ export function useOverlayResolve(payload: LaunchPayload | null | undefined) {
     queryFn: () => resolve(payload as LaunchPayload),
     enabled: !!payload,
     staleTime: Infinity,
-    retry: 1,
+    retry: retryUnlessTimeout(1),
   })
 }

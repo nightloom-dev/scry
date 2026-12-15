@@ -3,6 +3,7 @@ import { PanResponder, Pressable, ScrollView, View } from 'react-native'
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
 
 import { t } from '@/lib/i18n'
+import { useTransitions } from '@/lib/ui/motion'
 import { Text } from '@/lib/ui/text'
 import { color, font, radius, space } from '@/lib/ui/tokens'
 
@@ -16,6 +17,7 @@ const SCRIM = `${color.bg000}a3` // rgba(7,9,11,0.64)
  */
 export function SheetFrame({ onClose, header, children }: { onClose: () => void; header?: ReactNode; children: ReactNode }) {
   const reduced = useReducedMotion()
+  const tr = useTransitions()
   const scrim = useSharedValue(reduced ? 1 : 0)
   useEffect(() => {
     if (reduced) return
@@ -38,8 +40,10 @@ export function SheetFrame({ onClose, header, children }: { onClose: () => void;
       <Pressable accessible={false} importantForAccessibility="no" onPress={onClose} style={{ bottom: 0, left: 0, position: 'absolute', right: 0, top: 0 }}>
         <Animated.View style={[{ flex: 1, backgroundColor: SCRIM }, scrimStyle]} />
       </Pressable>
-      <View
+      {/* The sheet is bottom-anchored, so a layout change moves its top edge: it grows upward and shrinks downward. Layout transitions do not run on first mount. */}
+      <Animated.View
         {...swipe.panHandlers}
+        layout={tr.layout}
         style={{ backgroundColor: color.bg100, borderColor: color.line, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, borderTopWidth: 1, maxHeight: '85%', overflow: 'hidden' }}
       >
         {/* The handle is the sheet's own Close for TalkBack (the scrim is hidden from it): a 48 dp node whose negative margin keeps the old 16 dp footprint. */}
@@ -50,7 +54,7 @@ export function SheetFrame({ onClose, header, children }: { onClose: () => void;
         <ScrollView keyboardShouldPersistTaps="handled" onScroll={(e) => { scrollY.current = e.nativeEvent.contentOffset.y }} scrollEventThrottle={16}>
           {children}
         </ScrollView>
-      </View>
+      </Animated.View>
     </View>
   )
 }

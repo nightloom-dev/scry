@@ -9,7 +9,8 @@ import { prepareAnchor, readReceipts, saveReceipt, storeMemoSignature, type Stor
 
 const KEY = ['receipts']
 
-export const useReceipts = () => useQuery({ queryKey: KEY, queryFn: () => readReceipts(appStorage), staleTime: Infinity })
+// The list is a synchronous local read, so it starts with data and never has a loading frame.
+export const useReceipts = () => useQuery({ queryKey: KEY, queryFn: () => readReceipts(appStorage), initialData: () => readReceipts(appStorage), staleTime: Infinity })
 
 export function useSaveReceipt() {
   const account = useWallet().account?.address
@@ -20,7 +21,7 @@ export function useSaveReceipt() {
   })
 }
 
-/** Memo-транзакция: свежий memo с сервера -> общий useSignBundle (txConfirm внутри) -> подпись в список только после confirmed. */
+/** Memo transaction: fresh memo from the server -> shared useSignBundle (txConfirm inside) -> signature into the list only after confirmed. */
 export function useAnchorReceipt() {
   const account = useWallet().account?.address
   const net = useNet()
@@ -29,7 +30,7 @@ export function useAnchorReceipt() {
   const prep = useMutation({
     mutationFn: (r: StoredReceipt) => prepareAnchor({ account, net, request: (id) => api('receipt', { body: { verdictId: id } }), kv: appStorage }, r),
     onSuccess: (fresh) => {
-      // Тот же обработчик для первого итога и ручного повтора txConfirm (A-60); оба зовутся из mutationFn — переживают закрытие экрана.
+      // One handler for the first outcome and the manual txConfirm retry; both are called from mutationFn, so they survive the screen closing.
       const store = (res: Parameters<typeof storeMemoSignature>[2]) => {
         storeMemoSignature(appStorage, fresh.hash, res)
         void qc.invalidateQueries({ queryKey: KEY })

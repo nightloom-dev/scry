@@ -11,7 +11,7 @@ import { candidatesOf } from '../util/xray-views'
 import { CandidateRow } from './candidate-row'
 import { SheetFooter } from './sheet-footer'
 
-/** Компактный X-Ray тикера в шторке (SheetTicker). Полный — `XrayTickerCard`. */
+/** Compact ticker X-Ray in the sheet (SheetTicker). The full one is `XrayTickerCard`. */
 export function TickerSheet({ symbol, onOpenToken, onOpenRwa, onFull, onReady }: { symbol: string; onOpenToken: (mint: string) => void; onOpenRwa?: (symbol: string) => void; onFull?: () => void; onReady?: () => void }) {
   const { data, isLoading } = useXrayTicker(symbol)
   useEffect(() => { if (!isLoading) onReady?.() }, [isLoading, onReady])

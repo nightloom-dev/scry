@@ -10,7 +10,7 @@ export default [
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
-  // tsconfig Expo включает lib DOM: необъявленная `close`/`name`/`event`… типизируется как глобал браузера, а в Hermes падает ReferenceError.
+  // The Expo tsconfig includes lib DOM: an undeclared `close`/`name`/`event`... type-checks as a browser global but throws ReferenceError in Hermes.
   {
     rules: {
       'no-restricted-globals': ['error', 'close', 'closed', 'open', 'opener', 'name', 'event', 'status', 'length', 'parent', 'top', 'self', 'origin',

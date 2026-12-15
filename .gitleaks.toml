@@ -1,10 +1,10 @@
-# gitleaks (AC-20): правила по умолчанию + allowlist для тестовых данных контракта.
-# В тест-векторах и фикстурах только публичные адреса Solana и фиктивные токены — не секреты.
+# gitleaks: the default rules plus an allowlist for the contract test data.
+# Test vectors and fixtures hold only public Solana addresses and fake tokens, not secrets.
 [extend]
 useDefault = true
 
 [allowlist]
 description = "public Solana addresses in shared test data and drill packs"
-# drill-packs/ (SPEC 8.3): сырые ответы CoinGecko без правок — публичные адреса токенов и кошельков в полях
-# вида token_address; ключ API в пакеты не пишется (manifest — только эндпоинт и параметры).
+# drill-packs/: unedited raw CoinGecko responses with public token and wallet addresses in fields
+# such as token_address; the API key is never written to a pack (the manifest holds only the endpoint and parameters).
 paths = ['''packages/shared/(test-vectors|fixtures)/.*\.json''', '''drill-packs/.*\.json''']

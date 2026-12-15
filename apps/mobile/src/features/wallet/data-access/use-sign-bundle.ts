@@ -9,14 +9,14 @@ import { isTooManyPayloads, withSent } from '../util/wallet-error'
 import { notifySafe, planBatches, retryAndNotify, sendBatches, settleSign, watchSession } from '../util/sign-bundle'
 
 /**
- * §4.7/4.8 п.4: показанный пользователю bundle -> один signAndSendTransactions -> txConfirm по каждой подписи (Trade и Escape Hatch).
- * Ошибка кошелька без единой подписи — бросаем (отмену UI отфильтрует); с префиксом подписей — `partial`.
- * Параллельный `mutate` игнорируется (двойной тап не даёт двух подписей) — защита одна на все фичи.
+ * The bundle shown to the user -> one signAndSendTransactions -> txConfirm per signature (Trade and Escape Hatch).
+ * A wallet error with no signatures is thrown (the UI filters out cancellation); with a prefix of signatures it is `partial`.
+ * A parallel `mutate` is ignored (a double tap cannot produce two signatures): one guard for all features.
  */
 export function useSignBundle() {
   const { signAndSendTransactions, path, maxTransactionsPerRequest } = useWallet()
   const sending = useRef(false)
-  // Сессия сброшена (refresh отвергнут): повтор txConfirm бесполезен до нового входа — UI показывает Sign in.
+  // Session was reset (refresh rejected): retrying txConfirm is useless until a new sign-in; the UI shows Sign in.
   const [sessionLost, setSessionLost] = useState(false)
   const confirmFn = (cluster: TxBundle['cluster']) => (p: Parameters<Parameters<typeof settleSign>[4]>[0]) =>
     api('txConfirm', { body: { ...p, cluster } })
@@ -30,23 +30,23 @@ export function useSignBundle() {
       try {
         txs = bundle.transactions.map((u) => dec.decode(enc.encode(u.tx)))
       } catch (e) {
-        throw withSent(e, false) // до кошелька: не «отправлено»; сырой текст — только в лог (signErrorView его не показывает)
+        throw withSent(e, false) // before the wallet: not "sent"; raw text goes to the log only (signErrorView does not show it)
       }
       const toB58 = (bytes: Uint8Array) => b58.decode(bytes)
       const send = (batches: (typeof txs)[]) =>
         sendBatches(batches, async (b) => (await signAndSendTransactions(b, 0n)).map(toB58))
-      // Батч §4.7: сначала всё одним вызовом; кошелёк с лимитом 1 отвечает TOO_MANY_PAYLOADS (-5) до подписи — тогда по одной.
-      // ponytail: getCapabilities отдельной сессией кошелька = лишний экран; добавить, если wallet-ui отдаст.
-      // Seeker (A-60): кодов -5 нет, режем заранее по capabilities авторизации.
+      // Batch: first try everything in one call; a wallet with a limit of 1 answers TOO_MANY_PAYLOADS (-5) before signing; in that case send them one at a time.
+      // Limitation: getCapabilities in a separate wallet session means an extra screen; add it if wallet-ui exposes it.
+      // Seeker: there are no -5 codes, so split up front using the authorization capabilities.
       let r = await send(path === 'seeker' ? planBatches(txs, maxTransactionsPerRequest ?? txs.length) : [txs])
       if (path !== 'seeker' && !r.sigs.length && isTooManyPayloads(r.error)) r = await send(planBatches(txs, 1))
       const { sigs, error } = r
       const res = await settleSign(path, bundle, sigs, error, watchSession(confirmFn(bundle.cluster), () => setSessionLost(true)))
-      notifySafe(onSigned.current, res) // как onRetried: из mutationFn, а не из mutate-колбэка — тот теряется при закрытии экрана
+      notifySafe(onSigned.current, res) // like onRetried: from mutationFn, not from the mutate callback, which is lost when the screen closes
       return res
     },
   })
-  // Повтор подтверждения (A-60): ручной, только txConfirm по известным подписям; результат заменяет итог подписи.
+  // Confirmation retry: manual; runs only txConfirm for the known signatures (no resend); the result replaces the sign result.
   const retry = useMutation({
     mutationFn: async (): Promise<NonNullable<typeof m.data>> => {
       setSessionLost(false)
@@ -56,7 +56,7 @@ export function useSignBundle() {
     onSettled: () => { retrying.current = false },
   })
   const retrying = useRef(false)
-  // `onSigned` — первый итог подписи, `onRetried` — итог успешного ручного повтора; оба вызываются внутри mutationFn.
+  // `onSigned` receives the first sign result, `onRetried` the result of a successful manual retry; both are called inside mutationFn.
   type Res = NonNullable<typeof m.data>
   const onRetried = useRef<(res: Res) => void>(undefined)
   const onSigned = useRef<(res: Res) => void>(undefined)

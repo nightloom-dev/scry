@@ -1,5 +1,5 @@
-// AC-0.3: все фикстуры контракта @scry/shared проходят zod-схемы своих маршрутов.
-// Имя файла: <routeName>[.<вариант>].json; push.<type>.json — FCM payload.
+// Every @scry/shared contract fixture passes the zod schema of its route.
+// File name: <routeName>[.<variant>].json; push.<type>.json is an FCM payload.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Push, routes, type RouteName } from '@scry/shared';
@@ -8,10 +8,10 @@ import { describe, expect, it } from 'vitest';
 const dir = join(import.meta.dirname, '../../packages/shared/fixtures');
 const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
 
-describe('AC-0.3 фикстуры контракта', () => {
-  it('фикстуры есть', () => expect(files.length).toBeGreaterThan(20));
+describe('contract fixtures', () => {
+  it('fixtures exist', () => expect(files.length).toBeGreaterThan(20));
 
-  it.each(files)('%s проходит схему', (file) => {
+  it.each(files)('%s passes its schema', (file) => {
     const data: unknown = JSON.parse(readFileSync(join(dir, file), 'utf8'));
     const name = file.split('.')[0] as string;
     if (name === 'push') return void Push.parse(data);
@@ -19,7 +19,7 @@ describe('AC-0.3 фикстуры контракта', () => {
     routes[name as RouteName].response.parse(data);
   });
 
-  it('у каждого факта вердикта есть источник', () => {
+  it('every verdict fact has a source', () => {
     for (const f of files.filter((n) => n.startsWith('xrayToken'))) {
       const v = routes.xrayToken.response.parse(JSON.parse(readFileSync(join(dir, f), 'utf8')));
       for (const fact of v.verdict.facts) expect(fact.sources.length).toBeGreaterThan(0);

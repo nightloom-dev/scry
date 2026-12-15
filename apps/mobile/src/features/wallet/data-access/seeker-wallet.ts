@@ -4,7 +4,7 @@ import { Platform } from 'react-native'
 import { walletIdentity } from './wallet-identity'
 import { chooseWalletPath, isSeekerModel, type WalletPath } from '../util/wallet-path'
 
-/** Процессное состояние Seeker-пути (ADR-0012): MainActivity и шторка делят один JS-рантайм. */
+/** Process-wide state of the Seeker path (ADR-0012): MainActivity and the sheet share one JS runtime. */
 type State = { path: WalletPath; address: string | undefined; maxTransactionsPerRequest: number | undefined }
 let state: State = { path: 'mwa', address: undefined, maxTransactionsPerRequest: undefined }
 const listeners = new Set<() => void>()
@@ -16,7 +16,7 @@ const set = (p: Partial<State>) => {
 }
 
 let chain: string | undefined
-/** configure — один раз на процесс; смена сети — повторный configure и сброс старой авторизации (она на другой chain). */
+/** configure runs once per process; a network change reconfigures and drops the old authorization (it is for another chain). */
 export async function configureSeeker(next: string) {
   if (chain === next) return
   const changed = chain !== undefined
@@ -28,16 +28,16 @@ export async function configureSeeker(next: string) {
   }
 }
 
-/** Адрес и лимит батча (capabilities) из кэшированной авторизации; кошелёк не запускается. */
+/** Address and batch limit (capabilities) from the cached authorization; the wallet is not launched. */
 export async function syncSeekerAuth(fallbackAddress?: string) {
-  const auth = await SeekerConnect.restore().catch(() => null) // сбой restore не должен терять аккаунт после signIn
+  const auth = await SeekerConnect.restore().catch(() => null) // a restore failure must not lose the account after signIn
   set({ address: auth?.accounts[0]?.address ?? fallbackAddress, maxTransactionsPerRequest: auth?.capabilities.maxTransactionsPerRequest })
 }
 
 export const clearSeekerAuth = () => set({ address: undefined, maxTransactionsPerRequest: undefined })
 
 let ready: Promise<void> | undefined
-/** SDK требует configure раньше любого вызова (иначе NOT_CONFIGURED): модель -> configure -> availability -> restore. Ошибки -> остаёмся на MWA. */
+/** The SDK requires configure before any call (else NOT_CONFIGURED): model -> configure -> availability -> restore. Errors -> stay on MWA. */
 export const initSeeker = (initialChain: string) =>
   (ready ??= (async () => {
     const model = (Platform.constants as { Model?: string }).Model

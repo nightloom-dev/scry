@@ -5,7 +5,7 @@ import { Icon } from '@/lib/ui/icons'
 import { Text } from '@/lib/ui/text'
 import { color, space } from '@/lib/ui/tokens'
 
-/** Секция настроек: подпись label (+ действие справа) и содержимое, отступы по макету (24 / 8). */
+/** Settings section: a label (+ an action on the right) and the content. */
 export function Section({ title, right, children, testID }: { title: string; right?: ReactNode; children: ReactNode; testID?: string }) {
   return (
     <View style={{ marginTop: space[6] }} testID={testID}>
@@ -19,7 +19,7 @@ export function Section({ title, right, children, testID }: { title: string; rig
 }
 
 
-/** Строка 52 dp: подпись слева, значение mono и шеврон справа. Без onPress — не интерактивна и без шеврона. */
+/** Settings row. Without onPress it is not interactive and has no chevron. At least 52 dp: it grows with a wrapped label or a large font scale. */
 export function ValueRow({ label, value, onPress, valueTestID, testID, accessibilityLabel }: { label: string; value?: string; onPress?: () => void; valueTestID?: string; testID?: string; accessibilityLabel?: string }) {
   const body = (
     <>
@@ -28,7 +28,7 @@ export function ValueRow({ label, value, onPress, valueTestID, testID, accessibi
       {onPress ? <Icon name="chevron" size={16} tone="inkFaint" /> : null}
     </>
   )
-  const style = { alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[3], height: 52 } as const
+  const style = { alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[3], minHeight: 52, paddingVertical: space[3] } as const
   return onPress ? (
     <Pressable accessibilityLabel={accessibilityLabel ?? (value ? `${label}, ${value}` : label)} accessibilityRole="button" onPress={onPress} style={style} testID={testID}>{body}</Pressable>
   ) : (

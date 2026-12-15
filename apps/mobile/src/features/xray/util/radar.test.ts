@@ -11,7 +11,7 @@ const session = (sgtMints: string[]) => ({ ...(fixtures.siwsVerify as object), u
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
 const MINT = radarToken.mint;
 
-/** Логин через настоящий клиент (fetch — единственная граница), чтобы SGT попал в хранилище как в приложении. */
+/** Logs in through the real client (fetch is the only boundary) so the SGT lands in storage as it does in the app. */
 async function login(sgtMints: string[]) {
   const store = memoryStore();
   const f = vi.fn<typeof fetch>(async (url) => json(String(url).endsWith('/v1/radar/votes') ? fixtures.radarVote : session(sgtMints)));
@@ -20,20 +20,20 @@ async function login(sgtMints: string[]) {
   return { store, api, f };
 }
 
-describe('сводка Crowd Radar', () => {
-  it('фикстура: 214 проверок, 31 из 38 голосов danger -> 81%', () => {
+describe('Crowd Radar summary', () => {
+  it('fixture: 214 checks, 31 of 38 votes are danger -> 81%', () => {
     expect(radarSummaryText(radarToken)).toBe('Checked by 214 Seeker owners · 81% flagged rug risk');
   });
-  it('без голосов — только число проверок, без процента', () => {
+  it('without votes shows only the check count, no percentage', () => {
     expect(radarSummaryText({ sgtCheckers24h: 3, votes: { danger: 0, clone: 0, safe: 0 } })).toBe('Checked by 3 Seeker owners');
   });
-  it('повтор той же метки не уходит, другая — уходит', () => {
+  it('the same label is not resent, a different one is', () => {
     expect([shouldSendVote('danger'), shouldSendVote('danger', 'danger'), shouldSendVote('safe', 'danger')]).toEqual([true, false, true]);
   });
 });
 
-describe('SGT и голос', () => {
-  it('hasSgt: без SGT false; с SGT true; выход сбрасывает', async () => {
+describe('SGT and vote', () => {
+  it('hasSgt: false without an SGT, true with one, and logout resets it', async () => {
     expect(await hasSgt((await login([])).store)).toBe(false);
     const { store } = await login(['Sgt1111111111111111111111111111111111111111']);
     expect(await hasSgt(store)).toBe(true);
@@ -41,7 +41,7 @@ describe('SGT и голос', () => {
     expect(await hasSgt(store)).toBe(false);
   });
 
-  it('голос уходит с меткой и JWT; другая метка — новый запрос с новой меткой (перезапись на сервере)', async () => {
+  it('the vote is sent with the label and JWT; a different label is a new request with the new label (overwritten on the server)', async () => {
     const { api, f, store } = await login(['Sgt1111111111111111111111111111111111111111']);
     await castVote(api, MINT, 'danger');
     await castVote(api, MINT, 'safe');
@@ -54,8 +54,8 @@ describe('SGT и голос', () => {
   });
 });
 
-describe('голос без SGT (ADR-0019)', () => {
-  it('без SGT голос уходит с JWT и ответ weighted:false доходит до вызывающего', async () => {
+describe('vote without an SGT (ADR-0019)', () => {
+  it('without an SGT the vote is sent with the JWT and the weighted:false response reaches the caller', async () => {
     const store = memoryStore();
     const f = vi.fn<typeof fetch>(async (url) => json(String(url).endsWith('/v1/radar/votes') ? { weighted: false } : session([])));
     const api = createApi({ baseUrl: 'http://x', store, fetch: f });
@@ -65,7 +65,7 @@ describe('голос без SGT (ADR-0019)', () => {
     const vote = f.mock.calls.find(([u]) => String(u).endsWith('/v1/radar/votes'))!;
     expect(((vote[1] as RequestInit).headers as Record<string, string>)[AUTH_HEADER]).toBe(`Bearer ${await store.get(ACCESS_TOKEN_KEY)}`);
   });
-  it('пометка: до голоса без SGT — подсказка; weighted:false — unweighted; weighted:true и SGT до голоса — ничего', () => {
+  it('note: a hint before voting without an SGT; weighted:false gives unweighted; weighted:true, or an SGT before voting, gives nothing', () => {
     const base = { signedIn: true, voted: false, weighted: true };
     expect(radarNote({ ...base, sgt: false })).toBe('hint');
     expect(radarNote({ ...base, sgt: true })).toBeNull();
@@ -78,7 +78,7 @@ describe('голос без SGT (ADR-0019)', () => {
 });
 
 describe('radarTotal', () => {
-  it('сумма голосов', () => {
+  it('sums the votes', () => {
     expect(radarTotal({ votes: { danger: 2, clone: 3, safe: 4 } })).toBe(9)
   })
 })

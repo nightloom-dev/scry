@@ -20,7 +20,7 @@ import { GeneralSection, JudgeSection } from './ui/general-section'
 
 const SENSITIVITIES = ['quiet', 'normal', 'combat'] as const
 
-/** Настройки по макету Settings.dc.html (ADR-0021): сеть, чувствительность, права, пузырь, общие, профиль, данные. Темы нет (A-78). */
+/** Settings: network, sensitivity, permissions, bubble, general, profile, data. There is no theme setting. */
 export function SettingsFeatureEntry() {
   const { cluster, clusters, setCluster } = useAppCluster()
   const sensitivity = useSensitivity()

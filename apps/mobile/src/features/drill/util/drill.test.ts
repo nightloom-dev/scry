@@ -11,8 +11,8 @@ const done = DrillResponse.parse(drill)
 const running = DrillResponse.parse(drillStart)
 const setup = DrillSetupResponse.parse(drillSetup)
 
-describe('учебная тревога: переходы по статусам', () => {
-  it('опрос идёт, пока нет терминального статуса', () => {
+describe('drill: status transitions', () => {
+  it('polls until a terminal status', () => {
     expect(pollInterval(undefined)).toBe(POLL_MS)
     expect(pollInterval(running)).toBe(POLL_MS)
     expect(pollInterval({ ...running, status: 'triggered' })).toBe(POLL_MS)
@@ -27,42 +27,42 @@ describe('учебная тревога: переходы по статусам'
     expect(isDone(done)).toBe(true)
   })
 
-  it('итог: savedPer100Usd, null до расчёта', () => {
+  it('result: savedPer100Usd, null before it is computed', () => {
     expect(savedLine(done)).toContain('$38')
     expect(savedLine(running)).toBeNull()
   })
 
-  it('звонок: payload из setup + drill, drill=1, подпись и кластер', () => {
+  it('call: payload from setup + drill, drill=1, signature and cluster', () => {
     if (!isDone(done)) throw new Error('fixture')
     const p = alarmPayload(setup, done)
     expect(p).toMatchObject({ incidentId: 'inc_1', symbol: 'DRILL', mint: setup.mint, signature: done.executionTx, cluster: 'devnet', drill: '1', status: 'auto_executed', level: '3' })
     expect(p.statusText).toContain('$38')
   })
 
-  it('cluster в payload всегда devnet, incidentId по умолчанию drill-<id>', () => {
+  it('payload cluster is always devnet, incidentId defaults to drill-<id>', () => {
     if (!isDone(done)) throw new Error('fixture')
     expect(alarmPayload(setup, done).cluster).toBe('devnet')
     expect(alarmPayload(setup, { ...done, incidentId: null }).incidentId).toBe('drill-d_1')
     expect(pollInterval(running, true)).toBe(false)
-    // обычная ошибка опрос не останавливает, таймаут — останавливает
+    // a regular error does not stop polling, a timeout does
     expect(pollInterval(running, isPollTimeout(new Error('500')))).toBe(POLL_MS)
     expect(pollInterval(running, isPollTimeout(new Error(POLL_TIMEOUT_MSG)))).toBe(false)
   })
 
-  it('шаги Drill running по статусу', () => {
+  it('Drill running steps by status', () => {
     expect(runSteps('running')).toEqual(['active', 'todo', 'todo', 'todo'])
     expect(runSteps('ready')).toEqual(runSteps('running'))
     expect(runSteps('triggered')).toEqual(['done', 'done', 'active', 'todo'])
     expect(runSteps('failed')).toEqual(['done', 'done', 'failed', 'todo'])
   })
 
-  it('суммы Drill ниже дрипа 0.05 SOL, по умолчанию 0.02', () => {
+  it('Drill amounts stay below the 0.05 SOL drip, default 0.02', () => {
     expect(DRILL_AMOUNT.unit).toBe('SOL')
     expect(Math.max(...DRILL_AMOUNT.presets)).toBeLessThan(0.05)
     expect(DRILL_AMOUNT.presets).toContain(DRILL_AMOUNT.value)
   })
 
-  it('Start открыт только при взведённом guard на токене drill (devnet)', () => {
+  it('Start is enabled only with an armed guard on the drill token (devnet)', () => {
     const g = GuardsResponse.parse(guardsFx).guards[0]!
     expect(isArmed(undefined, g.mint)).toBe(false)
     expect(isArmed([g], 'other')).toBe(false)
@@ -71,7 +71,7 @@ describe('учебная тревога: переходы по статусам'
     expect(isArmed([g], g.mint)).toBe(true)
   })
 
-  it('итог: секунды до выдергивания и «без Escape Hatch» только из ответа', () => {
+  it('result: seconds to the pull and the "without Escape Hatch" figure come only from the response', () => {
     expect(pullSeconds(done)).toBe(12)
     expect(pullSeconds({ ...done, timeline: [] })).toBeNull()
     expect(withoutHatchUsd({ ...done, savedPer100Usd: 38 })).toBe(62)

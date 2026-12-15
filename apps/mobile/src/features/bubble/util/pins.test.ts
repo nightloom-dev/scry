@@ -4,40 +4,40 @@ import { MAX_PINS, applyBubbleEvent, bubbleCommand, refreshPin, togglePin } from
 const pin = (mint: string) => ({ mint, level: 'CLEAN' as const, incidentLevel: 0 });
 
 describe('togglePin', () => {
-  it('закрепляет по порядку', () => {
+  it('pins in order', () => {
     const r = togglePin(togglePin([], pin('a')).pins, pin('b'));
     expect(r.action).toBe('pinned');
     expect(r.pins.map((p) => p.mint)).toEqual(['a', 'b']);
   });
-  it('повторный Pin открепляет', () => {
+  it('pinning again unpins', () => {
     const r = togglePin([pin('a'), pin('b')], pin('a'));
     expect(r.action).toBe('unpinned');
     expect(r.pins.map((p) => p.mint)).toEqual(['b']);
   });
-  it('не больше 5: шестой — отказ, список прежний', () => {
+  it('at most 5: the sixth is refused, list unchanged', () => {
     const five = ['a', 'b', 'c', 'd', 'e'].map(pin);
     expect(five).toHaveLength(MAX_PINS);
     const r = togglePin(five, pin('f'));
     expect(r.action).toBe('full');
     expect(r.pins).toBe(five);
   });
-  it('при полном списке открепить можно', () => {
+  it('unpinning works on a full list', () => {
     expect(togglePin(['a', 'b', 'c', 'd', 'e'].map(pin), pin('c')).action).toBe('unpinned');
   });
 });
 
 describe('bubble', () => {
-  it('bubbleCommand: show только при включённом и непустом списке', () => {
+  it('bubbleCommand: show only when enabled and the list is non-empty', () => {
     expect(bubbleCommand(true, [pin('a')])).toBe('show');
     expect(bubbleCommand(true, [])).toBe('hide');
     expect(bubbleCommand(false, [pin('a')])).toBe('hide');
   });
-  it('applyBubbleEvent: unpin фильтрует, hidden выключает и оставляет пины', () => {
+  it('applyBubbleEvent: unpin filters, hidden turns off and keeps the pins', () => {
     const s = { pins: [pin('a'), pin('b')], enabled: true };
     expect(applyBubbleEvent(s, { type: 'unpin', mint: 'a' })).toEqual({ pins: [pin('b')], enabled: true });
     expect(applyBubbleEvent(s, { type: 'hidden' })).toEqual({ pins: s.pins, enabled: false });
   });
-  it('refreshPin: меняет level, без изменений — тот же массив', () => {
+  it('refreshPin: changes level; with no change returns the same array', () => {
     const ps = [pin('a')];
     expect(refreshPin(ps, 'a', 'CLEAN')).toBe(ps);
     expect(refreshPin(ps, 'a', 'DANGER')[0]!.level).toBe('DANGER');

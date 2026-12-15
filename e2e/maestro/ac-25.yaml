@@ -1,13 +1,13 @@
-# AC-25 (мок): пропущенный звонок (нет ack 45 с) → запись в «Голосовой почте» (History) → инцидент.
-# Перед прогоном: APK с EXPO_PUBLIC_API_MOCK=1 (фикстура incidents: inc_2 call missed; деталь inc_2 — missed).
-# Реальный пропуск звонка на устройстве (45 с без ответа → «Missed SCRY call») — ручная проверка с сервером.
-# Запуск: maestro test e2e/maestro/ac-25.yaml
+# (mock) Missed call (no ack within 45 s) -> entry in "Voicemail" (History) -> incident.
+# Before running: an APK with EXPO_PUBLIC_API_MOCK=1 (incidents fixture: inc_2 call missed; inc_2 detail is missed).
+# A real missed call on a device (45 s unanswered -> "Missed SCRY call") is checked by hand against a server.
+# Run: maestro test e2e/maestro/ac-25.yaml
 appId: dev.nightloom.scry
 name: AC-25 voicemail (mock)
 ---
 - launchApp:
     clearState: true
-# Онбординг: шаг 1 — «Continue», шаг 2 — «Skip for now», шаг 3 — «Done».
+# Onboarding: step 1 is "Continue", step 2 is "Skip for now", step 3 is "Done".
 - tapOn:
     id: "onboarding-next"
 - tapOn:
@@ -25,5 +25,5 @@ name: AC-25 voicemail (mock)
     timeout: 15000
 - tapOn:
     id: "history-voicemail-item"
-# Подпись «Auto-exit executed · Missed call» — совпадение по подстроке (Maestro сравнивает текст целиком).
+# The status line is "Auto-exit executed · Missed call"; match a substring with a regex, because Maestro matches the whole text.
 - assertVisible: ".*Missed call.*"

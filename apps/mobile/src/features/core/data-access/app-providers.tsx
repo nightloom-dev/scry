@@ -9,6 +9,7 @@ import { startBubbleSync } from '@/features/bubble/data-access/bubble-store'
 import { ClusterProvider, useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { createClusterProps } from '@/features/cluster/data-access/create-cluster-props'
 import { api, secureTokenStore } from '@/lib/api/secure-store'
+import { retryUnlessTimeout } from '@/lib/format'
 import { ensureDevice, ensureInstall } from '@/lib/api/session'
 import { color } from '@/lib/ui/tokens'
 import { getSensitivity } from '@/lib/sensitivity'
@@ -16,14 +17,14 @@ import { ScryNative } from '../../../../modules/scry-native'
 import packageJson from '../../../../package.json'
 import { ShellUiThemeStatusBar } from '@/features/shell/ui/shell-ui-theme-status-bar'
 
-const queryClient = new QueryClient()
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: retryUnlessTimeout(3) } } })
 const clusterConfig = createClusterProps()
 
-/** `overlay` — шторка: прозрачный фон, без статус-бара (тот же QueryClient/кошелёк/кластер, что у MainActivity). */
+/** `overlay` is the sheet: transparent background, no status bar (same QueryClient/wallet/cluster as MainActivity). */
 export function AppProviders({ children, overlay = false }: { children: ReactNode; overlay?: boolean }) {
   useEffect(startBubbleSync, [])
-  // installToken при первом старте (§4.14); офлайн — повторится на следующем запуске.
-  // Затем FCM-токен → POST /v1/devices (ensureDevice сам один раз на рантайм).
+  // installToken on first launch; offline, it is retried on the next launch.
+  // Then the FCM token -> POST /v1/devices (ensureDevice runs once per runtime on its own).
   useEffect(() => void ensureInstall(api, secureTokenStore, packageJson.version).then(() => ensureDevice(api, ScryNative.push, packageJson.version, getSensitivity())).catch(() => {}), [])
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -38,8 +39,8 @@ export function AppProviders({ children, overlay = false }: { children: ReactNod
 
 function AppWalletProviders({ children, overlay }: PropsWithChildren<{ overlay: boolean }>) {
   const { client, cluster } = useAppCluster()
-  // Стабильная фабрика: RPC wallet-ui идёт через клиент кластера (прокси сервера).
-  // rpc kit сужен по URL кластера: отличие от BaseClient только requestAirdrop, wallet-ui вызывает лишь getLatestBlockhash.
+  // Stable factory: wallet-ui RPC goes through the cluster client (server proxy).
+  // The kit rpc is narrowed by cluster URL: it differs from BaseClient only in requestAirdrop, and wallet-ui calls only getLatestBlockhash.
   const createClient = useCallback(() => client as BaseClient, [client])
 
   return (

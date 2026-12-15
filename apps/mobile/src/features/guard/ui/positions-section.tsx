@@ -1,7 +1,7 @@
 import type { Guard } from '@scry/shared'
 import { useRouter } from 'expo-router'
 import { type ReactNode, useState } from 'react'
-import { ActivityIndicator, Pressable, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 
 import { ellipsify, formatNum, formatUsd } from '@/lib/format'
 import { t } from '@/lib/i18n'
@@ -9,6 +9,7 @@ import { Button } from '@/lib/ui/button'
 import { GuardBadge, ScoreMark } from '@/lib/ui/badge'
 import { VERDICT_BADGE } from '@/lib/ui/badge-view'
 import { Icon } from '@/lib/ui/icons'
+import { Bone, SkeletonRegion } from '@/lib/ui/skeleton'
 import { PendingExplorerLink } from '@/features/wallet/ui/pending-explorer-link'
 import { SignStatus } from '@/features/wallet/ui/sign-status'
 import { Text } from '@/lib/ui/text'
@@ -19,11 +20,11 @@ import { canArm, canSell, type ShieldRow } from '../util/shield-rows'
 type Names = (row: ShieldRow) => string | null
 type Actions = {
   dead: (g: Guard) => boolean
-  /** Продажа/взвод позиции без Guard закрыты, пока идёт другое действие или подпись. */
+  /** Selling or arming a position without a Guard is disabled while another action or signature is in flight. */
   deadMint: (mint: string) => boolean
-  /** Сеть умеет exit/guard prepare (на mainnet сервер отвечает 501): без неё Sell/Arm не показываем. */
+  /** The network supports exit/guard prepare (mainnet answers 501), so Sell/Arm are hidden without it. */
   canAct: boolean
-  /** Токен поддерживает Guard (X-Ray token.guardSupported). */
+  /** The token supports Guard (X-Ray token.guardSupported). */
   armable: (mint: string) => boolean | undefined
   /** Signature for this mint is sent and its outcome is not on screen. */
   lockOf: (mint: string) => { signatures: string[]; cluster: 'devnet' | 'mainnet' } | undefined
@@ -52,11 +53,29 @@ function Avatar({ letter }: { letter: string }) {
   )
 }
 
+/** Section label and rows with the same lines and minimum height as the loaded positions. */
+export function PositionsSkeleton() {
+  return (
+    <SkeletonRegion style={{ marginTop: space[6] }} testID="shields-positions-skeleton">
+      <View style={{ height: 16, justifyContent: 'center' }}><Bone w={96} /></View>
+      <View style={{ marginTop: space[2] }}>
+        {[0, 1, 2].map((i) => (
+          <View key={i} style={{ ...line, alignItems: 'center', flexDirection: 'row', gap: space[3], minHeight: 72, paddingVertical: space[2] }}>
+            <Bone h={36} round w={36} />
+            <View style={{ flex: 1, gap: space[1] }}><Bone h={16} w="40%" /><Bone w="30%" /></View>
+            <Bone h={16} w={56} />
+          </View>
+        ))}
+      </View>
+    </SkeletonRegion>
+  )
+}
+
 function Row({ row, symbol, actions, scan }: { row: ShieldRow; symbol: string | null; actions?: Actions; scan?: boolean }) {
   const router = useRouter()
   const short = ellipsify(row.mint)
   const known = !!symbol
-  // Пока вердикт грузится, символа ещё может не быть: «Unknown» не мигаем.
+  // While the verdict loads the symbol may be missing; do not flash "Unknown".
   const name = known ? `$${symbol}` : row.pending ? short : t('shields.unknown', { mint: short })
   const open = () => router.push({ pathname: '/xray/token/[mint]', params: { mint: row.mint } })
   const g = row.guard
@@ -68,7 +87,7 @@ function Row({ row, symbol, actions, scan }: { row: ShieldRow; symbol: string | 
   const arm = sell && canArm(row, actions?.armable(row.mint))
   const sellBtn = actions ? <Button accessibilityLabel={t('shields.sell_a11y', { name })} danger={row.level === 'DANGER'} disabled={actions.deadMint(row.mint)} key="sell" label={t('shields.sell')} onPress={() => actions.onSell(row.mint)} testID={`shields-sell-${row.mint}`} variant="secondary" /> : null
   const armBtn = actions && arm ? <Button accessibilityLabel={t('shields.arm_a11y', { name })} disabled={actions.deadMint(row.mint)} key="arm" label={t('shields.arm')} onPress={() => actions.onArm(row.mint)} testID={`shields-arm-${row.mint}`} variant="secondary" /> : null
-  // DANGER: сначала Sell (красный). CAUTION: сначала Arm, Sell нейтральный.
+  // DANGER: Sell first (red). CAUTION: Arm first, Sell neutral.
   const chips = (
     <View style={{ alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
       {sell ? (row.level === 'CAUTION' ? [armBtn, sellBtn] : [sellBtn, armBtn]) : null}
@@ -89,7 +108,7 @@ function Row({ row, symbol, actions, scan }: { row: ShieldRow; symbol: string | 
           {row.pending ? null : row.level && row.score !== null ? <ScoreMark level={row.level} score={row.score} /> : scan ? <Text tone="inkFaint" variant="label">{t('shields.not_rated_yet')}</Text> : null}
         </View>
         {row.pending ? (
-          <ActivityIndicator accessibilityLabel={t('overlay.loading')} color={color.inkFaint} />
+          <View style={{ alignItems: 'flex-end', gap: space[1] }}><Bone h={16} w={56} /></View>
         ) : (
           <View style={{ alignItems: 'flex-end', gap: space[1] }}>
             <Text variant="data">{formatUsd(row.value)}</Text>
@@ -118,11 +137,11 @@ type Props = {
   hidden: ShieldRow[]
   symbolOf: Names
   actions: Actions
-  /** Под списком позиций: «Sell N protected» и далее (карточка Red Phone). */
+  /** Below the positions list: "Sell N protected" and the rest (the Red Phone card). */
   footer?: ReactNode
 }
 
-/** Позиции кошелька: Guard-строки с вердиктом и суммой, «Not rated» со Scan и свёрнутый «Spam» (макет Shields, §4.5). */
+/** Wallet positions: Guard rows with verdict and amount, "Not rated" with Scan, and a collapsed "Spam". */
 export function PositionsSection({ rows, notRated, hidden, symbolOf, actions, footer }: Props) {
   const [open, setOpen] = useState(false)
   return (

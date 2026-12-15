@@ -20,18 +20,18 @@ import { fromWalletUi, type WalletSignInResult } from '@/lib/api/session'
 type Mwa = ReturnType<typeof useMobileWallet>
 
 /**
- * Единая поверхность кошелька (ADR-0012): Seeker Connect на Seeker, иначе MWA — useMobileWallet, но signAndSendTransactions собран через connectAnd (подписи переживают сбой endSession, A-63).
- * signIn отдаёт base64-строки в обоих путях; signAndSendTransactions — подписи (байты).
- * `maxTransactionsPerRequest` — только на Seeker-пути (capabilities авторизации); MWA режет по ошибке TOO_MANY_PAYLOADS.
+ * Single wallet surface (ADR-0012): Seeker Connect on Seeker, otherwise MWA via useMobileWallet, but signAndSendTransactions is built on connectAnd (signatures survive an endSession failure).
+ * signIn returns base64 strings on both paths; signAndSendTransactions returns signatures (bytes).
+ * `maxTransactionsPerRequest` exists only on the Seeker path (authorization capabilities); MWA splits on the TOO_MANY_PAYLOADS error.
  */
 export function useWallet() {
   const mwa = useMobileWallet()
-  // authorizeSession — как у wallet-ui signAndSendTransactions; нужен, чтобы вынуть подписи из transact до endSession (A-63)
+  // authorizeSession matches wallet-ui signAndSendTransactions; needed to pull signatures out of transact before endSession
   const { authorizeSession } = useAuthorization(mwa)
   const net = useNet()
   const chain = `solana:${net}`
   const s = useSyncExternalStore(subscribeSeeker, getSeekerState)
-  // ponytail: configure один раз на процесс; смену сети делает signIn (configureSeeker)
+  // Limitation: configure runs once per process; signIn (configureSeeker) handles a network change
   useEffect(() => void initSeeker(chain), [])
 
   return useMemo(() => {
@@ -42,12 +42,12 @@ export function useWallet() {
         maxTransactionsPerRequest: undefined as number | undefined,
         disconnect: mwa.disconnect,
         signIn: async (input: SiwsInput): Promise<WalletSignInResult> => fromWalletUi(await mwa.signIn(input as Parameters<Mwa['signIn']>[0])),
-        // Тело = mwa.signAndSendTransactions (wallet-ui), но подписи ловим внутри transact: сбой endSession их не теряет.
+        // Body = mwa.signAndSendTransactions (wallet-ui), but signatures are captured inside transact so an endSession failure does not lose them.
         signAndSendTransactions: (txs: Transaction[], minContextSlot: bigint) =>
           keepSignatures<Uint8Array[]>((capture, markSent) =>
             mwa.connectAnd(async (wallet) => {
               await authorizeSession(wallet)
-              markSent() // запрос ушёл в кошелёк: дальше любая ошибка = статус неизвестен (A-63)
+              markSent() // from here the request goes to the wallet: any later error means status unknown
               capture(await (wallet as KitMobileWallet).signAndSendTransactions({ minContextSlot: Number(minContextSlot), transactions: txs }))
             }),
           ),
@@ -64,10 +64,10 @@ export function useWallet() {
       signIn: async (input: SiwsInput) => {
         await configureSeeker(input.chainId)
         const r = await SeekerConnect.signIn(input)
-        await syncSeekerAuth(r.address) // лимит батча из авторизации; адрес — из signIn, если restore пуст
+        await syncSeekerAuth(r.address) // batch limit from the authorization; address from signIn if restore is empty
         return seekerSignInToWallet(r)
       },
-      // wallet-ui делает Number(minContextSlot) — тот же контракт и здесь.
+      // wallet-ui does Number(minContextSlot); same contract here.
       signAndSendTransactions: (txs: Transaction[], minContextSlot: bigint) =>
         SeekerConnect.signAndSendTransactions(encodeTransactions(txs), { minContextSlot: Number(minContextSlot) }),
     }

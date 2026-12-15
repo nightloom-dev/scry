@@ -1,12 +1,13 @@
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useEffect, useMemo } from 'react';
 import { useIsFocused } from 'expo-router';
-import { View } from 'react-native';
-import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { type StyleProp, View, type ViewStyle } from 'react-native';
+import Animated, { cancelAnimation, Easing, FadeIn, LinearTransition, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 
 import { loopRuns } from './controls-logic';
 import { color } from './tokens';
+import { TRANSITION_BEZIER, TRANSITION_MS } from './transition-spec';
 
-/** В ScryOverlay навигатора нет (useIsFocused бросает) — считаем, что в фокусе; наличие навигатора за время жизни не меняется. */
+/** ScryOverlay has no navigator (useIsFocused throws), so treat it as focused; navigator presence never changes during the lifetime. */
 function useFocused() {
   try {
     return useIsFocused();
@@ -15,7 +16,7 @@ function useFocused() {
   }
 }
 
-/** Бесконечный проход 0 -> 1 заданной длительности; стоит на 0 при reduced motion и пока экран вне фокуса. */
+/** Endless 0 -> 1 sweep of a given duration; stays at 0 under reduced motion and while the screen is unfocused. */
 export function useLoop(durationMs: number, reduced: boolean) {
   const p = useSharedValue(0);
   const run = loopRuns(reduced, useFocused());
@@ -31,7 +32,7 @@ export function useLoop(durationMs: number, reduced: boolean) {
   return p;
 }
 
-/** k-blink макета: 1 с, 0–49% opacity 1, 50–100% 0.25, шаговая. Reduced motion — без мигания. */
+/** 1 s stepped blink; none under reduced motion. */
 export function Blink({ children }: { children: ReactNode }) {
   const reduced = useReducedMotion();
   const p = useLoop(1000, reduced);
@@ -39,7 +40,7 @@ export function Blink({ children }: { children: ReactNode }) {
   return <Animated.View style={style}>{children}</Animated.View>;
 }
 
-/** k-scan макета: линия 1px сверху вниз по родителю, linear, `seconds` на проход (1.6/1.8). Reduced motion — линии нет. */
+/** 1 px line sweeping top to bottom over the parent, linear, `seconds` per pass. No line under reduced motion. */
 export function ScanLine({ seconds = 1.6, tone = 'ink', opacity = 0.6 }: { seconds?: number; tone?: keyof typeof color; opacity?: number }) {
   const reduced = useReducedMotion();
   const p = useLoop(seconds * 1000, reduced);
@@ -52,11 +53,40 @@ export function ScanLine({ seconds = 1.6, tone = 'ink', opacity = 0.6 }: { secon
   );
 }
 
-/** Мигающий квадрат 6x6 ink — точка живого статуса (k-blink): шапка, шаги входа, права. */
+/** Blinking 6x6 ink square: the live-status dot (header, onboarding steps). */
 export function BlinkDot() {
   return (
     <Blink>
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ backgroundColor: color.ink, height: 6, width: 6 }} />
     </Blink>
+  );
+}
+
+const EASE = Easing.bezierFn(...TRANSITION_BEZIER);
+
+/** Layout, and enter presets for content changes; all undefined with reduced motion, so the change is instant. */
+export function useTransitions() {
+  const reduced = useReducedMotion();
+  return useMemo(
+    () => (reduced
+      ? { layout: undefined, enter: undefined }
+      : {
+          layout: LinearTransition.duration(TRANSITION_MS.layout).easing(EASE),
+          enter: FadeIn.duration(TRANSITION_MS.enter).easing(EASE),
+        }),
+    [reduced],
+  );
+}
+
+/**
+ * A block whose position or size can change when content changes: it glides to its new frame.
+ * `fade` also fades it in when it mounts (a keyed change re-fades). There is no exit animation: a removed node would linger with its ancestors.
+ */
+export function Smooth({ children, style, fade = false }: { children: ReactNode; style?: StyleProp<ViewStyle>; fade?: boolean }) {
+  const tr = useTransitions();
+  return (
+    <Animated.View entering={fade ? tr.enter : undefined} layout={tr.layout} style={style}>
+      {children}
+    </Animated.View>
   );
 }

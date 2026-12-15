@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ActivityIndicator, Platform, Pressable, View } from 'react-native'
+import { Platform, Pressable, View } from 'react-native'
 
 import { useRedPhoneGate } from '@/features/onboarding/data-access/use-red-phone-gate'
 import { RedPhoneSheet } from '@/features/onboarding/ui/red-phone-sheet'
@@ -7,6 +7,7 @@ import { PERMISSION_ORDER, permissionUiState, tileState, type PermissionUiState 
 import { t } from '@/lib/i18n'
 import { Glyph } from '@/lib/ui/badge'
 import { Icon } from '@/lib/ui/icons'
+import { Bone, SkeletonRegion } from '@/lib/ui/skeleton'
 import { Text } from '@/lib/ui/text'
 import { color, space } from '@/lib/ui/tokens'
 import { ScryNative } from '../../../../modules/scry-native'
@@ -25,7 +26,7 @@ function Status({ ui }: { ui: PermissionUiState }) {
   )
 }
 
-/** Права §4.12: строка = название + статус; нажатие на выключенное просит право (как «Выдать» в онбординге). Test call — тестовый звонок Red Phone. */
+/** Permissions: a row is a name + a status; tapping a disabled one requests the permission (like "Grant" in onboarding). Test call rings a test Red Phone call. */
 export function PermissionsSection() {
   const { status, request, open, gate, close, proceed } = useRedPhoneGate()
   const [failed, setFailed] = useState(false)
@@ -37,7 +38,7 @@ export function PermissionsSection() {
   return (
     <Section
       right={
-        <Pressable accessibilityRole="button" onPress={testCall} style={{ height: 44, justifyContent: 'center' }} testID="settings-test-call">
+        <Pressable accessibilityRole="button" onPress={testCall} hitSlop={{ top: 16, bottom: 16, left: 8, right: 8 }} style={{ justifyContent: 'center' }} testID="settings-test-call">
           <Text variant="label">{t('onboarding.test_call')}</Text>
         </Pressable>
       }
@@ -57,7 +58,7 @@ export function PermissionsSection() {
                 disabled={ui !== 'needs_action'}
                 key={kind}
                 onPress={() => void request(kind)}
-                style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[3], height: 44, justifyContent: 'space-between' }}
+                style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[3], minHeight: 48, justifyContent: 'space-between' }}
                 testID={ui === 'needs_action' ? `permission-${kind}-grant` : `permission-${kind}`}
               >
                 <Text numberOfLines={1} style={{ flexShrink: 1 }} variant="bodySm">{t(`permissions.${kind}.title`)}</Text>
@@ -69,7 +70,7 @@ export function PermissionsSection() {
             accessibilityRole="button"
             disabled={tile !== 'allow'}
             onPress={() => void request('tile')}
-            style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[3], height: 44, justifyContent: 'space-between' }}
+            style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[3], minHeight: 48, justifyContent: 'space-between' }}
             testID={tile === 'allow' ? 'permission-tile-grant' : 'permission-tile'}
           >
             <Text numberOfLines={1} style={{ flexShrink: 1 }} variant="bodySm">{t('permissions.tile')}</Text>
@@ -78,7 +79,16 @@ export function PermissionsSection() {
           {tile === 'manual' ? <Text tone="inkFaint" variant="bodySm">{t('permissions.tile.manual')}</Text> : null}
         </FactList>
       ) : (
-        <ActivityIndicator color={color.inkFaint} testID="permissions-loading" />
+        <SkeletonRegion testID="permissions-loading">
+          <FactList>
+            {[...PERMISSION_ORDER, 'tile'].map((kind) => (
+              <View key={kind} style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[3], minHeight: 48, justifyContent: 'space-between' }}>
+                <Bone h={14} w="45%" />
+                <Bone h={14} w={56} />
+              </View>
+            ))}
+          </FactList>
+        </SkeletonRegion>
       )}
     </Section>
   )

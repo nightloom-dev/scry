@@ -1,5 +1,5 @@
 import type { DrillResponse, DrillSetupResponse } from '@scry/shared'
-import { useRouter, type Href } from 'expo-router'
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router'
 import { useState, type ReactNode } from 'react'
 import { Linking, View } from 'react-native'
 
@@ -25,10 +25,11 @@ import { Screen } from '@/lib/ui/screen'
 import { ErrorState } from '@/lib/ui/states'
 import { Text } from '@/lib/ui/text'
 import { color, font, radius, space } from '@/lib/ui/tokens'
-import { useDrillSetup, useDrillStart, useDrillStatus } from '../data-access/use-drill'
+import { clearDrillSession, useDrillSession } from '../data-access/drill-session'
+import { useDrillSetup, useDrillStart, useDrillStatus, useSetupRunning, useStartRunning } from '../data-access/use-drill'
 import { DRILL_AMOUNT, DRILL_CLUSTER, isArmed, isDone, isPollTimeout, pullSeconds, runSteps, withoutHatchUsd, type StepState } from '../util/drill'
 
-/** Каркас экрана по макетам Drill: шапка с DEVNET, полоса «Drill: …» с Leave, прокручиваемое тело, закреплённый низ. */
+/** Screen frame: header with DEVNET, a "Drill: ..." strip with Leave, a scrollable body and a pinned bottom. */
 function Frame({ children, footer, date, scrollEndKey }: { children: ReactNode; footer?: ReactNode; date?: string; scrollEndKey?: string | null }) {
   const router = useRouter()
   return (
@@ -47,8 +48,8 @@ function Frame({ children, footer, date, scrollEndKey }: { children: ReactNode; 
 
 const Title = ({ children }: { children: string }) => <Text accessibilityLiveRegion="polite" accessibilityRole="header" variant="title">{children}</Text>
 
-/** Шаг списка: номер mono, заголовок и описание, справа — состояние (галочка, мигающая точка, подпись) или действие. */
-function Step({ n, total, title, desc, state, right, todoLabel }: { n: string; total: number; title: string; desc: string; state: StepState; right?: ReactNode; todoLabel?: string }) {
+/** List step: number, title and description, plus a state label or a custom `right` action. */
+export function Step({ n, total, title, desc, state, right, todoLabel }: { n: string; total: number; title: string; desc: string; state: StepState; right?: ReactNode; todoLabel?: string }) {
   const faint = state === 'todo'
   const stateText = state === 'todo' ? (todoLabel ?? t('drill.state.waiting')) : t(`drill.state.${state}`)
   return (
@@ -65,7 +66,7 @@ function Step({ n, total, title, desc, state, right, todoLabel }: { n: string; t
   )
 }
 
-const Steps = ({ children }: { children: ReactNode }) => <View style={{ borderBottomColor: color.line, borderBottomWidth: 1, marginTop: space[6] }}>{children}</View>
+export const Steps = ({ children }: { children: ReactNode }) => <View style={{ borderBottomColor: color.line, borderBottomWidth: 1, marginTop: space[6] }}>{children}</View>
 const Note = ({ children, testID }: { children: string; testID?: string }) => <Text style={{ marginTop: space[4] }} testID={testID} tone="inkMuted" variant="bodySm">{children}</Text>
 
 function Result({ setup, data }: { setup: DrillSetupResponse; data: DrillResponse & { executionTx: string } }) {
@@ -107,7 +108,7 @@ function Result({ setup, data }: { setup: DrillSetupResponse; data: DrillRespons
   )
 }
 
-function Running({ setup, onAgain }: { setup: DrillSetupResponse; onAgain: () => void }) {
+function Running({ setup, onAgain, fromJudge }: { setup: DrillSetupResponse; onAgain: () => void; fromJudge: boolean }) {
   const router = useRouter()
   const date = setup.pack.incidentDate.slice(0, 10)
   const { data, error } = useDrillStatus(setup)
@@ -124,7 +125,7 @@ function Running({ setup, onAgain }: { setup: DrillSetupResponse; onAgain: () =>
         footer={
           <View style={{ flexDirection: 'row', gap: space[2] }}>
             <View style={{ flex: 1 }}><Button fill label={t('drill.again')} onPress={onAgain} variant="secondary" /></View>
-            <View style={{ flex: 1 }}><Button fill label={t('drill.done')} onPress={() => router.replace('/(tabs)/shields' as Href)} /></View>
+            <View style={{ flex: 1 }}>{fromJudge ? <Button fill label={t('tour.back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/judge' as Href))} testID="drill-back-to-judge" /> : <Button fill label={t('drill.done')} onPress={() => router.replace('/(tabs)/shields' as Href)} />}</View>
           </View>
         }
       >
@@ -152,53 +153,60 @@ function Running({ setup, onAgain }: { setup: DrillSetupResponse; onAgain: () =>
   )
 }
 
-/** Режим судьи §8.2: setup → Buy + Arm (Guarded Trade) → Start → статус → звонок → Explorer. */
+/** Judge mode: setup -> Buy + Arm (Guarded Trade) -> Start -> status -> call -> Explorer. */
 export function DrillScreen() {
   const { account, busy, connect } = useWalletSession()
   const setup = useDrillSetup()
-  const start = useDrillStart()
-  const s = setup.data
+  const start = useDrillStart(account?.address)
+  // The Judge Tour may have set the drill up already (or be setting it up): reuse it instead of a second setup.
+  const session = useDrillSession(account?.address)
+  const fromJudge = useLocalSearchParams<{ from?: string }>().from === 'judge'
+  const setupRunning = useSetupRunning()
+  const startRunning = useStartRunning()
+  const s = setup.data ?? session?.setup
   const net = useNet()
   const guards = useGuards(!!s)
   const armed = isArmed(guards.data?.guards, s?.mint ?? '')
   const [arming, setArming] = useState(false)
-  // «Close» после неудачной покупки монтирует TradeCard заново (новая котировка), иначе тупик до Leave.
+  // Dismissing a failed buy remounts TradeCard (a new quote); otherwise the user is stuck until Leave.
   const [tradeKey, setTradeKey] = useState(0)
   const { setCluster } = useAppCluster()
   const [quotedId, setQuotedId] = useState<string | null>(null) // scroll to Buy once per drill, after the first quote has laid out
-  const rp = useRedPhoneGate() // дрилл звонит через Red Phone: набор просим перед настройкой (один раз на заход, Start не гейтим), как у Test call
+  const rp = useRedPhoneGate() // the drill rings through Red Phone: ask for Red Phone setup before drill Setup (once per visit; Start is not gated), as with Test call
 
-  if (s && start.isSuccess) {
+  if (s && (start.isSuccess || !!session?.startedAt)) {
     return (
       <Running
         onAgain={() => {
+          clearDrillSession()
           setup.reset()
           start.reset()
           setArming(false)
         }}
+        fromJudge={fromJudge}
         setup={s}
       />
     )
   }
 
-  // Действие шага 01 — внизу на всю ширину (нативная кнопка Seeker 56 dp, длинный «Switch to Devnet»); Start — когда setup готов.
+  // The step 01 action is at the bottom, full width (native Seeker button, 56 dp; "Switch to Devnet" is long); Start appears once setup is ready.
   const action =
     net !== 'devnet' ? (
       <Button label={t('drill.switch_devnet')} onPress={() => setCluster('solana:devnet')} testID="drill-switch-devnet" />
     ) : !account ? (
       <WalletConnectButton button={<Button disabled={busy} label={t('wallet.connect')} onPress={() => void connect()} testID="wallet-connect" />} />
     ) : !s ? (
-      <Button disabled={setup.isPending} label={t(setup.isPending ? 'drill.btn.setup_busy' : setup.isError ? 'ui.try_again' : 'drill.btn.setup')} onPress={() => rp.gate(() => setup.mutate(account.address))} testID="drill-setup" />
+      <Button disabled={setup.isPending || setupRunning} label={t(setup.isPending || setupRunning ? 'drill.btn.setup_busy' : setup.isError ? 'ui.try_again' : 'drill.btn.setup')} onPress={() => rp.gate(() => setup.mutate(account.address))} testID="drill-setup" />
     ) : (
-      <Button disabled={start.isPending || !armed} label={t(armed ? 'drill.step.start' : guards.isError ? 'drill.btn.start_unknown' : 'drill.btn.start_locked')} onPress={() => start.mutate(s.drillId)} testID="drill-start" />
+      <Button disabled={start.isPending || startRunning || !armed} label={t(armed ? 'drill.step.start' : guards.isError ? 'drill.btn.start_unknown' : 'drill.btn.start_locked')} onPress={() => start.mutate(s.drillId)} testID="drill-start" />
     )
 
   return (
-    <Frame date={s?.pack.incidentDate.slice(0, 10)} footer={rp.open ? undefined : action} scrollEndKey={quotedId}>
+    <Frame date={s?.pack.incidentDate.slice(0, 10)} footer={rp.open ? undefined : action} scrollEndKey={quotedId === s?.drillId ? quotedId : null}>
       <Title>{t('drill.title.setup')}</Title>
       {rp.open ? <View style={{ marginTop: space[4] }}><RedPhoneSheet onClose={rp.close} onProceed={rp.proceed} request={rp.request} status={rp.status} /></View> : null}
       <Steps>
-        <Step desc={t(s ? 'drill.step.setup_done' : setup.isPending ? 'drill.step.setup_busy' : 'drill.step.setup_todo')} n="01" total={3} state={s ? 'done' : setup.isError ? 'failed' : 'active'} title={t('drill.step.setup')} />
+        <Step desc={t(s ? 'drill.step.setup_done' : setup.isPending || setupRunning ? 'drill.step.setup_busy' : 'drill.step.setup_todo')} n="01" total={3} state={s ? 'done' : setup.isError ? 'failed' : 'active'} title={t('drill.step.setup')} />
         <Step desc={s ? t('drill.step.buy_desc', { symbol: `$${s.symbol}` }) : t('drill.step.buy_desc_pre')} n="02" total={3} state={armed ? 'done' : s ? 'active' : 'todo'} title={t('drill.step.buy')} todoLabel={t('drill.state.locked')} />
         <Step desc={t(armed ? 'drill.step.start_desc' : 'drill.step.start_locked')} n="03" total={3} state={armed ? 'open' : 'todo'} title={t('drill.step.start')} todoLabel={t('drill.state.locked')} />
       </Steps>

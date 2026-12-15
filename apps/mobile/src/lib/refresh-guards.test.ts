@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { refreshGuards } from './refresh-guards';
 
 describe('refreshGuards', () => {
-  it('инвалидирует guards и positions, чужие ключи не трогает', () => {
+  it('invalidates guards and positions, leaves other keys alone', () => {
     const qc = new QueryClient();
     qc.setQueryData(['guards', 'devnet', 'W'], []);
     qc.setQueryData(['positions', 'devnet', 'W'], []);

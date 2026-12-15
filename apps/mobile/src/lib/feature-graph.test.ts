@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-// INV-12 (ADR-0014): граф зависимостей между features/<f> ацикличен.
+// INV-12 (ADR-0014): the dependency graph between features/<f> is acyclic.
 const FEATURES = resolve(__dirname, '../features')
 
 type Graph = Map<string, Set<string>>
@@ -14,10 +14,10 @@ const files = (dir: string): string[] =>
     return /\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n) ? [p] : []
   })
 
-/** Спецификаторы из `from`, `import '...'`, `import()`, `require()`. */
+/** Specifiers from `from`, `import '...'`, `import()`, `require()`. */
 const specifiers = (src: string) => [...src.matchAll(/(?:\bfrom|\bimport|\brequire)\s*\(?\s*['"]([^'"]+)['"]/g)].map((m) => m[1])
 
-/** Фича, на которую указывает импорт из файла `file` (`@/features/<f>/…` или относительный путь), либо null. */
+/** The feature an import in `file` points to (`@/features/<f>/…` or a relative path), or null. */
 function target(spec: string, file: string): string | null {
   const abs = spec.startsWith('@/features/') ? join(FEATURES, spec.slice('@/features/'.length)) : spec.startsWith('.') ? resolve(dirname(file), spec) : null
   if (!abs) return null
@@ -40,7 +40,7 @@ function buildGraph(root: string): Graph {
   return g
 }
 
-/** Первый найденный цикл (фичи по кругу) или null. */
+/** First cycle found (features in a loop) or null. */
 function findCycle(g: Graph): string[] | null {
   const state = new Map<string, 1 | 2>()
   const stack: string[] = []
@@ -67,20 +67,20 @@ function findCycle(g: Graph): string[] | null {
 }
 
 describe('feature graph (INV-12)', () => {
-  it('граф фич построен (не пуст, видит межфичевые рёбра)', () => {
+  it('feature graph is built (non-empty, sees cross-feature edges)', () => {
     const g = buildGraph(FEATURES)
     expect(g.size).toBeGreaterThan(10)
     expect(g.get('guard')?.has('xray')).toBe(true)
   })
-  it('циклов между features/<f> нет', () => {
+  it('no cycles between features/<f>', () => {
     expect(findCycle(buildGraph(FEATURES))).toBeNull()
   })
-  it('самопроверка: синтетический цикл находится, ацикличный граф — нет', () => {
+  it('self-check: a synthetic cycle is found, an acyclic graph is not', () => {
     const g = (e: Record<string, string[]>): Graph => new Map(Object.entries(e).map(([k, v]) => [k, new Set(v)]))
     expect(findCycle(g({ a: ['b'], b: ['c'], c: ['a'] }))).toEqual(['a', 'b', 'c', 'a'])
     expect(findCycle(g({ a: ['b', 'c'], b: ['c'], c: [] }))).toBeNull()
   })
-  it('самопроверка: относительные и @/-импорты, import()', () => {
+  it('self-check: relative and @/ imports, import()', () => {
     const f = join(FEATURES, 'a/ui/x.tsx')
     expect(target('../../b/util/y', f)).toBe('b')
     expect(target('@/features/b/ui/z', f)).toBe('b')

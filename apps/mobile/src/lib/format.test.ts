@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ApiClientError } from './api/client';
+import { ApiClientError, TIMEOUT_MESSAGE } from './api/client';
 import { t } from './i18n';
-import { ellipsify, formatError, retryInText, formatHm, formatNum, formatPct, formatPrice, formatShortDate, formatUtcClock, formatUtcDate, formatUsd } from './format';
+import { ellipsify, formatError, retryInText, formatHm, formatNum, formatPct, formatPrice, formatShortDate, formatUtcClock, formatUtcDate, formatUsd, isNetworkError, isTimeout, retryUnlessTimeout } from './format';
 
 describe('formatting', () => {
   it('price: 4 significant digits', () => {
@@ -38,6 +38,8 @@ describe('formatError: drill and rate limit', () => {
 
 describe('formatPct', () => {
   it('plus sign only on positives', () => expect([formatPct(0.39), formatPct(-1), formatPct(0), formatPct(-96.4)]).toEqual(['+0.39%', '\u22121%', '0%', '\u221296.4%']));
+  it('rounds to 2 decimals; a change that rounds to zero has no sign', () =>
+    expect([formatPct(-4.352340038189729), formatPct(12.006), formatPct(0.001), formatPct(-0.004)]).toEqual(['\u22124.35%', '+12.01%', '0%', '0%']));
 });
 
 describe('formatHm / formatShortDate', () => {
@@ -84,5 +86,30 @@ describe('UTC formats of the incident and receipt screens', () => {
     expect(formatUtcDate('2026-12-12T23:59:59.000Z')).toBe('12 Dec');
     expect(formatUtcDate('2026-12-12T00:00:00.000Z', true)).toBe('12 Dec 2026');
     expect(formatUtcDate('2026-12-12T00:00:00.000Z', true, 'ru-RU')).toBe('12 дек. 2026');
+  });
+});
+
+describe('retryUnlessTimeout', () => {
+  const timeout = new TypeError(TIMEOUT_MESSAGE);
+  const offline = new TypeError('Network request failed');
+  it('retries other failures up to the limit', () => {
+    const retry = retryUnlessTimeout(1);
+    expect(retry(0, offline)).toBe(true);
+    expect(retry(1, offline)).toBe(false);
+    expect(retryUnlessTimeout(3)(2, new ApiClientError('server_error', 'x', 500))).toBe(true);
+  });
+  it('never retries a timed-out request', () => {
+    expect(isTimeout(timeout)).toBe(true);
+    expect(isTimeout(offline)).toBe(false);
+    expect(retryUnlessTimeout(3)(0, timeout)).toBe(false);
+  });
+});
+
+describe('isNetworkError', () => {
+  it('expo/fetch, React Native fetch and the client timeout are network errors; a server answer and other errors are not', () => {
+    const lost = [new Error('fetch failed: Unable to resolve host "api.example": No address associated with hostname'), new TypeError('Network request failed'), new TypeError(TIMEOUT_MESSAGE)];
+    expect(lost.map(isNetworkError)).toEqual([true, true, true]);
+    expect(lost.map((e) => formatError(e))).toEqual(lost.map(() => t('error.network')));
+    expect([new ApiClientError('http_error', 'fetch failed: upstream', 502), new Error('The wallet closed'), null].map(isNetworkError)).toEqual([false, false, false]);
   });
 });

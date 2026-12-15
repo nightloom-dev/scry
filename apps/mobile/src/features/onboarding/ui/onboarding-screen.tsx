@@ -6,7 +6,7 @@ import { StepWallet } from '@/features/onboarding/ui/step-wallet'
 import { StepWelcome } from '@/features/onboarding/ui/step-welcome'
 import { nextHref, type Step } from '@/features/onboarding/util/onboarding'
 
-/** Онбординг §4.12, дизайн v2: шаг 1 — ценность, 2 — кошелёк, 3 — права. Системной шапки нет: каркас рисуют шаги. */
+/** Onboarding: step 1 - pitch, 2 - wallet, 3 - permissions. No system header: the steps draw the frame. */
 export function OnboardingScreen({ step }: { step: Step }) {
   const router = useRouter()
   const next = () => {

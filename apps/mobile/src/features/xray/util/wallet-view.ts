@@ -1,4 +1,4 @@
-// Блоки X-Ray кошелька по ADR-0024 (SheetWallet, SheetShiller, XRayWallet): нет поля в ответе — нет блока.
+// Wallet X-Ray blocks (ADR-0024): a field missing from the response means no block.
 import type { I18n, Level, XrayWalletResponse } from '@scry/shared';
 
 import { ellipsify } from '../../../lib/format';
@@ -7,18 +7,18 @@ type W = Pick<XrayWalletResponse, 'verdict' | 'pnl30d' | 'fundedBy' | 'rugDeploy
 export type Line = { key: string; label: string; value: I18n | string; tone: 'ink' | 'caution' | 'danger' };
 
 export type WalletView = {
-  /** Тип кошелька для шапки; UNKNOWN и отсутствие вердикта — без подписи. */
+  /** Wallet kind for the header; UNKNOWN or no verdict means no label. */
   kind: 'TRADER' | 'SHILLER' | null;
   verdict: { level: Level; score: number; headline: I18n } | null;
-  /** График и итог PnL за 30 дней (USD). */
+  /** 30-day PnL chart and total (USD). */
   pnl: { usd: number; series: [number, number][] } | null;
-  /** Строки под графиком: Win rate, Funded by, Rug deployers, Past calls, You. */
+  /** Rows under the chart: Win rate, Funded by, Rug deployers, Past calls, You. */
   lines: Line[];
 };
 
 const v = (key: string, params: I18n['params'] = {}): I18n => ({ key, params });
 
-/** Строки только из присутствующих полей; `label` — ключ i18n подписи, `value` — I18n значения. */
+/** Rows built only from the fields that are present; `label` is the i18n key of the caption, `value` is the I18n of the value. */
 export function walletView(w: W): WalletView {
   const lines: Line[] = [];
   const p = w.pnl30d;
@@ -28,7 +28,7 @@ export function walletView(w: W): WalletView {
   const rug = w.rugDeployerTransfers;
   if (rug != null) lines.push({ key: 'rug', label: 'wallet_xray.extra.rug', value: rug === 0 ? v('wallet_xray.extra.rug_none') : v('wallet_xray.extra.rug_n', { n: rug }), tone: rug === 0 ? 'ink' : 'danger' });
   const pc = w.pastCalls;
-  if (pc) lines.push({ key: 'past', label: 'wallet_xray.extra.past', value: v('wallet_xray.extra.past_value', { held: pc.stillHeld, total: pc.total }), tone: 'ink' });
+  if (pc && pc.total > 0) lines.push({ key: 'past', label: 'wallet_xray.extra.past', value: v('wallet_xray.extra.past_value', { held: pc.stillHeld, total: pc.total }), tone: 'ink' });
   const y = w.viewer;
   if (y) {
     const [a, b] = y.sharedTokens.map((s) => (s.symbol ? `$${s.symbol}` : ellipsify(s.mint)));

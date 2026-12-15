@@ -16,9 +16,9 @@ import { WalletHeader, WalletRows } from './wallet-parts'
 import { WalletBlocks, WalletVerdict } from './wallet-blocks'
 
 /**
- * Компактный X-Ray кошелька в шторке (SheetWallet, SheetShiller): шапка с типом и PnL, вердикт, блоки полей ADR-0024 (когда пришли),
- * строки из полей контракта и главные факты.
- * Выбор времени поста (§5.6 п.5) — в полной карточке: шторка открывает её сразу, если есть кандидаты времени (см. overlay-root).
+ * Compact wallet X-Ray in the sheet (SheetWallet, SheetShiller): header with type and PnL, verdict, ADR-0024 field blocks (when present),
+ * rows from contract fields and the main facts.
+ * Post-time selection lives in the full card: the sheet opens it right away when there are time candidates (see overlay-root).
  */
 export function WalletSheet({ address, token, onFull, onReady }: { address: string; token?: string; onFull?: () => void; onReady?: () => void }) {
   const { data, isLoading } = useXrayWallet(address, token)

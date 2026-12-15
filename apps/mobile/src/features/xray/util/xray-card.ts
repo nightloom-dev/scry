@@ -15,6 +15,12 @@ export function groupFacts(facts: Fact[]): FactGroupView[] {
   });
 }
 
+/** News and insight are reading about the token, not findings: they stay out of the top facts (share card). */
+const READING = new Set(['fact.news', 'fact.insight']);
+
+/** The detail printed as the row value. A link detail (news, insight) carries a URL, which is not a value. */
+export const factValue = (f: Fact) => (f.detail && !('url' in (f.detail.params ?? {})) ? f.detail : undefined);
+
 /** The deep verdict replaces the quick one entirely and is marked refined; until it exists, the quick one is shown. */
 export function pickVerdict(quick?: Verdict, deep?: Verdict): { verdict: Verdict | undefined; refined: boolean } {
   return deep ? { verdict: deep, refined: true } : { verdict: quick, refined: false };
@@ -69,7 +75,7 @@ export function scoreNote(v: { partial?: boolean; dataAsOf?: string }, phase?: X
 export function topFacts(facts: Fact[], n = 3): Fact[] {
   const seen = new Set<string>();
   return facts
-    .filter((f) => !seen.has(f.rule) && !!seen.add(f.rule))
+    .filter((f) => !READING.has(f.title.key) && !seen.has(f.rule) && !!seen.add(f.rule))
     .sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity])
     .slice(0, n);
 }

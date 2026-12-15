@@ -8,8 +8,8 @@ import { Glyph } from '@/lib/ui/badge'
 import { Text } from '@/lib/ui/text'
 import { space } from '@/lib/ui/tokens'
 
-/** Итог неудачной подписи (выбор текста — `signErrorView`). `failedKey` — свой ключ строки ошибки,
- * `msg` — готовый текст вместо `signErrorText` (receipt: WRONG_CLUSTER). Ошибка — с меткой Failed (SignStates 05). */
+/** Result of a failed signature (text is chosen by `signErrorView`). `failedKey` is a custom error string key,
+ * `msg` is ready-made text used instead of `signErrorText` (receipt: WRONG_CLUSTER). The error carries a Failed label. */
 export function SignErrorText({ error, failedKey, msg, path }: { error: unknown; failedKey?: string; msg?: string; path?: WalletPath }) {
   const v = signErrorView(error, failedKey, msg, path)
   useEffect(() => { if (v?.tone === 'error') logSignError(error) }, [error])

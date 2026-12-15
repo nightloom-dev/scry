@@ -6,7 +6,7 @@ import { api as request } from '@/lib/api/secure-store'
 export const useXrayTicker = (symbol: string, enabled = true) =>
   useQuery({ queryKey: ['xray-ticker', symbol], queryFn: () => request('xrayTicker', { params: { symbol } }), enabled })
 
-/** `viewer` — адрес подключённого кошелька пользователя для блока «You» (ADR-0024). */
+/** `viewer` is the connected wallet address of the user, for the "You" block (ADR-0024). */
 export function useXrayWallet(address: string, token?: string, postTs?: string) {
   const viewer = useWallet().account?.address
   return useQuery({
@@ -16,7 +16,7 @@ export function useXrayWallet(address: string, token?: string, postTs?: string) 
   })
 }
 
-/** `wallet` — адрес подключённого кошелька для блока «You» (ADR-0024). */
+/** `wallet` is the connected wallet address, for the "You" block (ADR-0024). */
 export function useXrayRwa(query: string) {
   const wallet = useWallet().account?.address
   return useQuery({ queryKey: ['xray-rwa', query, wallet], queryFn: () => request('xrayRwa', { params: { query }, query: { wallet } }) })

@@ -8,17 +8,17 @@ import { type KV, NEEDS_WALLET, prepareAnchor, readReceipts, saveReceipt, signat
 
 describe('signatureToStore', () => {
   const base = { signatures: ['S'], confirms: ['confirmed' as const], unknown: false }
-  it('confirmed — сохраняется', () => expect(signatureToStore(base)).toBe('S'))
+  it('confirmed is stored', () => expect(signatureToStore(base)).toBe('S'))
   it.each([
     ['unknown confirm', { ...base, confirms: ['unknown' as const] }],
     ['failed', { ...base, confirms: ['failed' as const] }],
-    ['-4 (статус неизвестен)', { signatures: [], confirms: [], unknown: true }],
-    ['отказ (нет данных)', undefined],
-  ])('%s — не сохраняется', (_n, res) => expect(signatureToStore(res)).toBeUndefined())
+    ['-4 (status unknown)', { signatures: [], confirms: [], unknown: true }],
+    ['refusal (no data)', undefined],
+  ])('%s is not stored', (_n, res) => expect(signatureToStore(res)).toBeUndefined())
 })
 
 describe('storeMemoSignature', () => {
-  it('confirmed — сохраняет подпись; unconfirmed — ничего, потом повтор сохраняет ровно раз', async () => {
+  it('confirmed stores the signature; unconfirmed stores nothing, a later retry stores it exactly once', async () => {
     const store = kv()
     const r = await saveReceipt({ account: 'W', request: async () => fx, kv: store }, 'v_1')
     const set = vi.spyOn(store, 'set')
@@ -32,7 +32,7 @@ describe('storeMemoSignature', () => {
 })
 
 describe('prepareAnchor', () => {
-  it('берёт свежий memo по verdictId, подпись при том же хэше остаётся', async () => {
+  it('fetches a fresh memo by verdictId; the signature survives for the same hash', async () => {
     const store = kv()
     const r = await saveReceipt({ account: 'W', request: async () => fx, kv: store }, 'v_1')
     withMemoSignature(store, r.hash, 'SIG')
@@ -42,7 +42,7 @@ describe('prepareAnchor', () => {
     expect(fresh.memo.transactions[0].tx).toBe('FRESH')
     expect(readReceipts(store)[0].memoSignature).toBe('SIG')
   })
-  it('кластер memo не совпал с сетью — отказ', async () => {
+  it('memo cluster differs from the network: refused', async () => {
     const store = kv()
     const r = await saveReceipt({ account: 'W', request: async () => fx, kv: store }, 'v_1')
     await expect(prepareAnchor({ account: 'W', net: 'mainnet', request: async () => fx, kv: store }, r)).rejects.toThrow(WRONG_CLUSTER)
@@ -56,21 +56,21 @@ const kv = (): KV => {
 const fx = routes.receipt.response.parse(pickFixture('receipt'))
 
 describe('saveReceipt', () => {
-  it('кладёт хэш в список, повторное сохранение не дублирует', async () => {
+  it('adds the hash to the list; saving again does not duplicate', async () => {
     const store = kv()
     const request = vi.fn(async () => fx)
     await saveReceipt({ account: 'W', request, kv: store }, 'v_1')
     await saveReceipt({ account: 'W', request, kv: store }, 'v_1')
     expect(readReceipts(store).map((r) => r.hash)).toEqual([fx.hash])
   })
-  it('без кошелька — отказ без сети и без записи', async () => {
+  it('without a wallet: refused, no network call and no write', async () => {
     const store = kv()
     const request = vi.fn(async () => fx)
     await expect(saveReceipt({ request, kv: store }, 'v_1')).rejects.toThrow(NEEDS_WALLET)
     expect(request).not.toHaveBeenCalled()
     expect(readReceipts(store)).toEqual([])
   })
-  it('подпись memo переживает повторное сохранение', async () => {
+  it('memo signature survives saving again', async () => {
     const store = kv()
     await saveReceipt({ account: 'W', request: async () => fx, kv: store }, 'v_1')
     withMemoSignature(store, fx.hash, 'SIG')
@@ -79,7 +79,7 @@ describe('saveReceipt', () => {
   })
 })
 
-describe('memoSignature после unconfirmed', () => {
+describe('memoSignature after unconfirmed', () => {
   const reject = async () => { throw new ApiClientError('unauthorized', 'm', 401) }
   const setup = async () => {
     const store = kv()
@@ -87,13 +87,13 @@ describe('memoSignature после unconfirmed', () => {
     const first = await settleSign('mwa', fx.memo, ['MEMO_SIG'], undefined, reject)
     return { store, r, first }
   }
-  it('сам unconfirmed ничего не сохраняет', async () => {
+  it('unconfirmed itself stores nothing', async () => {
     const { store, first } = await setup()
     expect(first.confirms).toEqual(['unconfirmed'])
     expect(signatureToStore(first)).toBeUndefined()
     expect(readReceipts(store)[0].memoSignature).toBeUndefined()
   })
-  it('повтор txConfirm -> confirmed -> memoSignature в списке', async () => {
+  it('txConfirm retry -> confirmed -> memoSignature in the list', async () => {
     const { store, r, first } = await setup()
     const res = await retryConfirm(fx.memo, first, async () => ({ status: 'confirmed' as const }))
     const sig = signatureToStore(res)

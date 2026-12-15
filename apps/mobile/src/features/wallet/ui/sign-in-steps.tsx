@@ -11,16 +11,16 @@ export type SignStepMark = 'done' | 'active' | 'failed' | 'idle'
 type Props = {
   n: string
   title: string
-  /** Подпись под заголовком: mono label или, для адреса, mono data. */
+  /** Caption under the title: mono label or, for an address, mono data. */
   sub?: string
   subKind?: 'label' | 'data'
   mark: SignStepMark
-  /** Заголовок приглушён (шаг ещё впереди). */
+  /** Title is dimmed (the step is still ahead). */
   dim?: boolean
   subTestID?: string
 }
 
-/** Строка шага входа (макеты ConnectSigning/ConnectDeclined): номер, заголовок + подпись, справа галочка / мигающий квадрат / крест. */
+/** Sign-in step row: number, title + caption, and on the right a check / blinking square / cross. */
 export function SignStepRow({ n, title, sub, subKind = 'label', mark, dim = false, subTestID }: Props) {
   return (
     <View style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[4], height: 60 }}>
@@ -43,7 +43,7 @@ function Mark({ mark }: { mark: SignStepMark }): ReactNode {
   return null
 }
 
-/** Список шагов с замыкающей линией. */
+/** Step list with a closing line. */
 export function SignStepList({ children }: { children: ReactNode }) {
   return <View style={{ borderBottomColor: color.line, borderBottomWidth: 1, marginTop: space[6] }}>{children}</View>
 }

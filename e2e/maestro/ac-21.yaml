@@ -1,6 +1,6 @@
-# AC-21: первый запуск → онбординг шаг 1 без запросов разрешений → Connect (MWA, Fake Wallet) → SIWS → JWT.
-# Перед прогоном: debug/release APK (EXPO_PUBLIC_API_MOCK=1 — без сервера) и fakewallet-v1-debug.apk.
-# Запуск: maestro test e2e/maestro/ac-21.yaml
+# First launch -> onboarding step 1 with no permission prompts -> Connect (MWA, Fake Wallet) -> SIWS -> JWT.
+# Before running: a debug/release APK (EXPO_PUBLIC_API_MOCK=1, so no server is needed) and fakewallet-v1-debug.apk.
+# Run: maestro test e2e/maestro/ac-21.yaml
 appId: dev.nightloom.scry
 name: AC-21 onboarding connect SIWS
 ---
@@ -10,17 +10,17 @@ name: AC-21 onboarding connect SIWS
     visible:
       id: "onboarding-entity"
     timeout: 15000
-# Шаг 1 не запрашивает разрешений: системного диалога нет.
+# Step 1 asks for no permissions, so there must be no system dialog.
 - assertNotVisible:
     text: "(?i)^(allow|don.t allow|while using the app)$"
 - tapOn:
     id: "onboarding-next"
 - tapOn:
     id: "wallet-connect"
-# Fake Wallet: SIWS — экран «SIGN IN WITH SOLANA», кнопка «Sign in».
+# Fake Wallet shows the SIWS screen "SIGN IN WITH SOLANA" with a "Sign in" button.
 - tapOn:
     text: "(?i)sign in"
-# Аккаунт показан только после siwsVerify (JWT сохранён); при ошибке SIWS — тост и аккаунта нет.
+# The account is shown only after siwsVerify (JWT stored); if SIWS fails there is a toast and no account.
 - extendedWaitUntil:
     visible:
       id: "wallet-account"

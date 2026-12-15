@@ -12,6 +12,8 @@ type ButtonProps = {
   label: string;
   /** Defaults to label. */
   accessibilityLabel?: string;
+  /** Read after the label; use it to say why the button is disabled. */
+  accessibilityHint?: string;
   onPress?: () => void;
   variant?: 'primary' | 'secondary' | 'text';
   /** A risky or irreversible action (sell, "Buy anyway…"): the label is danger in any variant; primary/secondary also get a danger border (primary without fill). */
@@ -32,9 +34,9 @@ type ButtonProps = {
 const ripple = (c: string) => ({ color: `${c}33` });
 
 /** Buttons: Primary (ink fill), Secondary (line-strong border), Disabled, Small, Text button. */
-export function Button({ label, accessibilityLabel, onPress, variant = 'primary', danger = false, small = false, disabled = false, selected, loading = false, fill = false, testID }: ButtonProps) {
+export function Button({ label, accessibilityLabel, accessibilityHint, onPress, variant = 'primary', danger = false, small = false, disabled = false, selected, loading = false, fill = false, testID }: ButtonProps) {
   const off = disabled || loading;
-  const a11y = { accessibilityLiveRegion: loading ? ('polite' as const) : ('none' as const), accessibilityLabel: accessibilityLabel ?? label, accessibilityRole: 'button' as const, accessibilityState: { disabled: off, selected, busy: loading }, disabled: off, onPress, testID };
+  const a11y = { accessibilityHint, accessibilityLiveRegion: loading ? ('polite' as const) : ('none' as const), accessibilityLabel: accessibilityLabel ?? label, accessibilityRole: 'button' as const, accessibilityState: { disabled: off, selected, busy: loading }, disabled: off, onPress, testID };
   if (variant === 'text') {
     return (
       <Pressable {...a11y} android_ripple={ripple(color.ink)} style={{ alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', height: 48, justifyContent: 'center', minWidth: 48 }}>
@@ -128,7 +130,7 @@ export function HoldButton({ label, onConfirm, disabled = false, neutral = false
       style={{ alignItems: 'center', borderColor: neutral ? color.lineStrong : color.caution, borderRadius: radius.md, borderWidth: 1, height: 48, justifyContent: 'center', overflow: 'hidden', paddingHorizontal: space[3] }}
       testID={testID}
     >
-      <Animated.View pointerEvents="none" style={[{ backgroundColor: neutral ? color.bg200 : color.cautionDim, bottom: 0, left: 0, position: 'absolute', top: 0 }, fill]} />
+      <Animated.View pointerEvents="none" style={[{ backgroundColor: neutral ? color.lineStrong : color.cautionDim, bottom: 0, left: 0, position: 'absolute', top: 0 }, fill]} />
       <View pointerEvents="none">
         <Text numberOfLines={1} style={{ fontFamily: font.semibold }}>{text}</Text>
       </View>

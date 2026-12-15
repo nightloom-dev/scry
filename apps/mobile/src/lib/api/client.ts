@@ -5,9 +5,24 @@ import {
 import { fixtures, pickFixture } from './fixtures';
 import type { TokenStore } from './storage';
 
+/** Message of the error thrown when a request hits its time limit (`isTimeout` in lib/format). */
+export const TIMEOUT_MESSAGE = 'Network request failed: timeout';
+const timeoutError = (cause: unknown) => new TypeError(TIMEOUT_MESSAGE, { cause });
+
 export const INSTALL_TOKEN_KEY = 'installToken';
 export const ACCESS_TOKEN_KEY = 'accessToken';
 export const REFRESH_TOKEN_KEY = 'refreshToken';
+/**
+ * Default limit of one request, body included: the server answers every ordinary route within a few seconds (the deep X-Ray
+ * budget is 4 s), so 15 s fits a slow mobile link without leaving a dead socket in "Checking" for minutes.
+ */
+export const REQUEST_TIMEOUT_MS = 15_000;
+/**
+ * Routes the server holds open on purpose, each with a margin over its own deadline: aborting earlier would turn work that
+ * still finishes on the server into a network error.
+ * drillSetup waits for the setup job up to 45 s; txConfirm polls 20 s plus 3 s of grace; exitPrepare stops at 20 s.
+ */
+export const ROUTE_TIMEOUT_MS: Partial<Record<RouteName, number>> = { drillSetup: 60_000, txConfirm: 35_000, exitPrepare: 30_000 };
 /** SGT mints from Session.user (JSON array): used only for the SGT badge in the profile and the Radar hint; voting does not need SGT (ADR-0019). */
 export const SGT_MINTS_KEY = 'sgtMints';
 
@@ -40,9 +55,11 @@ export type ApiConfig = {
   /** true: responses come from the @scry/shared fixtures with no network (EXPO_PUBLIC_API_MOCK=1). */
   mock?: boolean;
   fetch?: typeof fetch;
+  /** Asked when fetch throws: true once the app is back in the foreground, and the request is sent once more (see `whenResumed`). */
+  resumed?: () => Promise<boolean>;
 };
 
-export function createApi({ baseUrl, store, mock = false, fetch: f = fetch }: ApiConfig) {
+export function createApi({ baseUrl, store, mock = false, fetch: f = fetch, resumed }: ApiConfig) {
   async function request<N extends RouteName>(name: N, opts: Opts<N> = {}): Promise<RouteResponse<N>> {
     const route: RouteDef = routes[name];
     const parse = (data: unknown) => {
@@ -67,12 +84,31 @@ export function createApi({ baseUrl, store, mock = false, fetch: f = fetch }: Ap
         const jwt = await store.get(ACCESS_TOKEN_KEY);
         if (jwt) headers[AUTH_HEADER] = `Bearer ${jwt}`;
       }
-      const res = await f(baseUrl + buildPath(route.path, opts.params) + (qs ? `?${qs}` : ''), {
-        method: route.method,
-        headers,
-        body: route.body ? JSON.stringify(opts.body ?? {}) : undefined,
-      });
-      const json: unknown = await res.json().catch(() => undefined);
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), ROUTE_TIMEOUT_MS[name] ?? REQUEST_TIMEOUT_MS);
+      let res: Response;
+      let json: unknown;
+      const send = () =>
+        f(baseUrl + buildPath(route.path, opts.params) + (qs ? `?${qs}` : ''), {
+          method: route.method,
+          headers,
+          body: route.body ? JSON.stringify(opts.body ?? {}) : undefined,
+          signal: ctl.signal,
+        });
+      try {
+        res = await send().catch(async (e: unknown) => {
+          if (ctl.signal.aborted || !(await resumed?.())) throw e;
+          return send();
+        });
+        json = await res.json().catch(() => undefined);
+        // The body read swallows its own failure, so a stall mid-body shows up only here.
+        if (ctl.signal.aborted) throw timeoutError(ctl.signal.reason);
+      } catch (e) {
+        if (ctl.signal.aborted) throw timeoutError(ctl.signal.reason);
+        throw e;
+      } finally {
+        clearTimeout(timer);
+      }
       if (!res.ok) {
         const e = ApiErrorBody.safeParse(json);
         throw e.success
@@ -135,5 +171,5 @@ export const apiEnv = { baseUrl: process.env.EXPO_PUBLIC_API_URL, mock: process.
 /** API address with a fallback (emulator -> host). */
 export const apiBase = ({ baseUrl }: { baseUrl?: string } = apiEnv) => baseUrl ?? 'http://10.0.2.2:8787';
 
-export const defaultApi = (store: TokenStore) =>
-  createApi({ baseUrl: apiBase(), store, mock: apiEnv.mock });
+export const defaultApi = (store: TokenStore, resumed?: ApiConfig['resumed']) =>
+  createApi({ baseUrl: apiBase(), store, mock: apiEnv.mock, resumed });

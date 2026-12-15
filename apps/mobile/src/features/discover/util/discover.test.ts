@@ -8,21 +8,21 @@ const item = (mint: string, over = {}) => ({ mint, symbol: 'AAA', name: 'Aaa', l
 const res = (items: unknown[]) => ({ filter: 'fresh', items, updatedAt: '2026-12-11T19:30:00.000Z' }) as DiscoverResponse
 
 describe('FILTERS', () => {
-  it('ровно 5 фильтров §5.10', () => {
+  it('exactly 5 filters', () => {
     expect(FILTERS).toEqual(['fresh', 'lp_dumps', 'clean_gainers', 'stocks', 'radar'])
   })
 })
 
 describe('toRows', () => {
-  it('нет ответа и пустой список -> пусто', () => {
+  it('no response and an empty list -> empty', () => {
     expect(toRows(undefined)).toEqual([])
     expect(toRows(res([]))).toEqual([])
   })
-  it('symbol пуст -> имя, затем начало mint; дубли mint схлопываются; level null сохраняется', () => {
+  it('empty symbol -> name, then mint prefix; duplicate mints collapse; null level is kept', () => {
     const rows = toRows(res([item('M1', { symbol: '' }), item('M1'), item('M2', { symbol: '', name: '', level: null })]))
     expect(rows.map((r) => [r.mint, r.title, r.level])).toEqual([['M1', 'Aaa', 'CLEAN'], ['M2', 'M2', null]])
   })
-  it('мок-клиент отдаёт ответ по фильтру из query', async () => {
+  it('mock client answers by the filter from the query', async () => {
     const api = createApi({ baseUrl: 'http://x', store: memoryStore(), mock: true })
     for (const f of FILTERS) {
       const r = await api('discover', { query: { filter: f } })

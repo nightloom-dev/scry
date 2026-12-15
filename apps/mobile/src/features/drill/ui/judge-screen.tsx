@@ -1,17 +1,15 @@
 import { Stack } from 'expo-router'
 import { Pressable, useWindowDimensions, View } from 'react-native'
 
-import { useRedPhoneGate } from '@/features/onboarding/data-access/use-red-phone-gate'
-import { RedPhoneSheet } from '@/features/onboarding/ui/red-phone-sheet'
+import { useJudgeTour } from '../data-access/use-judge-tour'
 import { redPhoneMissing } from '@/features/onboarding/util/onboarding'
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
-import { ModeCards } from './mode-card'
-import { WalletConnectButton } from '@/features/wallet/ui/wallet-connect-button'
+import { JudgeTour } from './judge-tour'
 import { ellipsify } from '@/lib/format'
 import { t } from '@/lib/i18n'
-import { Button } from '@/lib/ui/button'
 import { LabelRow } from '@/lib/ui/fact-row'
 import { Screen } from '@/lib/ui/screen'
+import { Bone, SkeletonRegion } from '@/lib/ui/skeleton'
 import { Text } from '@/lib/ui/text'
 import { color, space } from '@/lib/ui/tokens'
 
@@ -21,21 +19,14 @@ const Underlined = ({ label, onPress, testID }: { label: string; onPress: () => 
   </Pressable>
 )
 
-/**
- * Judge mode (макет Judge): Sandbox и Drill, чек-лист перед дриллом, под ним — подключение кошелька.
- * На низком экране (эмулятор e2e 320x640) чек-лист идёт выше карточек, карточки без описаний: цели помещаются без прокрутки.
- */
+/** Judge mode: the guided tour from scan to result, then the checklist (wallet, Red Phone) it depends on. */
 export function JudgeScreen() {
-  const { account, connect } = useWalletSession()
-  const { status, request, open, gate, close, proceed } = useRedPhoneGate()
+  const { account } = useWalletSession()
+  const tour = useJudgeTour()
+  const { status } = tour.rp
   const compact = useWindowDimensions().height < 700
   const redPhoneAllowed = !!status && redPhoneMissing(status).length === 0
 
-  const cards = (
-    <View style={{ marginTop: 20 }}>
-      <ModeCards compact={compact} prefix="judge" />
-    </View>
-  )
   const checklist = (
     <>
       <Text style={{ marginTop: space[6] }} tone="inkFaint" variant="label">{t('judge.before')}</Text>
@@ -46,29 +37,25 @@ export function JudgeScreen() {
           </Text>
         </LabelRow>
         <LabelRow label={t('judge.red_phone')}>
-          {redPhoneAllowed ? (
+          {!status ? (
+            <SkeletonRegion><Bone h={14} w={56} /></SkeletonRegion>
+          ) : redPhoneAllowed ? (
             <Text variant="data">{t('permissions.granted')}</Text>
           ) : (
-            <Underlined label={t('judge.allow')} onPress={() => gate(() => {})} testID="judge-allow" />
+            <Underlined label={t('judge.allow')} onPress={tour.allowRedPhone} testID="judge-allow" />
           )}
         </LabelRow>
       </View>
-      {open ? <View style={{ marginTop: space[3] }}><RedPhoneSheet after onClose={close} onProceed={proceed} request={request} status={status} /></View> : null}
-      {account ? null : (
-        <View style={{ marginTop: space[3] }}>
-          <WalletConnectButton button={<Button label={t('wallet.connect')} onPress={() => void connect()} testID="wallet-connect" variant="secondary" />} />
-        </View>
-      )}
     </>
   )
 
   return (
-    <Screen back={t('judge.label')} testID="judge" topGap={space[8]}>
+    <Screen back={t('judge.label')} scrollKey={tour.finished ? 'tour-done' : undefined} testID="judge" topGap={space[8]}>
       <Stack.Screen options={{ headerShown: false }} />
       <Text accessibilityRole="header" style={{ marginTop: space[2] }} variant="title">{t('judge.title')}</Text>
       {compact ? null : <Text style={{ marginTop: space[3] }} tone="inkMuted" variant="bodySm">{t('judge.desc')}</Text>}
-      {compact ? checklist : cards}
-      {compact ? cards : checklist}
+      <JudgeTour tour={tour} />
+      {checklist}
     </Screen>
   )
 }

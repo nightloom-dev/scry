@@ -6,12 +6,13 @@ import { permissionUiState } from '@/features/onboarding/util/onboarding'
 import { t } from '@/lib/i18n'
 import { Button } from '@/lib/ui/button'
 import { Icon } from '@/lib/ui/icons'
+import { Bone, SkeletonRegion } from '@/lib/ui/skeleton'
 import { Text } from '@/lib/ui/text'
 import { color, radius, space } from '@/lib/ui/tokens'
 
 /**
- * Шаг 3 (A-100): из прав — только уведомления; остальное просим, когда оно нужно (Red Phone — при первом Arm/Test call,
- * ассистент и пузырь — в Settings). Финал — «Try it»: выдели текст → Scan with SCRY.
+ * Step 3 asks only for notifications; the rest is requested when needed (Red Phone on the first Arm/Test call,
+ * assistant and bubble in Settings). Ends with "Try it": select text -> Scan with SCRY.
  */
 export function StepPermissions({ onFinish }: { onFinish: () => void }) {
   const { status, request } = usePermissions()
@@ -22,10 +23,12 @@ export function StepPermissions({ onFinish }: { onFinish: () => void }) {
       <View style={{ backgroundColor: color.bg100, borderColor: color.line, borderRadius: radius.md, borderWidth: 1, marginTop: space[6], padding: 20 }} testID="permission-card">
         <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
           <Text variant="heading">{t('permissions.notifications.title')}</Text>
-          {ui === 'granted' ? <Icon name="check" size={16} /> : <Text tone="inkFaint" variant="label">{t('onboarding.perm.optional')}</Text>}
+          {!status ? <SkeletonRegion><Bone h={12} w={56} /></SkeletonRegion> : ui === 'granted' ? <Icon name="check" size={16} /> : <Text tone="inkFaint" variant="label">{t('onboarding.perm.optional')}</Text>}
         </View>
         <Text style={{ marginTop: space[2] }} tone="inkMuted" variant="bodySm">{t('permissions.notifications.desc')}</Text>
-        {ui === 'needs_action' ? (
+        {!status ? (
+          <View style={{ marginTop: space[4] }}><SkeletonRegion><Bone h={48} w="100%" /></SkeletonRegion></View>
+        ) : ui === 'needs_action' ? (
           <View style={{ marginTop: space[4] }}>
             <Button label={t('onboarding.perm.allow')} onPress={() => void request('notifications')} testID="permission-notifications-grant" />
           </View>

@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router'
-import { ActivityIndicator, Linking, Pressable, View } from 'react-native'
+import { Linking, Pressable, View } from 'react-native'
 
 import { CoinGeckoAttribution, ComputedBySCRY } from '@/lib/attribution'
 import { explorerTxUrl } from '@/lib/explorer'
@@ -10,6 +10,7 @@ import { Button } from '@/lib/ui/button'
 import { FactList, FactRow } from '@/lib/ui/fact-row'
 import { PriceChart } from '@/lib/ui/price-chart'
 import { Screen } from '@/lib/ui/screen'
+import { Bone, SkeletonRegion } from '@/lib/ui/skeleton'
 import { Text } from '@/lib/ui/text'
 import { color, font, space } from '@/lib/ui/tokens'
 import { useIncident } from '../data-access/use-incident'
@@ -17,11 +18,36 @@ import { sortEvents, tPlus, tPlusSec, triggerAt } from '../util/incident'
 
 const Label = ({ children }: { children: string }) => <Text tone="inkFaint" variant="label">{children}</Text>
 
+/** Header, chart box and timeline rows at the loaded sizes; the saved-amount block is left out because only some incidents have it. */
+function IncidentSkeleton() {
+  return (
+    <SkeletonRegion testID="incident-skeleton">
+      <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', marginTop: space[2] }}>
+        <Bone h={16} w="45%" />
+        <Bone h={24} w={88} />
+      </View>
+      <View style={{ height: 32, justifyContent: 'center', marginTop: space[3] }}><Bone h={24} w="75%" /></View>
+      <View style={{ height: 20, justifyContent: 'center', marginTop: space[2] }}><Bone h={14} w="40%" /></View>
+      <View style={{ borderBottomColor: color.line, borderBottomWidth: 1, height: 120, marginTop: space[6] }} />
+      <View style={{ height: space[4], justifyContent: 'center', marginTop: space[6] }}><Bone w={72} /></View>
+      <View style={{ borderBottomColor: color.line, borderBottomWidth: 1, marginTop: space[2] }}>
+        {[0, 1, 2].map((i) => (
+          <View key={i} style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[3], minHeight: 52 }}>
+            <Bone h={14} w={92} />
+            <View style={{ flex: 1 }}><Bone h={14} w="60%" /></View>
+            <Bone w={32} />
+          </View>
+        ))}
+      </View>
+    </SkeletonRegion>
+  )
+}
+
 export function IncidentScreen({ id }: { id: string }) {
   const { data, isLoading } = useIncident(id)
   const router = useRouter()
   const back = t('screen.incident.title')
-  if (isLoading) return <Screen back={back} testID="incident-screen"><ActivityIndicator color={color.ink} style={{ marginTop: space[6] }} /></Screen>
+  if (isLoading) return <Screen back={back} testID="incident-screen"><IncidentSkeleton /></Screen>
   if (!data) return <Screen back={back} testID="incident-screen"><Text style={{ marginTop: space[6] }} tone="inkMuted" variant="bodySm">{t('incident.error')}</Text></Screen>
 
   const events = sortEvents(data.events)
