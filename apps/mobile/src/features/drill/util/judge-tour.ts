@@ -2,7 +2,7 @@
 import type { DrillResponse, DrillSetupResponse } from '@scry/shared'
 
 import { ApiClientError } from '../../../lib/api/client'
-import { withoutHatchUsd, pullSeconds, type StepState } from './drill'
+import { withoutHatchUsd, pullSeconds, recordedNote, type StepState } from './drill'
 
 /** Honest total shown next to the timer. */
 export const TOUR_ESTIMATE_MIN = 2
@@ -101,7 +101,7 @@ export const formatElapsed = (ms: number) => {
 /** Persisted tour record: `startedAt` when the judge began, `finishedAt` and the numbers once the result is in. */
 export type TourRecord = { startedAt: number; finishedAt?: number; result?: TourResult }
 /** `exitSec` is only set when this device saw the drill running before the confirmed exit; `pullSec` is the recorded liquidity pull. */
-export type TourResult = { exitSec: number | null; pullSec: number | null; withoutUsd: number | null; executionTx: string }
+export type TourResult = { exitSec: number | null; pullSec: number | null; withoutUsd: number | null; recorded: ReturnType<typeof recordedNote>; executionTx: string }
 
 /** Stored drill session: reused by the Judge Tour and the Drill screen so setup is never repeated. */
 export type DrillSession = { wallet: string; at: number; setup: DrillSetupResponse; startedAt?: number; rangAt?: number }
@@ -141,5 +141,6 @@ export const tourResult = (d: DrillResponse & { executionTx: string }, startedAt
   exitSec: exitSeconds(startedAt, now, sawRunning),
   pullSec: pullSeconds(d),
   withoutUsd: withoutHatchUsd(d),
+  recorded: recordedNote(d),
   executionTx: d.executionTx,
 })

@@ -2,9 +2,9 @@ import { z } from 'zod'
 
 import raw from '../sandbox.config.json'
 
-export const IMAGE_KEYS = ['jup-post'] as const
+export const IMAGE_KEYS = ['gem-post'] as const
 
-// PNG рисуется ImageMagick (см. README фичи); imageText — текст на картинке, его читает OCR.
+// The PNG is drawn with ImageMagick (see the feature README); imageText is the text in the picture, which OCR reads.
 const Post = z.object({
   id: z.string().min(1),
   author: z.string().min(1),
@@ -17,5 +17,5 @@ export type SandboxPost = z.infer<typeof Post>
 
 export const sandboxPosts: SandboxPost[] = SandboxConfig.parse(raw).posts
 
-/** Текст, который отдал бы PROCESS_TEXT/OCR для поста: у скриншота — надпись на картинке. */
+/** The text PROCESS_TEXT or OCR would hand over for the post: for a screenshot, the text in the picture. */
 export const scanText = (p: SandboxPost) => p.imageText ?? p.text

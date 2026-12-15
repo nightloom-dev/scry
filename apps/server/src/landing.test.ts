@@ -29,7 +29,7 @@ describe('landing page', () => {
 
   it('has no external scripts, frames or hosts, no dangling anchors, no prototype leftovers, and every screenshot exists', () => {
     expect(problems(html)).toEqual([]);
-    expect(html.match(/src="img\//g)?.length).toBe(3);
+    expect(html.match(/src="img\//g)?.length).toBe(5);
   });
 
   it('each check fails on its own assertion when the thing it guards is broken', () => {

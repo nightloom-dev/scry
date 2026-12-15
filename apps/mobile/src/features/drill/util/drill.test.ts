@@ -5,7 +5,7 @@ import drillStart from '@scry/shared/fixtures/drillStart.json'
 import { describe, expect, it } from 'vitest'
 import { GuardsResponse } from '@scry/shared'
 import guardsFx from '@scry/shared/fixtures/guards.json'
-import { DRILL_AMOUNT, isArmed, pullSeconds, withoutHatchUsd, alarmPayload, runSteps, isDone, isPollTimeout, POLL_MS, POLL_TIMEOUT_MSG, pollInterval, savedLine } from './drill'
+import { DRILL_AMOUNT, isArmed, pullSeconds, recordedNote, withoutHatchUsd, alarmPayload, runSteps, isDone, isPollTimeout, POLL_MS, POLL_TIMEOUT_MSG, pollInterval, savedLine } from './drill'
 
 const done = DrillResponse.parse(drill)
 const running = DrillResponse.parse(drillStart)
@@ -76,5 +76,13 @@ describe('drill: status transitions', () => {
     expect(pullSeconds({ ...done, timeline: [] })).toBeNull()
     expect(withoutHatchUsd({ ...done, savedPer100Usd: 38 })).toBe(62)
     expect(withoutHatchUsd(running)).toBeNull()
+  })
+  it('recordedNote: only with no saved figure, from the pull event of the record', () => {
+    const pulled = (pct: number) => ({ ...done, savedPer100Usd: null, timeline: [{ t: 12, kind: 'lp_removed', text: { key: 'drill.lp_removed', params: { pct } } }] })
+    expect(recordedNote(pulled(100))).toEqual({ key: 'drill.result.recorded_all', params: { pct: 100 } })
+    expect(recordedNote(pulled(80))).toEqual({ key: 'drill.result.recorded', params: { pct: 80 } })
+    expect(recordedNote(pulled(0))).toBeNull()
+    expect(recordedNote({ ...pulled(100), savedPer100Usd: 38 })).toBeNull()
+    expect(recordedNote({ ...done, savedPer100Usd: null, timeline: [] })).toBeNull()
   })
 })

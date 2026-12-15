@@ -4,7 +4,7 @@ import block from '@scry/shared/fixtures/tradeQuote.block.json';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClientError } from '../../../lib/api/client';
 import { t } from '../../../lib/i18n';
-import { buttonMode, quoteErrorText, quoteRefetchMs, QUOTE_ERROR_RETRY_MS, staleQuote, retryWaitSec, rateLimitText, CHECK_TONE, DEFAULT_ARM, deviationText, doneView, floorView, paidPriceUsd, parseAmount, initialAmount, lastUsdKey, isAmbiguousAmount, isNoReferenceOnly, isTrainingBuy, priceNote } from './trade';
+import { buttonMode, quoteErrorText, quoteRefetchMs, quoteSignable, QUOTE_ERROR_RETRY_MS, QUOTE_REFRESH_MS, QUOTE_SIGN_MAX_AGE_MS, staleQuote, retryWaitSec, rateLimitText, CHECK_TONE, DEFAULT_ARM, deviationText, doneView, floorView, paidPriceUsd, parseAmount, initialAmount, lastUsdKey, isAmbiguousAmount, isNoReferenceOnly, isTrainingBuy, priceNote } from './trade';
 
 const okQ = TradeQuoteResponse.parse(ok);
 const blockQ = TradeQuoteResponse.parse(block);
@@ -104,23 +104,30 @@ describe('doneView (ADR-0024)', () => {
 describe('quoteRefetchMs / quoteErrorText', () => {
   const data = { expiresAt: okQ.expiresAt };
   const now = Date.parse(okQ.expiresAt) - 20_000;
-  it('no error: until it expires, not more often than 5 s; no data: do not poll', () => {
-    expect(quoteRefetchMs({ data, error: null }, now)).toBe(20_000);
-    expect(quoteRefetchMs({ data, error: null }, Date.parse(okQ.expiresAt))).toBe(5000);
-    expect(quoteRefetchMs({ error: null }, now)).toBe(false);
+  const quote = (state: { data?: { expiresAt: string }; error: unknown; dataUpdatedAt?: number }, at: number) => quoteRefetchMs({ dataUpdatedAt: 0, ...state }, at);
+  it('no error: when the quote is 16 s old or expires, whichever is first, not more often than 5 s; no data: do not poll', () => {
+    expect(quote({ data, error: null, dataUpdatedAt: now - 4000 }, now)).toBe(QUOTE_REFRESH_MS - 4000);
+    expect(quote({ data, error: null, dataUpdatedAt: now - QUOTE_REFRESH_MS }, now)).toBe(5000);
+    expect(quote({ data, error: null, dataUpdatedAt: now + 10_000 }, now)).toBe(20_000); // expiry comes first
+    expect(quote({ data, error: null, dataUpdatedAt: now }, Date.parse(okQ.expiresAt))).toBe(5000);
+    expect(quote({ error: null }, now)).toBe(false);
+  });
+  it('a quote may be signed while younger than 20 s', () => {
+    expect(quoteSignable(now - QUOTE_SIGN_MAX_AGE_MS + 1, now)).toBe(true);
+    expect(quoteSignable(now - QUOTE_SIGN_MAX_AGE_MS, now)).toBe(false);
   });
   it('429 with Retry-After: not before Retry-After', () => {
-    expect(quoteRefetchMs({ data, error: new ApiClientError('rate_limited', 'x', 429, 600) }, now)).toBe(600_000);
+    expect(quote({ data, error: new ApiClientError('rate_limited', 'x', 429, 600) }, now)).toBe(600_000);
   });
   it('other errors and a 429 without Retry-After: 30 s pause, not 5 s', () => {
-    expect(quoteRefetchMs({ data, error: new ApiClientError('rate_limited', 'x', 429) }, now)).toBe(QUOTE_ERROR_RETRY_MS);
-    expect(quoteRefetchMs({ data, error: new ApiClientError('internal', 'x', 500, 3) }, now)).toBe(QUOTE_ERROR_RETRY_MS);
-    expect(quoteRefetchMs({ data, error: new Error('network') }, now)).toBe(QUOTE_ERROR_RETRY_MS);
+    expect(quote({ data, error: new ApiClientError('rate_limited', 'x', 429) }, now)).toBe(QUOTE_ERROR_RETRY_MS);
+    expect(quote({ data, error: new ApiClientError('internal', 'x', 500, 3) }, now)).toBe(QUOTE_ERROR_RETRY_MS);
+    expect(quote({ data, error: new Error('network') }, now)).toBe(QUOTE_ERROR_RETRY_MS);
   });
   it('no data: a 429 with Retry-After refetches once it elapses, other failures wait for a manual refresh', () => {
-    expect(quoteRefetchMs({ error: new ApiClientError('rate_limited', 'x', 429, 90) }, now)).toBe(90_000);
-    expect(quoteRefetchMs({ error: new ApiClientError('rate_limited', 'x', 429) }, now)).toBe(false);
-    expect(quoteRefetchMs({ error: new Error('network') }, now)).toBe(false);
+    expect(quote({ error: new ApiClientError('rate_limited', 'x', 429, 90) }, now)).toBe(90_000);
+    expect(quote({ error: new ApiClientError('rate_limited', 'x', 429) }, now)).toBe(false);
+    expect(quote({ error: new Error('network') }, now)).toBe(false);
   });
   it('text: a 429 gives the rate limit, pool_unsupported and mainnet_unsupported their own text, anything else trade.quote_error', () => {
     expect(quoteErrorText(new ApiClientError('rate_limited', 'x', 429, 600))).toBe(t('error.rate_limited'));

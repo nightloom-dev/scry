@@ -1,4 +1,4 @@
-// Словарь EN. Ключи приходят с сервера как I18n.key (§5.5.4).
+// EN dictionary. The server sends the keys as I18n.key (§5.5.4).
 export const en = {
   'alignment.bought_after_post': 'Bought {pct}% of supply {min} min after the post',
   'alignment.no_buy': 'No purchase of this token in the period',
@@ -85,6 +85,8 @@ export const en = {
   'drill.result.saved': 'Would have saved',
   'drill.result.per100': 'per $100',
   'drill.result.note': 'This rug was recorded on mainnet.',
+  'drill.result.recorded': 'In the recorded rug, {pct}% of the liquidity left in one transaction.',
+  'drill.result.recorded_all': 'In the recorded rug, all of the liquidity left in one transaction. After it, $100 of the token had no buyer.',
   'drill.fact.tx': 'Exit tx',
   'drill.btn.start_locked': 'Start: buy and arm first',
   'drill.fact.pull': 'Liquidity pulled',
@@ -357,6 +359,7 @@ export const en = {
   'incident.call.missed': 'Missed call',
   'incident.call.pending': 'Call in progress',
   'incident.chart': 'Price after the alarm',
+  'incident.chart_before': 'Price before the alarm',
   'incident.drill': 'DRILL',
   'incident.error': 'Could not load the incident',
   'incident.explorer': 'View on Explorer',

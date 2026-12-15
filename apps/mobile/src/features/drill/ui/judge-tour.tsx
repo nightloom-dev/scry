@@ -61,6 +61,7 @@ export function JudgeTour({ tour }: { tour: JudgeTourState }) {
           {result.withoutUsd === null ? null : <FactRow label={t('drill.fact.without')} testID="judge-tour-without" tone="caution" value={t('drill.fact.without_value', { from: formatUsd(100, 0), to: formatUsd(result.withoutUsd, 2) })} />}
         </FactList>
       ) : null}
+      {result?.recorded ? <Text style={{ marginTop: space[3] }} testID="judge-tour-recorded" tone="inkMuted" variant="bodySm">{t(result.recorded)}</Text> : null}
       <View style={{ gap: space[1], marginTop: space[4] }}>
         {tour.hasSession ? <Button label={t('tour.action.result')} onPress={() => tour.act('result')} testID="judge-tour-action" /> : null}
         <Button label={t('tour.more_posts')} onPress={tour.openSandbox} testID="judge-tour-sandbox" variant="text" />

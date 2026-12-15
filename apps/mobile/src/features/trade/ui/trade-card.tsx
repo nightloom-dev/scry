@@ -31,7 +31,7 @@ import { Text } from '@/lib/ui/text'
 import { Bone } from '@/lib/ui/skeleton'
 import { color, font, radius, space, typography } from '@/lib/ui/tokens'
 import { useTradeQuote } from '../data-access/use-trade'
-import { buttonMode, CHECK_TONE, deviationText, doneView, initialAmount, lastUsdKey, isAmbiguousAmount, isTrainingBuy, paidPriceUsd, parseAmount, priceNote, PRESETS, quoteErrorText, rateLimitText, retryWaitSec, staleQuote } from '../util/trade'
+import { buttonMode, CHECK_TONE, deviationText, doneView, initialAmount, lastUsdKey, isAmbiguousAmount, isTrainingBuy, paidPriceUsd, parseAmount, priceNote, PRESETS, QUOTE_HOLD_REFRESH_MS, quoteErrorText, quoteSignable, rateLimitText, retryWaitSec, staleQuote } from '../util/trade'
 
 type Unit = 'SOL' | 'USD'
 type Sign = ReturnType<typeof useSignBundle>
@@ -154,11 +154,14 @@ export function TradeCard({ mint, guardSupported, onArm, onDone, onQuote, fixed 
   const { lock, begin } = useSignLock(mint, exec) // after close and reopen there is no outcome, but the signature of the same buy may still go through
   const held = lock && !exec.isPending && !exec.data
   const q = quote.data
-  // A quote is usable only when fresh, for the current amount and after the request has finished: the signed price is the checked price.
-  const fresh = quote.isSuccess && !quote.isFetching && settled
+  // A quote is usable for the current amount, after a successful request and while young enough to sign: the signed price is the checked price.
+  // Its periodic refresh being in flight does not block it, so the button does not blink on every refresh.
+  const fresh = quote.isSuccess && settled && quoteSignable(quote.dataUpdatedAt, Date.now())
   const reset = () => { if (!exec.isPending && canResetOutcome(exec.data)) exec.reset() }
   const edit = (f: () => void) => () => { f(); reset() }
+  // Signs the quote on screen. A refresh started by the hold normally lands before the hold ends, and the button calls the latest `confirm`.
   const confirm = () => {
+    if (!quoteSignable(quote.dataUpdatedAt, Date.now())) return void quote.refetch() // grew old with no render in between: the button turns off until the new quote lands
     if (q?.bundle && !lock && value !== null) { setFilled({ q, unit, value }); begin(); exec.mutate(q.bundle, { onSigned: (res) => { refresh(); if (unit === 'USD' && res.signatures.length) appStorage.set(lastUsdKey(net), String(value)) }, onRetried: refresh }) }
   }
   const txs = q?.bundle?.transactions ?? []
@@ -294,7 +297,7 @@ export function TradeCard({ mint, guardSupported, onArm, onDone, onQuote, fixed 
         </View>
       ) : null}
 
-      <ActionArea training={training} blocked={shown?.check === 'BLOCK'} buyLabel={buyLabel} hasQuote={!!account && !!shown} mode={mode} off={off} onConfirm={confirm} onRefresh={() => void quote.refetch()} refreshOnly={!!account && quote.isError && (!shown || !!stale)} refreshLabel={waitSec > 0 ? retryInText(waitSec) : t('trade.refresh')} quoting={quoting && !off} quotingLabel={t(armed ? 'trade.buy_arm_sign' : 'trade.buy_sign')} refreshOff={quote.isFetching || waitSec > 0}>
+      <ActionArea training={training} blocked={shown?.check === 'BLOCK'} buyLabel={buyLabel} hasQuote={!!account && !!shown} mode={mode} off={off} onConfirm={confirm} onHoldStart={() => { if (Date.now() - quote.dataUpdatedAt > QUOTE_HOLD_REFRESH_MS && !quote.isFetching) void quote.refetch() }} onRefresh={() => void quote.refetch()} refreshOnly={!!account && quote.isError && (!shown || !!stale)} refreshLabel={waitSec > 0 ? retryInText(waitSec) : t('trade.refresh')} quoting={quoting && !off} quotingLabel={t(armed ? 'trade.buy_arm_sign' : 'trade.buy_sign')} refreshOff={quote.isFetching || waitSec > 0}>
         {exec.isPending ? <SignStatus body={t('sign.waiting_body')} kind="waiting" title={t('sign.waiting_title')} /> : null}
         {held ? (
           <SignStatus body={t('sign.sent_body')} kind="sent" title={t('sign.sent_title')}>
@@ -312,7 +315,7 @@ export function TradeCard({ mint, guardSupported, onArm, onDone, onQuote, fixed 
 }
 
 /** Buttons: on a quote failure, "Refresh price" with a disabled Buy under it; OK: Buy; WARN: hold for 1.5 s; BLOCK: "Refresh price" plus a disabled "Buy blocked"; signing states below. */
-function ActionArea({ quoting, quotingLabel, training, blocked, buyLabel, hasQuote, mode, off, onConfirm, onRefresh, refreshOnly, refreshLabel, refreshOff, children }: { training: boolean; refreshOnly: boolean; refreshLabel: string; refreshOff: boolean; quoting: boolean; quotingLabel: string; blocked: boolean; buyLabel: string; hasQuote: boolean; mode: ReturnType<typeof buttonMode>; off: boolean; onConfirm: () => void; onRefresh: () => void; children: ReactNode }) {
+function ActionArea({ quoting, quotingLabel, training, blocked, buyLabel, hasQuote, mode, off, onConfirm, onHoldStart, onRefresh, refreshOnly, refreshLabel, refreshOff, children }: { training: boolean; refreshOnly: boolean; refreshLabel: string; refreshOff: boolean; quoting: boolean; quotingLabel: string; blocked: boolean; buyLabel: string; hasQuote: boolean; mode: ReturnType<typeof buttonMode>; off: boolean; onConfirm: () => void; onHoldStart: () => void; onRefresh: () => void; children: ReactNode }) {
   return (
     <View style={{ gap: space[3], marginTop: space[4] }}>
       {refreshOnly && !off ? (
@@ -327,7 +330,7 @@ function ActionArea({ quoting, quotingLabel, training, blocked, buyLabel, hasQuo
           <View style={{ flex: 1 }}><Button disabled fill label={t('trade.blocked')} /></View>
         </View>
       ) : hasQuote && !off ? (
-        mode === 'hold' ? <HoldButton label={t(training ? 'trade.hold_buy' : 'trade.hold_anyway')} neutral={training} onConfirm={onConfirm} /> : <Button disabled={mode === 'disabled'} label={buyLabel} onPress={onConfirm} />
+        mode === 'hold' ? <HoldButton label={t(training ? 'trade.hold_buy' : 'trade.hold_anyway')} neutral={training} onConfirm={onConfirm} onHoldStart={onHoldStart} /> : <Button disabled={mode === 'disabled'} label={buyLabel} onPress={onConfirm} />
       ) : quoting ? <Button disabled label={quotingLabel} /> : null}
       {children}
     </View>

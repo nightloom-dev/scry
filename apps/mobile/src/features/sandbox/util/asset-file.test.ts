@@ -17,7 +17,7 @@ vi.mock('expo-modules-core', () => ({
   requireOptionalNativeModule: () => null,
 }))
 vi.mock('react-native', () => ({
-  AssetRegistry: { getAssetByID: () => ({ name: 'jup-post', type: 'png', hash: 'abc', width: 10, height: 10 }) },
+  AssetRegistry: { getAssetByID: () => ({ name: 'gem-post', type: 'png', hash: 'abc', width: 10, height: 10 }) },
   PixelRatio: { get: () => 1 },
   NativeModules: {},
 }))
@@ -45,8 +45,8 @@ describe('sandbox image share: how the file:// URI is obtained (release/dev)', (
   })
 
   it('dev: the Metro http URL goes to the native module and file:// comes out', async () => {
-    h.uri = 'http://10.0.2.2:8081/assets/jup-post.png'
+    h.uri = 'http://10.0.2.2:8081/assets/gem-post.png'
     await expect(assetCacheFileUri(1)).resolves.toBe('file:///data/cache/ExponentAsset-abc.png')
-    expect(h.native).toHaveBeenCalledWith('http://10.0.2.2:8081/assets/jup-post.png', 'abc', 'png')
+    expect(h.native).toHaveBeenCalledWith('http://10.0.2.2:8081/assets/gem-post.png', 'abc', 'png')
   })
 })

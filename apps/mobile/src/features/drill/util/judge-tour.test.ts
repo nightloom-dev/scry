@@ -106,9 +106,10 @@ describe('result numbers', () => {
     expect(exitSeconds(undefined, 0, true)).toBeNull()
   })
   it('the result carries the recorded pull, the position without Escape Hatch and the exit tx', () => {
-    expect(tourResult(fin, 0, 20_000, true)).toEqual({ exitSec: 20, pullSec: 12, withoutUsd: 62, executionTx: fin.executionTx })
+    expect(tourResult(fin, 0, 20_000, true)).toEqual({ exitSec: 20, pullSec: 12, withoutUsd: 62, recorded: null, executionTx: fin.executionTx })
     expect(tourResult(fin, 0, 20_000, false).exitSec).toBeNull()
     expect(tourResult({ ...fin, savedPer100Usd: null }, 0, 20_000, true).withoutUsd).toBeNull()
+    expect(tourResult({ ...fin, savedPer100Usd: null }, 0, 20_000, true).recorded).toEqual({ key: 'drill.result.recorded', params: { pct: 42 } })
   })
   it('formats the timer as m:ss', () => {
     expect(formatElapsed(0)).toBe('0:00')

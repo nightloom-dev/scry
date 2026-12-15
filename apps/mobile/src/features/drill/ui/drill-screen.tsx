@@ -22,12 +22,13 @@ import { FactList, FactRow } from '@/lib/ui/fact-row'
 import { Icon } from '@/lib/ui/icons'
 import { BlinkDot, ScanLine } from '@/lib/ui/motion'
 import { Screen } from '@/lib/ui/screen'
+import { Bone, SkeletonRegion } from '@/lib/ui/skeleton'
 import { ErrorState } from '@/lib/ui/states'
 import { Text } from '@/lib/ui/text'
 import { color, font, radius, space } from '@/lib/ui/tokens'
 import { clearDrillSession, useDrillSession } from '../data-access/drill-session'
 import { useDrillSetup, useDrillStart, useDrillStatus, useSetupRunning, useStartRunning } from '../data-access/use-drill'
-import { DRILL_AMOUNT, DRILL_CLUSTER, isArmed, isDone, isPollTimeout, pullSeconds, runSteps, withoutHatchUsd, type StepState } from '../util/drill'
+import { DRILL_AMOUNT, DRILL_CLUSTER, isArmed, isDone, isPollTimeout, pullSeconds, recordedNote, runSteps, withoutHatchUsd, type StepState } from '../util/drill'
 
 /** Screen frame: header with DEVNET, a "Drill: ..." strip with Leave, a scrollable body and a pinned bottom. */
 function Frame({ children, footer, date, scrollEndKey }: { children: ReactNode; footer?: ReactNode; date?: string; scrollEndKey?: string | null }) {
@@ -69,10 +70,22 @@ export function Step({ n, total, title, desc, state, right, todoLabel }: { n: st
 export const Steps = ({ children }: { children: ReactNode }) => <View style={{ borderBottomColor: color.line, borderBottomWidth: 1, marginTop: space[6] }}>{children}</View>
 const Note = ({ children, testID }: { children: string; testID?: string }) => <Text style={{ marginTop: space[4] }} testID={testID} tone="inkMuted" variant="bodySm">{children}</Text>
 
-function Result({ setup, data }: { setup: DrillSetupResponse; data: DrillResponse & { executionTx: string } }) {
-  const saved = data.savedPer100Usd
-  const pull = pullSeconds(data)
-  const without = withoutHatchUsd(data)
+/** Value placeholder in a fact row of the result while its status is on the way: the label, the 48 dp height and the hairline of FactRow. */
+function FactBone({ label, w }: { label: string; w: number }) {
+  return (
+    <View style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', justifyContent: 'space-between', minHeight: 48 }}>
+      <Text tone="inkFaint" variant="label">{label}</Text>
+      <Bone h={14} w={w} />
+    </View>
+  )
+}
+
+/** The finished drill. Without `data` (a finished drill reopened, status still loading) everything known stays real and only the values are placeholders. */
+function Result({ setup, data }: { setup: DrillSetupResponse; data?: DrillResponse & { executionTx: string } }) {
+  const saved = data ? data.savedPer100Usd : null
+  const pull = data ? pullSeconds(data) : null
+  const without = data ? withoutHatchUsd(data) : null
+  const recorded = data ? recordedNote(data) : null
   return (
     <>
       <View style={{ alignSelf: 'flex-start' }}>
@@ -90,25 +103,36 @@ function Result({ setup, data }: { setup: DrillSetupResponse; data: DrillRespons
           </View>
         </>
       )}
-      <Text style={{ marginTop: space[2] }} tone="inkMuted" variant="bodySm">{t('drill.result.note')}</Text>
+      {/* The note already says where the rug was recorded, so it replaces the generic line. */}
+      {recorded ? <Text style={{ marginTop: space[4] }} testID="drill-recorded">{t(recorded)}</Text> : <Text style={{ marginTop: space[2] }} tone="inkMuted" variant="bodySm">{t('drill.result.note')}</Text>}
       <View style={{ alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: space[2], marginTop: space[3] }}>
         <ComputedBySCRY />
         <CoinGeckoAttribution />
       </View>
       <View style={{ marginTop: space[6] }}>
-        <FactList>
-          <FactRow label={t('drill.fact.tx')} onPressValue={() => void Linking.openURL(explorerTxUrl(data.executionTx, DRILL_CLUSTER))} testID="drill-explorer" value={t('incident.explorer')} />
-          {pull === null ? null : <FactRow label={t('drill.fact.pull')} value={t('drill.fact.pull_value', { n: pull })} />}
-          {without === null ? null : <FactRow label={t('drill.fact.without')} testID="drill-without" tone="caution" value={t('drill.fact.without_value', { from: formatUsd(100, 0), to: formatUsd(without, 2) })} />}
-          <FactRow label={t('drill.fact.pack')} value={setup.pack.title} />
-        </FactList>
+        {data ? (
+          <FactList>
+            <FactRow label={t('drill.fact.tx')} onPressValue={() => void Linking.openURL(explorerTxUrl(data.executionTx, DRILL_CLUSTER))} testID="drill-explorer" value={t('incident.explorer')} />
+            {pull === null ? null : <FactRow label={t('drill.fact.pull')} value={t('drill.fact.pull_value', { n: pull })} />}
+            {without === null ? null : <FactRow label={t('drill.fact.without')} testID="drill-without" tone="caution" value={t('drill.fact.without_value', { from: formatUsd(100, 0), to: formatUsd(without, 2) })} />}
+            <FactRow label={t('drill.fact.pack')} value={setup.pack.title} />
+          </FactList>
+        ) : (
+          <FactList>
+            <SkeletonRegion testID="drill-result-skeleton">
+              <FactBone label={t('drill.fact.tx')} w={96} />
+              <FactBone label={t('drill.fact.pull')} w={80} />
+            </SkeletonRegion>
+            <FactRow label={t('drill.fact.pack')} value={setup.pack.title} />
+          </FactList>
+        )}
       </View>
       <Note testID="drill-banner">{t('drill.banner', { date: setup.pack.incidentDate.slice(0, 10) })}</Note>
     </>
   )
 }
 
-function Running({ setup, onAgain, fromJudge }: { setup: DrillSetupResponse; onAgain: () => void; fromJudge: boolean }) {
+function Running({ setup, onAgain, fromJudge, finished }: { setup: DrillSetupResponse; onAgain: () => void; fromJudge: boolean; /** This drill already finished on this device (its call rang). */ finished: boolean }) {
   const router = useRouter()
   const date = setup.pack.incidentDate.slice(0, 10)
   const { data, error } = useDrillStatus(setup)
@@ -119,17 +143,26 @@ function Running({ setup, onAgain, fromJudge }: { setup: DrillSetupResponse; onA
       </Frame>
     )
   }
-  if (isDone(data)) {
+  // A finished drill reopened: until its status arrives, the result's own frame with placeholders for the values, not "Drill running."
+  if (isDone(data) || (!data && !error && finished)) {
     return (
       <Frame
         footer={
-          <View style={{ flexDirection: 'row', gap: space[2] }}>
-            <View style={{ flex: 1 }}><Button fill label={t('drill.again')} onPress={onAgain} variant="secondary" /></View>
-            <View style={{ flex: 1 }}>{fromJudge ? <Button fill label={t('tour.back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/judge' as Href))} testID="drill-back-to-judge" /> : <Button fill label={t('drill.done')} onPress={() => router.replace('/(tabs)/shields' as Href)} />}</View>
-          </View>
+          fromJudge ? (
+            // Stacked: "Back to Judge mode" does not fit a half-width button on one line.
+            <View style={{ gap: space[2] }}>
+              <Button label={t('tour.back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/judge' as Href))} testID="drill-back-to-judge" />
+              <Button label={t('drill.again')} onPress={onAgain} variant="secondary" />
+            </View>
+          ) : (
+            <View style={{ flexDirection: 'row', gap: space[2] }}>
+              <View style={{ flex: 1 }}><Button fill label={t('drill.again')} onPress={onAgain} variant="secondary" /></View>
+              <View style={{ flex: 1 }}><Button fill label={t('drill.done')} onPress={() => router.replace('/(tabs)/shields' as Href)} /></View>
+            </View>
+          )
         }
       >
-        <Result data={data} setup={setup} />
+        <Result data={isDone(data) ? data : undefined} setup={setup} />
       </Frame>
     )
   }
@@ -183,6 +216,7 @@ export function DrillScreen() {
           start.reset()
           setArming(false)
         }}
+        finished={!!session?.rangAt}
         fromJudge={fromJudge}
         setup={s}
       />
