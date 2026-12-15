@@ -55,13 +55,14 @@ describe('i18n', () => {
       'fact.bundled_launch': ['pct', 'wallets'], 'fact.rwa_issuer_rights': [], 'fact.data_incomplete': ['section'], 'fact.unpriced_assets': ['count'],
       'fact.sold_more_than_bought': [], 'fact.free_transfers': ['count', 'days'], 'fact.selling_now': [],
       'fact.news': ['title', 'ago'], 'fact.insight': ['title', 'ago'], 'fact.crowd_danger': ['danger', 'total', 'pct'],
+      'clones.note': [], 'clones.ambiguous': [], 'clones.incomplete': [], 'clones.none': [],
       'headline.rwa_premium': ['pct'], 'headline.rwa_thin_liquidity': ['usd'], 'headline.rwa_no_pool': [], 'headline.rwa_clean': [],
       'note.ticker_clone_new': ['hours'], 'note.ticker_listed': [], 'note.ticker_original': [], 'note.ticker_clone': [],
     };
     for (const [k, v] of Object.entries(spec)) expectText(k, p(...v));
   });
   it('main-fact headline: every critical/warn server fact has headline.<suffix>, and headline placeholders are within the fact params', () => {
-    // critical/warn suffixes from apps/server/src/xray: rules.core.ts, rules.pool.ts, rules.smart.ts, clones.ts (R12 + creator = headline.insiders_exiting).
+    // critical/warn suffixes from apps/server/src/xray: rules.core.ts, rules.pool.ts, rules.smart.ts, crowd.ts, clones.ts (R12 + creator = headline.insiders_exiting).
     const suffixes = [
       'mint_authority_active', 'freeze_authority_active', 'honeypot', 'creator_holds', 'gt_score_low', 'token_extension_risk',
       'liquidity_unlocked', 'pool_young', 'low_liquidity', 'sell_pressure', 'lp_removed', 'creator_sold',

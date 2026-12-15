@@ -71,6 +71,11 @@ describe('topFacts', () => {
     expect(input.map((f) => f.severity)).toEqual(['info', 'critical', 'warn']);
     expect(topFacts([])).toEqual([]);
   });
+  it('news and insight never make the top facts', () => {
+    const news = { ...fact('N01', 'context', 'info'), title: { key: 'fact.news', params: { title: 'T', ago: 60 } } };
+    const insight = { ...fact('N02', 'context', 'info'), title: { key: 'fact.insight', params: { title: 'T', ago: 60 } } };
+    expect(topFacts([news, insight, fact('p1', 'context', 'positive')]).map((f) => f.rule)).toEqual(['p1']);
+  });
 });
 
 describe('scoreNote', () => {
