@@ -7,19 +7,14 @@ eslint ADR-0002
 typescript-eslint ADR-0002
 dependency-cruiser ADR-0002
 vitest ADR-0002
-@playwright/test ADR-0002
 # ADR-0003: стек §3.3 (pnpm-монорепо). Прямые зависимости шаблона expo-kit-wallet вносятся в M0.
 # workspace-пакет контракта (workspace:*), зависят apps/* и tools/*
 @scry/shared ADR-0003
 zod ADR-0003
-@gorhom/bottom-sheet ADR-0003
 react-native-reanimated ADR-0003
 react-native-gesture-handler ADR-0003
-victory-native ADR-0003
-@shopify/react-native-skia ADR-0003
 react-native-view-shot ADR-0003
 expo-secure-store ADR-0003
-expo-localization ADR-0003
 expo-asset ADR-0006
 fastify ADR-0003
 drizzle-orm ADR-0003
@@ -27,11 +22,8 @@ drizzle-kit ADR-0003
 postgres ADR-0003
 ioredis ADR-0003
 pino ADR-0003
-@coingecko/coingecko-typescript ADR-0003
 @solana/kit ADR-0003
 firebase-admin ADR-0003
-@meteora-ag/cp-amm-sdk ADR-0003
-@pump-fun/pump-swap-sdk ADR-0003
 tsx ADR-0003
 anchor-lang ADR-0003
 anchor-spl ADR-0003
@@ -48,11 +40,8 @@ jose ADR-0018
 @solana/wallet-standard-features ADR-0018
 # ADR-0003: прямые зависимости шаблона expo-kit-wallet (apps/mobile) и workspace-пакеты
 @expo/metro-runtime ADR-0003
-@expo/vector-icons ADR-0003
 @nanostores/react ADR-0003
-@solana-mobile/skr-domain ADR-0003
 @solana-mobile/skr-genesis-token ADR-0003
-@solana-program/memo ADR-0003
 @solana/kit-plugin-rpc ADR-0003
 @tanstack/react-query ADR-0003
 @wallet-ui/react-native-kit ADR-0003
