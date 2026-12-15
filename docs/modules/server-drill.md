@@ -1,6 +1,6 @@
 # server: Rug Drill
 
-Supplements [server.md](server.md). SPEC 8.2-8.4.
+Supplements [server.md](server.md).
 
 Rug Drill is a rehearsal of a rug pull. The server creates a real pool on devnet with a training token, the user arms a guard on it, and the server pulls the liquidity on a schedule. The alarm path and the keeper react as in a real rug. It runs on devnet only, with the server's own drill authority key. The API holds no key.
 

@@ -326,13 +326,6 @@
       "x": 0,
       "y": 6337
     },
-    "SheetRu.dc.html": {
-      "h": 844,
-      "title": "Sheet · Russian",
-      "w": 390,
-      "x": 2350,
-      "y": 7601
-    },
     "SheetShiller.dc.html": {
       "h": 844,
       "is_interactive": true,
@@ -440,15 +433,6 @@
     "at": "2026-12-12T14:12:49Z",
     "v": 1
   },
-  "designSystems": [
-    {
-      "artifact": "https://claude.ai/artifact/BhY9HxTSh7dnafyDbp6Uxe",
-      "copiedAt": "2026-12-12T14:12:49Z",
-      "namespace": "scry",
-      "title": "SCRY",
-      "version": "1797082914-de85"
-    }
-  ],
   "launch": {
     "view": "canvas"
   },
@@ -523,7 +507,7 @@
     },
     "sheet-card": {
       "kind": "title1",
-      "maxW": 2740,
+      "maxW": 2270,
       "text": "Sheet · X-Ray card",
       "w": 240,
       "x": 0,
@@ -582,7 +566,6 @@
     "SheetTicker.dc.html",
     "SheetWallet.dc.html",
     "SheetShiller.dc.html",
-    "SheetRu.dc.html",
     "BuyReview.dc.html",
     "BuyWarn.dc.html",
     "BuyBlocked.dc.html",

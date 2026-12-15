@@ -50,7 +50,7 @@ Score = 100 minus penalties (`rules.config.ts`). `DANGER`: any critical fact or 
 
 R18 reads `trades/range` for the first `RANGE_WINDOW_SEC` 10 s of the pool: usually 1 page, at most `RANGE_MAX_PAGES` 3, else the source failed. A first buy later than that reads as no bundle, not partial.
 
-R19 counts real-SGT votes only. `radar/exclude.ts` removes the creator and the insider set from the summary, flag confirmation and tips. `POST /v1/radar/votes` checks the creator within `CREATOR_CHECK_MS` 1.5 s and stores a creator's vote unweighted; if token info is late, only the insider set (tokens under watch) filters it. The overlay (`/v1/resolve/quick`) has no `partial` field: a CLEAN level still waiting for the radar at `QUICK_MARGIN_MS` 50 ms before its deadline becomes `level: null` (grey chip).
+R19 counts real-SGT votes only. `radar/exclude.ts` removes the creator and the insider set from the summary, flag confirmation and tips. `POST /v1/radar/votes` checks the creator within `CREATOR_CHECK_MS` 1.5 s and stores a creator's vote unweighted; if token info is late, only the insider set (tokens under watch) filters it. The overlay (`/v1/resolve/quick`) has no `partial` field: a CLEAN level still waiting for the radar at `QUICK_MARGIN_MS` 50 ms before its deadline becomes `level: null` (gray chip).
 
 ## Liquidity facts
 
@@ -58,7 +58,7 @@ R19 counts real-SGT votes only. `radar/exclude.ts` removes the creator and the i
 - Fast R07 reads the record that the Discover `lp_dumps` feed writes for each mint it shows (`xray/lpflag.ts`, kept `LP_WINDOW_SEC` 1 h, no credits). Level and percentage come from the feed: 40%+ (`LP_DANGER_PCT`) critical, 20-39% (`LP_MIN_PCT`) warn.
 - Limits: R07 covers only PumpSwap and DAMM v2 pools: deep reads only such a top pool (else no R07, not partial), fast only the feed's top `LP_POOLS` 20 trending ones. Fast and deep use different thresholds, so a token can read CAUTION on fast and DANGER on deep.
 
-## Storage, hash, sanitising
+## Storage, hash, sanitizing
 
 - Token routes (fast, deep) upsert the verdict into `xray_verdicts` by `hash`; `verdict.id` is the row id. The hash is sha256 of the canonical JSON of the verdict without `id`, R19 fact included. `personal`, `radar` and view records are outside the hash. Ticker, wallet and RWA verdicts are not stored.
 - On a write error, a `STORE_BUDGET_MS` 1.5 s timeout or no database, the answer is 200 with id `v_<8 chars of the mint>`.
@@ -72,7 +72,7 @@ R19 counts real-SGT votes only. `radar/exclude.ts` removes the creator and the i
 
 ## Limits
 
-Per-install caps (`XRAY_CAPS` 120/min and 1500/h, `DEEP_CAPS` 30 and 300), the 60 s cache for unknown mints, fail-open behaviour, the mint memo and field details: [server-xray-limit.md](server-xray-limit.md). Votes per SGT: `VOTES_PER_SGT_HOUR` 30.
+Per-install caps (`XRAY_CAPS` 120/min and 1500/h, `DEEP_CAPS` 30 and 300), the 60 s cache for unknown mints, fail-open behavior, the mint memo and field details: [server-xray-limit.md](server-xray-limit.md). Votes per SGT: `VOTES_PER_SGT_HOUR` 30.
 
 ## Guarantees and limitations
 

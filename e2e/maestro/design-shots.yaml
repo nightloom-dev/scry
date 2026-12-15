@@ -1,5 +1,5 @@
 # Screenshots of the mock build screens to compare with the references in docs/design/v2/png/<name>.png.
-# Shot names match the mockup names. Maestro artifact: debug/.maestro/tests/*/Design v2 screenshots (mock)/takeScreenshot/.
+# Shot names match the mockup names (Scan has no mockup). Maestro artifact: debug/.maestro/tests/*/Design v2 screenshots (mock)/takeScreenshot/.
 # Everything after onboarding is optional, so a missing screen does not fail the flow.
 appId: dev.nightloom.scry
 name: Design v2 screenshots (mock)

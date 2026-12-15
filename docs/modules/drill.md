@@ -1,13 +1,12 @@
 # Module drill
 
-- Owner: artem (see OWNERS)
 - Paths: `tools/drill-capture/`, `drill-packs/`
 - Contracts: the drill pack format (manifest.json + raw CoinGecko responses), shared with module `server`
 - Related ADRs: ADR-0003
 
 ## Purpose
 
-The CLI `drill-capture find | capture | replay` finds and records real CoinGecko incidents into drill packs and runs the detector over the recordings. SPEC: 8.3, 8.4, 12.1. The server side is in [server-drill.md](server-drill.md).
+The CLI `drill-capture find | capture | replay` finds and records real CoinGecko incidents into drill packs and runs the detector over the recordings. The server side is in [server-drill.md](server-drill.md).
 
 ## Public API
 
@@ -19,7 +18,7 @@ CoinGecko Pro; the `apps/server` detector (replay runs the same code as on mainn
 
 ## Rule for packs
 
-A pack holds only raw CoinGecko responses, without edits (SPEC 8.3: no fake data).
+A pack holds only raw CoinGecko responses, without edits: no data is made up or adjusted.
 
 ## Pack requirements for the server
 
@@ -39,7 +38,7 @@ The title (`<name> $<symbol> LP drain`), `sourceSymbol`, `dex` and `incidentDate
 - A 10-minute window takes at least 7 calls (pool, candles, trades, events, info, holders, traders), usually 8 to 12 (trade pages).
 - Safeguards: `--pool` and `--mint` are checked as base58 addresses (32 to 44 characters), otherwise exit code 2; `--out` is required; inside a git repository `capture` refuses without `--allow-repo`; a non-empty `<out>/<slug>` is not overwritten.
 - `find`: 2 megafilter lists sorted by `h1_trending` (all pools, and `pool_created_hour_max=24`) plus 2 calls per pool (`liquidity_events kind=remove`, `ohlcv/second` aggregate 30, limit 1000, about 8 hours). By default up to 30 pools: up to 62 calls. A series is removals at intervals of up to 5 minutes. Its share is the series removal divided by (the reserve now plus all removals since the start of the series); additions are not read. The price drop is taken from candle closes over 10 minutes. A candidate has a removal of at least 30% or a drop of at least 80%. A pool on which a call failed (400 for a DEX without events) is skipped and counted.
-- `replay`: `loadPack` + `SignalEngine` + `replayPack`. An alarm is level 3, and the exit code is 0 only with it. The Rug Drill schedule comes from `readOne` in `packs.ts` for this folder (synthetic is allowed; neighbouring packs are not read): one step, a removal of `min(share, 80%)` at the 12th second. The pack's recorded removals are printed separately (the offset from the first and the share). The reason a pack is rejected is a warn line from `packs.ts`.
+- `replay`: `loadPack` + `SignalEngine` + `replayPack`. An alarm is level 3, and the exit code is 0 only with it. The Rug Drill schedule comes from `readOne` in `packs.ts` for this folder (synthetic is allowed; neighboring packs are not read): one step, a removal of `min(share, 80%)` at the 12th second. The pack's recorded removals are printed separately (the offset from the first and the share). The reason a pack is rejected is a warn line from `packs.ts`.
 - Not verified on live responses: the order of `liquidity_events` (newest first holds for trades and candles, and is assumed for events), and the `holders`/`traders` wrappers of `top_holders`/`top_traders` (an assumption of `cgshapes.ts`). `meta.next_cursor` on `liquidity_events` and `trades/range` is present in the live samples.
 
 ## Packs in the repository

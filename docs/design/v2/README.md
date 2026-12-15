@@ -1,44 +1,57 @@
-# Дизайн v2 — макеты SCRY
+# Design v2: SCRY screen mockups
 
-Копия артефакта «SCRY key screens v2» (человек, naezo, 2026-12-12). Источник правды по виду экранов (ADR-0021).
+An export of the "SCRY key screens v2" design canvas (2026-12-12). These files are the reference for how every screen
+looks; [ADR-0021](../../architecture/adr/0021-design-system-v2.md) records how the app implements them (tokens, Geist
+fonts, dark theme only, animations).
 
-- `*.dc.html` — макет: обычный HTML с inline-стилями, точные размеры (ширина экрана 390 px = 390 dp), цвета,
-  тексты, иконки SVG и CSS-анимации (`@keyframes` в `<style>` в начале файла).
-- `png/*.png` — эталон, отрисован headless Chromium из `*.dc.html` (шрифты Geist).
-- `tokens.json` — токены (цвета, типографика, отступы, радиусы). `canvas.json` — раскладка холста.
-- Анимации: `k-blink` 1 с — точка живого статуса; `k-scan` — линия сканирования; `c-reveal`/`c-scan` —
-  логотип онбординга; `s-sheet`/`s-scrim`/`s-scan` — вход шторки и проявление результата; `r-ring`/`r-t`/`r-v` —
-  звонок Red Phone. Всё выключается при reduced motion.
+- `*.dc.html`: one mockup per screen or state. Plain HTML with inline styles: exact sizes (a 390 px wide screen is
+  390 dp), colors, copy, SVG icons and CSS animations (`@keyframes` in the `<style>` block at the top of each file).
+- `png/*.png`: reference renders of each `*.dc.html`, made with headless Chromium (Geist fonts).
+- `tokens.json`: design tokens (colors, typography, spacing, radii). The app mirrors them in
+  `apps/mobile/src/lib/ui/tokens.ts`; native code reads the color tokens from
+  `apps/mobile/modules/scry-native/android/src/main/res/values/colors.xml` (same names with a `scry_`
+  prefix and underscores: `bg-000` is `scry_bg_000`).
+- `canvas.json`: the canvas layout: position, size and title of each mockup (`boards`), their order, and the section titles (`notes`).
+- Animations: `k-blink` (1 s, the live status dot); `k-scan` (the scan line); `c-reveal` / `c-scan` (the onboarding logo);
+  `s-sheet` / `s-scrim` / `s-scan` (the sheet entering and the result revealing); `r-ring` / `r-t` / `r-v` (the Red Phone
+  call). All of them are off under reduced motion.
 
-Перерисовать эталоны (нужен Chromium из Playwright):
+To re-render a reference PNG (needs the Chromium that Playwright installs), run from this directory:
 
 ```bash
 B=~/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell
 $B --no-sandbox --hide-scrollbars --window-size=390,844 --virtual-time-budget=4000 \
-  --screenshot=png/Shields.png "file://$PWD/Shields.dc.html"   # размер — w,h из canvas.json
+  --screenshot=png/Shields.png "file://$PWD/Shields.dc.html"   # window size = w,h of the board in canvas.json
 ```
 
-## Карта: макет → код → задача (эпик scry-edi)
+To compare the app with the references, the Maestro flow [`e2e/maestro/design-shots.yaml`](../../../e2e/maestro/design-shots.yaml)
+captures the screens of the mock build under the same names as the mockups.
 
-| Макет | Что | Код | Задача |
-| --- | --- | --- | --- |
-| Components | общие компоненты | `src/lib/ui`, `src/lib/attribution` | scry-edi.1, scry-edi.2 |
-| Wordmark, Onboard2, ConnectSigning, ConnectDeclined, Permissions, Judge | онбординг 1–3, Judge mode | `features/onboarding`, `features/wallet/ui` | scry-edi.3 |
-| Shields | вкладка «Щиты» | `features/guard/ui` | scry-edi.4 |
-| Discover, DiscoverStocks, History | Discover, История | `features/discover/ui`, `features/history/ui` | scry-edi.5 |
-| Settings | Настройки | `app/(tabs)/settings.tsx`, `features/settings` | scry-edi.6 |
-| SandboxChat, DrillSetup, RugDrill, DrillResult | песочница, учебная тревога | `features/sandbox`, `features/drill` | scry-edi.7 |
-| TokenCard | полный X-Ray токена | `features/xray/ui` | scry-edi.8 |
-| XRayWallet, XRayTicker, XRayRwa | X-Ray кошелька, тикера, RWA | `features/xray/ui` | scry-edi.9 |
-| Incident, Exit, Receipt | инцидент, выход, квитанция | `features/incident/ui`, `features/receipt/ui` | scry-edi.10 |
-| SheetOverChat, SheetLoading, SheetOcr, SheetFound, SheetTx, SheetEmpty, SheetNotFound, SheetOffline | шторка: вход, загрузка, распознавание, ошибки | `features/overlay/ui` | scry-edi.11 |
-| SheetClean, SheetCaution, SheetTicker, SheetWallet, SheetShiller, SheetRu | карточка вердикта в шторке | `features/overlay/ui`, `features/xray/ui` | scry-edi.12 |
-| BuyReview, BuyWarn, BuyBlocked, BuyDone | сделка | `features/trade/ui` | scry-edi.13 |
-| ArmGuard, SignStates | взвод защиты, подпись | `features/guard/ui`, `features/wallet/ui` | scry-edi.14 |
-| ShareImage | картинка 1080×1350 | `features/xray/ui/share-card.tsx` | scry-edi.15 |
-| RedPhoneFull, RedPhoneManual, RedPhoneAnswered, RedPhoneDark | звонок (нативно) | `IncomingAlarmActivity.kt` | scry-edi.16 |
-| Notifications (звонок, пропущенный), Bubble, AssistChips, SelectionMenu | нативные поверхности | `scry-native` | scry-edi.17 |
-| Notifications (L1 тихое, L2 heads-up с выходом) | пуш без звонка | `scry-native`, контракт пуша | после ADR пуша |
-| Widget | виджет щитов (ADR-0023) | `scry-native` `ScryWidgetProvider` | scry-edi.20 |
-| Tile | плитка быстрых настроек (ADR-0023) | `scry-native` `ScryTileService` | scry-edi.19 |
-| PublicReceipt | веб-страница квитанции `/r/{hash}` | сервер (artem) | artem |
+## Mockup to code
+
+Paths are under `apps/mobile/src/` unless they name a native file (`apps/mobile/modules/scry-native/`) or the server.
+
+| Mockup | What | Code |
+| --- | --- | --- |
+| Components | shared components | `lib/ui`, `lib/attribution`; gallery screen `app/design.tsx` (`scry://design`) |
+| Wordmark, Onboard2, ConnectSigning, ConnectDeclined, Permissions | onboarding steps 1 to 3 | `features/onboarding/ui`, `features/wallet/ui` |
+| Judge | Judge mode | `features/drill/ui/judge-screen.tsx` |
+| Shields | Shields tab | `features/guard/ui` |
+| Discover, DiscoverStocks, History | Discover and History tabs | `features/discover/ui`, `features/history/ui` |
+| Settings | Settings tab | `app/(tabs)/settings.tsx`, `features/settings/ui` |
+| SandboxChat, DrillSetup, RugDrill, DrillResult | Sandbox chat, Rug Drill | `features/sandbox/ui`, `features/drill/ui` |
+| TokenCard | full token X-Ray | `features/xray/ui` |
+| XRayWallet, XRayTicker, XRayRwa | wallet, ticker and RWA stock X-Ray | `features/xray/ui` |
+| Incident, Exit, Receipt | incident, exit, verdict receipt | `features/incident/ui`, `features/receipt/ui` |
+| SheetOverChat, SheetLoading, SheetOcr, SheetFound, SheetTx, SheetEmpty, SheetNotFound, SheetOffline | sheet: entry, loading, recognition, errors | `features/overlay/ui` |
+| SheetClean, SheetCaution, SheetTicker, SheetWallet, SheetShiller | verdict card in the sheet | `features/overlay/ui`, `features/xray/ui` |
+| BuyReview, BuyWarn, BuyBlocked, BuyDone | trade | `features/trade/ui` |
+| ArmGuard, SignStates | arming a Guard, signing states | `features/guard/ui`, `features/wallet/ui` |
+| ShareImage | 1080 × 1350 share image | `features/xray/ui/share-card.tsx` |
+| RedPhoneFull, RedPhoneManual, RedPhoneAnswered, RedPhoneDark | full-screen call (native) | `IncomingAlarmActivity.kt` |
+| Notifications (call, missed call) | call notifications | `AlarmController.kt` |
+| Notifications (quiet L1, heads-up L2 with exit) | push without a call ([ADR-0022](../../architecture/adr/0022-notice-push.md)) | `NoticeNotifier.kt` |
+| Bubble, AssistChips, SelectionMenu | bubble, assistant chips, "Scan with SCRY" in the text selection menu | `BubbleService.kt` and `features/bubble/ui`, `AssistChips.kt`, `OverlayActivity.kt` (`PROCESS_TEXT`) |
+| Widget | Shields widget ([ADR-0023](../../architecture/adr/0023-widget-and-tile.md)) | `ScryWidgetProvider.kt` |
+| Tile | Quick Settings tile ([ADR-0023](../../architecture/adr/0023-widget-and-tile.md)) | `ScryTileService.kt` |
+| PublicReceipt | public receipt web page `/r/{hash}` | server, `apps/server/src/receipts/receipts.ts` |

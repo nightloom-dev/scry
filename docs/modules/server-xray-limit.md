@@ -31,7 +31,7 @@ The last six rows (`ROUTE_CAPS`) spend few or no paid calls; they stop one token
 
 Normal use of the last six: Discover is five filters, each cached 5 min by the client with up to 3 retries (about 5 requests in a cold minute, about 20 when the feed fails). The app does not call `radar-token` (radar data comes inside X-Ray answers); its cap equals the X-Ray cap. The RPC proxy serves only the positions list (2 `getTokenAccountsByOwner` calls per fetch, cached a minute and refetched after a buy, arm, exit or network switch; trades do not pass through it). The SIWS challenge is one per Connect tap or network switch; devices one per app start, push-token rotation or sensitivity tap; ack comes from the native alarm, at most 2 per ring and 3 rings per incident. These last three are not retried.
 
-Basis: a token card is one fast, one deep and up to two deep re-polls (8 s apart, while partial and open), plus a ticker call for a clone, and React Query retries a failure three times. The positions list fires up to 20 fast requests at once, each retried once (40 per opening). The assistant calls `resolve/quick` on each screen read with two or more entities, and the overlay calls `resolve` once per launch. The caps are about three times the burstiest honest use. The app does not read `Retry-After`: a 429 goes to the general retry, and native chips turn grey on any error.
+Basis: a token card is one fast, one deep and up to two deep re-polls (8 s apart, while partial and open), plus a ticker call for a clone, and React Query retries a failure three times. The positions list fires up to 20 fast requests at once, each retried once (40 per opening). The assistant calls `resolve/quick` on each screen read with two or more entities, and the overlay calls `resolve` once per launch. The caps are about three times the burstiest honest use. The app does not read `Retry-After`: a 429 goes to the general retry, and native chips turn gray on any error.
 
 ## Redis down: open
 
@@ -44,7 +44,7 @@ These routes do not otherwise depend on the auth Redis, so a counter error logs 
 - Ticker: `note` is `note.ticker_listed` or `note.ticker_original` for the original, `note.ticker_clone_new` (`{hours}`, a clone under 72 h, at least 1) or `note.ticker_clone`; absent when the ranking is ambiguous. `level` is absent without a database or when its read fails.
 - Wallet: `recentTrades` are the 10 newest swaps. `pnl30d` is also `null` when, for a sold token, the PnL document shows more bought than the window or lacks the token. `rugDeployerTransfers` counts transfers with creators of tokens with a level-3 SCRY incident; 0 on a truncated page is `null`. `pastCalls` counts the mints this wallet was looked up for with a buy before the post (`wallet_calls`), `null` without balances. `viewer.sharedTokens` leaves out SOL, USDC and USDT. The dump penalty needs a buy before the post.
 
-## Other behaviour
+## Other behavior
 
 - Without a database the token X-Ray answers carry `radar: null`, R19 is not evaluated and the verdict is not partial; nothing is stored or recorded.
 - A news or insights document without a usable item (tokenized stocks) is "nothing to show", not a failure; only a body that is not a document fails.

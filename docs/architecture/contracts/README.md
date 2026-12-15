@@ -8,4 +8,4 @@ The source of truth is code in `packages/shared`:
 
 The `scry_guard` program interface is the internal contract between `server` and `guard`: `programs/scry-guard/idl/scry_guard.json`.
 
-A contract change needs an ADR, accepted by both leads, and tasks for the owners of every affected module. Until a neighbouring module is ready, work against a mock of its contract.
+A contract change needs an ADR ([adr/](../adr/)). In the same change, update the Kotlin copies in `scry-native` (`apps/mobile/modules/scry-native/contract.test.ts` fails on drift) and keep the fixtures valid against their schemas (`e2e/api/ac-0.3.test.ts`).

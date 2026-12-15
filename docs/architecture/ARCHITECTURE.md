@@ -113,7 +113,7 @@ its liquidity removal, pulls the same share (at most 80%) from the devnet pool.
 
 | Capability | Mainnet | Devnet |
 | --- | --- | --- |
-| X-Ray, Discover | Yes, CoinGecko on-chain data | No: CoinGecko does not index devnet |
+| X-Ray, Discover | Yes, CoinGecko on-chain data | Same mainnet data: CoinGecko does not index devnet, and these routes take no cluster |
 | Buy | Jupiter, simulated before the app gets it | Server-built swap on a DAMM v2 pool |
 | Guard arm, exit | `501 mainnet_unsupported` | Yes |
 | Keeper auto-exit | - | DAMM v2 guards; other DEXes (PumpSwap) get a manual-exit call |
@@ -195,8 +195,12 @@ owner approves as SPL delegate for a set amount.
 
 ## Enforced rules
 
-`scripts/verify` (typecheck, lint, depcruise, tests) runs in CI on every pull request and every push to main. Rule texts:
-[INVARIANTS.md](INVARIANTS.md).
+CI (`.github/workflows/verify.yml`) runs on every pull request and every push to `main`: typecheck, ESLint,
+dependency-cruiser (`pnpm arch`, rules in `.dependency-cruiser.cjs`) and vitest, plus `anchor test` when `programs/`
+changes. Its `android` job builds the debug APK and runs the Kotlin JUnit tests of `scry-native` on pull requests that
+touch `apps/mobile/`, `packages/shared/` or the lockfile, and on manual runs; a `gitleaks` job scans commits for
+secrets. `pnpm check` runs the typecheck, ESLint, dependency-cruiser and vitest steps locally. The `INV-N` labels are
+stable rule ids that the module notes refer to.
 
 | Rule | Check |
 | --- | --- |
@@ -207,21 +211,21 @@ owner approves as SPL delegate for a set amount.
 | Wallet SDKs only in `wallet`, `core`, `cluster`; wallet error classifier only in `wallet` | depcruise `wallet-sdk-only-in-wallet`, `wallet-errors-only-in-wallet` (INV-13, 14) |
 | Fixtures match schemas; every fact has a source | `e2e/api/ac-0.3.test.ts` |
 | TS and Kotlin entity grammars agree | `packages/shared/src/entities.test.ts` and `EntityGrammarTest.kt`, both over `packages/shared/test-vectors/entities.json` |
-| Every dependency is allowed by an ADR | verify `deps-allowlist` (INV-3) |
 
 ## Decisions
 
-ADR bodies are in Russian; titles are translated here. Files: [adr/](adr/).
+Files: [adr/](adr/). Dependencies live in `package.json`, `Cargo.toml` and the Gradle files; the ADR that added a
+dependency records why.
 
 | ADR | Decision |
 | --- | --- |
 | 0001 | Record decisions as ADRs |
 | 0002 | TypeScript toolchain baseline |
-| 0003 | pnpm monorepo, stack, verify gate |
+| 0003 | pnpm monorepo and stack |
 | 0004 | Gradle dependencies of `scry-native` |
 | 0005 | JUnit dependencies of `scry-native` |
 | 0006 | `expo-asset` for the sandbox image (sharing: see 0020) |
-| 0007 | Incident ack authorised by the install token |
+| 0007 | Incident ack authorized by the install token |
 | 0008 | Server computes the default Arm floor |
 | 0009 | Overlay "back" routed natively |
 | 0010 | Kotlin contract copies checked by a test |
@@ -240,3 +244,4 @@ ADR bodies are in Russian; titles are translated here. Files: [adr/](adr/).
 | 0023 | Shields widget (RemoteViews), QS tile, clipboard probe |
 | 0024 | Optional v2 design fields in X-Ray and trade |
 | 0025 | `ws` library for `/v1/live` |
+| 0026 | Stack as built: no CoinGecko SDK, DEX SDKs, chart or bottom-sheet libraries |

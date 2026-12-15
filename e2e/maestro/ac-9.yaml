@@ -1,6 +1,6 @@
 # A data surface (token X-Ray) -> the "Powered by CoinGecko API" and "Computed by SCRY" badges are visible.
 # Before running: an APK with EXPO_PUBLIC_API_MOCK=1 (fixture xrayToken.danger.json, GIGA).
-# The other surfaces (Shields, incident, call, share card) get their own steps as they become ready.
+# Only the token X-Ray is checked here; the other data surfaces (Shields, incident, call, share card) are not.
 # Run: maestro test e2e/maestro/ac-9.yaml
 appId: dev.nightloom.scry
 name: AC-9 attribution on X-Ray

@@ -1,6 +1,5 @@
 # Module guard (`scry_guard`)
 
-- Owner: artem
 - Paths: `programs/scry-guard/`
 - Contract for `server`: the IDL `programs/scry-guard/idl/scry_guard.json`. Its `address` (`ACv6JJUf7vA3busnsjSJcbmzvHrSW1QdkcTCrBpML4Ac`, devnet only) is the program id the server uses.
 
@@ -64,7 +63,7 @@ Measured in LiteSVM with real DEX binaries; CU vary between runs (bump search fo
 | DAMM v2, USDC quote | 112k-186k | 300 000 |
 | PumpSwap, wSOL quote | 163k-186k | 300 000 (the app does not build PumpSwap) |
 
-## Behaviour notes
+## Behavior notes
 
 - `refresh_reference` is owner-signed, not keeper-signed: an inflated vault (buy, refresh, sell back) would open Stage B. It sets `reference = max(reference, vault balance)`.
 - `cancel`: `token_program` must own `token_account` unless it is closed (else `WrongTokenProgram`). A closed or frozen account is not revoked; the Guard still closes.

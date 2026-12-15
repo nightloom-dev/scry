@@ -1,6 +1,6 @@
 # shared: `@scry/shared`
 
-Owner: naezo (see `OWNERS`). Path: `packages/shared/`.
+Path: `packages/shared/`.
 
 ## Purpose
 
@@ -22,10 +22,10 @@ Package exports: `.`, `./fixtures/*`, `./test-vectors/*`.
 
 ## Rules
 
-- `src/api/` is a contract: changes go through an ADR and are protected for workers (INV-10).
+- `src/api/` is a contract: a change needs an ADR ([contracts](../architecture/contracts/README.md)).
 - Push payloads and the types of native HTTP calls have Kotlin copies in `scry-native`. After changing `AlarmPush`, `NoticePush`, `WidgetPush`, `IncidentAckRequest`, `ResolveQuickRequest`, `GuardsResponse` or `routes.incidentAck`, update the Kotlin side in the same branch (INV-11, see [native.md](native.md)).
 - After changing `entities.ts`, update `test-vectors/entities.json`; the Kotlin `EntityGrammar` must pass the same vectors.
-- The `ago` parameter of localized texts (`I18n` params) is integer seconds; the client formats it (ADR-0016). `ArmRequest.floorPct` is nullable and the server returns the resolved value (ADR-0008). A repeated `txConfirm` is idempotent (ADR-0015).
+- The `ago` parameter of keyed texts (`I18n` params) is integer seconds; the client formats it (ADR-0016). `ArmRequest.floorPct` is nullable and the server returns the resolved value (ADR-0008). A repeated `txConfirm` is idempotent (ADR-0015).
 - Fixtures must stay valid against their schemas; a new route needs a fixture the mock client can serve.
 
 ## Tests

@@ -10,7 +10,7 @@ __pycache__/
 .env.*
 !.env.example
 
-# Mobile (Expo CNG: android/ генерирует expo prebuild)
+# Mobile (Expo CNG: expo prebuild generates android/)
 apps/mobile/android/
 apps/mobile/ios/
 .expo/

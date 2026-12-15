@@ -1,6 +1,6 @@
 # native: `scry-native`
 
-Owner: naezo (see `OWNERS`). Path: `apps/mobile/modules/scry-native/`. An Expo Module in Kotlin that holds every Android system integration; the JS API is `index.ts` and `src/types.ts`.
+Path: `apps/mobile/modules/scry-native/`. An Expo Module in Kotlin that holds every Android system integration; the JS API is `index.ts` and `src/types.ts`.
 
 Related ADRs: 0003, 0004, 0005, 0007, 0009, 0010, 0013, 0020, 0022, 0023.
 
@@ -50,7 +50,7 @@ Kotlin cannot import `@scry/shared`, so `contract.test.ts` reads the sources as 
 ## Constraints
 
 - Screenshots, clipboard and screen text never leave the device and are not logged; only entities go to `resolve/quick`. Native code calls the server only at `POST /v1/incidents/{id}/ack` (install token; works without a JWT), `POST /v1/resolve/quick` and `GET /v1/guards`. The bundled ML Kit sends Google anonymous API usage statistics (no images or text). Red Phone loads token logos only from CoinGecko hosts.
-- Visible strings live in `res/values/strings.xml` and `values-ru/strings.xml` (no automated parity check). Red Phone TTS text arrives in the push; the voice uses `Locale.getDefault()`. `Session.locale` is stored but not read natively.
+- Visible strings live in `res/values/strings.xml`; the app is English-only. Red Phone TTS text arrives in the push; the voice uses `Locale.getDefault()`. `Session.locale` is stored but not read natively.
 - New Gradle dependencies need an ADR (0004, 0005); the host's React Native is `compileOnly`.
 
 ## Build and tests

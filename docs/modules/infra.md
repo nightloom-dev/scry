@@ -1,6 +1,5 @@
 # Module infra
 
-- Owner: artem (see OWNERS)
 - Paths: `infra/`
 - Contract: `infra/.env.example` (variable names only)
 - Related: [ADR-0003](../architecture/adr/0003-monorepo-and-stack.md)

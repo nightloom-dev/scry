@@ -1,6 +1,5 @@
 # server: overview
 
-- Owner: artem (see OWNERS)
 - Paths: `apps/server/`
 - Contracts: `@scry/shared` (API v1 routes and DTOs, `packages/shared/src/api/routes.ts`); IDL `scry_guard` ([guard.md](guard.md))
 - ADR: ADR-0003
@@ -73,7 +72,7 @@ Also: [drill.md](drill.md), [guard.md](guard.md), [infra.md](infra.md).
 - **Rate limits.** X-Ray, resolve, Discover, radar summary, RPC, devices, ack and SIWS challenge are limited per install and fail open when Redis is down. Quote, vote, tip and install limits fail closed (500). Mints unknown to CoinGecko are cached 60 s.
 - **Funds.** The server never signs a user transaction: trade, guard, tip and receipt routes return unsigned v0 transactions. The keeper key signs only guard `execute`; the proceeds, less a fee of at most 1%, go to the owner ([guard.md](guard.md)).
 - **Secrets.** `KEEPER_KEYPAIR` and `DRILL_AUTHORITY_KEYPAIR` are file paths read by the worker only. Without them auto-exit answers `manual` and Drill answers 503. `RECEIPT_SIGNING_KEY` and `JWT_PRIVATE_KEY` are read by the api only; a broken key stops startup and the error never quotes it.
-- **Privacy.** `DELETE /v1/me` deletes or anonymises the wallet's account data, unlinks its installs and never touches the chain: an armed guard stays until the user cancels it. Logs carry no wallet addresses ([server-privacy.md](server-privacy.md)).
+- **Privacy.** `DELETE /v1/me` deletes or anonymizes the wallet's account data, unlinks its installs and never touches the chain: an armed guard stays until the user cancels it. Logs carry no wallet addresses ([server-privacy.md](server-privacy.md)).
 - **CoinGecko credits.** One daily budget (`CG_DAILY_CREDIT_BUDGET`, default 16000) is counted in Redis for api and worker. P3 work stops when spending runs ahead of the day; P0 to P2 are never refused, so the quote route caps credits per wallet, install and IP per day. A restart reads the day's total first; the worker waits for calls in flight before its last push ([server-trade.md](server-trade.md), [server-coingecko.md](server-coingecko.md)).
 - **One push per outcome.** One open incident and at most one unresolved send per watch; each alarm update is one check-and-write statement.
 

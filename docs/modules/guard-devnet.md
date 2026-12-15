@@ -1,10 +1,10 @@
-# guard: devnet deployment (runbook for a person)
+# guard: devnet deployment runbook
 
 Everything is on devnet. Private keys never leave your machine and the server: share only public addresses. The wallets are files in `~/scry-keys/` (outside the repository). The script `apps/server/scripts/guard-admin.ts` reads the admin file itself, never prints the key, and cannot work on mainnet (it first checks the devnet genesis hash).
 
 The size of `scry_guard.so` is 391360 bytes (`anchor build`). Rent per `solana rent --url devnet`: ProgramData 1.0082 SOL (stays), the program account 0.0004 SOL, the deploy buffer 1.0082 SOL (temporary, returned). Keep **2.5 SOL** on admin: this leaves headroom for the peak (buffer and ProgramData, up to 2.02 SOL + fees); the net cost of the deploy is about 1.01 SOL, the rest is returned. The formula: `solana rent (45 + .so size)` plus `solana rent 36` plus `solana rent (37 + .so size)` at the peak. If a new version of the .so is larger, recompute.
 
-## 1. Keys (public addresses may be sent)
+## 1. Keys (public addresses are safe to share)
 ```
 mkdir -p ~/scry-keys && chmod 700 ~/scry-keys && export PATH="$HOME/.local/share/solana/install/active_release/bin:$PATH"
 for k in program admin keeper drill; do solana-keygen new --no-bip39-passphrase -s -o ~/scry-keys/$k.json >/dev/null; echo $k $(solana-keygen pubkey ~/scry-keys/$k.json); done
@@ -49,7 +49,7 @@ pnpm exec tsx scripts/guard-admin.ts show-config
 Without a deploy it prints `program account does not exist`, without init `Config account does not exist`. Your own RPC (Helius): `--rpc <url>`, the key in the URL is never printed.
 
 ## 6. Server
-1. On the server, in the repository root: `sudo mkdir -p infra/secrets`. From your machine: `scp ~/scry-keys/keeper.json ~/scry-keys/drill.json <server>:<repository>/infra/secrets/`. Then set permissions on the server: `sudo chown 1000:1000 infra/secrets/*.json && sudo chmod 400 infra/secrets/*.json`. Only scp/ssh, never through a chat.
+1. On the server, in the repository root: `sudo mkdir -p infra/secrets`. From your machine: `scp ~/scry-keys/keeper.json ~/scry-keys/drill.json <server>:<repository>/infra/secrets/`. Then set permissions on the server: `sudo chown 1000:1000 infra/secrets/*.json && sudo chmod 400 infra/secrets/*.json`. Copy keys only over scp or ssh, never through chat.
 2. In `infra/.env` (the format is checked against `apps/server/src/config.ts`):
 ```
 KEEPER_KEYPAIR=/run/scry-secrets/keeper.json
