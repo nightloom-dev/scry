@@ -290,7 +290,7 @@ export function TradeCard({ mint, guardSupported, onArm, onDone, onQuote, fixed 
           </View>
           {note ? <Text style={{ marginTop: space[3] }}>{t(note.key, note.params)}</Text> : null}
           {training ? <Text style={{ marginTop: space[1] }} tone="inkMuted" variant="bodySm">{t('trade.training_no_reference')}</Text> : shown.checkReasons.filter((r) => !(note && r.key === 'check.deviation')).map((r) => <Text key={r.key} style={{ marginTop: space[1] }} tone="inkMuted" variant="bodySm">{t(r)}</Text>)}
-          {txs.length ? <View style={{ marginTop: space[3], opacity: fresh ? 1 : 0.5 }}><TxPreview feeUsd={shown.feeUsd} txs={txs} /></View> : null}
+          {txs.length ? <View style={{ marginTop: space[3], opacity: fresh || stale ? 1 : 0.5 }}><TxPreview feeUsd={shown.feeUsd} txs={txs} /></View> : null}
         </View>
       ) : null}
 
