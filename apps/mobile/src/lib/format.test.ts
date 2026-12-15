@@ -38,6 +38,8 @@ describe('formatError: drill and rate limit', () => {
 
 describe('formatPct', () => {
   it('plus sign only on positives', () => expect([formatPct(0.39), formatPct(-1), formatPct(0), formatPct(-96.4)]).toEqual(['+0.39%', '\u22121%', '0%', '\u221296.4%']));
+  it('rounds to 2 decimals; a change that rounds to zero has no sign', () =>
+    expect([formatPct(-4.352340038189729), formatPct(12.006), formatPct(0.001), formatPct(-0.004)]).toEqual(['\u22124.35%', '+12.01%', '0%', '0%']));
 });
 
 describe('formatHm / formatShortDate', () => {

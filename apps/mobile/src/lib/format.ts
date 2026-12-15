@@ -8,8 +8,11 @@ import { lang, t } from './i18n'
 export const formatPrice = (n: number | null) =>
   n === null ? '-' : `$${fmt(n, n < 1 ? { maximumSignificantDigits: 4 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 export { formatUsd };
-/** Signed percent: 0.39 -> +0.39%, -1 -> −1% (U+2212, as in formatUsd). */
-export const formatPct = (n: number) => `${n > 0 ? '+' : n < 0 ? '\u2212' : ''}${Math.abs(n)}%`;
+/** Signed percent, at most 2 decimals: 0.39 -> +0.39%, -4.3523 -> −4.35%, -1 -> −1% (U+2212, as in formatUsd). */
+export function formatPct(n: number) {
+  const abs = Math.round(Math.abs(n) * 100) / 100;
+  return `${abs === 0 ? '' : n > 0 ? '+' : '\u2212'}${abs}%`;
+}
 /** Quantities: up to 4 decimals. */
 export const formatNum = (n: number) => fmt(n, { maximumFractionDigits: 4 });
 /** Shortened address/mint: 4 chars, U+2026, 4 chars (`AbCd…WxYz`). One format: "..." in Geist Mono merges into ". .". */
