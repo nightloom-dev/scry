@@ -10,6 +10,7 @@ import { t } from '@/lib/i18n'
 import { PriceChart } from '@/lib/ui/price-chart'
 import { FactList, FactRow } from '@/lib/ui/fact-row'
 import { factTone } from '@/lib/ui/controls-logic'
+import { Smooth } from '@/lib/ui/motion'
 import { Text } from '@/lib/ui/text'
 import { color, space } from '@/lib/ui/tokens'
 import { useLiveStream } from '../data-access/use-live-stream'
@@ -49,43 +50,46 @@ export function XrayTokenCard({ mint, armed = false, compact = false, onFull, on
   if (!data || !verdict) return <Text>{t('xray.error')}</Text>
 
   const { token } = data
+  const flow = flowView(live.state, data.liveFlow)
   const price1h = price1hOf(token.price1h)
-  const chart = price1h ? <PriceChart chart={price1h} height={64} label={t('xray.price1h')} /> : null
+  const chart = price1h ? <Smooth fade><PriceChart chart={price1h} height={64} label={t('xray.price1h')} /></Smooth> : null
   if (compact) {
     const hold = holdView(data.personal, token.priceUsd)
     const rows = sheetFacts(verdict.facts, verdict)
     return (
-      <View style={{ gap: space[4] }}>
+      <View key="compact" style={{ gap: space[4] }}>
         <TokenHeader status={verdict.status} token={token} />
         <View style={{ backgroundColor: color.line, height: 1, marginHorizontal: -space[6] }} />
         <ScoreBlock phase={{ refined, refining }} verdict={verdict} />
-        <Text variant="heading">{t(verdict.headline)}</Text>
+        <Smooth fade key={verdict.headline.key}><Text variant="heading">{t(verdict.headline)}</Text></Smooth>
         {chart}
         {rows.length || hold ? (
-          <FactList>
-            {rows.map((f) => <FactRow key={f.rule} label={t(f.title)} source={sourceText(f.sources)} severity={f.severity} tone={factTone(f.severity)} />)}
-            {hold ? <FactRow indent label={t('overlay.sk.hold')} tone="ink" value={`${[formatNum(hold.amount), token.symbol].filter(Boolean).join(' ')}${hold.usd === null ? '' : ` · ${formatUsd(hold.usd)}`}`} /> : null}
-          </FactList>
+          <Smooth>
+            <FactList>
+              {rows.map((f) => <Smooth fade key={f.rule}><FactRow label={t(f.title)} source={sourceText(f.sources)} severity={f.severity} tone={factTone(f.severity)} /></Smooth>)}
+              {hold ? <Smooth fade><FactRow indent label={t('overlay.sk.hold')} tone="ink" value={`${[formatNum(hold.amount), token.symbol].filter(Boolean).join(' ')}${hold.usd === null ? '' : ` · ${formatUsd(hold.usd)}`}`} /></Smooth> : null}
+            </FactList>
+          </Smooth>
         ) : null}
         <TokenActions key={verdict.id} armed={armed} provisional={isProvisional({ refined, refining })} compact mint={mint} onArm={onArm} onClose={onClose} onFull={onFull} onOpenToken={onOpenToken} onTrade={onTrade} original={original} receiptUrl={receiptUrl} token={token} verdict={verdict} />
-        <CoinGeckoAttribution variant="footer" />
+        <Smooth><CoinGeckoAttribution variant="footer" /></Smooth>
       </View>
     )
   }
   return (
-    <View onTouchStart={live.touch} style={{ gap: space[6] }}>
+    <View key="full" onTouchStart={live.touch} style={{ gap: space[6] }}>
       <TokenHeader status={verdict.status} token={token} />
-      <View style={{ gap: space[4] }}>
+      <Smooth style={{ gap: space[4] }}>
         <ScoreBlock phase={{ refined, refining }} verdict={verdict} />
-        <Text variant="heading">{t(verdict.headline)}</Text>
-      </View>
+        <Smooth fade key={verdict.headline.key}><Text variant="heading">{t(verdict.headline)}</Text></Smooth>
+      </Smooth>
       {chart}
-      <FactsSection facts={verdict.facts} />
-      {data.personal ? <PersonalCard p={data.personal} /> : null}
-      <LiveBlock view={flowView(live.state, data.liveFlow)} />
-      {data.radar ? <RadarBlock mint={mint} radar={data.radar} /> : null}
+      <Smooth><FactsSection facts={verdict.facts} /></Smooth>
+      {data.personal ? <Smooth fade><PersonalCard p={data.personal} /></Smooth> : null}
+      {flow ? <Smooth><LiveBlock view={flow} /></Smooth> : null}
+      {data.radar ? <Smooth fade><RadarBlock mint={mint} radar={data.radar} /></Smooth> : null}
       {data.radar ? <SkrTip radar={data.radar} /> : null}
-      <CoinGeckoAttribution variant="footer" />
+      <Smooth><CoinGeckoAttribution variant="footer" /></Smooth>
       <TokenActions key={verdict.id} armed={armed} provisional={isProvisional({ refined, refining })} mint={mint} onClose={onClose} onArm={onArm} onOpenToken={onOpenToken} onTrade={onTrade} original={original} receiptUrl={receiptUrl} token={token} verdict={verdict} />
     </View>
   )

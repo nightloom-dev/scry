@@ -1,9 +1,11 @@
 import type { Verdict } from '@scry/shared'
 import { useEffect, useState } from 'react'
 import { View } from 'react-native'
+import Animated from 'react-native-reanimated'
 
 import { t } from '@/lib/i18n'
 import { VerdictBadge } from '@/lib/ui/badge'
+import { Smooth, useTransitions } from '@/lib/ui/motion'
 import { verdictBadge } from '@/lib/ui/badge-view'
 import { Text } from '@/lib/ui/text'
 import { color, space } from '@/lib/ui/tokens'
@@ -14,6 +16,7 @@ import { MARKER_W, markerLeft, tickCount } from '../util/score-strip'
 /** Purely decorative: the score is already announced. */
 function TickStrip({ score, level, muted }: { score: number; level: Verdict['level']; muted: boolean }) {
   const [w, setW] = useState(0)
+  const tr = useTransitions()
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height: 20 }}>
       <View style={{ bottom: 0, flexDirection: 'row', height: 8, left: 0, overflow: 'hidden', position: 'absolute', right: 0 }}>
@@ -21,7 +24,7 @@ function TickStrip({ score, level, muted }: { score: number; level: Verdict['lev
           <View key={i} style={{ backgroundColor: color.lineStrong, height: 8, marginRight: 5, width: 1 }} />
         ))}
       </View>
-      <View style={{ backgroundColor: color[muted ? 'inkMuted' : verdictBadge(level).fg], bottom: 0, left: markerLeft(score, w), position: 'absolute', top: 0, width: MARKER_W }} />
+      {w > 0 ? <Animated.View layout={tr.layout} style={{ backgroundColor: color[muted ? 'inkMuted' : verdictBadge(level).fg], bottom: 0, left: markerLeft(score, w), position: 'absolute', top: 0, width: MARKER_W }} /> : null}
     </View>
   )
 }
@@ -48,8 +51,9 @@ export function ScoreBlock({ verdict, phase }: { verdict: Pick<Verdict, 'level' 
   return (
     <View style={{ gap: space[3] }}>
       <View style={{ alignItems: 'center', columnGap: space[3], flexDirection: 'row', justifyContent: 'space-between', minHeight: 32 }}>
-        <VerdictBadge checking={provisional} level={verdict.level} />
-        {note === 'updated' ? <UpdatedNote asOf={verdict.dataAsOf!} /> : note ? <Text style={{ flexShrink: 1, textAlign: 'right' }} tone="inkMuted" variant="label">{t(note)}</Text> : null}
+        {/* Keyed so the quick -> deep switch fades the new badge and note in instead of swapping at once. */}
+        <Smooth fade key={provisional ? 'checking' : verdict.level} style={{ alignSelf: 'flex-start' }}><VerdictBadge checking={provisional} level={verdict.level} /></Smooth>
+        {note ? <Smooth fade key={note} style={{ flexShrink: 1 }}>{note === 'updated' ? <UpdatedNote asOf={verdict.dataAsOf!} /> : <Text style={{ flexShrink: 1, textAlign: 'right' }} tone="inkMuted" variant="label">{t(note)}</Text>}</Smooth> : null}
       </View>
       <View style={{ flexDirection: 'row', gap: space[4], minHeight: 56 }}>
         <Text accessibilityLabel={scoreLabel} accessibilityLiveRegion="polite" style={{ minWidth: 40 }} tone={provisional ? 'inkMuted' : 'ink'} variant="score">{verdict.score}</Text>
