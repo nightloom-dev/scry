@@ -62,3 +62,13 @@ export const pullSeconds = (d: DrillResponse) => d.timeline.find((e) => e.kind =
 
 /** What would be left of $100 after 5 minutes without Escape Hatch in the recorded incident (savedPer100Usd is the loss per $100). */
 export const withoutHatchUsd = (d: DrillResponse) => (d.savedPer100Usd === null ? null : Math.max(0, 100 - d.savedPer100Usd))
+
+/**
+ * What the record shows when it has no price after the pull (savedPer100Usd is null, so no "saved" figure exists): the share of
+ * liquidity that left. With all of it gone, the text adds that after the pull $100 of the token had no buyer; a partial pull does not
+ * support that claim. It says nothing about an exit: one that reacts to a full drain meets an empty pool too.
+ */
+export const recordedNote = (d: DrillResponse): { key: string; params: { pct: number } } | null => {
+  const pct = d.savedPer100Usd === null ? d.timeline.find((e) => e.kind === 'lp_removed')?.text.params?.pct : undefined
+  return typeof pct === 'number' && pct > 0 ? { key: pct >= 100 ? 'drill.result.recorded_all' : 'drill.result.recorded', params: { pct } } : null
+}
