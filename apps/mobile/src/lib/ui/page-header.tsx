@@ -8,7 +8,7 @@ import { BlinkDot } from './motion';
 import { Text } from './text';
 import { space } from './tokens';
 
-/** Заголовок экрана: title слева, справа статус mono label с Blink-точкой (задаёт экран). */
+/** Screen title on the left; on the right a mono status label with a Blink dot (set by the screen). */
 export function PageHeader({ title, status, right, testID }: { title: string; status?: string | null; right?: ReactNode; testID?: string }) {
   return (
     <View style={{ alignItems: 'center', columnGap: space[3], flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', minHeight: 32, rowGap: space[2] }} testID={testID}>
@@ -23,7 +23,7 @@ export function PageHeader({ title, status, right, testID }: { title: string; st
   );
 }
 
-/** Вариант с кнопкой «назад» и подписью по центру (X-RAY, Drill); зоны 48x48, справа необязательный узел (`right`, например DEVNET). */
+/** Variant with a back button and a centered caption (X-RAY, Drill); 48x48 hit zones, optional right node (`right`, e.g. DEVNET). */
 export function BackHeader({ label, onBack, right, testID }: { label: string; onBack: () => void; right?: ReactNode; testID?: string }) {
   return (
     <View style={{ alignItems: 'center', flexDirection: 'row', height: 48, justifyContent: 'space-between' }} testID={testID}>
