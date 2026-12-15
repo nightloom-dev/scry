@@ -17,7 +17,7 @@ describe('config', () => {
       'HELIUS_API_KEY', 'HELIUS_MAINNET_URL', 'HELIUS_DEVNET_URL', 'COINGECKO_API_KEY', 'CG_DAILY_CREDIT_BUDGET'].map((k) => [k, '']));
     const c = loadConfig({ DATABASE_URL: 'postgres://x', REDIS_URL: 'redis://x', ...empty });
     expect(c).toMatchObject({
-      PORT: 8787, HOST: '0.0.0.0', SIWS_DOMAIN: 'scry.nightloom.dev', SIWS_URI: 'https://scry.nightloom.dev',
+      PORT: 8787, HOST: '0.0.0.0', SIWS_DOMAIN: 'scry.nightloom-dev.com', SIWS_URI: 'https://scry.nightloom-dev.com',
       HELIUS_MAINNET_URL: 'https://mainnet.helius-rpc.com', HELIUS_DEVNET_URL: 'https://devnet.helius-rpc.com',
     });
     for (const k of ['JWT_PRIVATE_KEY', 'SOLANA_RPC_URL', 'TRUST_PROXY', 'HELIUS_API_KEY', 'COINGECKO_API_KEY'] as const) {

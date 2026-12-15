@@ -41,7 +41,7 @@ export type ChainPort = {
 
 /** `definite`: the transaction certainly did not take effect (refused, or failed on chain), so a retry is safe. Anything else after a send is ambiguous. */
 export class DrillTxError extends Error {
-  constructor(message: string, readonly detail?: unknown, readonly definite = false) { super(message); }
+  constructor(message: string, readonly detail?: unknown, readonly definite = false, /** refused at send, never broadcast */ readonly refused = false) { super(message); }
 }
 /**
  * `setup` failed; it is never returned as a result. Contract for the caller (the server core reads these three fields
@@ -54,6 +54,12 @@ export class DrillTxError extends Error {
  */
 export class DrillSetupError extends Error {
   constructor(message: string, readonly stage: 'balance' | 'token' | 'pool', readonly mint: string | null, readonly pool: string | null, readonly cause?: unknown) { super(message); }
+  /** Why, for the log: our own text and the RPC error code. Never the raw error, which may quote the RPC URL. */
+  get reason(): string | undefined {
+    if (!(this.cause instanceof DrillTxError)) return undefined;
+    const code = (this.cause.detail as { context?: { __code?: unknown } } | undefined)?.context?.__code;
+    return typeof code === 'number' ? `${this.cause.message} (${code})` : this.cause.message;
+  }
 }
 
 export const DRILL_SYMBOL = 'DRILL';
@@ -66,6 +72,8 @@ export const POOL_FEE_NUMERATOR = 10_000_000n; // 1% base fee over 1e9
 export const SETUP_OVERHEAD_LAMPORTS = 50_000_000n;
 /** The whole of `setup` is bounded by this; the core cuts the call at 40 s. */
 export const SETUP_BUDGET_MS = 35_000;
+/** Pause before a refused setup transaction is built again. */
+export const SETUP_RETRY_MS = 800;
 // The core cuts calls at 40 s (setup), 15 s (pull), 60 s (cleanup), 5 s (reserve). Every RPC call made under a deadline is cut at
 // min(1.5 s, time left) and none starts after it, so a call ends at its budget plus local work (milliseconds): setup ~35 s, pull ~12 s,
 // cleanup ~50 s, reserve <= 1.5 s (the devnet check is inside the same budget; it is made once, then remembered).
@@ -137,6 +145,19 @@ export class DevnetDrillChain implements DrillChain {
   }
 
   /**
+   * `run` for the setup: a transaction refused before it was broadcast is built again, up to 3 tries. RPC nodes lag each other by a slot
+   * or two, so the node that checks the second transaction may not know the mint made by the first one yet.
+   */
+  private async runSetup(ixs: Instruction[], o: { extra: KeyPairSigner[]; deadline: number; onSend?: () => void }): Promise<string> {
+    for (let left = 2; ; left--) {
+      try { return await this.run(ixs, o); } catch (e) {
+        if (!left || !(e instanceof DrillTxError && e.refused) || Date.now() + SETUP_RETRY_MS >= o.deadline) throw e;
+        await new Promise((r) => setTimeout(r, SETUP_RETRY_MS));
+      }
+    }
+  }
+
+  /**
    * Two transactions. 1: mint DRILL and mint the whole supply to the authority. 2: create the authority's wSOL account
    * (idempotently: drills share it and pulls close it), wrap the pool's SOL, create the pool (with the position NFT) and, in
    * the same transaction, the 0.05 SOL drip, so a judge is never funded for a pool that does not exist. Any failure after the
@@ -155,7 +176,7 @@ export class DevnetDrillChain implements DrillChain {
     try {
       const [tokenAta, wsolAta] = await Promise.all([ata(this.authority, mint.address, TOKEN_PROGRAM), ata(this.authority, WSOL, TOKEN_PROGRAM)]);
       const math = initialPoolMath(POOL_LAMPORTS, DRILL_SUPPLY);
-      await this.run([
+      await this.runSetup([
         createAccountIx(this.authority, mint.address, rentExempt(MINT_SPACE), MINT_SPACE, TOKEN_PROGRAM),
         initializeMint2(mint.address, DRILL_DECIMALS, this.authority),
         createAtaIdempotent(this.authority, tokenAta, this.authority, mint.address, TOKEN_PROGRAM),
@@ -167,7 +188,7 @@ export class DevnetDrillChain implements DrillChain {
         creator: this.authority, nftMint: nft.address, mintA: WSOL, mintB: mint.address, programA: TOKEN_PROGRAM, programB: TOKEN_PROGRAM,
         payerA: wsolAta, payerB: tokenAta, liquidity: math.liquidity, sqrtPrice: math.sqrtPrice, feeNumerator: POOL_FEE_NUMERATOR,
       });
-      const sig = await this.run([
+      const sig = await this.runSetup([
         ...computeBudgetIxs(),
         createAtaIdempotent(this.authority, wsolAta, this.authority, WSOL, TOKEN_PROGRAM),
         transferSol(this.authority, wsolAta, POOL_LAMPORTS),
@@ -313,7 +334,7 @@ export function rpcPort(rpc: Rpc, o: { confirmWaitMs?: number; pollMs?: number; 
         await timed(rpc.sendTransaction(getBase64EncodedWireTransaction(tx) as never, { encoding: 'base64', preflightCommitment: 'confirmed' }), d);
       } catch (e) {
         // a timeout is not a refusal: the transaction may still land, so go on to the confirmation wait (same signature)
-        if (errName(e) !== 'TimeoutError') throw new DrillTxError('transaction rejected', e, true);
+        if (errName(e) !== 'TimeoutError') throw new DrillTxError('transaction rejected', e, true, true);
       }
       return getSignatureFromTransaction(tx);
     },

@@ -19,13 +19,14 @@ function boot() {
   let sends = 0;
   const sizes: number[] = [];
   const hooks: Record<number, () => Promise<void>> = {}; // runs just before the n-th send (other drills' work in between)
-  const port: ChainPort & { failOnSend?: number; landThenTimeoutOn?: number; late?: string } = {
+  const port: ChainPort & { failOnSend?: number; refuseOn?: number[]; landThenTimeoutOn?: number; late?: string } = {
     async blockhash() { return { blockhash: svm.latestBlockhash(), lastValidBlockHeight: 1n << 40n } as never; },
     async send(tx: Transaction) {
       const n = ++sends;
       sizes.push(getTransactionEncoder().encode(tx).length);
       const hook = hooks[n];
       if (hook) { delete hooks[n]; await hook(); }
+      if (port.refuseOn?.includes(n)) throw new DrillTxError('transaction rejected', { context: { __code: -32002 } }, true, true); // preflight on a node that is behind
       if (port.failOnSend === n) throw new DrillTxError('injected failure');
       const r = svm.sendTransaction(tx);
       svm.expireBlockhash(); // identical transactions would otherwise be AlreadyProcessed
@@ -367,6 +368,18 @@ describe('DevnetDrillChain on LiteSVM with the real DAMM v2 binary', () => {
     expect(await w.chain.reserveLamports()).toBeGreaterThan(19n * SOL);
   });
 
+  it('a setup transaction refused by a lagging node is built again; the third refusal is the error, with the reason for the log', async () => {
+    const w = await world();
+    w.port.refuseOn = [2, 3];
+    const s = await w.chain.setup({ wallet: w.judge.address, fund: true });
+    expect([w.sends(), poolOf(w.svm, s.pool).tokenBMint, s.fundedLamports]).toEqual([4, s.mint, DRIP_LAMPORTS.toString()]);
+
+    const z = await world();
+    z.port.refuseOn = [2, 3, 4];
+    const err = await z.chain.setup({ wallet: z.judge.address, fund: true }).then(() => { throw new Error('setup passed'); }, (e) => e as DrillSetupError);
+    expect([err.stage, err.reason, z.sends()]).toEqual(['pool', 'transaction rejected (-32002)', 4]);
+  }, 20_000);
+
   it('a failure of the first transaction carries stage token with mint and pool', async () => {
     const w = await world();
     w.port.failOnSend = 1;
@@ -389,7 +402,7 @@ describe('DevnetDrillChain on LiteSVM with the real DAMM v2 binary', () => {
     expect(signature).toBe(getSignatureFromTransaction(tx));
     await port.confirm(signature, tx);
     const refusing = { sendTransaction: () => ({ send: async () => { throw new Error('preflight failed'); } }) } as never;
-    await expect(rpcPort(refusing).send(tx)).rejects.toThrow('rejected');
+    await expect(rpcPort(refusing).send(tx)).rejects.toMatchObject({ message: 'transaction rejected', definite: true, refused: true });
   });
 
   it('the rpc port starts no call after the deadline and cuts a call at the time left', async () => {
