@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ActivityIndicator, Platform, Pressable, View } from 'react-native'
+import { Platform, Pressable, View } from 'react-native'
 
 import { useRedPhoneGate } from '@/features/onboarding/data-access/use-red-phone-gate'
 import { RedPhoneSheet } from '@/features/onboarding/ui/red-phone-sheet'
@@ -7,6 +7,7 @@ import { PERMISSION_ORDER, permissionUiState, tileState, type PermissionUiState 
 import { t } from '@/lib/i18n'
 import { Glyph } from '@/lib/ui/badge'
 import { Icon } from '@/lib/ui/icons'
+import { Bone, SkeletonRegion } from '@/lib/ui/skeleton'
 import { Text } from '@/lib/ui/text'
 import { color, space } from '@/lib/ui/tokens'
 import { ScryNative } from '../../../../modules/scry-native'
@@ -78,7 +79,16 @@ export function PermissionsSection() {
           {tile === 'manual' ? <Text tone="inkFaint" variant="bodySm">{t('permissions.tile.manual')}</Text> : null}
         </FactList>
       ) : (
-        <ActivityIndicator color={color.inkFaint} testID="permissions-loading" />
+        <SkeletonRegion testID="permissions-loading">
+          <FactList>
+            {[...PERMISSION_ORDER, 'tile'].map((kind) => (
+              <View key={kind} style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[3], minHeight: 48, justifyContent: 'space-between' }}>
+                <Bone h={14} w="45%" />
+                <Bone h={14} w={56} />
+              </View>
+            ))}
+          </FactList>
+        </SkeletonRegion>
       )}
     </Section>
   )

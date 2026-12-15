@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, View } from 'react-native'
+import { View } from 'react-native'
 
 import { useNet } from '@/features/cluster/data-access/use-net'
 import { useSignLocks } from '@/features/wallet/data-access/use-sign-lock'
@@ -21,6 +21,7 @@ import { Button } from '@/lib/ui/button'
 import { Segmented } from '@/lib/ui/controls'
 import { FactList, FactRow } from '@/lib/ui/fact-row'
 import { Screen } from '@/lib/ui/screen'
+import { Bone, SkeletonRegion } from '@/lib/ui/skeleton'
 import { Text } from '@/lib/ui/text'
 import { color, font, radius, space } from '@/lib/ui/tokens'
 import { useIncident } from '../data-access/use-incident'
@@ -28,7 +29,15 @@ import { type ExitPct, exitErrorKey, exitIncidentBody, exitLockIds, parseExitPar
 
 /** Exit token: a circle with the first letter, the symbol and the shortened mint from the incident. No data, no row. */
 function ExitToken({ incidentId, enabled }: { incidentId: string; enabled: boolean }) {
-  const { data } = useIncident(incidentId, enabled)
+  const { data, isLoading } = useIncident(incidentId, enabled)
+  if (isLoading) {
+    return (
+      <SkeletonRegion style={{ alignItems: 'center', flexDirection: 'row', gap: space[3], marginTop: space[2] }}>
+        <Bone h={40} round w={40} />
+        <View style={{ flex: 1, gap: space[1], height: 44, justifyContent: 'center' }}><Bone h={16} w="35%" /><Bone h={14} w="50%" /></View>
+      </SkeletonRegion>
+    )
+  }
   if (!data) return null
   const name = data.symbol ? `$${data.symbol}` : ellipsify(data.mint)
   return (
@@ -115,8 +124,19 @@ export function ExitScreen({ incident, pct }: { incident?: string | string[]; pc
         />
       </View>
 
-      {prep.isFetching ? <ActivityIndicator accessibilityLabel={t('exit.preparing')} color={color.ink} style={{ marginTop: space[4] }} /> : null}
-      {prep.isError ? (
+      {prep.isFetching && !prep.data ? (
+        <SkeletonRegion label={t('exit.preparing')} style={{ marginTop: space[4] }} testID="exit-skeleton">
+          <View style={{ borderBottomColor: color.line, borderBottomWidth: 1 }}>
+            {[0, 1, 2].map((i) => (
+              <View key={i} style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', justifyContent: 'space-between', minHeight: i === 2 ? 44 : 48 }}>
+                <Bone h={14} w={i === 0 ? 72 : '55%'} />
+                {i === 0 ? <Bone h={14} w={64} /> : null}
+              </View>
+            ))}
+          </View>
+        </SkeletonRegion>
+      ) : null}
+      {prep.isError && !prep.isFetching ? (
         <View style={{ gap: space[2], marginTop: space[4] }}>
           <Text tone="danger" variant="bodySm">{t(exitErrorKey(prep.error))}</Text>
           <Button disabled={prep.isFetching} label={t('exit.retry')} onPress={() => void prep.refetch()} variant="secondary" />

@@ -587,6 +587,7 @@ export const en = {
   'ui.monitoring_on': 'Monitoring on',
   'ui.source_of': 'Source of {name}',
   'ui.fact_severity': '{level}: {name}',
+  'ui.loading': 'Loading',
   'ui.try_again': 'Try again',
   'wallet_xray.free.from': 'From {from}: {amount} at {at}',
   'wallet_xray.free.no': 'No free transfers found',

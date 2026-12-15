@@ -591,6 +591,7 @@ export const ru: Record<keyof typeof en, string> = {
   'ui.monitoring_on': 'Мониторинг включён',
   'ui.source_of': 'Источник: {name}',
   'ui.fact_severity': '{level}: {name}',
+  'ui.loading': 'Загрузка',
   'ui.try_again': 'Повторить',
   'wallet_xray.free.from': 'От {from}: {amount}, {at}',
   'wallet_xray.free.no': 'Бесплатных переводов не найдено',

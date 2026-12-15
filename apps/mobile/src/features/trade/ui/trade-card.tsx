@@ -28,6 +28,7 @@ import { Segmented, Switch } from '@/lib/ui/controls'
 import { FactList, FactRow, LabelRow } from '@/lib/ui/fact-row'
 import { BlinkDot } from '@/lib/ui/motion'
 import { Text } from '@/lib/ui/text'
+import { Bone } from '@/lib/ui/skeleton'
 import { color, font, radius, space, typography } from '@/lib/ui/tokens'
 import { useTradeQuote } from '../data-access/use-trade'
 import { buttonMode, CHECK_TONE, deviationText, doneView, initialAmount, lastUsdKey, isAmbiguousAmount, isTrainingBuy, paidPriceUsd, parseAmount, priceNote, PRESETS, quoteErrorText, rateLimitText, retryWaitSec, staleQuote } from '../util/trade'
@@ -174,6 +175,9 @@ export function TradeCard({ mint, guardSupported, onArm, onDone, onQuote, fixed 
   const training = !!shown && isTrainingBuy(shown, !!fixed, net)
   const mode = buttonMode(fresh ? q : undefined, Date.now())
   const off = exec.isPending || !!exec.data || !!lock
+  // While the first quote is on its way: placeholders at the loaded sizes, so the card does not grow when it lands.
+  const quoting = !!account && !quote.isError && !shown && (quote.isFetching || !settled)
+  const armed = arm && guardSupported
   const buyLabel = t(txs.some((x) => x.purpose === 'arm') ? 'trade.buy_arm_sign' : 'trade.buy_sign')
   const presets = fixed?.presets ?? PRESETS[unit]
   const preset: number | 'other' = presets.some((p) => p === value) ? (value as number) : text !== '' ? 'other' : -1
@@ -235,11 +239,27 @@ export function TradeCard({ mint, guardSupported, onArm, onDone, onQuote, fixed 
       ) : null}
 
       {account && quote.isError && !stale ? <Text accessibilityLiveRegion="polite" style={{ marginTop: space[4] }} variant="bodySm">{quoteErrorText(quote.error)}</Text> : null}
-      {account && !quote.isError && !shown && (quote.isFetching || !settled) ? (
-        <View accessibilityLabel={t('trade.quoting')} accessibilityLiveRegion="polite" style={{ alignItems: 'center', flexDirection: 'row', gap: space[2], height: 24, marginTop: space[2] }}>
-          <BlinkDot />
-          <Text tone="inkFaint" variant="label">{t('trade.quoting')}</Text>
-        </View>
+      {quoting ? (
+        <>
+          <View accessibilityLabel={t('trade.quoting')} accessibilityLiveRegion="polite" style={{ alignItems: 'center', flexDirection: 'row', gap: space[2], height: 24, marginTop: space[2] }}>
+            <BlinkDot />
+            <Text tone="inkFaint" variant="label">{t('trade.quoting')}</Text>
+          </View>
+          <View importantForAccessibility="no-hide-descendants" style={{ borderBottomColor: color.line, borderBottomWidth: 1, marginTop: space[1] }}>
+            {Array.from({ length: armed ? 4 : 3 }, (_, i) => (
+              <View key={i} style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', justifyContent: 'space-between', minHeight: i === 0 ? 44 : 48 }}>
+                <Bone h={14} w="40%" />
+                <Bone h={14} w={72} />
+              </View>
+            ))}
+          </View>
+          <View importantForAccessibility="no-hide-descendants" style={{ backgroundColor: color.bg000, borderColor: color.line, borderRadius: radius.sm, borderWidth: 1, marginTop: space[3], paddingHorizontal: space[3], paddingVertical: 10 }}>
+            <Bone h={16} w="30%" />
+            <View style={{ marginTop: 6 }}>
+              {Array.from({ length: armed ? 2 : 1 }, (_, i) => <View key={i} style={{ height: 18, justifyContent: 'center' }}><Bone h={12} w="80%" /></View>)}
+            </View>
+          </View>
+        </>
       ) : null}
 
       {account && shown && stale ? (
@@ -274,7 +294,7 @@ export function TradeCard({ mint, guardSupported, onArm, onDone, onQuote, fixed 
         </View>
       ) : null}
 
-      <ActionArea training={training} blocked={shown?.check === 'BLOCK'} buyLabel={buyLabel} hasQuote={!!account && !!shown} mode={mode} off={off} onConfirm={confirm} onRefresh={() => void quote.refetch()} refreshOnly={!!account && quote.isError && (!shown || !!stale)} refreshLabel={waitSec > 0 ? retryInText(waitSec) : t('trade.refresh')} refreshOff={quote.isFetching || waitSec > 0}>
+      <ActionArea training={training} blocked={shown?.check === 'BLOCK'} buyLabel={buyLabel} hasQuote={!!account && !!shown} mode={mode} off={off} onConfirm={confirm} onRefresh={() => void quote.refetch()} refreshOnly={!!account && quote.isError && (!shown || !!stale)} refreshLabel={waitSec > 0 ? retryInText(waitSec) : t('trade.refresh')} quoting={quoting && !off} quotingLabel={t(armed ? 'trade.buy_arm_sign' : 'trade.buy_sign')} refreshOff={quote.isFetching || waitSec > 0}>
         {exec.isPending ? <SignStatus body={t('sign.waiting_body')} kind="waiting" title={t('sign.waiting_title')} /> : null}
         {held ? (
           <SignStatus body={t('sign.sent_body')} kind="sent" title={t('sign.sent_title')}>
@@ -292,7 +312,7 @@ export function TradeCard({ mint, guardSupported, onArm, onDone, onQuote, fixed 
 }
 
 /** Buttons: on a quote failure, "Refresh price" with a disabled Buy under it; OK: Buy; WARN: hold for 1.5 s; BLOCK: "Refresh price" plus a disabled "Buy blocked"; signing states below. */
-function ActionArea({ training, blocked, buyLabel, hasQuote, mode, off, onConfirm, onRefresh, refreshOnly, refreshLabel, refreshOff, children }: { training: boolean; refreshOnly: boolean; refreshLabel: string; refreshOff: boolean; blocked: boolean; buyLabel: string; hasQuote: boolean; mode: ReturnType<typeof buttonMode>; off: boolean; onConfirm: () => void; onRefresh: () => void; children: ReactNode }) {
+function ActionArea({ quoting, quotingLabel, training, blocked, buyLabel, hasQuote, mode, off, onConfirm, onRefresh, refreshOnly, refreshLabel, refreshOff, children }: { training: boolean; refreshOnly: boolean; refreshLabel: string; refreshOff: boolean; quoting: boolean; quotingLabel: string; blocked: boolean; buyLabel: string; hasQuote: boolean; mode: ReturnType<typeof buttonMode>; off: boolean; onConfirm: () => void; onRefresh: () => void; children: ReactNode }) {
   return (
     <View style={{ gap: space[3], marginTop: space[4] }}>
       {refreshOnly && !off ? (
@@ -308,7 +328,7 @@ function ActionArea({ training, blocked, buyLabel, hasQuote, mode, off, onConfir
         </View>
       ) : hasQuote && !off ? (
         mode === 'hold' ? <HoldButton label={t(training ? 'trade.hold_buy' : 'trade.hold_anyway')} neutral={training} onConfirm={onConfirm} /> : <Button disabled={mode === 'disabled'} label={buyLabel} onPress={onConfirm} />
-      ) : null}
+      ) : quoting ? <Button disabled label={quotingLabel} /> : null}
       {children}
     </View>
   )

@@ -9,6 +9,7 @@ import { ellipsify } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { LabelRow } from '@/lib/ui/fact-row'
 import { Screen } from '@/lib/ui/screen'
+import { Bone, SkeletonRegion } from '@/lib/ui/skeleton'
 import { Text } from '@/lib/ui/text'
 import { color, space } from '@/lib/ui/tokens'
 
@@ -36,7 +37,9 @@ export function JudgeScreen() {
           </Text>
         </LabelRow>
         <LabelRow label={t('judge.red_phone')}>
-          {redPhoneAllowed ? (
+          {!status ? (
+            <SkeletonRegion><Bone h={14} w={56} /></SkeletonRegion>
+          ) : redPhoneAllowed ? (
             <Text variant="data">{t('permissions.granted')}</Text>
           ) : (
             <Underlined label={t('judge.allow')} onPress={tour.allowRedPhone} testID="judge-allow" />

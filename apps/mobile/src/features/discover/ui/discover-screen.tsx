@@ -7,6 +7,8 @@ import { formatPct, formatPrice } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { VerdictBadge } from '@/lib/ui/badge'
 import { verdictBadge } from '@/lib/ui/badge-view'
+import { loadState } from '@/lib/ui/load-state'
+import { Bone, SkeletonRegion } from '@/lib/ui/skeleton'
 import { EmptyState, ErrorState } from '@/lib/ui/states'
 import { Chip, FilterChips } from '@/lib/ui/controls'
 import { TabPage } from '@/lib/ui/tab-page'
@@ -52,15 +54,14 @@ function Row({ r, onPress }: { r: DiscoverRow; onPress: () => void }) {
 
 /** Row skeleton: border and height match Row (2 + 32 + 40 + 12 + 24 = 110) so the list does not jump when data arrives. */
 function SkeletonRow() {
-  const bar = (w: number | `${number}%`, h = 12) => <View style={{ backgroundColor: color.bg200, borderRadius: radius.sm, height: h, width: w }} />
   return (
     <View style={{ backgroundColor: color.bg100, borderColor: color.line, borderRadius: radius.md, borderWidth: 1, gap: space[3], height: 110, padding: space[4] }}>
       <View style={{ alignItems: 'center', flexDirection: 'row', gap: space[3] }}>
-        <View style={{ backgroundColor: color.bg200, borderRadius: 18, height: 36, width: 36 }} />
-        <View style={{ flex: 1, gap: space[2] }}>{bar('45%', 14)}{bar('30%')}</View>
-        {bar(56, 14)}
+        <Bone h={36} round w={36} />
+        <View style={{ flex: 1, gap: space[2] }}><Bone h={14} w="45%" /><Bone w="30%" /></View>
+        <Bone h={14} w={56} />
       </View>
-      {bar(96, 20)}
+      <Bone h={20} w={96} />
     </View>
   )
 }
@@ -74,19 +75,20 @@ export function DiscoverScreen() {
   const [filter, setFilter] = useState<Filter>(DEFAULT_FILTER)
   const { data, isLoading, isError, refetch } = useDiscover(filter)
   const rows = toRows(data)
+  const state = loadState({ pending: isLoading, failed: isError, count: rows.length })
   return (
     <TabPage title={t('screen.discover.title')}>
       <View style={{ marginTop: space[2] }}>
         <FilterChips label={t('screen.discover.title')} onChange={setFilter} options={OPTIONS} testID="discover-filter" value={filter} />
       </View>
       <View style={{ gap: space[2], marginTop: space[3] }}>
-        {isLoading ? (
-          <View accessibilityLabel={t('overlay.loading')} accessibilityLiveRegion="polite" accessible style={{ gap: space[2] }} testID="discover-skeleton">
+        {state === 'loading' ? (
+          <SkeletonRegion style={{ gap: space[2] }} testID="discover-skeleton">
             {[0, 1, 2].map((i) => <SkeletonRow key={i} />)}
-          </View>
+          </SkeletonRegion>
         ) : null}
         {isError ? <ErrorState body={t('discover.error_body')} onRetry={() => void refetch()} title={t('discover.error')} /> : null}
-        {!isLoading && !isError && !rows.length ? (
+        {state === 'empty' ? (
           filter === 'stocks' ? (
             <View>
               <EmptyState body={t('discover.empty_stocks_body')} title={t('discover.empty_stocks')} />

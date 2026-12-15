@@ -9,7 +9,8 @@ import { prepareAnchor, readReceipts, saveReceipt, storeMemoSignature, type Stor
 
 const KEY = ['receipts']
 
-export const useReceipts = () => useQuery({ queryKey: KEY, queryFn: () => readReceipts(appStorage), staleTime: Infinity })
+// The list is a synchronous local read, so it starts with data and never has a loading frame.
+export const useReceipts = () => useQuery({ queryKey: KEY, queryFn: () => readReceipts(appStorage), initialData: () => readReceipts(appStorage), staleTime: Infinity })
 
 export function useSaveReceipt() {
   const account = useWallet().account?.address
