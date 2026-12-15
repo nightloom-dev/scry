@@ -11,15 +11,15 @@ import { color, radius, space } from '@/lib/ui/tokens'
 const SHEET_H = 56
 
 /**
- * Петля A-100 на шаге 1: «выделение текста → меню Scan with SCRY → шторка DANGER», ~4 с, простые фигуры без видео.
- * Reduced motion и экран вне фокуса: цикл стоит, reduced показывает статичный итоговый кадр.
+ * Step 1 loop: "text selection -> Scan with SCRY menu -> DANGER sheet", ~4 s, simple shapes, no video.
+ * Reduced motion and an unfocused screen: the loop is paused, reduced shows a static final frame.
  */
 export function GestureLoop({ active = true }: { active?: boolean }) {
   const reduced = useReducedMotion()
-  const p = useLoop(GESTURE_MS, reduced || !active) // до active стоит на первом кадре: строка без выделения
+  const p = useLoop(GESTURE_MS, reduced || !active) // before active it sits on the first frame: the line without selection
   const frame = () => {
     'worklet'
-    return gestureFrame(reduced ? GESTURE_STATIC : active ? (p.get() + GESTURE_FIRST) % 1 : GESTURE_FIRST) // цикл идёт с первого кадра, без вспышки прозрачности
+    return gestureFrame(reduced ? GESTURE_STATIC : active ? (p.get() + GESTURE_FIRST) % 1 : GESTURE_FIRST) // the cycle runs from the first frame, no opacity flash
   }
   const root = useAnimatedStyle(() => ({ opacity: frame().fade }))
   const selection = useAnimatedStyle(() => ({ width: `${frame().select * 100}%` }))

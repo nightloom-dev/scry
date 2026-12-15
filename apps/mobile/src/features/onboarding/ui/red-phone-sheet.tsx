@@ -11,9 +11,9 @@ import { color, radius, space } from '@/lib/ui/tokens'
 import type { PermissionKind } from '../../../../modules/scry-native'
 
 /**
- * Лист A-100: «Red Phone needs N permissions…» — строка с объяснением и Allow на каждое право; «Continue» выполняет действие и так.
- * `after` — лист открыт после действия (покупка+взвод, экран судьи): «Done»/«Not now» вместо «Continue»/«Cancel», чтобы не читалось как отмена.
- * Уведомления — первой строкой, только если они выключены на момент открытия (без них не придёт ничего).
+ * Sheet: "Red Phone needs N permissions..." - an explanation row and Allow for each permission; "Continue" runs the action anyway.
+ * `after` - the sheet opens after the action (buy+arm, judge screen): "Done"/"Not now" instead of "Continue"/"Cancel", so it does not read as a cancel.
+ * Notifications go in the first row, only if they are off when the sheet opens (without them nothing arrives).
  */
 export function RedPhoneSheet({ status, request, onProceed, onClose, after = false }: { after?: boolean; status: PermissionMap | null; request: (k: PermissionKind) => Promise<void>; onProceed: () => void; onClose: () => void }) {
   const [withNotif] = useState(() => status?.notifications === 'denied')

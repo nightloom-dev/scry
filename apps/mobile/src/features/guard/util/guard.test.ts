@@ -10,8 +10,8 @@ import { armBody, canCancel, clampFloor, exitAllBody, FLOOR_MAX, FLOOR_MIN, guar
 const W = '11111111111111111111111111111111';
 const guards = GuardsResponse.parse(guardsFx).guards;
 
-describe('порог 15-60', () => {
-  it('clamp и шаг не выходят за границы', () => {
+describe('threshold 15-60', () => {
+  it('clamp and step stay within bounds', () => {
     expect(clampFloor(5)).toBe(FLOOR_MIN);
     expect(clampFloor(99)).toBe(FLOOR_MAX);
     expect(clampFloor(30.4)).toBe(30);
@@ -19,8 +19,8 @@ describe('порог 15-60', () => {
   });
 });
 
-describe('статусы', () => {
-  it('отмена только живого Guard; exit-all — если есть защищённые', () => {
+describe('statuses', () => {
+  it('only a live Guard can be cancelled; exit-all if there are protected positions', () => {
     expect(guards.map(canCancel)).toEqual([true]);
     expect(canCancel({ status: 'CALL_ONLY' })).toBe(false);
     expect(hasProtected(guards)).toBe(true);
@@ -28,19 +28,19 @@ describe('статусы', () => {
   });
 });
 
-describe('запросы', () => {
-  it('guardPrepare валиден по схеме контракта, порог зажат', () => {
+describe('requests', () => {
+  it('guardPrepare is valid against the contract schema, threshold clamped', () => {
     const body = armBody(guards[0]!.mint, 'devnet', W, { floorPct: 80, stageB: true, sensitivity: 'combat' });
     expect(body.params.floorPct).toBe(60);
     expect(routes.guardPrepare.body.safeParse(body).success).toBe(true);
     expect(ArmParams.safeParse(guards[0]!.params).success).toBe(true);
   });
-  it('exit all — kind=all, 100%, валиден по схеме', () => {
+  it('exit all - kind=all, 100%, valid against the schema', () => {
     const body = exitAllBody('mainnet', W);
     expect(body.target).toEqual({ kind: 'all' });
     expect(routes.exitPrepare.body.safeParse(body).success).toBe(true);
   });
-  it('отмена: фикстура — один tx purpose=cancel', () => {
+  it('cancel: the fixture is one tx with purpose=cancel', () => {
     expect(GuardPrepareResponse.parse(cancelFx).bundle.transactions.map((x) => x.purpose)).toEqual(['cancel']);
   });
 });
@@ -48,26 +48,26 @@ describe('запросы', () => {
 describe('lockedIds', () => {
   const at = 1000;
   const locks = { [guardLockId('a')]: { signatures: [], at, tag: 'ARMED' }, [guardLockId('b')]: { signatures: [], at, tag: 'ARMED' } };
-  it('ключ Guard — отдельное пространство имён рядом с mint', () => {
+  it('the guard: prefix keeps Guard lock keys apart from mint keys', () => {
     expect(guardLockId('a')).toBe('guard:a');
     expect(signLockKey('devnet', guardLockId('a'))).toEqual(['sign-lock', 'devnet', 'guard:a']);
   });
-  it('блок, пока статус в списке не сменился', () => {
+  it('blocked until the list status changes', () => {
     expect([...lockedIds(locks, [{ id: 'a', status: 'ARMED' }, { id: 'b', status: 'EXECUTED' }], at + 1)]).toEqual(['a']);
     expect(lockedIds(locks, [{ id: 'a', status: 'CANCELLED' }], at + 1).size).toBe(0);
   });
-  it('по истечении TTL блок снимается; без замка и чужие Guard свободны', () => {
+  it('block lifts after the TTL; a Guard without a lock is free', () => {
     expect(lockedIds(locks, [{ id: 'a', status: 'ARMED' }], at + LOCK_TTL_MS - 1).size).toBe(1);
     expect(lockedIds(locks, [{ id: 'a', status: 'ARMED' }], at + LOCK_TTL_MS).size).toBe(0);
     expect(lockedIds(locks, [{ id: 'z', status: 'ARMED' }], at + 1).size).toBe(0);
   });
-  it('замок без тега держит при любом статусе', () => {
+  it('a lock without a tag holds for any status', () => {
     expect(lockedIds({ [guardLockId('a')]: { signatures: ['s'], at } }, [{ id: 'a', status: 'CANCELLED' }], at + 1).size).toBe(1);
   });
 });
 
 describe('floor Auto (ADR-0008)', () => {
-  it('тело prepare: null по умолчанию, число после ручного выбора, снова null после Auto', () => {
+  it('prepare body: null by default, a number after manual choice, null again after Auto', () => {
     expect(armBody('m', 'devnet', W, DEFAULT_ARM).params.floorPct).toBeNull();
     const manual = { ...DEFAULT_ARM, floorPct: 22 };
     expect(armBody('m', 'devnet', W, manual).params.floorPct).toBe(22);
@@ -76,7 +76,7 @@ describe('floor Auto (ADR-0008)', () => {
 });
 
 describe('armDefaults', () => {
-  it('чувствительность из настройки, порог Auto, Stage B как в DEFAULT_ARM', () => {
+  it('sensitivity from settings, Auto threshold, Stage B as in DEFAULT_ARM', () => {
     expect(armDefaults('combat')).toEqual({ ...DEFAULT_ARM, sensitivity: 'combat' });
     expect(armDefaults('quiet').floorPct).toBeNull();
   });

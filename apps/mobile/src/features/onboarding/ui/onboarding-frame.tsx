@@ -6,7 +6,7 @@ import { t } from '@/lib/i18n'
 import { Text } from '@/lib/ui/text'
 import { color, space } from '@/lib/ui/tokens'
 
-/** Каркас экрана онбординга по макету: фон bg-000, отступы 56/24/32 (под статус-бар). Контент прокручивается, футер прижат к низу экрана. */
+/** Onboarding screen frame: content scrolls, the footer is pinned to the bottom. */
 export function OnboardingFrame({ header, children, footer }: { header: ReactNode; children?: ReactNode; footer?: ReactNode }) {
   const insets = useSafeAreaInsets()
   return (
@@ -24,7 +24,7 @@ export function OnboardingFrame({ header, children, footer }: { header: ReactNod
   )
 }
 
-/** Верхняя строка шагов: подпись слева, «n / 3» справа; на шагах 2–3 под ней — три сегмента (текущий и пройденные — ink). */
+/** Step header with progress; steps 2-3 also show three progress segments. */
 export function StepHeader({ step, bar = true }: { step: 1 | 2 | 3; bar?: boolean }) {
   return (
     <>

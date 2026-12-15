@@ -9,8 +9,8 @@ import { NoticeBanner } from '@/lib/ui/states'
 import { space } from '@/lib/ui/tokens'
 
 /**
- * Баннеры прав: §4.12 — невыданное критичное право (тап → системный запрос; `permission=false` скрывает);
- * §4.3.1 — роль ассистента сброшена после переустановки (тап → запрос роли). Нет баннеров — ничего не рендерится.
+ * Permission banners: an ungranted critical permission (tap -> system request; `permission=false` hides it);
+ * the assistant role reset after reinstall (tap -> role request). No banners - nothing is rendered.
  */
 export function PermissionBanners({ permission = true, style }: { permission?: boolean; style?: StyleProp<ViewStyle> }) {
   const { status, request } = usePermissions()

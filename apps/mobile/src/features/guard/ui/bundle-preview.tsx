@@ -9,7 +9,7 @@ import { color, radius, space } from '@/lib/ui/tokens'
 import { floorView } from '../../trade/util/trade'
 import type { Prepared } from '../data-access/use-guards'
 
-/** §4.7: до подписи показываем список транзакций (и ожидаемую выручку при выходе); подписывается именно этот bundle. */
+/** Before signing, show the transaction list (and the expected proceeds on exit); exactly this bundle is signed. */
 export function BundlePreview({ p, armParams, busy, onConfirm, onBack }: { p: Prepared; armParams?: ArmRequest; busy: boolean; onConfirm: () => void; onBack: () => void }) {
   return (
     <View accessibilityLiveRegion="polite" style={{ backgroundColor: color.bg000, borderColor: color.line, borderRadius: radius.sm, borderWidth: 1, gap: space[2], padding: space[3] }}>
