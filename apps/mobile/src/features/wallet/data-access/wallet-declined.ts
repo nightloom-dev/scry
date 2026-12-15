@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
-/** Общий на JS-рантайм флаг: последняя попытка входа закончилась отменой/отказом в подписи (экран «Sign-in was cancelled»).
- * В сторе, а не в useState: на Seeker нативная кнопка размонтируется на время входа, локальное состояние пропало бы. */
+/** Flag shared across the JS runtime: the last sign-in attempt was cancelled or the user declined to sign ("Sign-in was cancelled" screen).
+ * Kept in a store, not useState: on Seeker the native button unmounts during sign-in, so local state would be lost. */
 let declined = false
 const listeners = new Set<() => void>()
 const subscribe = (l: () => void) => {

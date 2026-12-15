@@ -7,10 +7,10 @@ import { BlinkDot, ScanLine } from '@/lib/ui/motion'
 import { Text } from '@/lib/ui/text'
 import { color, radius, space } from '@/lib/ui/tokens'
 
-/** Состояния подписи (SignStates): ожидание кошелька, отправлено, статус неизвестен. Ошибку рисует `SignErrorText`. */
+/** Signing states: waiting for the wallet, sent, status unknown. `SignErrorText` renders the error. */
 export type SignKind = 'waiting' | 'sent' | 'unknown'
 
-/** Карточка состояния: метка (Blink или caution-треугольник), заголовок, пояснение, дальше — факты и кнопки. Сканлиния 1.6 с — пока ждём (reduced motion — без неё и без мигания). */
+/** State card: label (Blink or caution triangle), title, explanation, then facts and buttons. A 1.6 s scanline plays while waiting (reduced motion: no scanline, no blinking). */
 export function SignStatus({ kind, title, body, children }: { kind: SignKind; title: string; body?: string; children?: ReactNode }) {
   const live = kind !== 'unknown'
   return (

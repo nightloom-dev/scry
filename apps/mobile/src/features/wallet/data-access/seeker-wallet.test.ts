@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-// Мок только границы: нативный SDK и Platform. Логика initSeeker — настоящая.
+// Mocks only the boundary: the native SDK and Platform. The initSeeker logic is real.
 const calls: string[] = []
 const sdk = vi.hoisted(() => ({
   configure: vi.fn(),
@@ -28,7 +28,7 @@ describe('initSeeker', () => {
     availability('certified')
   })
 
-  it('не Seeker: ноль вызовов SDK, путь mwa', async () => {
+  it('not Seeker: zero SDK calls, mwa path', async () => {
     platform.constants.Model = 'sdk_gphone64'
     const m = await load()
     await m.initSeeker('solana:devnet')
@@ -36,7 +36,7 @@ describe('initSeeker', () => {
     expect(m.getSeekerState().path).toBe('mwa')
   })
 
-  it('Seeker: configure раньше walletAvailability и restore; адрес и лимит батча из авторизации', async () => {
+  it('Seeker: configure before walletAvailability and restore; address and batch limit from the authorization', async () => {
     const m = await load()
     await m.initSeeker('solana:devnet')
     expect(calls).toEqual(['configure', 'availability', 'restore'])
@@ -44,7 +44,7 @@ describe('initSeeker', () => {
     expect(m.getSeekerState()).toEqual({ path: 'seeker', address: 'Addr', maxTransactionsPerRequest: 3 })
   })
 
-  it("availability 'none': остаёмся на mwa, restore не зовём", async () => {
+  it("availability 'none': stay on mwa, do not call restore", async () => {
     availability('none')
     const m = await load()
     await m.initSeeker('solana:devnet')
@@ -52,7 +52,7 @@ describe('initSeeker', () => {
     expect(m.getSeekerState().path).toBe('mwa')
   })
 
-  it('смена сети: повторный configure и сброс старой авторизации', async () => {
+  it('network change: reconfigure and drop the old authorization', async () => {
     const m = await load()
     await m.initSeeker('solana:devnet')
     calls.length = 0
