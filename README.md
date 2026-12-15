@@ -1,160 +1,173 @@
 # SCRY
 
-SCRY is "Circle to Search for Solana" for Android and Seeker. A system-level X-Ray overlay sits on top of
-Telegram, X and screenshots; select text, share, use the assistant gesture or the bubble. SCRY recognises a
-token address, ticker, wallet or link and, within about 2 seconds, shows a verdict (`CLEAN` / `CAUTION` /
-`DANGER`), a score, a one-line diagnosis and facts sourced from CoinGecko: original or clone, LP pulled,
-insider selling, shiller honesty. From the sheet you can make a protected buy (price checked against
-CoinGecko) and arm Escape Hatch: the on-chain `scry_guard` program holds an SPL delegate on a PDA that can
-only sell the token into SOL/USDC to the owner's wallet. On a rug, a keeper executes the exit and the phone
-rings over the lock screen (Red Phone). Judge mode: a sandbox chat and a devnet Rug Drill.
+**SCRY is Circle to Search for Solana.** Select a token address, ticker or wallet in Telegram, X or a screenshot on
+Android or Seeker, and within seconds SCRY answers CLEAN, CAUTION or DANGER with the facts behind it from CoinGecko's
+on-chain API: a clone of another token, liquidity pulled, insiders or the poster's own wallet selling. From the same
+sheet you can buy on mainnet, with a CoinGecko price check. On devnet, Escape Hatch, our `scry_guard` program, guards
+what you hold: if the pool is rugged, a keeper sells that token for you, sends the proceeds to your wallet and your
+phone rings like an incoming call. The Rug Drill shows it on a replay of a real rug.
 
-Built for the CoinGecko x Superteam Long Tail hackathon, Seeker Mobile Apps track.
+**[APK for phones](https://github.com/nightloom-dev/scry/releases/latest/download/scry-arm64-v8a.apk)** ·
+**[APK for emulators](https://github.com/nightloom-dev/scry/releases/latest/download/scry-universal.apk)** ·
+**[Landing page](https://scry-rouge.vercel.app)** ·
+**[`scry_guard` on Solana Explorer](https://explorer.solana.com/address/ACv6JJUf7vA3busnsjSJcbmzvHrSW1QdkcTCrBpML4Ac?cluster=devnet)**
+
+Built for the CoinGecko x Superteam Long Tail hackathon, Seeker Mobile Apps track. Everything in this repository was
+built during the hackathon, starting on 2026-12-11 from the official Solana Mobile template.
 
 ## Quick start for judges
 
-1. Download the APK from the [latest GitHub Release](https://github.com/nightloom-dev/scry/releases/latest)
-   (signed universal build: `arm64-v8a` + `x86_64`).
-2. Install it on a Seeker or Android phone, or on an x86_64 or arm64 emulator (API 35 recommended):
-   `adb install scry-universal.apk` (use the actual asset file name from the release).
-3. Wallet: on an emulator install a Fake Wallet ([releases](https://github.com/solana-mobile/mobile-wallet-adapter/releases)) (a Mobile Wallet Adapter test wallet) first; the app then
-   connects and signs through MWA. On Seeker the app uses "Connect with Seeker" (Seed Vault Wallet).
-4. Open the app, connect the wallet, then use Judge mode (sandbox chat and Rug Drill on devnet).
+The APK talks to our hosted API, which holds the CoinGecko key. There is nothing to run or configure.
 
-## Run the app
+| Device | Download |
+| --- | --- |
+| Seeker or any arm64 Android phone | [`scry-arm64-v8a.apk`](https://github.com/nightloom-dev/scry/releases/latest/download/scry-arm64-v8a.apk), about 60 MB |
+| Android emulator, x86_64 or arm64 (API 35 recommended) | [`scry-universal.apk`](https://github.com/nightloom-dev/scry/releases/latest/download/scry-universal.apk), about 110 MB |
 
-Requires Node 24, pnpm, JDK 17+ (CI uses 21) and the Android SDK. The app needs a development build (not Expo Go).
+**Wallet** (no funds needed). On Seeker, SCRY uses Seeker Connect (Seed Vault Wallet). On an emulator, first install
+[Fake Wallet](https://github.com/solana-mobile/mobile-wallet-adapter/releases/download/%40solana-mobile/wallet-standard-mobile%400.7.2/fakewallet-v1-debug.apk)
+(`adb install fakewallet-v1-debug.apk`); SCRY connects to it, or to any other Mobile Wallet Adapter wallet.
 
-```bash
-pnpm i
-cd apps/mobile
+### Judge path (about 5 minutes)
 
-# mock mode: API answers come from @scry/shared fixtures, no server needed
-EXPO_PUBLIC_API_MOCK=1 pnpm android            # = expo run:android
+The short way: **Judge mode · ~2 min**, on the welcome screen, the Scan tab and in Settings, is a guided tour. It sets
+up the drill while you scan the first Sandbox post, then takes you through Buy + Arm, the Red Phone call and the
+result. The same path by hand, with more to try:
 
-# against a running server
-EXPO_PUBLIC_API_URL=<server base url> pnpm android
+1. **Onboarding.** Open SCRY and tap **Set up wallet & alerts**. Tap **Connect wallet** (on Seeker, the Seeker sign-in
+   button), approve, and sign the Sign In With Solana message (it moves nothing and costs nothing), then tap
+   **Continue**. Allow notifications and tap **Finish**. You land on the **Scan** tab.
+2. **Sandbox.** On the Scan tab, open **01 · Sandbox**, a prepared chat. Tap a post to X-Ray it, or long-press its
+   text → ⋮ → **Scan with SCRY**, the item SCRY adds to text selection in every app. The first post, `$ICE`, is a real
+   token rugged on 2026-12-05: expect **DANGER**, each fact with its CoinGecko source. Then a screenshot (long-press it
+   and share it to SCRY; on-device OCR reads it), a cut
+   address `DezXAZ…B263 $BONK`, a trader's wallet (PnL, sells after the post) and `$NVDA`, a tokenised stock. The app
+   starts on Devnet, so on a real token the sheet offers **Open Rug Drill** instead of Buy.
+3. **Rug Drill.** Back on the Scan tab, open **02 · Drill**. Connect the wallet if asked, then tap **Set up drill**
+   and grant the Red Phone permissions it asks for (each is optional). The server mints a test token and a DAMM v2
+   pool on devnet and sends your wallet 0.05 devnet SOL, so you need no faucet. Setup takes up to a minute.
+4. **Buy + Arm.** One signature buys the drill token and arms Escape Hatch. **Start** replays the recorded ICE rug and
+   pulls the same share of liquidity from the devnet pool; the keeper sells your position through `scry_guard` and the
+   phone rings (Red Phone). Answer it. The result shows what the exit would have saved per $100 in the real rug, and
+   **Exit tx** opens the transaction on Solana Explorer.
+5. **Your own token.** Paste any Solana token address or `$TICKER` on the Scan tab and tap **Scan**, or select one in
+   any app and choose **Scan with SCRY**. **Discover** lists live CoinGecko feeds: New on DEX, Clean gainers,
+   Liquidity pulled · 1h, Stocks.
 
-# .env: Expo reads it only from apps/mobile (see .env.example)
-pnpm android:build                             # expo prebuild -p android only
-pnpm dev                                       # Metro for an installed dev client
-```
-
-Other checks from the repo root: `pnpm test`, `pnpm lint`, `pnpm build` (typecheck), `scripts/verify`.
-
-## Run the server
-
-**Requirements.** Docker with the compose plugin; nothing else for the compose path.
-
-**Configuration.** `cp infra/.env.example infra/.env`, then fill it in (the file is git-ignored; the repository holds names only).
-Required, or compose refuses to start: `DOMAIN`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `DATABASE_URL`
-(host `postgres`, same credentials), `REDIS_URL` (host `redis`), `JWT_PRIVATE_KEY` (Ed25519 PKCS8 PEM, `\n` escapes allowed; the api exits without it).
-Generate a key value with `openssl genpkey -algorithm ed25519 | awk '{printf "%s\\n", $0}'`; `RECEIPT_SIGNING_KEY` takes the same format (generate a separate key). For a local run set `DOMAIN=localhost` (Caddy uses its internal CA): `curl -k -X POST https://localhost/v1/auth/install -H 'content-type: application/json' -d '{"platform":"android","appVersion":"0.1.0"}'` answers an `installToken`.
-An empty optional value counts as unset. Optional keys (full list with defaults: `apps/server/src/config.ts`):
-
-| Variable | Enables | Without it |
-|---|---|---|
-| `COINGECKO_API_KEY`, `CG_DAILY_CREDIT_BUDGET` | CoinGecko data and its daily credit budget (default 16000) | X-Ray (token, deep, ticker, wallet, RWA) and Discover answer 503 `upstream_not_configured` (the Discover `radar` filter answers an empty list while no token has checks or votes); resolve answers without market data |
-| `HELIUS_API_KEY`, `HELIUS_*_URL` | Helius RPC | public endpoints / URL defaults |
-| `SOLANA_RPC_URL` | mainnet RPC for every mainnet call, HTTP and WebSocket (api and worker) | Helius if keyed, else the public endpoint |
-| `JUPITER_API_KEY` | mainnet buy quotes | mainnet buy answers 501 `mainnet_unsupported` |
-| `FCM_SERVICE_ACCOUNT` | push notifications (worker) | pushes are skipped |
-| `KEEPER_KEYPAIR` (file path) | keeper auto-exit (worker) | alarms stay manual |
-| `SCRY_GUARD_PROGRAM_ID` | program id override | the id in `programs/scry-guard/idl` |
-| `DRILL_AUTHORITY_KEYPAIR` (file path) | chain part of Rug Drill (worker, devnet) | the drill is off; `POST /v1/drill/setup` answers 503 |
-| `RECEIPT_SIGNING_KEY`, `RECEIPT_CLUSTER` | signed receipts | `POST /v1/receipts` answers 503 |
-| `SKR_MINT`, `SKR_CLUSTER`, `SKR_PREMIUM_MIN` | SKR premium by balance | defaults in config; no balance-based premium |
-
-Compose forwards each name to the process that reads it. `TRUST_PROXY` and `RECEIPT_BASE_URL` are set by compose, `DRILL_PACKS_DIR` is the mounted default, and `PORT`/`HOST` are not forwarded: the server uses its defaults 8787 and 0.0.0.0, which the healthcheck and the Caddyfile assume.
-Key files: put the keeper and drill authority keypair JSON files into `infra/secrets/` on the server (git-ignored, excluded from images), then set
-`KEEPER_KEYPAIR=/run/scry-secrets/<file>` and `DRILL_AUTHORITY_KEYPAIR=/run/scry-secrets/<file>`. The directory is mounted read-only into `worker` only.
-The container user is uid 1000 and the mount is read-only, so the files must belong to it (`solana-keygen` writes them 0600 as the creating user, root on a VPS):
-`sudo chown 1000:1000 infra/secrets/*.json` and `sudo chmod 400 infra/secrets/*.json`.
-`FCM_SERVICE_ACCOUNT` is the service-account JSON itself, not a path.
-
-**Start.** From the repo root: `docker compose -f infra/docker-compose.yml up -d --build`.
-Migrations run by themselves when `api` starts (replicas serialize on a Postgres advisory lock); `worker` does not migrate, so it waits until `api` is healthy.
-Health: `curl -fsS http://localhost:8787/health` inside the api container network (the port is not published; e.g.
-`docker compose -f infra/docker-compose.yml exec api node -e "fetch('http://127.0.0.1:8787/health').then(r=>console.log(r.status))"`;
-200 = Postgres and Redis reachable, 503 = not). Through Caddy only `/v1/*` and `/r/*` are public: `https://api.example.com/health` is 404 by design.
-Logs: `docker compose -f infra/docker-compose.yml logs -f api worker`. Stop: `docker compose -f infra/docker-compose.yml down` (add `-v` to delete data).
-
-**Keys per process.** `api` holds `JWT_PRIVATE_KEY`, `RECEIPT_SIGNING_KEY`, `JUPITER_API_KEY`. `worker` holds `FCM_SERVICE_ACCOUNT`, `KEEPER_KEYPAIR`,
-`DRILL_AUTHORITY_KEYPAIR` and the key files; the api never gets them. Both read the database, Redis, CoinGecko and Helius settings.
-
-**Local development without Docker.** `pnpm install`, run your own Postgres 16 and Redis 7, export `DATABASE_URL`, `REDIS_URL`,
-`JWT_PRIVATE_KEY`, then `pnpm --filter @scry/server api` and `pnpm --filter @scry/server worker`
-(`db:generate` creates a migration after a schema change). Tests need `SCRY_TEST_DATABASE_URL` and `SCRY_TEST_REDIS_URL` pointing at throwaway instances.
-
-**Deploy on a VPS.** (1) Create a DNS A/AAAA record for `DOMAIN` (e.g. `api.example.com`) pointing at the VPS; ports 80 and 443 must be open.
-(2) Clone the repo, fill `infra/.env` on the server. (3) Run the compose command above; Caddy obtains and renews the TLS certificate itself.
-(4) Optional daily backup: the `backup` profile dumps Postgres into `BACKUP_DIR`
-(`docker compose -f infra/docker-compose.yml run --rm backup`, e.g. from cron); copy the directory off the host.
-Mainnet keys never go into the repository or an image: they live only in `infra/.env` and `infra/secrets/` on the VPS.
 
 ## How CoinGecko API is used
 
-CoinGecko Pro is the core data source. All REST calls go through one server-side wrapper (Redis cache,
-single-flight, retries with backoff on 429/5xx, 4 s timeout, credit governor); the one stream is the
-exception, charged to the same governor; the key never reaches the APK. Base URL `https://pro-api.coingecko.com/api/v3`, REST, plus one `OnchainPoolStats` WebSocket connection in the worker, open while a card is open and closed about a minute after the last card closes;
-trades and prices are still read by REST polling and pushed to the app over the server's own WebSocket. Rows follow what `apps/server/src` calls.
+- CoinGecko's Pro API, mostly its on-chain endpoints, is SCRY's data source: every verdict, Discover feed and buy
+  price check is built on it, and each fact on the sheet names the endpoint it came from.
+- The key stays on our server; the APK calls only SCRY's API. One server-side client wraps every REST call: Redis
+  cache with per-endpoint TTLs, single-flight, up to 3 retries on 429/5xx, a 4 s timeout, and a credit governor.
+- One `OnchainPoolStats` WebSocket in the worker streams pool stats for the cards open in the app. When spending runs
+  ahead of the day's pace, Discover and background jobs pause first, then live cards fall back to 15 s polling.
+- What SCRY computes (the level, the safety score, clone matches, the Saved estimate, Crowd Radar) is labelled
+  "Computed by SCRY, not a CoinGecko field". Screens with CoinGecko data show "Powered by CoinGecko API".
 
-| CoinGecko endpoint | Used for in SCRY |
+| Endpoint | Used for |
 | --- | --- |
-| `/onchain/networks/solana/tokens/{a}/info` | Security facts: mint/freeze authority, GT score, honeypot flag, developer holding, launchpad |
-| `/onchain/networks/solana/tokens/{a}?include=top_pools` | Market data and top pool for the verdict card and X-Ray; token supply for Shiller X-Ray |
-| `/onchain/networks/solana/tokens/multi/{a,b,...}` | Resolving several tokens at once, look-alike (Origin) check, Discover |
-| `/onchain/simple/networks/solana/token_price/{...}` | Prices, 24h change, reserve; protected-buy price check |
-| `/onchain/networks/solana/pools/{p}` | Pool reserve, locked liquidity, buy/sell volume breakdown |
-| `/onchain/search/pools` | Resolving a ticker or text to a token; finding look-alike tokens |
-| `/onchain/pools/megafilter` | Discover tab: fresh graduates, clean gainers, LP dumps, tokenized stocks |
-| `/onchain/networks/solana/tokens/{a}/trades`, `/pools/{p}/trades`, `/pools/{p}/trades/range` | Creator sells, early-buyer check, live trade feed, trade events for the detector's insider and creator-sell signals |
-| `/onchain/networks/solana/pools/{p}/liquidity_events` | Liquidity fact; who pulled the liquidity in an incident |
-| `/onchain/networks/solana/pools/{p}/ohlcv/second` | One-second chart in the incident view |
-| `/tokens/{a}/top_holders`, `/holders_chart`, `/top_traders` | Insider set, holder concentration, trader PnL |
-| `/onchain/wallets/{w}/balances`, `/pnl`, `/wallets/{w}/trades`, `/transfers` | Wallet X-Ray and Shiller X-Ray; the creator's past launches |
-| `/rwas/list`, `/rwas/{id}`, `/market_chart` | Tokenised real-world assets view |
+| `/onchain/networks/solana/tokens/{a}/info`, `/tokens/{a}?include=top_pools`, `/tokens/multi/{a,b}` | Authorities, GT score, honeypot flag; market data and main pool; batch lookups |
+| `/onchain/simple/networks/solana/token_price/{a,b}`, `/onchain/search/pools` | Prices and the buy price check; ticker to token, look-alikes |
+| `/onchain/networks/solana/pools/{p}`, `/pools/{p}/liquidity_events` | Reserves and locked liquidity; who pulled liquidity |
+| `/onchain/networks/solana/tokens/{a}/trades`, `/pools/{p}/trades`, `/pools/{p}/trades/range` | Creator and insider sells, early buyers, detector signals |
+| `/onchain/networks/solana/tokens/{a}/top_holders`, `/top_traders`, `/holders_chart` | Insider set, holder concentration, trader PnL, holder trend |
+| `/onchain/networks/solana/pools/{p}/ohlcv/minute`, `/ohlcv/second` | 1 h price move; per-second chart of an incident and of drill packs |
+| `/onchain/wallets/{w}/balances`, `/onchain/wallets/{w}/pnl`, `/onchain/networks/solana/wallets/{w}/trades`, `/transfers` | Wallet X-Ray: holdings, PnL, sells after a post |
+| `/onchain/pools/megafilter`; `/rwas/list`, `/rwas/{id}`, `/rwas/{id}/market_chart` | Discover feeds; tokenised stocks |
 | `/news`, `/insights` | Headlines for tokens listed on CoinGecko |
+| WebSocket `OnchainPoolStats` | Live pool stats on open cards |
 
-SCRY's own scores are labelled "Computed by SCRY, not a CoinGecko field". The app shows a "Powered by CoinGecko API"
-attribution.
+The Drill's ICE rug is real CoinGecko data: [`drill-packs/ice-20261205`](drill-packs/ice-20261205) keeps each response
+with its endpoint, parameters and sha256.
 
-## How Solana Mobile is used
+## How Solana is used
 
-- **Seeker Connect** (`@solana-mobile/seeker-connect-react-native`, ADR-0012): "Connect with Seeker" sign-in
-  and `signAndSendTransactions` on Seeker, wrapped by `apps/mobile/src/features/wallet/data-access/use-wallet.ts`.
-- **Mobile Wallet Adapter** (`@wallet-ui/react-native-kit`): the same flow on other Android devices and on
-  emulators with a Fake Wallet.
-- **SIWS**: Sign In With Solana against the server (`/v1/auth/*`, nonce consumed once, signature verified
-  server-side); the JWT then authorises API calls.
-- **`scry_guard`**: Anchor program, devnet for now (Program ID: `ACv6JJUf7vA3busnsjSJcbmzvHrSW1QdkcTCrBpML4Ac`); Escape Hatch delegate that can only sell into an allowed quote token (SOL or USDC) and pay the owner, less an execution fee of at most 1%.
-- **SGT**: Seeker Genesis Token holders are detected server-side (trust comes from the chain, not the device model).
-- **SKR**: SKR balance and tier, tips through prepared transactions.
-- **Memo receipts**: verdict receipts are signed by the server (ed25519) and optionally anchored with a Memo transaction;
-  public signing key (base58): `H1MPgrkct32K2UFsfHTYBVmhhYACMUgEamKSWpAMYdfW`. It is the "Public key" row of every `/r/<hash>` page; the "Signature" row is an ed25519 signature by it over the canonical JSON of the receipt payload. To check a receipt, take the `payload` and `signature` that `POST /v1/receipts` returns (the page does not show `v` and `headlineKey`, and shows times without milliseconds), serialise the payload as canonical JSON (keys sorted at every level, no whitespace, UTF-8; `apps/server/src/receipts/canonical.ts`) and verify the base58 signature (64 bytes) against this key with any ed25519 library.
-- **Drill packs**: [`drill-packs/ice-20261205`](drill-packs/ice-20261205), a real rug captured from mainnet and replayed on devnet.
+SCRY uses Solana in three places: the wallet flow on the phone, the `scry_guard` program on devnet, and on-chain
+reads (SGT, SKR) on the server.
+
+### How Solana Mobile is used
+
+- **Mobile Wallet Adapter** (`@wallet-ui/react-native-kit`): connect and `signAndSendTransactions` on any Android device.
+- **Seeker Connect** (`@solana-mobile/seeker-connect-react-native`): native sign-in and Seed Vault signing on Seeker.
+- **Sign In With Solana**: the wallet signs a one-time server nonce, verified server-side, to start a session.
+- **Seeker Genesis Token**: checked on chain after sign-in; Crowd Radar counts only checks and votes from SGT holders.
+- **SKR**: the server reads SKR balances; a confirmed flag can be tipped in SKR through a server-prepared transaction.
+- **Receipts**: the server signs verdict receipts with Ed25519, and the wallet can anchor one in a devnet memo; the
+  public key is `H1MPgrkct32K2UFsfHTYBVmhhYACMUgEamKSWpAMYdfW`.
+- **Template**: SCRY started from the official Solana Mobile template (`npx solana-mobile@latest create`,
+  `expo-kit-wallet`: Expo, `@solana/kit`, MWA) and extended it with a Kotlin module for system entry points (text selection, Share,
+  the assistant gesture, a floating bubble), OCR and
+  the Red Phone, Seeker Connect, SIWS, the server and its typed API contract, and the `scry_guard` program.
+
+### Escape Hatch: the `scry_guard` program (devnet)
+
+[`scry_guard`](programs/scry-guard) is an Anchor program,
+[`ACv6JJUf7vA3busnsjSJcbmzvHrSW1QdkcTCrBpML4Ac`](https://explorer.solana.com/address/ACv6JJUf7vA3busnsjSJcbmzvHrSW1QdkcTCrBpML4Ac?cluster=devnet)
+on devnet. Arming makes a Guard PDA the SPL delegate for a set amount of one token. The guard can sell only that
+amount, only when a configured keeper calls `execute`, only through the pool recorded at arm, only into SOL or USDC,
+and only to the owner's wallet, less a fee capped at 1%. The owner can cancel at any time. The server builds unsigned
+transactions and the wallet signs the buy and the arm in one request.
+
+### Mainnet and devnet
+
+| | Mainnet | Devnet (the app's default) |
+| --- | --- | --- |
+| X-Ray, Discover | CoinGecko on-chain data | Same mainnet data: CoinGecko does not index devnet |
+| Buy | Jupiter swap, simulated by the server first; no Escape Hatch | Only the Drill token, on a DAMM v2 pool |
+| Escape Hatch, keeper, Red Phone alarms | Not available | Armed guards, Drill included; auto-exit on DAMM v2 |
 
 ## Screenshots
 
-| | | |
+| X-Ray verdict | Discover | Red Phone |
 | --- | --- | --- |
 | ![X-Ray verdict](docs/screenshots/xray.png) | ![Discover](docs/screenshots/discover.png) | ![Red Phone](docs/screenshots/red-phone.png) |
 
-(Mock build on the CI emulator, captured by `e2e/maestro/readme-shots.yaml`; the Red Phone ring is shown as a
-heads-up because the screen was on.)
+Captured from the mock build (fixture data, no server) on the CI emulator, in the earlier light theme. The Red Phone
+shows as a heads-up here because the screen was on.
 
-## Architecture
+## Repository layout
 
-- pnpm monorepo: `apps/mobile` (Expo / React Native + Kotlin Expo module `scry-native`), `apps/server`,
-  `packages/shared` (API v1 DTOs, zod schemas), `programs/` (on-chain `scry_guard`).
-- Android entry points (PROCESS_TEXT, Share, Assist, bubble) open an overlay React root that shares one
-  ReactHost with the main app.
-- Mobile and server talk only through HTTP/WS API v1; types live in `@scry/shared`. API keys live on the
-  server only (proxy).
-- Server: `api` (Fastify) and `worker` (stream hub, detector, keeper, notifier, drill) over Postgres and Redis.
-- The mobile app never builds Guard transactions: the server returns unsigned v0 transactions, the wallet signs.
-- Details: [docs/architecture/ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md).
+| Path | What |
+| --- | --- |
+| `apps/mobile` | Android app; `modules/scry-native` is the Kotlin module |
+| `apps/server` | `api` and `worker` |
+| `packages/shared` | API contract: routes, zod DTOs, entity grammar, fixtures |
+| `programs/scry-guard` | The `scry_guard` Anchor program, its IDL and LiteSVM tests |
+| `drill-packs`, `tools/drill-capture` | Recorded rugs from CoinGecko and the tool that captures them |
+| `infra`, `e2e` | Docker Compose, Caddy, deploy script, landing page; API contract tests and Maestro flows |
+| `docs` | Architecture, module notes, spikes, screenshots (index: `docs/README.md`) |
 
-## License
+Architecture, with diagrams: [docs/architecture/ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md).
 
-TBD (the app template under `apps/mobile` carries its own Apache-2.0 `LICENSE`).
+`.beads/`, `.longhaul/`, `.claude/`, `.opencode/`, `scripts/`, `.mcp.json`, `AGENTS.md`, `CLAUDE.md` and `OWNERS` are the
+agent workflow used to build SCRY.
+
+## Run it yourself
+
+Judges don't need this: the APK uses the hosted API.
+
+### Run the app
+
+```bash
+# needs Node 24, pnpm, JDK 17+ and the Android SDK; the app is a development build, not Expo Go
+pnpm install
+cd apps/mobile
+EXPO_PUBLIC_API_MOCK=1 pnpm android                  # mock mode: answers from @scry/shared fixtures, no server
+EXPO_PUBLIC_API_URL=<server base url> pnpm android   # against a server
+```
+
+### Run the server
+
+```bash
+cp infra/.env.example infra/.env      # fill in the required names; values never go into git
+docker compose -f infra/docker-compose.yml up -d --build
+```
+
+Required: `DOMAIN`, the Postgres and Redis settings, `JWT_PRIVATE_KEY` (Ed25519 PKCS8 PEM:
+`openssl genpkey -algorithm ed25519 | awk '{printf "%s\\n", $0}'`) and `COINGECKO_API_KEY`. The rest is optional and
+explained in [`infra/.env.example`](infra/.env.example). Every variable, key files, health checks and logs:
+[docs/RUN_SERVER.md](docs/RUN_SERVER.md); auto-deploy and reverse proxies: [infra/README.md](infra/README.md).
+Without Docker: Postgres 16 and Redis 7, the same variables exported, then `pnpm --filter @scry/server api` and
+`pnpm --filter @scry/server worker` (port 8787).
