@@ -28,6 +28,7 @@ import { Segmented, Switch } from '@/lib/ui/controls'
 import { FactList, FactRow, LabelRow } from '@/lib/ui/fact-row'
 import { BlinkDot } from '@/lib/ui/motion'
 import { Text } from '@/lib/ui/text'
+import { Bone } from '@/lib/ui/skeleton'
 import { color, font, radius, space, typography } from '@/lib/ui/tokens'
 import { useTradeQuote } from '../data-access/use-trade'
 import { buttonMode, CHECK_TONE, deviationText, doneView, initialAmount, lastUsdKey, isAmbiguousAmount, isTrainingBuy, paidPriceUsd, parseAmount, priceNote, PRESETS, quoteErrorText, rateLimitText, retryWaitSec, staleQuote } from '../util/trade'
@@ -236,10 +237,20 @@ export function TradeCard({ mint, guardSupported, onArm, onDone, onQuote, fixed 
 
       {account && quote.isError && !stale ? <Text accessibilityLiveRegion="polite" style={{ marginTop: space[4] }} variant="bodySm">{quoteErrorText(quote.error)}</Text> : null}
       {account && !quote.isError && !shown && (quote.isFetching || !settled) ? (
-        <View accessibilityLabel={t('trade.quoting')} accessibilityLiveRegion="polite" style={{ alignItems: 'center', flexDirection: 'row', gap: space[2], height: 24, marginTop: space[2] }}>
-          <BlinkDot />
-          <Text tone="inkFaint" variant="label">{t('trade.quoting')}</Text>
-        </View>
+        <>
+          <View accessibilityLabel={t('trade.quoting')} accessibilityLiveRegion="polite" style={{ alignItems: 'center', flexDirection: 'row', gap: space[2], height: 24, marginTop: space[2] }}>
+            <BlinkDot />
+            <Text tone="inkFaint" variant="label">{t('trade.quoting')}</Text>
+          </View>
+          <View importantForAccessibility="no-hide-descendants" style={{ borderBottomColor: color.line, borderBottomWidth: 1, marginTop: space[1] }}>
+            {[0, 1, 2].map((i) => (
+              <View key={i} style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', justifyContent: 'space-between', minHeight: i === 0 ? 44 : 48 }}>
+                <Bone h={14} w="40%" />
+                <Bone h={14} w={72} />
+              </View>
+            ))}
+          </View>
+        </>
       ) : null}
 
       {account && shown && stale ? (

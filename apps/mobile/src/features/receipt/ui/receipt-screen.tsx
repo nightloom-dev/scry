@@ -26,10 +26,9 @@ const Hash = ({ k, v }: { k: string; v: string }) => (
 
 /** Receipt: verdict card, server signature, status and Explorer link of the memo transaction, attributions. Data comes from the local list. */
 export function ReceiptScreen({ hash }: { hash: string }) {
-  const { data, isLoading } = useReceipts()
+  const { data } = useReceipts()
   const { anchor, prep, sign } = useAnchorReceipt()
   const back = t('screen.receipt.title')
-  if (isLoading) return <Screen back={back} testID="receipt-screen"><ActivityIndicator color={color.ink} style={{ marginTop: space[6] }} /></Screen>
   const r = data?.find((x) => x.hash === hash)
   if (!r) return <Screen back={back} testID="receipt-screen"><Text style={{ marginTop: space[6] }} tone="inkMuted" variant="bodySm">{t('receipt.not_found')}</Text></Screen>
 

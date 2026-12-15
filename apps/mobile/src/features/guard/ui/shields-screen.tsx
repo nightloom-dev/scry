@@ -17,6 +17,7 @@ import { CoinGeckoAttribution } from '@/lib/attribution'
 import { formatUsd } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { Button } from '@/lib/ui/button'
+import { Bone } from '@/lib/ui/skeleton'
 import { EmptyState, ErrorState } from '@/lib/ui/states'
 import { Screen } from '@/lib/ui/screen'
 import { TabPage } from '@/lib/ui/tab-page'
@@ -28,7 +29,7 @@ import { canCancel, hasProtected } from '../util/guard'
 import { armedCount, buildShields, monitoringOn, protectedTotal, savedTotal } from '../util/shield-rows'
 import { ArmGuardCard } from './arm-guard-card'
 import { BundlePreview } from './bundle-preview'
-import { PositionsSection } from './positions-section'
+import { PositionsSection, PositionsSkeleton } from './positions-section'
 
 /** Drill is the safe way to see a guard work without real funds. */
 function TryDrill() {
@@ -41,11 +42,15 @@ function TryDrill() {
   )
 }
 
-function Total({ label, value }: { label: string; value: string }) {
+function Total({ label, value }: { label: string; value: string | null }) {
   return (
     <View style={{ flex: 1 }}>
       <Text tone="inkFaint" variant="label">{label}</Text>
-      <Text style={{ fontFamily: font.monoMedium, fontSize: 28, letterSpacing: -0.56, lineHeight: 32, marginTop: space[1] }} variant="data">{value}</Text>
+      {value === null ? (
+        <View style={{ height: 32, justifyContent: 'center', marginTop: space[1] }}><Bone h={24} w={96} /></View>
+      ) : (
+        <Text style={{ fontFamily: font.monoMedium, fontSize: 28, letterSpacing: -0.56, lineHeight: 32, marginTop: space[1] }} variant="data">{value}</Text>
+      )}
     </View>
   )
 }
@@ -78,6 +83,8 @@ export function ShieldsScreen() {
   const exitLabel = protectedUsd > 0 ? t('shields.sell_protected', { n: nProtected, usd: formatUsd(protectedUsd, 0) }) : t('shields.sell_protected_n', { n: nProtected })
   // exit/guard prepare answer 501 mainnet_unsupported on mainnet, so the actions are hidden (devnet only).
   const canAct = net !== 'mainnet'
+  // The totals and rows are unknown until both the guards and the wallet positions have answered.
+  const loading = guards.isPending || positions.isPending
 
   const body = !account ? (
     <View style={{ gap: space[3], marginTop: space[4] }}>
@@ -93,12 +100,11 @@ export function ShieldsScreen() {
   ) : (
     <>
       <PermissionBanners permission={protectedNow} style={{ marginTop: space[4] }} />
-      {guards.isPending ? <ActivityIndicator accessibilityLabel={t('overlay.loading')} color={color.inkFaint} style={{ marginTop: space[6] }} /> : null}
       {guards.isError ? <View style={{ marginTop: space[6] }}><ErrorState body={t('shields.error_body')} onRetry={() => void guards.refetch()} title={t('guard.error')} /></View> : null}
 
       <View style={{ flexDirection: 'row', gap: space[2], marginTop: space[6] }}>
-        <Total label={t('shields.protected_now')} value={formatUsd(protectedTotal(rows), 0)} />
-        {saved ? <Total label={t('shields.saved')} value={formatUsd(saved, 0)} /> : null}
+        <Total label={t('shields.protected_now')} value={loading ? null : formatUsd(protectedTotal(rows), 0)} />
+        {saved && !loading ? <Total label={t('shields.saved')} value={formatUsd(saved, 0)} /> : null}
       </View>
       {monitoringLine ? <Text accessibilityLiveRegion="polite" style={{ marginTop: space[3] }} tone="clean" variant="bodySm">{t('shields.monitoring_armed', { n: armed })}</Text> : null}
 
@@ -113,7 +119,7 @@ export function ShieldsScreen() {
         <PendingExplorerLink address={account.address} sign={sign} />
       </View>
 
-      {positions.isPending ? <ActivityIndicator accessibilityLabel={t('overlay.loading')} color={color.inkFaint} style={{ marginTop: space[6] }} /> : null}
+      {loading && !rows.length && !notRated.length ? <PositionsSkeleton /> : null}
       {positions.isError ? <View style={{ marginTop: space[6] }}><ErrorState body={t('shields.error_body')} title={t('shields.positions_error')} /></View> : null}
       {guards.isSuccess && !positions.isPending && !positions.isError && !rows.length && !notRated.length && !hidden.length ? (
         <View style={{ gap: space[4], marginTop: space[6] }}>

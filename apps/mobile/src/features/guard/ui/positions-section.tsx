@@ -1,7 +1,7 @@
 import type { Guard } from '@scry/shared'
 import { useRouter } from 'expo-router'
 import { type ReactNode, useState } from 'react'
-import { ActivityIndicator, Pressable, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 
 import { ellipsify, formatNum, formatUsd } from '@/lib/format'
 import { t } from '@/lib/i18n'
@@ -9,6 +9,7 @@ import { Button } from '@/lib/ui/button'
 import { GuardBadge, ScoreMark } from '@/lib/ui/badge'
 import { VERDICT_BADGE } from '@/lib/ui/badge-view'
 import { Icon } from '@/lib/ui/icons'
+import { Bone, SkeletonRegion } from '@/lib/ui/skeleton'
 import { PendingExplorerLink } from '@/features/wallet/ui/pending-explorer-link'
 import { SignStatus } from '@/features/wallet/ui/sign-status'
 import { Text } from '@/lib/ui/text'
@@ -52,6 +53,24 @@ function Avatar({ letter }: { letter: string }) {
   )
 }
 
+/** Section label and rows with the same lines and minimum height as the loaded positions. */
+export function PositionsSkeleton() {
+  return (
+    <SkeletonRegion style={{ marginTop: space[6] }} testID="shields-positions-skeleton">
+      <View style={{ height: 16, justifyContent: 'center' }}><Bone w={96} /></View>
+      <View style={{ marginTop: space[2] }}>
+        {[0, 1, 2].map((i) => (
+          <View key={i} style={{ ...line, alignItems: 'center', flexDirection: 'row', gap: space[3], minHeight: 72, paddingVertical: space[2] }}>
+            <Bone h={36} round w={36} />
+            <View style={{ flex: 1, gap: space[1] }}><Bone h={16} w="40%" /><Bone w="30%" /></View>
+            <Bone h={16} w={56} />
+          </View>
+        ))}
+      </View>
+    </SkeletonRegion>
+  )
+}
+
 function Row({ row, symbol, actions, scan }: { row: ShieldRow; symbol: string | null; actions?: Actions; scan?: boolean }) {
   const router = useRouter()
   const short = ellipsify(row.mint)
@@ -89,7 +108,7 @@ function Row({ row, symbol, actions, scan }: { row: ShieldRow; symbol: string | 
           {row.pending ? null : row.level && row.score !== null ? <ScoreMark level={row.level} score={row.score} /> : scan ? <Text tone="inkFaint" variant="label">{t('shields.not_rated_yet')}</Text> : null}
         </View>
         {row.pending ? (
-          <ActivityIndicator accessibilityLabel={t('overlay.loading')} color={color.inkFaint} />
+          <View style={{ alignItems: 'flex-end', gap: space[1] }}><Bone h={16} w={56} /></View>
         ) : (
           <View style={{ alignItems: 'flex-end', gap: space[1] }}>
             <Text variant="data">{formatUsd(row.value)}</Text>
