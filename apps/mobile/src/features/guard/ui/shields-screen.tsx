@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useRouter, type Href } from 'expo-router'
 import { ActivityIndicator, View } from 'react-native'
 
@@ -60,6 +60,7 @@ export function ShieldsScreen() {
   const heldMints = [...positions.pending, ...positions.rated, ...positions.spam].map((p) => p.mint)
   const { sign, prep, prepared, locked, lockedMints, mintLock, outcomeMints, cancel, resign, exitAll, sell, confirm, dismiss } = useGuardActions(list, heldMints)
   const [arming, setArming] = useState<string | null>(null)
+  const closeArm = useCallback(() => setArming(null), [])
   // While prepare or signing is in flight or the preview is open, new actions are disabled.
   const idle = !prep.isPending && !sign.isPending && !prepared
   const protectedNow = hasProtected(list)
@@ -134,7 +135,7 @@ export function ShieldsScreen() {
 
   if (arming && account) {
     return (
-      <Screen back={t('screen.shields.title')} bottomInset={false} onBack={() => setArming(null)} scrollKey={`arm:${arming}`} topGap={space[4]}>
+      <Screen back={t('screen.shields.title')} bottomInset={false} onBack={closeArm} scrollKey={`arm:${arming}`} topGap={space[4]}>
         <View style={{ marginTop: space[4] }}>
           <ArmGuardCard mint={arming} />
         </View>

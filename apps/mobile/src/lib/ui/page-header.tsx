@@ -23,15 +23,15 @@ export function PageHeader({ title, status, right, testID }: { title: string; st
   );
 }
 
-/** Вариант с кнопкой «назад» и подписью по центру (X-RAY, Drill); зоны 44x44, справа необязательный узел (`right`, например DEVNET). */
+/** Вариант с кнопкой «назад» и подписью по центру (X-RAY, Drill); зоны 48x48, справа необязательный узел (`right`, например DEVNET). */
 export function BackHeader({ label, onBack, right, testID }: { label: string; onBack: () => void; right?: ReactNode; testID?: string }) {
   return (
-    <View style={{ alignItems: 'center', flexDirection: 'row', height: 44, justifyContent: 'space-between' }} testID={testID}>
-      <Pressable accessibilityLabel={t('ui.back')} accessibilityRole="button" onPress={onBack} style={{ alignItems: 'center', height: 44, justifyContent: 'center', width: 44 }} testID={testID ? `${testID}-back` : undefined}>
+    <View style={{ alignItems: 'center', flexDirection: 'row', height: 48, justifyContent: 'space-between' }} testID={testID}>
+      <Pressable accessibilityLabel={t('ui.back')} accessibilityRole="button" onPress={onBack} style={{ alignItems: 'center', height: 48, justifyContent: 'center', width: 48 }} testID={testID ? `${testID}-back` : undefined}>
         <Icon name="back" />
       </Pressable>
       <Text accessibilityRole="header" tone="inkMuted" variant="label">{label}</Text>
-      {right ?? <View style={{ height: 44, width: 44 }} />}
+      {right ?? <View style={{ height: 48, width: 48 }} />}
     </View>
   );
 }

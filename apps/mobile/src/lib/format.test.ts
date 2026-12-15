@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ApiClientError } from './api/client';
+import { ApiClientError, TIMEOUT_MESSAGE } from './api/client';
 import { t } from './i18n';
-import { ellipsify, formatError, retryInText, formatHm, formatNum, formatPct, formatPrice, formatShortDate, formatUtcClock, formatUtcDate, formatUsd } from './format';
+import { ellipsify, formatError, retryInText, formatHm, formatNum, formatPct, formatPrice, formatShortDate, formatUtcClock, formatUtcDate, formatUsd, isTimeout, retryUnlessTimeout } from './format';
 
 describe('formatting', () => {
   it('price: 4 significant digits', () => {
@@ -84,5 +84,21 @@ describe('UTC formats of the incident and receipt screens', () => {
     expect(formatUtcDate('2026-12-12T23:59:59.000Z')).toBe('12 Dec');
     expect(formatUtcDate('2026-12-12T00:00:00.000Z', true)).toBe('12 Dec 2026');
     expect(formatUtcDate('2026-12-12T00:00:00.000Z', true, 'ru-RU')).toBe('12 дек. 2026');
+  });
+});
+
+describe('retryUnlessTimeout', () => {
+  const timeout = new TypeError(TIMEOUT_MESSAGE);
+  const offline = new TypeError('Network request failed');
+  it('retries other failures up to the limit', () => {
+    const retry = retryUnlessTimeout(1);
+    expect(retry(0, offline)).toBe(true);
+    expect(retry(1, offline)).toBe(false);
+    expect(retryUnlessTimeout(3)(2, new ApiClientError('server_error', 'x', 500))).toBe(true);
+  });
+  it('never retries a timed-out request', () => {
+    expect(isTimeout(timeout)).toBe(true);
+    expect(isTimeout(offline)).toBe(false);
+    expect(retryUnlessTimeout(3)(0, timeout)).toBe(false);
   });
 });

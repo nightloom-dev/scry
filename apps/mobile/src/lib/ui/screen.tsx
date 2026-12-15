@@ -1,6 +1,6 @@
-import { useRouter } from 'expo-router';
+import { useNavigation, useRouter } from 'expo-router';
 import { type ComponentRef, type ReactNode, useEffect, useRef } from 'react';
-import { ScrollView, View } from 'react-native';
+import { BackHandler, ScrollView, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -20,8 +20,20 @@ import { color, space } from './tokens';
 export function Screen({ children, back, onBack, right, footer, testID, topGap = space[2], bottomInset = true, scrollKey, scrollEndKey }: { scrollEndKey?: string | null; children: ReactNode; back?: string; onBack?: () => void; right?: ReactNode; footer?: ReactNode; testID?: string; topGap?: number; bottomInset?: boolean; scrollKey?: string }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const nav = useNavigation();
   const reduced = useReducedMotion();
   const ref = useRef<ComponentRef<typeof ScrollView>>(null);
+  // An in-screen step has no route, so hardware Back closes the step instead of leaving the screen.
+  useEffect(() => {
+    if (!onBack) return;
+    // Tabs stay mounted, so only the focused screen may take Back.
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!nav.isFocused()) return false;
+      onBack();
+      return true;
+    });
+    return () => sub.remove();
+  }, [onBack, nav]);
   // A scrollKey change (a preview or a sign result appeared) scrolls back to the start, otherwise the block above the list stays off-screen.
   useEffect(() => { if (scrollKey) ref.current?.scrollTo({ y: 0, animated: !reduced }); }, [scrollKey]);
   // The content grows after the key changes (the quote lays out), so scroll again on the next size change as well.

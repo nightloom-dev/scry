@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { retryUnlessTimeout } from '@/lib/format'
 import { useEffect, useState } from 'react'
 
 import { api, secureTokenStore } from '@/lib/api/secure-store'
@@ -42,6 +43,6 @@ export function useOverlayResolve(payload: LaunchPayload | null | undefined) {
     queryFn: () => resolve(payload as LaunchPayload),
     enabled: !!payload,
     staleTime: Infinity,
-    retry: 1,
+    retry: retryUnlessTimeout(1),
   })
 }

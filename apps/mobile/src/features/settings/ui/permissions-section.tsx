@@ -37,7 +37,7 @@ export function PermissionsSection() {
   return (
     <Section
       right={
-        <Pressable accessibilityRole="button" onPress={testCall} style={{ height: 44, justifyContent: 'center' }} testID="settings-test-call">
+        <Pressable accessibilityRole="button" onPress={testCall} hitSlop={{ top: 16, bottom: 16, left: 8, right: 8 }} style={{ justifyContent: 'center' }} testID="settings-test-call">
           <Text variant="label">{t('onboarding.test_call')}</Text>
         </Pressable>
       }
@@ -57,7 +57,7 @@ export function PermissionsSection() {
                 disabled={ui !== 'needs_action'}
                 key={kind}
                 onPress={() => void request(kind)}
-                style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[3], height: 44, justifyContent: 'space-between' }}
+                style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[3], minHeight: 48, justifyContent: 'space-between' }}
                 testID={ui === 'needs_action' ? `permission-${kind}-grant` : `permission-${kind}`}
               >
                 <Text numberOfLines={1} style={{ flexShrink: 1 }} variant="bodySm">{t(`permissions.${kind}.title`)}</Text>
@@ -69,7 +69,7 @@ export function PermissionsSection() {
             accessibilityRole="button"
             disabled={tile !== 'allow'}
             onPress={() => void request('tile')}
-            style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[3], height: 44, justifyContent: 'space-between' }}
+            style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', gap: space[3], minHeight: 48, justifyContent: 'space-between' }}
             testID={tile === 'allow' ? 'permission-tile-grant' : 'permission-tile'}
           >
             <Text numberOfLines={1} style={{ flexShrink: 1 }} variant="bodySm">{t('permissions.tile')}</Text>
