@@ -114,7 +114,7 @@ export async function receiptRoutes(app: FastifyInstance, o: ReceiptRoutesOpts) 
     const hash = rec.hash;
     try {
       const rpc = o.rpc(cluster);
-      const { value: blockhash } = await timedRpc(rpc.getLatestBlockhash(), o.budgetMs ?? RPC_BUDGET_MS);
+      const { value: blockhash } = await timedRpc(rpc.getLatestBlockhash({ commitment: 'confirmed' }), o.budgetMs ?? RPC_BUDGET_MS);
       const memo = memoIx(receiptMemo(rec.verdictHash));
       return reply.send(rt.response.parse({
         hash, url: `${baseUrl}/r/${hash}`, payload: rec.payload, signature: signPayload(key, rec.payload),

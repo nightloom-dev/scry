@@ -33,7 +33,7 @@ function fakeRpc(o: { sim?: Sim; statuses?: Map<string, unknown>; userBalance?: 
       return o.userBalance ? acc(tokenAcc(o.userBalance), TOKEN_2022_PROGRAM) : null; // the wallet's token account
     }) }),
     getAccountInfo: (a: string, cfg: unknown) => (o.calls?.push(cfg), o.hang && a !== MINT ? { send: () => new Promise(() => {}) } : wrap({ value: a === MINT ? acc(mintAcc(), TOKEN_2022_PROGRAM) : ((o.accounts?.get(a) as never) ?? null) })),
-    getLatestBlockhash: () => wrap({ value: { blockhash: BLOCKHASH, lastValidBlockHeight: 1n } }),
+    getLatestBlockhash: (c: unknown) => { expect(c).toEqual({ commitment: 'confirmed' }); return wrap({ value: { blockhash: BLOCKHASH, lastValidBlockHeight: 1n } }); },
     simulateTransaction: () => ({ send: async () => {
       if (o.sim === 'fail') throw new Error('rpc down');
       return { value: { err: null, accounts: [acc(tokenAcc(OUT), TOKEN_2022_PROGRAM)] } };
