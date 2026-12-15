@@ -86,7 +86,7 @@ export const en = {
   'drill.result.per100': 'per $100',
   'drill.result.note': 'This rug was recorded on mainnet.',
   'drill.result.recorded': 'In the recorded rug, {pct}% of the liquidity left in one transaction.',
-  'drill.result.recorded_all': 'In the recorded rug, all of the liquidity left in one transaction. Without an exit, $100 had no buyer.',
+  'drill.result.recorded_all': 'In the recorded rug, all of the liquidity left in one transaction. After it, $100 of the token had no buyer.',
   'drill.fact.tx': 'Exit tx',
   'drill.btn.start_locked': 'Start: buy and arm first',
   'drill.fact.pull': 'Liquidity pulled',

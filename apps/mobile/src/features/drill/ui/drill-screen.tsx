@@ -91,8 +91,8 @@ function Result({ setup, data }: { setup: DrillSetupResponse; data: DrillRespons
           </View>
         </>
       )}
-      {recorded ? <Text style={{ marginTop: space[4] }} testID="drill-recorded">{t(recorded)}</Text> : null}
-      <Text style={{ marginTop: space[2] }} tone="inkMuted" variant="bodySm">{t('drill.result.note')}</Text>
+      {/* The note already says where the rug was recorded, so it replaces the generic line. */}
+      {recorded ? <Text style={{ marginTop: space[4] }} testID="drill-recorded">{t(recorded)}</Text> : <Text style={{ marginTop: space[2] }} tone="inkMuted" variant="bodySm">{t('drill.result.note')}</Text>}
       <View style={{ alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: space[2], marginTop: space[3] }}>
         <ComputedBySCRY />
         <CoinGeckoAttribution />
