@@ -71,7 +71,18 @@ jobs:
           # The installer ships anchor-cli 1.1.2; the program is built with anchor-lang 1.2.2.
           "$HOME/.avm/bin/avm" install 1.2.2 || "$HOME/.cargo/bin/avm" install 1.2.2
           "$HOME/.avm/bin/avm" use 1.2.2 || "$HOME/.cargo/bin/avm" use 1.2.2
-      - run: scripts/verify
+      - name: typecheck
+        run: pnpm -r --if-present typecheck
+      - name: lint
+        run: pnpm lint
+      - name: architecture boundaries (dependency-cruiser)
+        run: pnpm arch
+      - name: tests
+        run: pnpm test
+      - name: anchor test (only if programs/ changed)
+        if: needs.changes.outputs.programs == 'true'
+        working-directory: programs/scry-guard
+        run: anchor test
 
   gitleaks:
     runs-on: ubuntu-latest
