@@ -7,7 +7,7 @@ import { api } from '@/lib/api/secure-store'
 import { t } from '@/lib/i18n'
 import { OutlineBadge } from '@/lib/ui/badge'
 import { Button } from '@/lib/ui/button'
-import { Bone } from '@/lib/ui/skeleton'
+import { Bone, SkeletonRegion } from '@/lib/ui/skeleton'
 import { Text } from '@/lib/ui/text'
 import { space } from '@/lib/ui/tokens'
 import { STAKE_URL, formatSkr } from '../util/skr-status'
@@ -17,7 +17,7 @@ const Stat = ({ label, value, testID }: { label: string; value: string | null; t
   <View style={{ flex: 1, gap: space[1] }}>
     <Text tone="inkFaint" variant="label">{label}</Text>
     {value === null ? (
-      <View accessibilityLabel={t('ui.loading')} accessible style={{ height: 26, justifyContent: 'center' }}><Bone h={18} w={72} /></View>
+      <SkeletonRegion style={{ height: 26, justifyContent: 'center' }}><Bone h={18} w={72} /></SkeletonRegion>
     ) : (
       <Text style={{ fontSize: 20, lineHeight: 26 }} testID={testID} variant="data">{value}</Text>
     )}

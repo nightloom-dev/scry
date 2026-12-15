@@ -84,13 +84,14 @@ function FeedSkeleton() {
 export function HistoryScreen() {
   const router = useRouter()
   const [filter, setFilter] = useState<HistoryFilter>('all')
-  const { data, isLoading, isError, refetch } = useIncidents()
+  const { data, isLoading, isError, failureCount, refetch } = useIncidents()
   const receipts = useReceipts().data ?? []
   const open = (e: HistoryEntry) => router.push(e.kind === 'receipt' ? { pathname: '/receipt/[hash]', params: { hash: e.id } } : { pathname: '/incident/[id]', params: { id: e.id } })
   const groups = groupByDay(buildEntries(data?.incidents ?? [], receipts, filter), new Date())
   const needsIncidents = filter !== 'receipts'
-  const failed = needsIncidents && !isLoading && (isError || !data)
-  const state = loadState({ pending: needsIncidents && isLoading, failed, count: groups.length })
+  // After the first failed attempt the error and the receipts show while the query keeps retrying; a late success replaces the error.
+  const failed = needsIncidents && !data && (isError || failureCount > 0 || !isLoading)
+  const state = loadState({ pending: needsIncidents && isLoading && failureCount === 0, failed, count: groups.length })
   return (
     <TabPage title={t('screen.history.title')}>
       <View style={{ marginTop: space[2] }}>

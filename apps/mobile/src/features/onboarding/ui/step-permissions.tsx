@@ -6,6 +6,7 @@ import { permissionUiState } from '@/features/onboarding/util/onboarding'
 import { t } from '@/lib/i18n'
 import { Button } from '@/lib/ui/button'
 import { Icon } from '@/lib/ui/icons'
+import { Bone, SkeletonRegion } from '@/lib/ui/skeleton'
 import { Text } from '@/lib/ui/text'
 import { color, radius, space } from '@/lib/ui/tokens'
 
@@ -22,10 +23,12 @@ export function StepPermissions({ onFinish }: { onFinish: () => void }) {
       <View style={{ backgroundColor: color.bg100, borderColor: color.line, borderRadius: radius.md, borderWidth: 1, marginTop: space[6], padding: 20 }} testID="permission-card">
         <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
           <Text variant="heading">{t('permissions.notifications.title')}</Text>
-          {ui === 'granted' ? <Icon name="check" size={16} /> : <Text tone="inkFaint" variant="label">{t('onboarding.perm.optional')}</Text>}
+          {!status ? <SkeletonRegion><Bone h={12} w={56} /></SkeletonRegion> : ui === 'granted' ? <Icon name="check" size={16} /> : <Text tone="inkFaint" variant="label">{t('onboarding.perm.optional')}</Text>}
         </View>
         <Text style={{ marginTop: space[2] }} tone="inkMuted" variant="bodySm">{t('permissions.notifications.desc')}</Text>
-        {ui === 'needs_action' ? (
+        {!status ? (
+          <View style={{ marginTop: space[4] }}><SkeletonRegion><Bone h={48} w="100%" /></SkeletonRegion></View>
+        ) : ui === 'needs_action' ? (
           <View style={{ marginTop: space[4] }}>
             <Button label={t('onboarding.perm.allow')} onPress={() => void request('notifications')} testID="permission-notifications-grant" />
           </View>

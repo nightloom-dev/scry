@@ -103,7 +103,7 @@ export function ShieldsScreen() {
       {guards.isError ? <View style={{ marginTop: space[6] }}><ErrorState body={t('shields.error_body')} onRetry={() => void guards.refetch()} title={t('guard.error')} /></View> : null}
 
       <View style={{ flexDirection: 'row', gap: space[2], marginTop: space[6] }}>
-        <Total label={t('shields.protected_now')} value={loading ? null : formatUsd(protectedTotal(rows), 0)} />
+        <Total label={t('shields.protected_now')} value={loading ? null : guards.isError || positions.isError ? '—' : formatUsd(protectedTotal(rows), 0)} />
         {saved && !loading ? <Total label={t('shields.saved')} value={formatUsd(saved, 0)} /> : null}
       </View>
       {monitoringLine ? <Text accessibilityLiveRegion="polite" style={{ marginTop: space[3] }} tone="clean" variant="bodySm">{t('shields.monitoring_armed', { n: armed })}</Text> : null}
@@ -119,7 +119,7 @@ export function ShieldsScreen() {
         <PendingExplorerLink address={account.address} sign={sign} />
       </View>
 
-      {loading && !rows.length && !notRated.length ? <PositionsSkeleton /> : null}
+      {loading && !positions.isError && !rows.length && !notRated.length ? <PositionsSkeleton /> : null}
       {positions.isError ? <View style={{ marginTop: space[6] }}><ErrorState body={t('shields.error_body')} title={t('shields.positions_error')} /></View> : null}
       {guards.isSuccess && !positions.isPending && !positions.isError && !rows.length && !notRated.length && !hidden.length ? (
         <View style={{ gap: space[4], marginTop: space[6] }}>

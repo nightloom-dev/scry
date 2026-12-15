@@ -34,7 +34,7 @@ function ExitToken({ incidentId, enabled }: { incidentId: string; enabled: boole
     return (
       <SkeletonRegion style={{ alignItems: 'center', flexDirection: 'row', gap: space[3], marginTop: space[2] }}>
         <Bone h={40} round w={40} />
-        <View style={{ flex: 1, gap: space[1] }}><Bone h={16} w="35%" /><Bone h={14} w="50%" /></View>
+        <View style={{ flex: 1, gap: space[1], height: 44, justifyContent: 'center' }}><Bone h={16} w="35%" /><Bone h={14} w="50%" /></View>
       </SkeletonRegion>
     )
   }
@@ -128,7 +128,7 @@ export function ExitScreen({ incident, pct }: { incident?: string | string[]; pc
         <SkeletonRegion label={t('exit.preparing')} style={{ marginTop: space[4] }} testID="exit-skeleton">
           <View style={{ borderBottomColor: color.line, borderBottomWidth: 1 }}>
             {[0, 1, 2].map((i) => (
-              <View key={i} style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', justifyContent: 'space-between', minHeight: 48 }}>
+              <View key={i} style={{ alignItems: 'center', borderTopColor: color.line, borderTopWidth: 1, flexDirection: 'row', justifyContent: 'space-between', minHeight: i === 2 ? 44 : 48 }}>
                 <Bone h={14} w={i === 0 ? 72 : '55%'} />
                 {i === 0 ? <Bone h={14} w={64} /> : null}
               </View>
@@ -136,7 +136,7 @@ export function ExitScreen({ incident, pct }: { incident?: string | string[]; pc
           </View>
         </SkeletonRegion>
       ) : null}
-      {prep.isError ? (
+      {prep.isError && !prep.isFetching ? (
         <View style={{ gap: space[2], marginTop: space[4] }}>
           <Text tone="danger" variant="bodySm">{t(exitErrorKey(prep.error))}</Text>
           <Button disabled={prep.isFetching} label={t('exit.retry')} onPress={() => void prep.refetch()} variant="secondary" />
