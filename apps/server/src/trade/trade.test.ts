@@ -394,6 +394,14 @@ describe.skipIf(!DB)('trade routes (Postgres)', () => {
     expect(g.find((x) => x.id === guard)?.executedTx).toBe(sig('4'));
   });
 
+  it('GET /v1/guards names a drill token from its drill; a token nobody knows stays null', async () => {
+    const w = rnd(), drill = rnd(), other = rnd();
+    for (const mint of [drill, other]) await db.execute(sql`insert into watches (wallet, mint, pool, dex, cluster, mode, sensitivity, status) values (${w}, ${mint}, ${POOL}, 'damm_v2', 'devnet', 'call_only', 'quiet', 'NEEDS_RESIGN')`);
+    await db.execute(sql`insert into drills (wallet, pack_slug, status, drill_mint, result) values (${w}, 'fake-rug', 'ready', ${drill}, ${'{"symbol":"DRILL"}'}::jsonb)`);
+    const g = routes.guards.response.parse((await call(mk(), 'GET', `${routes.guards.path}?cluster=devnet`, undefined, w)).json()).guards;
+    expect(Object.fromEntries(g.map((x) => [x.mint, x.symbol]))).toEqual({ [drill]: 'DRILL', [other]: null });
+  });
+
   it('GET /v1/guards reports the worker heartbeat; absent or failing is null', async () => {
     const get = async (hb?: () => Promise<string | null>) => routes.guards.response.parse((await call(mk({ heartbeat: hb }), 'GET', `${routes.guards.path}?cluster=devnet`, undefined, rnd())).json()).heartbeatAt;
     expect(await get(async () => '2026-12-12T10:00:00.000Z')).toBe('2026-12-12T10:00:00.000Z');
