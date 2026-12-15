@@ -12,6 +12,7 @@ export const FEED_TTL_SEC = {
 export const FRESH_MAX_AGE_HOURS = 24; // GIVEN: pool_created_hour_max=24
 export const GAINERS_MIN_RESERVE_USD = 50_000; // GIVEN
 export const GAINERS_MIN_VOLUME_24H_USD = 100_000; // GIVEN
+export const GAINERS_MAX_CHANGE_24H_PCT = 1000; // ASSUMED: a 24 h gain above this is a price artefact of a thin or copycat pool, not a real gain
 export const GAINERS_CANDIDATES = 5; // ASSUMED: tokens that get a verdict (2 calls each: info + market)
 
 export const LP_POOLS = 20; // GIVEN: top-20 trending pools

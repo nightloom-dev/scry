@@ -40,6 +40,7 @@ const dedupe = <T>(rows: T[], key: (r: T) => string = (r) => (r as unknown as Po
 
 /**
  * Clean gainers: 1 megafilter call, then the real fast verdict (info + market, 2 calls) for each of the top GAINERS_CANDIDATES.
+ * Pools gaining more than GAINERS_MAX_CHANGE_24H_PCT are dropped first, so real tokens fill the candidate slots.
  * R19 (Crowd Radar) is in the verdict: one batched database read for all candidates; a failed read makes the verdicts partial, so the feed is incomplete.
  * Only a CLEAN, non-partial verdict counts. A candidate whose sources fail, are late or are malformed is left out and the feed is incomplete (not cached).
  */
@@ -48,7 +49,7 @@ export async function cleanGainers(c: Ctx): Promise<Feed> {
     networks: 'solana', sort: 'h24_price_change_percentage_desc', reserve_in_usd_min: C.GAINERS_MIN_RESERVE_USD,
     h24_volume_usd_min: C.GAINERS_MIN_VOLUME_24H_USD, checks: 'good_gt_score', include: INCLUDE,
   }, { ttlSec: CG_TTL.megafilter, priority: P });
-  const cands = dedupe(parsePools(r.data)).slice(0, C.GAINERS_CANDIDATES);
+  const cands = dedupe(parsePools(r.data).filter((p) => p.change24hPct === null || p.change24hPct <= C.GAINERS_MAX_CHANGE_24H_PCT)).slice(0, C.GAINERS_CANDIDATES);
   const fetched = [r.fetchedAt];
   let complete = true;
   const at = new Date(c.now()).toISOString();
