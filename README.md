@@ -137,7 +137,7 @@ shows as a heads-up here because the screen was on.
 | `programs/scry-guard` | The `scry_guard` Anchor program, its IDL and LiteSVM tests |
 | `drill-packs`, `tools/drill-capture` | Recorded rugs from CoinGecko and the tool that captures them |
 | `infra`, `e2e` | Docker Compose, Caddy, deploy script, landing page; API contract tests and Maestro flows |
-| `docs` | Architecture, module notes, spikes, screenshots (index: `docs/README.md`) |
+| `docs` | Architecture, module notes, spikes, screenshots (index: [docs/README.md](docs/README.md)) |
 
 Architecture, with diagrams: [docs/architecture/ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md).
 

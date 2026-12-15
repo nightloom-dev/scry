@@ -1,6 +1,7 @@
 # Run the SCRY server
 
-Judges do not need this: the released APK uses the hosted API. This is the full guide for running your own server.
+Judges do not need this to try SCRY: the released APK uses the hosted API. This is the full guide for running your own
+server, and the last section shows how to verify a receipt.
 
 **Requirements.** Docker with the compose plugin; nothing else for the compose path.
 

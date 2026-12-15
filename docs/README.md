@@ -7,6 +7,7 @@ Working documents (specification, ADRs, invariants) are in Russian; the judge-fa
 | Doc | What it is | Language |
 | --- | --- | --- |
 | [architecture/ARCHITECTURE.md](architecture/ARCHITECTURE.md) | System overview: modules, boundaries, flows, stack | EN |
+| [RUN_SERVER.md](RUN_SERVER.md) | Running your own server: configuration, keys, health checks, deploy; how to verify a receipt | EN |
 | [modules/](modules/) | One note per module or topic: purpose, public API, guarantees, tests (`mobile.md`, `native.md`, `shared.md`, `guard.md`, `server*.md`, `drill.md`, `infra.md`) | EN |
 | [architecture/contracts/](architecture/contracts/README.md) | Where the API and type contracts between modules live | EN |
 | [architecture/adr/](architecture/adr/) | Architecture decision records | RU |
