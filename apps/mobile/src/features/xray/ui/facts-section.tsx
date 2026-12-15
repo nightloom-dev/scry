@@ -7,7 +7,7 @@ import { Text } from '@/lib/ui/text'
 import { space } from '@/lib/ui/tokens'
 import { FactGroups } from './fact-groups'
 
-/** «Кто на другой стороне» (TokenCard): заголовок секции с inline-атрибуцией CoinGecko справа и факты по группам. */
+/** "Who is on the other side" section of TokenCard: header with inline CoinGecko attribution on the right, then facts by group. */
 export function FactsSection({ facts }: { facts: Fact[] }) {
   return (
     <View style={{ gap: space[4] }}>

@@ -14,7 +14,7 @@ import { Text } from '@/lib/ui/text'
 import { font, space } from '@/lib/ui/tokens'
 import { RADAR_LABELS, castVote, radarNote, radarSummaryText, radarTotal, shouldSendVote, type RadarLabel } from '../util/radar'
 
-/** Crowd Radar §9.2 (TokenCard): заголовок + число голосов, сводка, кнопки голоса (с числом) — любому вошедшему; без SGT голос не взвешен (ADR-0019). */
+/** Crowd Radar (TokenCard): title + vote count, summary, vote buttons (with counts) for any signed-in user; without SGT the vote is unweighted (ADR-0019). */
 export function RadarBlock({ mint, radar }: { mint: string; radar: NonNullable<XrayTokenResponse['radar']> }) {
   const qc = useQueryClient()
   const { account, busy, connect } = useWalletSession()

@@ -13,8 +13,8 @@ import { TokenAvatar } from './token-header'
 type Candidate = XrayTickerResponse['clones'][number]
 
 /**
- * Кандидат тикера: аватар, $SYMBOL + статус, адрес; справа счёт и «Liq $… · возраст». Нажатие открывает токен.
- * Шторка (SheetTicker) — строка с линией сверху; `card` — карточка полного экрана (XRayTicker).
+ * Ticker candidate: avatar, $SYMBOL + status, address; score and "Liq $… · age" on the right. Tap opens the token.
+ * In the sheet (SheetTicker) it is a row with a top line; `card` is the full-screen card (XRayTicker).
  */
 export function CandidateRow({ c, onOpen, card = false }: { c: Candidate; onOpen: (mint: string) => void; card?: boolean }) {
   const age = ageOf(c.ageHours)
