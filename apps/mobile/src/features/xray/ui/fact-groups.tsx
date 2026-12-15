@@ -6,7 +6,7 @@ import { FactList, FactRow } from '@/lib/ui/fact-row'
 import { factTone } from '@/lib/ui/controls-logic'
 import { Text } from '@/lib/ui/text'
 import { space } from '@/lib/ui/tokens'
-import { groupFacts } from '../util/xray-card'
+import { factValue, groupFacts } from '../util/xray-card'
 
 export const sourceText = (sources: Fact['sources']) => sources.map((s) => t('xray.source.line', { endpoint: s.endpoint, at: s.fetchedAt })).join('\n')
 
@@ -23,16 +23,19 @@ export function FactGroups({ facts }: { facts: Fact[] }) {
     <View key={g.group} style={{ gap: space[1] }}>
       <Text variant="label">{t(g.titleKey)}</Text>
       <FactList>
-        {g.facts.map((f) => (
-          <FactRow
-            key={f.rule}
-            label={t(f.title)}
-            source={sourceText(f.sources)}
-            severity={f.severity}
-            tone={factTone(f.severity)}
-            value={f.detail ? t(f.detail) : undefined}
-          />
-        ))}
+        {g.facts.map((f) => {
+          const value = factValue(f)
+          return (
+            <FactRow
+              key={f.rule}
+              label={t(f.title)}
+              source={sourceText(f.sources)}
+              severity={f.severity}
+              tone={factTone(f.severity)}
+              value={value ? t(value) : undefined}
+            />
+          )
+        })}
       </FactList>
     </View>
   ))
