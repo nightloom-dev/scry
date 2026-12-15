@@ -159,13 +159,10 @@ export function TradeCard({ mint, guardSupported, onArm, onDone, onQuote, fixed 
   const fresh = quote.isSuccess && settled && quoteSignable(quote.dataUpdatedAt, Date.now())
   const reset = () => { if (!exec.isPending && canResetOutcome(exec.data)) exec.reset() }
   const edit = (f: () => void) => () => { f(); reset() }
-  const confirm = async () => {
-    // A refresh started by the hold may still be in flight: sign its quote, so the wallet gets the youngest transactions.
-    const r = quote.isFetching ? await quote.refetch({ cancelRefetch: false }) : quote
-    if (r.isError) return // the card shows the failed refresh
-    if (!quoteSignable(r.dataUpdatedAt, Date.now())) return void quote.refetch() // grew old with no render in between: the button turns off until the new quote lands
-    const q = r.data
-    if (q?.bundle && buttonMode(q, Date.now()) !== 'disabled' && !lock && value !== null) { setFilled({ q, unit, value }); begin(); exec.mutate(q.bundle, { onSigned: (res) => { refresh(); if (unit === 'USD' && res.signatures.length) appStorage.set(lastUsdKey(net), String(value)) }, onRetried: refresh }) }
+  // Signs the quote on screen. A refresh started by the hold normally lands before the hold ends, and the button calls the latest `confirm`.
+  const confirm = () => {
+    if (!quoteSignable(quote.dataUpdatedAt, Date.now())) return void quote.refetch() // grew old with no render in between: the button turns off until the new quote lands
+    if (q?.bundle && !lock && value !== null) { setFilled({ q, unit, value }); begin(); exec.mutate(q.bundle, { onSigned: (res) => { refresh(); if (unit === 'USD' && res.signatures.length) appStorage.set(lastUsdKey(net), String(value)) }, onRetried: refresh }) }
   }
   const txs = q?.bundle?.transactions ?? []
   const shown = q && settled ? q : undefined
