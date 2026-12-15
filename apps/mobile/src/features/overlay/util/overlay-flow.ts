@@ -81,12 +81,15 @@ export function targetsOf(req: ResolveRequest, res: ResolveResponse, postTimes?:
       if (address) found = [{ kind: 'wallet', address }]
     } else if (r.type === 'ticker') {
       // hint without candidates (ticker_not_found, market_data_unavailable): nothing to open, decide shows the hint
-      const symbol = r.candidates[0]?.symbol ?? (input?.kind === 'ticker' && !r.hint ? input.symbol : null)
+      // The card is for the ticker as written: the first candidate can carry another symbol (ICE → ICEx).
+      const symbol = input?.kind === 'ticker' ? (r.candidates.length || !r.hint ? input.symbol : null) : (r.candidates[0]?.symbol ?? null)
       if (symbol) found = [{ kind: 'ticker', symbol }]
     }
     for (const x of found) out.set(targetKey(x), x)
   }
-  const all = [...out.values()]
+  // "$ICE … <address of ICE>": the address already names the token, so its ticker is not a second choice.
+  const named = new Set([...out.values()].flatMap((x) => (x.kind === 'token' && x.symbol ? [x.symbol.toLowerCase()] : [])))
+  const all = [...out.values()].filter((x) => !(x.kind === 'ticker' && named.has(x.symbol.toLowerCase())))
   // A wallet carries a token when the selection has exactly one token candidate, plus post-time candidates (the user confirms).
   const tokens = all.filter((x) => x.kind === 'token')
   const token = tokens.length === 1 ? tokens[0]!.mint : undefined

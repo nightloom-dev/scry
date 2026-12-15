@@ -69,6 +69,21 @@ describe('targetsOf + decide', () => {
     ]))
     expect(t).toEqual<Target[]>([{ kind: 'ticker', symbol: 'WIF' }, { kind: 'wallet', address: USDC }])
   })
+  it('a ticker next to the address of the same token → open the token, no choice', () => {
+    const r = res([
+      { index: 0, type: 'ticker', confidence: 'medium', candidates: [cand(WSOL, 'WIFx'), cand(USDC, 'wif')] },
+      { index: 1, type: 'token', confidence: 'high', candidates: [cand(USDC, 'wif')] },
+    ])
+    expect(decide(targetsOf(req, r), r)).toEqual({ kind: 'open', target: { kind: 'token', mint: USDC, symbol: 'wif', name: null } })
+  })
+  it('a ticker next to another token stays a choice and keeps the written symbol, not the first candidate', () => {
+    const t = targetsOf(req, res([
+      { index: 0, type: 'ticker', confidence: 'medium', candidates: [cand(WSOL, 'WIFx')] },
+      { index: 1, type: 'token', confidence: 'high', candidates: [cand(USDC, 'USDC')] },
+    ]))
+    expect(t).toEqual<Target[]>([{ kind: 'ticker', symbol: 'WIF' }, { kind: 'token', mint: USDC, symbol: 'USDC', name: null }])
+    expect(decide(t).kind).toBe('choose')
+  })
   it('unknown/pool/tx → empty', () => {
     const t = targetsOf(req, res([{ index: 0, type: 'unknown', confidence: 'low', candidates: [cand(USDC)] }]))
     expect(decide(t)).toEqual({ kind: 'empty' })
