@@ -1,5 +1,5 @@
 // Shared formatting of prices and amounts (X-Ray, incident, History).
-import { ApiClientError } from './api/client'
+import { ApiClientError, TIMEOUT_MESSAGE } from './api/client'
 import { fmt, formatUsd } from './usd'
 import { en } from './i18n/en'
 import { lang, t } from './i18n'
@@ -26,6 +26,12 @@ export function retryInText(sec: number) {
   const min = Math.ceil(sec / 60)
   return min > 60 ? t('error.rate_limited_in_h', { h: String(Math.ceil(min / 60)) }) : t('error.rate_limited_in', { min: String(min) })
 }
+
+/** The client gave up waiting: the same network error, marked so that retries can skip it. */
+export const isTimeout = (e: unknown) => e instanceof TypeError && e.message === TIMEOUT_MESSAGE
+
+/** Query `retry` predicate: up to `max` retries, none after a timeout (it would only stretch the wait). */
+export const retryUnlessTimeout = (max: number) => (failures: number, e: unknown) => failures < max && !isTimeout(e)
 
 /** A failed fetch: no response from the server at all. */
 export const isNetworkError = (e: unknown) => e instanceof TypeError && /network request failed|failed to fetch/i.test(e.message)

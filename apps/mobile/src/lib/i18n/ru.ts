@@ -847,4 +847,5 @@ export const ru: Record<keyof typeof en, string> = {
   'wallet_xray.extra.you_none': 'Ничего из его коллов',
   'xray.action.receipt_short': 'Чек',
   'xray.action.share_short': 'Поделиться',
+  'xray.action.hold': 'Станет доступно после полной проверки',
 };

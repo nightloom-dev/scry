@@ -1,10 +1,11 @@
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { INSTALL_HEADER, routes, type RouteName } from '@scry/shared';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { en } from '../i18n/en';
 import { t } from '../i18n';
-import { ApiClientError, INSTALL_TOKEN_KEY, createApi, retryAfterSec } from './client';
+import { formatError, isNetworkError, isTimeout } from '../format';
+import { ApiClientError, INSTALL_TOKEN_KEY, REQUEST_TIMEOUT_MS, ROUTE_TIMEOUT_MS, createApi, retryAfterSec } from './client';
 import { fixtures } from './fixtures';
 import { memoryStore } from './storage';
 
@@ -121,5 +122,67 @@ describe('мок: вариант фикстуры по mint', () => {
     expect(deepClean.verdict.level).toBe('CLEAN');
     const other = await api('xrayToken', { params: { mint: 'unknown' } });
     expect(other.token.mint).toBe(clean.token.mint);
+  });
+});
+
+describe('request timeout', () => {
+  afterEach(() => vi.useRealTimers());
+  // A dead socket: fetch never answers and only ends when the request is aborted.
+  const deadSocket = ((_u: string, init: RequestInit) => new Promise((_res, rej) => init.signal?.addEventListener('abort', () => rej(new DOMException('aborted', 'AbortError'))))) as unknown as typeof fetch;
+
+  it('a dead socket fails with the network error after the timeout, not before', async () => {
+    vi.useFakeTimers();
+    const p = createApi({ baseUrl: 'http://x', store: memoryStore(), fetch: deadSocket })('xrayTicker', { params: { symbol: 'BONK' } });
+    const settled = vi.fn();
+    p.catch(settled);
+    await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS - 1);
+    expect(settled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    const e = await p.catch((x: unknown) => x);
+    expect(isNetworkError(e)).toBe(true);
+    expect(isTimeout(e)).toBe(true);
+    expect((e as Error).cause).toBeInstanceOf(DOMException);
+    expect(formatError(e)).toBe(t('error.network'));
+  });
+
+  it('a body that stalls after the headers is cut by the same timeout', async () => {
+    vi.useFakeTimers();
+    const stalled = (async (_u: string, init: RequestInit) => ({
+      ok: true, status: 200, headers: new Headers(),
+      json: () => new Promise((_res, rej) => init.signal?.addEventListener('abort', () => rej(new DOMException('aborted', 'AbortError')))),
+    })) as unknown as typeof fetch;
+    const p = createApi({ baseUrl: 'http://x', store: memoryStore(), fetch: stalled })('xrayTicker', { params: { symbol: 'BONK' } });
+    const settled = p.catch((x: unknown) => x);
+    await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+    expect(isNetworkError(await settled)).toBe(true);
+  });
+
+  it('a normal answer clears the timer and keeps its own error', async () => {
+    vi.useFakeTimers();
+    const api = createApi({ baseUrl: 'http://x', store: memoryStore(), fetch: (async () => json(429, { error: { code: 'rate_limited', message: 'x' } })) as typeof fetch });
+    await expect(api('xrayTicker', { params: { symbol: 'BONK' } })).rejects.toMatchObject({ code: 'rate_limited' });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('a route the server holds on purpose is not cut at the default, only at its own limit', async () => {
+    vi.useFakeTimers();
+    const limit = ROUTE_TIMEOUT_MS.drillSetup!;
+    expect(limit).toBeGreaterThan(REQUEST_TIMEOUT_MS);
+    const p = createApi({ baseUrl: 'http://x', store: memoryStore(), fetch: deadSocket })('drillSetup', { body: {} as never });
+    const settled = vi.fn();
+    const outcome = p.catch((x: unknown) => { settled(); return x; });
+    await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS + 1);
+    expect(settled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(limit - REQUEST_TIMEOUT_MS - 2);
+    expect(settled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2);
+    expect(isTimeout(await outcome)).toBe(true);
+  });
+
+  it('every long route limit covers the server deadline of that route', () => {
+    // server: drill setup wait 45 s, tx confirm 20 s poll + 3 s grace, exit prepare 20 s
+    expect(ROUTE_TIMEOUT_MS.drillSetup).toBeGreaterThan(45_000);
+    expect(ROUTE_TIMEOUT_MS.txConfirm).toBeGreaterThan(23_000);
+    expect(ROUTE_TIMEOUT_MS.exitPrepare).toBeGreaterThan(20_000);
   });
 });

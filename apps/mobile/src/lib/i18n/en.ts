@@ -843,4 +843,5 @@ export const en = {
   'wallet_xray.extra.you_none': 'Nothing of his calls',
   'xray.action.receipt_short': 'Receipt',
   'xray.action.share_short': 'Share',
+  'xray.action.hold': 'Available once the full check finishes',
 } as const satisfies Record<string, string>;

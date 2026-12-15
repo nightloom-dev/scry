@@ -17,6 +17,7 @@ import { useXrayTicker } from '../data-access/use-xray-extra'
 import { useXrayToken } from '../data-access/use-xray-token'
 import { price1hOf } from '@/lib/chart'
 import { flowView } from '../util/live-stream'
+import { isProvisional } from '../util/xray-card'
 import { holdView, sheetFacts } from '../util/sheet-rows'
 import { originalFor } from '../util/xray-views'
 import { sourceText } from './fact-groups'
@@ -66,7 +67,7 @@ export function XrayTokenCard({ mint, armed = false, compact = false, onFull, on
             {hold ? <FactRow indent label={t('overlay.sk.hold')} tone="ink" value={`${[formatNum(hold.amount), token.symbol].filter(Boolean).join(' ')}${hold.usd === null ? '' : ` · ${formatUsd(hold.usd)}`}`} /> : null}
           </FactList>
         ) : null}
-        <TokenActions key={verdict.id} armed={armed} compact mint={mint} onArm={onArm} onClose={onClose} onFull={onFull} onOpenToken={onOpenToken} onTrade={onTrade} original={original} receiptUrl={receiptUrl} token={token} verdict={verdict} />
+        <TokenActions key={verdict.id} armed={armed} provisional={isProvisional({ refined, refining })} compact mint={mint} onArm={onArm} onClose={onClose} onFull={onFull} onOpenToken={onOpenToken} onTrade={onTrade} original={original} receiptUrl={receiptUrl} token={token} verdict={verdict} />
         <CoinGeckoAttribution variant="footer" />
       </View>
     )
@@ -85,7 +86,7 @@ export function XrayTokenCard({ mint, armed = false, compact = false, onFull, on
       {data.radar ? <RadarBlock mint={mint} radar={data.radar} /> : null}
       {data.radar ? <SkrTip radar={data.radar} /> : null}
       <CoinGeckoAttribution variant="footer" />
-      <TokenActions key={verdict.id} armed={armed} mint={mint} onClose={onClose} onArm={onArm} onOpenToken={onOpenToken} onTrade={onTrade} original={original} receiptUrl={receiptUrl} token={token} verdict={verdict} />
+      <TokenActions key={verdict.id} armed={armed} provisional={isProvisional({ refined, refining })} mint={mint} onClose={onClose} onArm={onArm} onOpenToken={onOpenToken} onTrade={onTrade} original={original} receiptUrl={receiptUrl} token={token} verdict={verdict} />
     </View>
   )
 }

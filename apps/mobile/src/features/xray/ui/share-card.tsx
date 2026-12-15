@@ -109,7 +109,7 @@ function Card({ receiptUrl, ref, symbol, verdict }: { receiptUrl?: string; ref: 
 }
 
 /** "Share card" button: off-screen card -> PNG -> system share. receiptUrl only if the receipt is saved. */
-export function ShareCardButton({ symbol, receiptUrl, verdict, compact }: { symbol: string; receiptUrl?: string; verdict: Verdict; compact?: boolean }) {
+export function ShareCardButton({ symbol, receiptUrl, verdict, compact, disabled }: { disabled?: boolean; symbol: string; receiptUrl?: string; verdict: Verdict; compact?: boolean }) {
   const ref = useRef<ComponentRef<typeof View>>(null)
   const share = async () => {
     try {
@@ -126,7 +126,7 @@ export function ShareCardButton({ symbol, receiptUrl, verdict, compact }: { symb
   return (
     <>
       <Card receiptUrl={receiptUrl} ref={ref} symbol={symbol} verdict={verdict} />
-      <ActionTile shortLabel={compact ? t('xray.action.share_short') : undefined} icon="share" label={t('xray.share.button')} onPress={() => void share()} testID="xray-share-card" />
+      <ActionTile disabled={disabled} hint={disabled ? t('xray.action.hold') : undefined} shortLabel={compact ? t('xray.action.share_short') : undefined} icon="share" label={t('xray.share.button')} onPress={() => void share()} testID="xray-share-card" />
     </>
   )
 }

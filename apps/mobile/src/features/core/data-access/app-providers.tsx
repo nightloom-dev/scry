@@ -9,6 +9,7 @@ import { startBubbleSync } from '@/features/bubble/data-access/bubble-store'
 import { ClusterProvider, useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { createClusterProps } from '@/features/cluster/data-access/create-cluster-props'
 import { api, secureTokenStore } from '@/lib/api/secure-store'
+import { retryUnlessTimeout } from '@/lib/format'
 import { ensureDevice, ensureInstall } from '@/lib/api/session'
 import { color } from '@/lib/ui/tokens'
 import { getSensitivity } from '@/lib/sensitivity'
@@ -16,7 +17,7 @@ import { ScryNative } from '../../../../modules/scry-native'
 import packageJson from '../../../../package.json'
 import { ShellUiThemeStatusBar } from '@/features/shell/ui/shell-ui-theme-status-bar'
 
-const queryClient = new QueryClient()
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: retryUnlessTimeout(3) } } })
 const clusterConfig = createClusterProps()
 
 /** `overlay` is the sheet: transparent background, no status bar (same QueryClient/wallet/cluster as MainActivity). */
