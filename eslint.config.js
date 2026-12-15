@@ -4,7 +4,7 @@ import tseslint from 'typescript-eslint';
 export default [
   {
     ignores: [
-      '**/node_modules/', '**/dist/', '.longhaul/', '.claude/', '**/.expo/', '**/android/', '**/ios/',
+      '**/node_modules/', '**/dist/', '**/.expo/', '**/android/', '**/ios/',
       '**/target/', 'programs/**/.anchor/', '**/expo-env.d.ts',
     ],
   },

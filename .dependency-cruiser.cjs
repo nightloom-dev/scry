@@ -1,5 +1,5 @@
-// Architecture boundaries (ADR-0003). Rule names are the `check: depcruise:<name>` entries in INVARIANTS.md.
-// A new rule needs an ADR and a line in INVARIANTS.md.
+// Architecture boundaries (ADR-0003). The rules are listed under "Enforced rules" in docs/architecture/ARCHITECTURE.md;
+// a new rule needs an ADR and a line there.
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
   forbidden: [

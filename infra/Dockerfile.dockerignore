@@ -1,10 +1,6 @@
 # BuildKit reads <Dockerfile>.dockerignore, so no root .dockerignore is needed.
 **/node_modules
 .git
-.longhaul
-.beads
-.claude
-.opencode
 .github
 apps/mobile
 e2e

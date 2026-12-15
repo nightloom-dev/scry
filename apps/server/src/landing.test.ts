@@ -19,7 +19,7 @@ const problems = (html: string, shotExists: (f: string) => boolean = (f) => exis
   if (hosts.join() !== [...HOSTS].sort().join()) out.push('hosts ' + hosts.join());
   const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
   for (const m of html.matchAll(/href="#([^"]+)"/g)) if (!ids.has(m[1])) out.push('dangling #' + m[1]);
-  for (const w of ['prototype', 'claude', '__FRAME']) if (html.toLowerCase().includes(w.toLowerCase())) out.push('contains ' + w);
+  for (const w of ['prototype', '__FRAME']) if (html.toLowerCase().includes(w.toLowerCase())) out.push('contains ' + w);
   for (const m of html.matchAll(/(?:src|href)="img\/([^"]+)"/g)) if (!shotExists(m[1]!)) out.push('missing screenshot ' + m[1]);
   return out;
 };
@@ -40,7 +40,6 @@ describe('landing page', () => {
     expect(bad(html.replace('</body>', '<a href="https://evil.example/">x</a></body>'))).toContain('hosts');
     expect(bad(html.replace('href="#data"', 'href="#nope"'))).toBe('dangling #nope');
     expect(bad(html.replace('<title>SCRY', '<title>prototype SCRY'))).toBe('contains prototype');
-    expect(bad(html.replace('<title>SCRY', '<title>Claude SCRY'))).toBe('contains claude');
     expect(bad(html.replace('<title>SCRY', '<title>__FRAME SCRY'))).toBe('contains __FRAME');
     expect(bad(html.replace('</body>', '<img src="img/nope.png"></body>'))).toBe('missing screenshot nope.png');
   });

@@ -140,9 +140,6 @@ Captured on an Android phone against the hosted API on 2026-12-15.
 
 Architecture, with diagrams: [docs/architecture/ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md).
 
-`.beads/`, `.longhaul/`, `.claude/`, `.opencode/`, `scripts/`, `.mcp.json`, `AGENTS.md`, `CLAUDE.md` and `OWNERS` are the
-agent workflow used to build SCRY.
-
 ## Run it yourself
 
 Judges don't need this: the APK uses the hosted API.

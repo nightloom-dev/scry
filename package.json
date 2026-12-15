@@ -7,7 +7,8 @@
     "build": "pnpm -r --if-present typecheck",
     "lint": "eslint .",
     "arch": "depcruise $(ls -d apps packages tools e2e 2>/dev/null) --config .dependency-cruiser.cjs",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "check": "pnpm -r --if-present typecheck && pnpm lint && pnpm arch && pnpm test"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
