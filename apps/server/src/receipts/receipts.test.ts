@@ -46,7 +46,7 @@ describe.skipIf(!DB || !REDIS)('receipts (Postgres + Redis, fake RPC)', () => {
   const txs = new Map<string, unknown>(), statuses = new Map<string, unknown>();
   const wrap = <T>(v: T) => ({ send: async () => v });
   const rpc = {
-    getLatestBlockhash: () => wrap({ value: { blockhash: BLOCKHASH, lastValidBlockHeight: 1n } }),
+    getLatestBlockhash: (c: unknown) => { expect(c).toEqual({ commitment: 'confirmed' }); return wrap({ value: { blockhash: BLOCKHASH, lastValidBlockHeight: 1n } }); },
     getSignatureStatuses: (s: string[]) => wrap({ value: [statuses.get(s[0]!) ?? null] }),
     getTransaction: (s: string) => (hang ? { send: () => new Promise(() => {}) } : wrap(txs.get(s) ?? null)),
   } as unknown as Rpc;

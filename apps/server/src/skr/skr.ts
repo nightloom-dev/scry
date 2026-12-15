@@ -150,7 +150,7 @@ export async function skrRoutes(app: FastifyInstance, o: SkrRoutesOpts) {
       const { decimals, program } = await mintInfo(rpc, o.cfg.mint, timed);
       const from = address(wallet), to = address(flag.author), mint = address(o.cfg.mint);
       const [source, dest] = [await ata(from, mint, program), await ata(to, mint, program)];
-      const { value: blockhash } = await timed(rpc.getLatestBlockhash());
+      const { value: blockhash } = await timed(rpc.getLatestBlockhash({ commitment: 'confirmed' }));
       const ixs: Instruction[] = [
         createAtaIdempotent(from, dest, to, mint, program), // the author may not hold SKR yet; the tipper pays the rent
         { // transfer_checked: accounts source, mint, destination, owner; data 12, amount u64, decimals

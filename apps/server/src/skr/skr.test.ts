@@ -38,7 +38,7 @@ describe.skipIf(!DB || !REDIS)('SKR: status, tip prepare, tip check (Postgres + 
   const wrap = <T>(v: T) => ({ send: async () => v });
   const rpc = {
     getAccountInfo: (a: string) => wrap({ value: a === SKR ? (mintMissing ? null : acc(mintData(), TOKEN_PROGRAM)) : balances.has(a) ? acc(tokenData(balances.get(a)!), TOKEN_PROGRAM) : null }),
-    getLatestBlockhash: () => wrap({ value: { blockhash: BLOCKHASH, lastValidBlockHeight: 1n } }),
+    getLatestBlockhash: (c: unknown) => { expect(c).toEqual({ commitment: 'confirmed' }); return wrap({ value: { blockhash: BLOCKHASH, lastValidBlockHeight: 1n } }); },
     getSignatureStatuses: (s: string[]) => wrap({ value: [statuses.get(s[0]!) ?? null] }),
     getTransaction: (s: string) => { const t = txs.get(s); return wrap(t ? { meta: { err: t.err ?? null }, transaction: { message: { instructions: t.ixs } } } : null); },
   } as unknown as Rpc;
