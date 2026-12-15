@@ -86,13 +86,27 @@ export const QUOTE_ERROR_RETRY_MS = 30_000;
 const rateLimitMs = (e: unknown) => (e instanceof ApiClientError && e.status === 429 && e.retryAfterSec ? e.retryAfterSec * 1000 : null);
 
 /**
- * Quote `refetchInterval`: until it expires (not more often than every 5 s); after a failure, Retry-After on a 429, otherwise 30 s, never 5 s in a row.
+ * Age at which a shown quote is refetched. The quoted transactions carry a blockhash that stays valid for about 35 s after the quote
+ * arrives (measured on devnet: valid at 34 s, expired at 38 s), while `expiresAt` is 60 s away, so a quote signed late reaches the
+ * wallet with an expired transaction. 16 s keeps a card that stays open under the 240 quotes per hour limit (225/h).
+ */
+export const QUOTE_REFRESH_MS = 16_000;
+/** A quote older than this is not signed: with a slow or paused refresh, the time left for the wallet would be too short. */
+export const QUOTE_SIGN_MAX_AGE_MS = 20_000;
+/** A hold on the buy button refetches a quote older than this, so the wallet gets transactions that are about a second old. */
+export const QUOTE_HOLD_REFRESH_MS = 5000;
+/** Whether a quote received at `dataUpdatedAt` may still be signed. Its periodic refresh being in flight does not block it. */
+export const quoteSignable = (dataUpdatedAt: number, now: number) => now - dataUpdatedAt < QUOTE_SIGN_MAX_AGE_MS;
+
+/**
+ * Quote `refetchInterval`: when the quote is `QUOTE_REFRESH_MS` old or expires, whichever is first (not more often than every 5 s);
+ * after a failure, Retry-After on a 429, otherwise 30 s, never 5 s in a row.
  * With no data: a 429 with Retry-After gets one refetch when it elapses; other failures wait for a manual "Refresh price".
  */
-export function quoteRefetchMs(state: { data?: { expiresAt: string }; error: unknown }, now = Date.now()): number | false {
+export function quoteRefetchMs(state: { data?: { expiresAt: string }; error: unknown; dataUpdatedAt: number }, now = Date.now()): number | false {
   if (!state.data) return rateLimitMs(state.error) ?? false;
   if (state.error) return rateLimitMs(state.error) ?? QUOTE_ERROR_RETRY_MS;
-  return Math.max(5000, Date.parse(state.data.expiresAt) - now);
+  return Math.max(5000, Math.min(Date.parse(state.data.expiresAt), state.dataUpdatedAt + QUOTE_REFRESH_MS) - now);
 }
 
 /** Refresh failure (call it once a quote is already shown): the quote is stale, age is seconds since the last success; otherwise null. */
