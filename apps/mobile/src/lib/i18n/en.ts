@@ -357,6 +357,7 @@ export const en = {
   'incident.call.missed': 'Missed call',
   'incident.call.pending': 'Call in progress',
   'incident.chart': 'Price after the alarm',
+  'incident.chart_before': 'Price before the alarm',
   'incident.drill': 'DRILL',
   'incident.error': 'Could not load the incident',
   'incident.explorer': 'View on Explorer',
