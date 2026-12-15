@@ -35,10 +35,9 @@ name: AC-19 judge tour drill (mock)
 - back
 - back
 # The drill was set up in the background and the mock guards are armed, so Start runs by itself.
-- scrollUntilVisible:
-    element:
+- extendedWaitUntil:
+    visible:
       id: "judge-tour-result"
-    direction: DOWN
     timeout: 40000
 - assertVisible: "(?i)exit confirmed.*"
 - scrollUntilVisible:

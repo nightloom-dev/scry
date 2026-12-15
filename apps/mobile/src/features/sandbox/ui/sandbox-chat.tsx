@@ -1,9 +1,8 @@
-import { Stack, useRouter, type Href } from 'expo-router'
+import { Stack, useLocalSearchParams, useRouter, type Href } from 'expo-router'
 import { useCallback, useRef, useState } from 'react'
 import { Alert, Image, Modal, Pressable, ScrollView, Share, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { useTourRecord } from '@/features/drill/data-access/drill-session'
 import { OverlaySheet } from '@/features/overlay/ui/overlay-root'
 import { t } from '@/lib/i18n'
 import { DevnetBadge } from '@/lib/ui/badge'
@@ -63,7 +62,7 @@ function Post({ post, onScan }: { post: SandboxPost; onScan: () => void }) {
 export function SandboxChat() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
-  const tourActive = !!useTourRecord()
+  const tourActive = useLocalSearchParams<{ from?: string }>().from === 'judge'
   const [scan, setScan] = useState<LaunchPayload | null>(null)
   const closeSheet = useCallback(() => setScan(null), [])
   // Back as in OverlayActivity (ADR-0009): the sheet subscribes, and system back pops one stack frame.

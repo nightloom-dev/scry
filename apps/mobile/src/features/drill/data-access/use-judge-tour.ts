@@ -9,11 +9,11 @@ import { useRedPhoneGate } from '@/features/onboarding/data-access/use-red-phone
 import { redPhoneMissing } from '@/features/onboarding/util/onboarding'
 import { useWalletSession } from '@/features/wallet/data-access/use-wallet-session'
 import { apiEnv } from '@/lib/api/client'
-import { formatError } from '@/lib/format'
+import { formatError, retryInText } from '@/lib/format'
 import { t } from '@/lib/i18n'
 import { useRecentScans } from '@/lib/recent-scans'
 import { isArmed, isDone, isTerminal } from '../util/drill'
-import { limitLeftMs, setupPhase, shouldAutoStart, shouldStartSetup, tourResult, tourView, type RunPhase, type StartPhase, type TourAction, type TourFacts, type TourResult } from '../util/judge-tour'
+import { limitLeftMs, redPhoneNote, setupPhase, shouldAutoStart, shouldStartSetup, tourResult, tourView, type RunPhase, type StartPhase, type TourAction, type TourFacts, type TourResult } from '../util/judge-tour'
 import { clearDrillSession, finishTour, resetTour, startTour, useDrillSession, useTourRecord } from './drill-session'
 import { useDrillSetup, useDrillStart, useSetupRunning, useStartRunning } from './use-drill'
 
@@ -48,6 +48,7 @@ export function useJudgeTour() {
   const startElsewhere = useStartRunning()
   const setupBusy = setup.isPending || setupElsewhere
   const [probe, setProbe] = useState<DrillProbe>({ timeout: false })
+  const [sheetAfter, setSheetAfter] = useState(false)
   const sawRunning = useRef(false)
   const autoStarted = useRef<string | null>(null)
   const onProbe = useCallback((p: DrillProbe) => {
@@ -107,10 +108,12 @@ export function useJudgeTour() {
   const reason = setup.isError ? formatError(setup.error) : t('tour.note.slow')
   const failedStart = view.states[2] === 'failed'
   const failedRun = view.states[3] === 'failed'
+  const limitedNote = (sec: number) => (sec > 3600 ? t('tour.note.limited_long', { when: retryInText(sec) }) : t('tour.note.limited', { min: Math.max(1, Math.ceil(sec / 60)) }))
+  const phone = redPhoneNote(view.current, redPhoneMissing(rp.status))
   const step2 =
     !devnet && view.states[1] !== 'done' ? t('tour.note.mainnet')
     : !wallet && view.states[1] !== 'done' ? t(view.current === 0 ? 'tour.note.connect_early' : 'tour.note.no_wallet')
-    : setupState === 'limited' ? t('tour.note.limited', { min: Math.max(1, Math.ceil((limitLeft ?? 0) / 60_000)) })
+    : setupState === 'limited' ? limitedNote(Math.ceil((limitLeft ?? 0) / 1000))
     : setupState === 'refused' ? t('tour.note.refused', { reason })
     : view.current === 1 && setupState !== 'ready' ? t('tour.note.pending')
     : apiEnv.mock ? t('tour.note.demo')
@@ -119,14 +122,14 @@ export function useJudgeTour() {
     null,
     step2,
     failedStart ? t('tour.note.start_failed', { reason: formatError(start.error) }) : null,
-    failedRun ? t('tour.note.run_failed') : redPhoneMissing(rp.status).length > 0 ? t('tour.step.4.no_phone') : null,
+    failedRun ? t('tour.note.run_failed') : phone ? t(phone === 'off' ? 'tour.step.4.no_phone' : 'tour.step.4.partial') : null,
     null,
   ]
 
   const act = (a: TourAction) => {
     if (a === 'sandbox') {
       startTour()
-      router.push('/sandbox' as Href)
+      router.push('/sandbox?from=judge' as Href)
     } else if (a === 'connect') void connect()
     else if (a === 'switch_devnet') setCluster('solana:devnet')
     else if (a === 'retry_setup' && wallet) {
@@ -138,8 +141,11 @@ export function useJudgeTour() {
       setup.reset()
       start.reset()
       setProbe({ timeout: false })
-    } else if (a === 'buy_arm') rp.gate(() => router.push('/drill' as Href))
-    else if (a === 'result') router.push('/drill' as Href)
+      sawRunning.current = false
+    } else if (a === 'buy_arm') {
+      setSheetAfter(false)
+      rp.gate(() => router.push('/drill?from=judge' as Href))
+    } else if (a === 'result') router.push('/drill?from=judge' as Href)
   }
   const restart = () => {
     resetTour()
@@ -157,7 +163,14 @@ export function useJudgeTour() {
     hasSession: !!session,
     watching: session && startedAt && !finished ? session.setup : null,
     onProbe,
-    openSandbox: () => router.push('/sandbox' as Href),
+    openSandbox: () => router.push('/sandbox?from=judge' as Href),
+    // Allow from the checklist has no action behind it, so its sheet reads "Done"; the step 2 sheet leads on to Buy + Arm ("Continue").
+    sheetAfter,
+    allowRedPhone: () => {
+      setSheetAfter(true)
+      rp.gate(() => {})
+    },
+    notifOff: phone === 'off',
   }
 }
 

@@ -1,5 +1,5 @@
 import type { DrillResponse, DrillSetupResponse } from '@scry/shared'
-import { useRouter, type Href } from 'expo-router'
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router'
 import { useState, type ReactNode } from 'react'
 import { Linking, View } from 'react-native'
 
@@ -25,7 +25,7 @@ import { Screen } from '@/lib/ui/screen'
 import { ErrorState } from '@/lib/ui/states'
 import { Text } from '@/lib/ui/text'
 import { color, font, radius, space } from '@/lib/ui/tokens'
-import { clearDrillSession, useDrillSession, useTourRecord } from '../data-access/drill-session'
+import { clearDrillSession, useDrillSession } from '../data-access/drill-session'
 import { useDrillSetup, useDrillStart, useDrillStatus, useSetupRunning, useStartRunning } from '../data-access/use-drill'
 import { DRILL_AMOUNT, DRILL_CLUSTER, isArmed, isDone, isPollTimeout, pullSeconds, runSteps, withoutHatchUsd, type StepState } from '../util/drill'
 
@@ -108,9 +108,8 @@ function Result({ setup, data }: { setup: DrillSetupResponse; data: DrillRespons
   )
 }
 
-function Running({ setup, onAgain }: { setup: DrillSetupResponse; onAgain: () => void }) {
+function Running({ setup, onAgain, fromJudge }: { setup: DrillSetupResponse; onAgain: () => void; fromJudge: boolean }) {
   const router = useRouter()
-  const tourActive = !!useTourRecord()
   const date = setup.pack.incidentDate.slice(0, 10)
   const { data, error } = useDrillStatus(setup)
   if (isPollTimeout(error)) {
@@ -126,7 +125,7 @@ function Running({ setup, onAgain }: { setup: DrillSetupResponse; onAgain: () =>
         footer={
           <View style={{ flexDirection: 'row', gap: space[2] }}>
             <View style={{ flex: 1 }}><Button fill label={t('drill.again')} onPress={onAgain} variant="secondary" /></View>
-            <View style={{ flex: 1 }}>{tourActive ? <Button fill label={t('tour.back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/judge' as Href))} testID="drill-back-to-judge" /> : <Button fill label={t('drill.done')} onPress={() => router.replace('/(tabs)/shields' as Href)} />}</View>
+            <View style={{ flex: 1 }}>{fromJudge ? <Button fill label={t('tour.back')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/judge' as Href))} testID="drill-back-to-judge" /> : <Button fill label={t('drill.done')} onPress={() => router.replace('/(tabs)/shields' as Href)} />}</View>
           </View>
         }
       >
@@ -161,6 +160,7 @@ export function DrillScreen() {
   const start = useDrillStart(account?.address)
   // The Judge Tour may have set the drill up already (or be setting it up): reuse it instead of a second setup.
   const session = useDrillSession(account?.address)
+  const fromJudge = useLocalSearchParams<{ from?: string }>().from === 'judge'
   const setupRunning = useSetupRunning()
   const startRunning = useStartRunning()
   const s = setup.data ?? session?.setup
@@ -183,6 +183,7 @@ export function DrillScreen() {
           start.reset()
           setArming(false)
         }}
+        fromJudge={fromJudge}
         setup={s}
       />
     )

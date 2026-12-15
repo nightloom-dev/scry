@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import type { DrillSetupResponse } from '@scry/shared'
 
 import { appStorage } from '@/lib/storage'
-import { parseDrillSession, parseTour, type DrillSession, type TourRecord, type TourResult } from '../util/judge-tour'
+import { parseDrillSession, parseTour, safeJson, type DrillSession, type TourRecord, type TourResult } from '../util/judge-tour'
 
 const SESSION_KEY = 'scry:drill-session'
 const TOUR_KEY = 'scry:judge-tour'
@@ -74,6 +74,6 @@ export function finishTour(result: TourResult, now = Date.now()) {
 export function resetTour() {
   appStorage.remove(TOUR_KEY)
   const raw = appStorage.getString(SESSION_KEY)
-  if (raw && (JSON.parse(raw) as { startedAt?: number }).startedAt) appStorage.remove(SESSION_KEY)
+  if ((safeJson(raw) as { startedAt?: number } | null)?.startedAt) appStorage.remove(SESSION_KEY)
   emit()
 }

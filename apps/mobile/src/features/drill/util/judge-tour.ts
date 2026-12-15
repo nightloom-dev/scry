@@ -49,7 +49,7 @@ export type TourView = {
 /** Milliseconds left of a rate limit after `waitedMs`; null when the error is not a rate limit. */
 export function limitLeftMs(error: unknown, waitedMs: number): number | null {
   if (!(error instanceof ApiClientError) || (error.status !== 429 && error.code !== 'rate_limited')) return null
-  return Math.max(0, (error.retryAfterSec ?? DRILL_LIMIT_SEC) * 1000 - waitedMs)
+  return Math.max(0, Math.max(1, error.retryAfterSec ?? DRILL_LIMIT_SEC) * 1000 - waitedMs)
 }
 
 /** Setup phase from the mutation and the stored session; a pending setup that outlives SETUP_TIMEOUT_MS is refused. */
@@ -57,7 +57,7 @@ export function setupPhase(p: { hasSession: boolean; pending: boolean; error: bo
   if (p.hasSession) return 'ready'
   if (p.pending) return p.waitedMs > SETUP_TIMEOUT_MS ? 'refused' : 'pending'
   if (!p.error) return 'idle'
-  return p.limitLeftMs ? 'limited' : 'refused'
+  return p.limitLeftMs != null ? 'limited' : 'refused'
 }
 
 /** Whether the background setup should start now. A finished or failed attempt never restarts by itself. */
@@ -106,7 +106,7 @@ export type TourResult = { exitSec: number | null; pullSec: number | null; witho
 /** Stored drill session: reused by the Judge Tour and the Drill screen so setup is never repeated. */
 export type DrillSession = { wallet: string; at: number; setup: DrillSetupResponse; startedAt?: number; rangAt?: number }
 
-const json = (raw: string | undefined): unknown => {
+export const safeJson = (raw: string | undefined): unknown => {
   try {
     return raw ? JSON.parse(raw) : null
   } catch {
@@ -115,16 +115,20 @@ const json = (raw: string | undefined): unknown => {
 }
 
 export function parseTour(raw: string | undefined, now: number): TourRecord | null {
-  const v = json(raw) as TourRecord | null
+  const v = safeJson(raw) as TourRecord | null
   if (!v || typeof v.startedAt !== 'number') return null
   return !v.finishedAt && now - v.startedAt > TOUR_STALE_MS ? null : v
 }
 
 export function parseDrillSession(raw: string | undefined, wallet: string | undefined, now: number): DrillSession | null {
-  const v = json(raw) as DrillSession | null
+  const v = safeJson(raw) as DrillSession | null
   if (!v || !wallet || v.wallet !== wallet || typeof v.at !== 'number' || typeof v.setup?.drillId !== 'string') return null
   return now - v.at > TOUR_STALE_MS ? null : v
 }
+
+/** What the judge should know about the call at step 4: nothing before the drill is armed, `off` when notifications are denied (no call at all), `partial` when only the extras are missing. */
+export const redPhoneNote = (current: number, missing: readonly string[]): 'off' | 'partial' | null =>
+  current < 2 || missing.length === 0 ? null : missing.includes('notifications') ? 'off' : 'partial'
 
 /** Whether the local Red Phone call should ring for a finished drill: once per drill, also across app restarts. */
 export const shouldRing = (p: { done: boolean; rangInMemory: boolean; rangAt: number | undefined }) => p.done && !p.rangInMemory && p.rangAt === undefined

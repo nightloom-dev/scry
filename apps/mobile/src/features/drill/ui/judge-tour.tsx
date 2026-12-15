@@ -44,7 +44,7 @@ export function JudgeTour({ tour }: { tour: JudgeTourState }) {
       {action === 'connect' ? (
         connectButton('primary', 'judge-tour-action')
       ) : (
-        <Button disabled={WAITING.includes(action)} label={t(LABEL[action])} onPress={() => tour.act(action)} testID="judge-tour-action" />
+        <Button disabled={WAITING.includes(action)} label={t(action === 'wait_call' && tour.notifOff ? 'tour.action.waiting_exit' : LABEL[action])} onPress={() => tour.act(action)} testID="judge-tour-action" />
       )}
       {view.secondary === 'connect' ? connectButton('secondary', 'wallet-connect') : null}
       {view.secondary === 'switch_devnet' ? <Button label={t(LABEL.switch_devnet)} onPress={() => tour.act('switch_devnet')} testID="judge-tour-switch" variant="secondary" /> : null}
@@ -52,7 +52,7 @@ export function JudgeTour({ tour }: { tour: JudgeTourState }) {
     </View>
   )
   const summary = tour.finished ? (
-    <View style={{ marginTop: space[4] }} testID="judge-tour-result">
+    <View accessibilityLiveRegion="polite" style={{ marginTop: space[4] }} testID="judge-tour-result">
       {result ? (
         <FactList>
           {result.pullSec === null ? null : <FactRow indent label={t('drill.fact.pull')} value={t('drill.fact.pull_value', { n: result.pullSec })} />}
@@ -71,7 +71,7 @@ export function JudgeTour({ tour }: { tour: JudgeTourState }) {
   return (
     <View testID="judge-tour">
       {tour.watching ? <DrillWatcher onProbe={tour.onProbe} setup={tour.watching} /> : null}
-      <Text testID="judge-tour-timer" tone="inkMuted" variant="data">
+      <Text accessibilityRole={tour.finished ? 'header' : undefined} testID="judge-tour-timer" tone={tour.finished ? 'ink' : 'inkMuted'} variant={tour.finished ? 'heading' : 'data'}>
         {elapsedMs === null ? t('tour.estimate', { min: TOUR_ESTIMATE_MIN }) : tour.finished ? t('tour.done_in', { time: formatElapsed(elapsedMs) }) : t('tour.elapsed', { time: formatElapsed(elapsedMs), min: TOUR_ESTIMATE_MIN })}
       </Text>
       {summary}
@@ -79,8 +79,8 @@ export function JudgeTour({ tour }: { tour: JudgeTourState }) {
         {states.map((state, i) => (
           <View key={i}>
             <Step desc={notes[i] ?? t(`tour.step.${i + 1}.desc`, { amount: DRILL_AMOUNT.value })} n={`0${i + 1}`} state={state} title={t(`tour.step.${i + 1}.title`)} total={5} />
-            {i === 1 && rp.open ? <View style={{ paddingBottom: space[4] }}><RedPhoneSheet onClose={rp.close} onProceed={rp.proceed} request={rp.request} status={rp.status} /></View> : null}
-            {i === current ? actionButton : null}
+            {i === 1 && rp.open ? <View style={{ paddingBottom: space[4] }}><RedPhoneSheet after={tour.sheetAfter} onClose={rp.close} onProceed={rp.proceed} request={rp.request} status={rp.status} /></View> : null}
+            {i === current && !(i === 1 && rp.open) ? actionButton : null}
           </View>
         ))}
       </Steps>

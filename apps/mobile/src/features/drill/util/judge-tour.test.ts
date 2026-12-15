@@ -5,7 +5,7 @@ import drillSetup from '@scry/shared/fixtures/drillSetup.json'
 import { describe, expect, it } from 'vitest'
 
 import { ApiClientError } from '../../../lib/api/client'
-import { DRILL_LIMIT_SEC, exitSeconds, formatElapsed, limitLeftMs, parseDrillSession, parseTour, SETUP_TIMEOUT_MS, setupPhase, shouldAutoStart, shouldRing, shouldStartSetup, TOUR_STALE_MS, tourResult, tourView, type TourFacts } from './judge-tour'
+import { DRILL_LIMIT_SEC, exitSeconds, formatElapsed, limitLeftMs, parseDrillSession, parseTour, SETUP_TIMEOUT_MS, setupPhase, redPhoneNote, shouldAutoStart, shouldRing, shouldStartSetup, TOUR_STALE_MS, tourResult, tourView, type TourFacts } from './judge-tour'
 
 const base: TourFacts = { wallet: true, devnet: true, scanned: false, setup: 'ready', armed: false, start: 'idle', run: 'none' }
 const view = (f: Partial<TourFacts>) => tourView({ ...base, ...f })
@@ -123,6 +123,7 @@ describe('rate limit', () => {
     expect(limitLeftMs(limited(120), 30_000)).toBe(90_000)
     expect(limitLeftMs(limited(), 0)).toBe(DRILL_LIMIT_SEC * 1000)
     expect(limitLeftMs(limited(10), 60_000)).toBe(0)
+    expect(limitLeftMs(limited(0), 0)).toBe(1000)
   })
   it('other errors are not a limit', () => {
     expect(limitLeftMs(new ApiClientError('drill_unavailable', 'x', 503), 0)).toBeNull()
@@ -131,7 +132,8 @@ describe('rate limit', () => {
   const p = { hasSession: false, pending: false, error: true, waitedMs: 0 }
   it('a limited setup stays neutral, offers the Sandbox and hides retry until the wait is over', () => {
     expect(setupPhase({ ...p, limitLeftMs: 5000 })).toBe('limited')
-    expect(setupPhase({ ...p, limitLeftMs: 0 })).toBe('refused')
+    expect(setupPhase({ ...p, limitLeftMs: 0 })).toBe('limited')
+    expect(setupPhase({ ...p, limitLeftMs: null })).toBe('refused')
     const v = view({ scanned: true, setup: 'limited' })
     expect(v).toMatchObject({ current: 1, action: 'sandbox', fallback: null })
     expect(v.states[1]).toBe('active')
@@ -168,6 +170,17 @@ describe('guards that used to live in the hook', () => {
     expect(shouldRing({ done: true, rangInMemory: true, rangAt: undefined })).toBe(false)
     expect(shouldRing({ done: true, rangInMemory: false, rangAt: 1000 })).toBe(false)
     expect(shouldRing({ done: false, rangInMemory: false, rangAt: undefined })).toBe(false)
+  })
+})
+
+describe('Red Phone note', () => {
+  it('stays quiet before the drill is armed and when nothing is missing', () => {
+    expect(redPhoneNote(1, ['notifications'])).toBeNull()
+    expect(redPhoneNote(3, [])).toBeNull()
+  })
+  it('notifications denied means no call; other missing permissions only degrade it', () => {
+    expect(redPhoneNote(3, ['notifications', 'dnd'])).toBe('off')
+    expect(redPhoneNote(2, ['dnd', 'battery'])).toBe('partial')
   })
 })
 

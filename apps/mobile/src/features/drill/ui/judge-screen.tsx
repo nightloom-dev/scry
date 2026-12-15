@@ -22,7 +22,7 @@ const Underlined = ({ label, onPress, testID }: { label: string; onPress: () => 
 export function JudgeScreen() {
   const { account } = useWalletSession()
   const tour = useJudgeTour()
-  const { status, gate } = tour.rp
+  const { status } = tour.rp
   const compact = useWindowDimensions().height < 700
   const redPhoneAllowed = !!status && redPhoneMissing(status).length === 0
 
@@ -39,7 +39,7 @@ export function JudgeScreen() {
           {redPhoneAllowed ? (
             <Text variant="data">{t('permissions.granted')}</Text>
           ) : (
-            <Underlined label={t('judge.allow')} onPress={() => gate(() => {})} testID="judge-allow" />
+            <Underlined label={t('judge.allow')} onPress={tour.allowRedPhone} testID="judge-allow" />
           )}
         </LabelRow>
       </View>
