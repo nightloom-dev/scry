@@ -10,8 +10,8 @@ const secureStore: TokenStore = {
   remove: (k) => SecureStore.deleteItemAsync(k),
 };
 
-/** Хранилище токенов; вне мока каждое изменение зеркалится в натив (setSession). */
+/** Token store; outside the mock every change is mirrored to native (setSession). */
 export const secureTokenStore: TokenStore = syncNativeSession(secureStore, ScryNative.setSession);
 
-/** Единственный экземпляр API приложения. */
+/** The app's only API instance. */
 export const api = defaultApi(secureTokenStore);

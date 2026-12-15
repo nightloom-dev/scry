@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react'
 let hidden = false
 const subs = new Set<() => void>()
 
-/** Сплэш скрыт (SplashScreen.hideAsync вызван из корня): с этого момента можно запускать видимые анимации. */
+/** Splash is hidden (SplashScreen.hideAsync was called from the root): visible animations may start from now on. */
 export function markSplashHidden() {
   if (hidden) return
   hidden = true

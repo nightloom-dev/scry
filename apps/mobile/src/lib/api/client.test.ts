@@ -12,31 +12,31 @@ import { memoryStore } from './storage';
 const mockApi = () => createApi({ baseUrl: 'http://x', store: memoryStore(), mock: true });
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 
-describe('мок по фикстурам', () => {
-  it('каждая фикстура маршрута проходит zod-схему ответа', async () => {
+describe('fixture mock', () => {
+  it('every route fixture passes the zod response schema', async () => {
     const api = mockApi();
     for (const name of Object.keys(fixtures) as RouteName[]) await expect(api(name), name).resolves.toBeDefined();
   });
 
-  it('все файлы фикстур с именем маршрута подключены в карту', () => {
+  it('all fixture files named after a route are wired into the map', () => {
     const dir = fileURLToPath(new URL('../../../../../packages/shared/fixtures/', import.meta.url));
     const names = new Set(readdirSync(dir).map((f) => f.split('.')[0]).filter((n) => n in routes));
     for (const n of names) expect(fixtures, n).toHaveProperty(n);
   });
 
-  it('маршрут без фикстуры → mock_missing', async () => {
+  it('route without a fixture -> mock_missing', async () => {
     await expect(mockApi()('deleteMe')).rejects.toMatchObject({ code: 'mock_missing' });
   });
 
-  it('authInstall сохраняет installToken', async () => {
+  it('authInstall stores installToken', async () => {
     const store = memoryStore();
     await createApi({ baseUrl: 'http://x', store, mock: true })('authInstall', { body: { platform: 'android', appVersion: '1' } });
     expect(await store.get(INSTALL_TOKEN_KEY)).toBe('install-token-fixture-only');
   });
 });
 
-describe('сетевой клиент', () => {
-  it('строит URL, шлёт installToken, валидирует ответ', async () => {
+describe('network client', () => {
+  it('builds the URL, sends installToken, validates the response', async () => {
     const store = memoryStore();
     await store.set(INSTALL_TOKEN_KEY, 'tok');
     const fetchMock = vi.fn(async () => json(200, fixtures.xrayTicker));
@@ -47,12 +47,12 @@ describe('сетевой клиент', () => {
     expect((init.headers as Record<string, string>)[INSTALL_HEADER]).toBe('tok');
   });
 
-  it('ответ не по схеме → ошибка валидации', async () => {
+  it('a response that violates the schema -> validation error', async () => {
     const api = createApi({ baseUrl: 'http://x', store: memoryStore(), fetch: (async () => json(200, { nope: 1 })) as typeof fetch });
     await expect(api('xrayTicker', { params: { symbol: 'SOL' } })).rejects.toMatchObject({ code: 'invalid_response' });
   });
 
-  it('query без undefined, у маршрута с телом всегда JSON-тело', async () => {
+  it('query drops undefined values; a route with a body always sends a JSON body', async () => {
     const fetchMock = vi.fn(async () => json(200, {}));
     const api = createApi({ baseUrl: 'http://x', store: memoryStore(), fetch: fetchMock as unknown as typeof fetch });
     await api('guards', { query: { cluster: 'mainnet', wallet: undefined } as never }).catch(() => {});
@@ -62,7 +62,7 @@ describe('сетевой клиент', () => {
     expect(init2.body).toBe('{}');
   });
 
-  it('{error} → ApiClientError с code и status', async () => {
+  it('{error} -> ApiClientError with code and status', async () => {
     const api = createApi({
       baseUrl: 'http://x',
       store: memoryStore(),
@@ -73,32 +73,32 @@ describe('сетевой клиент', () => {
     expect(err).toMatchObject({ code: 'rate_limited', status: 429, message: 'slow down' });
   });
 
-  it('429 с Retry-After → retryAfterSec из заголовка', async () => {
+  it('429 with Retry-After -> retryAfterSec from the header', async () => {
     const res = () => new Response(JSON.stringify({ error: { code: 'rate_limited', message: 'slow' } }), { status: 429, headers: { 'retry-after': '600' } });
     const api = createApi({ baseUrl: 'http://x', store: memoryStore(), fetch: (async () => res()) as typeof fetch });
     await expect(api('discover', { query: {} as never })).rejects.toMatchObject({ code: 'rate_limited', retryAfterSec: 600 });
   });
 
-  it('retryAfterSec: только целые секунды', () => {
+  it('retryAfterSec: whole seconds only', () => {
     expect([retryAfterSec('600'), retryAfterSec('abc'), retryAfterSec(null)]).toEqual([600, undefined, undefined]);
   });
 
-  it('не-JSON ошибка → http_error', async () => {
+  it('non-JSON error -> http_error', async () => {
     const api = createApi({ baseUrl: 'http://x', store: memoryStore(), fetch: (async () => new Response('boom', { status: 502 })) as typeof fetch });
     await expect(api('guards', { query: {} as never })).rejects.toMatchObject({ code: 'http_error', status: 502 });
   });
 });
 
 describe('i18n t()', () => {
-  it('подставляет params в обеих формах вызова', () => {
+  it('substitutes params in both call forms', () => {
     expect(t('headline.lp_removed', { pct: 42 })).toBe('Liquidity pulled: -42%');
     expect(t({ key: 'fact.pool_young', params: { age: '3h' } })).toBe('Pool is only 3h old');
   });
-  it('неизвестный ключ и отсутствующий param остаются видимыми', () => {
+  it('an unknown key and a missing param stay visible', () => {
     expect(t('no.such.key')).toBe('no.such.key');
     expect(t('headline.lp_removed')).toBe('Liquidity pulled: -{pct}%');
   });
-  it('все I18n.key из фикстур есть в словаре en', () => {
+  it('all I18n.key values from the fixtures are in the en dictionary', () => {
     const keys = new Set<string>();
     const walk = (o: unknown): void => {
       if (!o || typeof o !== 'object') return;
@@ -111,8 +111,8 @@ describe('i18n t()', () => {
   });
 });
 
-describe('мок: вариант фикстуры по mint', () => {
-  it('xrayToken выбирает вариант по params.mint, иначе по умолчанию', async () => {
+describe('mock: fixture variant by mint', () => {
+  it('xrayToken picks the variant by params.mint, otherwise the default', async () => {
     const api = mockApi();
     const clean = await api('xrayToken', { params: { mint: 'BPSNNGDxoCyzDn29YgroS3MV4dqku18a2gAkKciiWyNL' } });
     expect(clean.verdict.level).toBe('CLEAN');

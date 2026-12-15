@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 
 import { appStorage } from './storage'
 
-/** Недавний скан: что открыли в X-Ray. `id` — mint, адрес кошелька, символ тикера или запрос RWA. */
+/** Recent scan: what was opened in X-Ray. `id` is a mint, wallet address, ticker symbol or RWA query. */
 export type RecentScan = { kind: 'token' | 'wallet' | 'ticker' | 'rwa'; id: string; symbol?: string; name?: string; at: number }
 
 export const MAX_RECENT_SCANS = 20
@@ -19,7 +19,7 @@ const valid = (x: unknown): x is RecentScan => {
   return !!s && KINDS.includes(s.kind) && typeof s.id === 'string' && !!s.id && typeof s.at === 'number'
 }
 
-/** Сырая строка → список: мусор отбрасывается, не больше MAX. */
+/** Raw string -> list: garbage is dropped, at most MAX entries. */
 export function parseRecentScans(raw: string | undefined): RecentScan[] {
   try {
     const v: unknown = raw ? JSON.parse(raw) : []
@@ -29,17 +29,17 @@ export function parseRecentScans(raw: string | undefined): RecentScan[] {
   }
 }
 
-/** Новый скан наверх; тот же объект (kind+id) заменяется, подпись (symbol/name) берётся из старой записи, если новая пуста. */
+/** New scan goes on top; the same target (kind+id) is replaced, and the label (symbol/name) is kept from the old entry if the new one is empty. */
 export function addScan(list: RecentScan[], scan: RecentScan): RecentScan[] {
   const old = list.find((x) => x.kind === scan.kind && x.id === scan.id)
   const merged = { ...scan, ...(scan.symbol ?? old?.symbol ? { symbol: scan.symbol ?? old?.symbol } : {}), ...(scan.name ?? old?.name ? { name: scan.name ?? old?.name } : {}) }
   return [merged, ...list.filter((x) => x !== old)].slice(0, MAX_RECENT_SCANS)
 }
 
-// Снимок кэшируем по сырой строке: useSyncExternalStore требует стабильной ссылки.
+// The snapshot is cached by the raw string: useSyncExternalStore needs a stable reference.
 let cachedRaw: string | undefined
 let cached: RecentScan[] = []
-/** Недавние сканы, новые первыми. Общий стор вкладки Scan и фильтра History «Scans». */
+/** Recent scans, newest first. Shared store of the Scan tab and the History "Scans" filter. */
 export function getRecentScans(): RecentScan[] {
   const raw = appStorage.getString(KEY)
   if (raw !== cachedRaw) {
@@ -49,7 +49,7 @@ export function getRecentScans(): RecentScan[] {
   return cached
 }
 
-/** Запись при каждом открытии X-Ray (шторка, маршруты xray/*). */
+/** Recorded on every X-Ray open (sheet, xray/* routes). */
 export function recordScan(scan: Omit<RecentScan, 'at'>, now = Date.now()) {
   appStorage.set(KEY, JSON.stringify(addScan(getRecentScans(), { ...scan, at: now })))
   listeners.forEach((l) => l())
@@ -62,7 +62,7 @@ export const clearRecentScans = () => {
 
 export const useRecentScans = () => useSyncExternalStore(subscribe, getRecentScans)
 
-/** Хук для экранов X-Ray: один раз на открытие (смена цели — новая запись). null — не писать. */
+/** Hook for X-Ray screens: once per open (a changed target is a new entry). null means do not record. */
 export function useRecordScan(scan: Omit<RecentScan, 'at'> | null) {
   const { kind, id, symbol, name } = scan ?? {}
   useEffect(() => {

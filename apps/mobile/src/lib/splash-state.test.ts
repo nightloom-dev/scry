@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 describe('splash-state', () => {
-  it('скрытие уведомляет подписчиков один раз; отписанный не получает', async () => {
+  it('hiding notifies subscribers once; an unsubscribed one is not notified', async () => {
     vi.resetModules()
     const m = await import('./splash-state')
     const a = vi.fn()

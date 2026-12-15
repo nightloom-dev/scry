@@ -7,7 +7,7 @@ import { getSensitivity, parseSensitivity, setSensitivity } from './sensitivity'
 
 describe('sensitivity', () => {
   beforeEach(() => mem.clear())
-  it('мусор и пусто -> normal', () => {
+  it('garbage and empty -> normal', () => {
     expect(parseSensitivity(undefined)).toBe('normal')
     expect(parseSensitivity('loud')).toBe('normal')
     expect(parseSensitivity('combat')).toBe('combat')

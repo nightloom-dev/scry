@@ -1,9 +1,9 @@
-// Хранилище токенов за маленьким интерфейсом (§4.14): в приложении — expo-secure-store, в тестах — Map.
+// Token storage behind a small interface: expo-secure-store in the app, a Map in tests.
 export interface TokenStore {
   get(key: string): Promise<string | null>;
   set(key: string, value: string): Promise<void>;
   remove(key: string): Promise<void>;
-  /** Повторно отправить текущую сессию в натив (есть только у обёртки syncNativeSession). */
+  /** Push the current session to native again (only the syncNativeSession wrapper has it). */
   sync?(): Promise<void>;
 }
 
