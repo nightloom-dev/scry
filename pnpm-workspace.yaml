@@ -4,7 +4,7 @@ packages:
   - tools/*
 allowBuilds:
   esbuild: false
-  # firebase-admin (ADR-0003): postinstall protobufjs — проверка версий, @firebase/util — веб-автоконфиг; серверу не нужны.
+  # firebase-admin (ADR-0003): the protobufjs postinstall is a version check, the @firebase/util one a web auto-config; the server needs neither.
   '@firebase/util': false
   protobufjs: false
 nodeLinker: hoisted

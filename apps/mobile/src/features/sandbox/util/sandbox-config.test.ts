@@ -8,15 +8,15 @@ import { sandboxPosts, SandboxConfig, type SandboxPost, scanText } from './sandb
 
 const kinds: Record<string, string> = { rug: 'address', truncated: 'truncated', wallet: 'address', screenshot: 'address', rwa: 'ticker' }
 describe('sandbox.config.json (AC-6/AC-7)', () => {
-  it('валиден по схеме', () => {
+  it('is valid against the schema', () => {
     expect(SandboxConfig.safeParse(raw).success).toBe(true)
   })
 
-  it.each(raw.posts.map((p) => [p.id, p] as const))('пост %s: extractEntities находит сущность', (id, p) => {
+  it.each(raw.posts.map((p) => [p.id, p] as const))('post %s: extractEntities finds an entity', (id, p) => {
     expect(extractEntities(scanText(p as SandboxPost)).map((e) => e.kind)).toContain(kinds[id])
   })
 
-  it.each(sandboxPosts.map((p) => [p.id, p] as const))('тап по посту %s: PROCESS_TEXT-путь строит запрос resolve', (_id, p) => {
+  it.each(sandboxPosts.map((p) => [p.id, p] as const))('tap on post %s: the PROCESS_TEXT path builds a resolve request', (_id, p) => {
     expect(buildResolveRequest({ text: scanText(p) })).not.toBeNull()
   })
 })
