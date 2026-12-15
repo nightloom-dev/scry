@@ -120,12 +120,11 @@ transactions and the wallet signs the buy and the arm in one request.
 
 ## Screenshots
 
-| X-Ray verdict | Discover | Red Phone |
-| --- | --- | --- |
-| ![X-Ray verdict](docs/screenshots/xray.png) | ![Discover](docs/screenshots/discover.png) | ![Red Phone](docs/screenshots/red-phone.png) |
+| Scan tab | Ticker clones | Full X-Ray | Drill incident |
+| --- | --- | --- | --- |
+| ![Scan tab with recent scans and Judge mode](docs/screenshots/scan.png) | ![Ticker card with one original and five clones](docs/screenshots/ticker-clones.png) | ![Full X-Ray of a tokenized stock](docs/screenshots/full-xray.png) | ![Incident report after a Rug Drill](docs/screenshots/incident.png) |
 
-Captured from the mock build (fixture data, no server) on the CI emulator, in the earlier light theme. The Red Phone
-shows as a heads-up here because the screen was on.
+Captured on an Android phone against the hosted API on 2026-12-15.
 
 ## Repository layout
 
