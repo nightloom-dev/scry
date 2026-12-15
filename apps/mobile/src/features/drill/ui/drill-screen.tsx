@@ -202,7 +202,7 @@ export function DrillScreen() {
     )
 
   return (
-    <Frame date={s?.pack.incidentDate.slice(0, 10)} footer={rp.open ? undefined : action} scrollEndKey={quotedId}>
+    <Frame date={s?.pack.incidentDate.slice(0, 10)} footer={rp.open ? undefined : action} scrollEndKey={quotedId === s?.drillId ? quotedId : null}>
       <Title>{t('drill.title.setup')}</Title>
       {rp.open ? <View style={{ marginTop: space[4] }}><RedPhoneSheet onClose={rp.close} onProceed={rp.proceed} request={rp.request} status={rp.status} /></View> : null}
       <Steps>

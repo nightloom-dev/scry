@@ -176,7 +176,7 @@ export function TradeCard({ mint, guardSupported, onArm, onDone, onQuote, fixed 
   const mode = buttonMode(fresh ? q : undefined, Date.now())
   const off = exec.isPending || !!exec.data || !!lock
   // While the first quote is on its way: placeholders at the loaded sizes, so the card does not grow when it lands.
-  const quoting = !!account && !quote.isError && !shown && (quote.isFetching || !settled)
+  const quoting = !!account && value !== null && !quote.isError && !shown && (quote.isFetching || !settled)
   const armed = arm && guardSupported
   const buyLabel = t(txs.some((x) => x.purpose === 'arm') ? 'trade.buy_arm_sign' : 'trade.buy_sign')
   const presets = fixed?.presets ?? PRESETS[unit]
@@ -290,7 +290,7 @@ export function TradeCard({ mint, guardSupported, onArm, onDone, onQuote, fixed 
           </View>
           {note ? <Text style={{ marginTop: space[3] }}>{t(note.key, note.params)}</Text> : null}
           {training ? <Text style={{ marginTop: space[1] }} tone="inkMuted" variant="bodySm">{t('trade.training_no_reference')}</Text> : shown.checkReasons.filter((r) => !(note && r.key === 'check.deviation')).map((r) => <Text key={r.key} style={{ marginTop: space[1] }} tone="inkMuted" variant="bodySm">{t(r)}</Text>)}
-          {fresh && txs.length ? <View style={{ marginTop: space[3] }}><TxPreview feeUsd={shown.feeUsd} txs={txs} /></View> : null}
+          {txs.length ? <View style={{ marginTop: space[3], opacity: fresh || stale ? 1 : 0.5 }}><TxPreview feeUsd={shown.feeUsd} txs={txs} /></View> : null}
         </View>
       ) : null}
 
