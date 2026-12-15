@@ -28,7 +28,7 @@ import { color, font, radius, space } from '@/lib/ui/tokens'
 import { useDrillSetup, useDrillStart, useDrillStatus } from '../data-access/use-drill'
 import { DRILL_AMOUNT, DRILL_CLUSTER, isArmed, isDone, isPollTimeout, pullSeconds, runSteps, withoutHatchUsd, type StepState } from '../util/drill'
 
-/** Каркас экрана по макетам Drill: шапка с DEVNET, полоса «Drill: …» с Leave, прокручиваемое тело, закреплённый низ. */
+/** Screen frame: header with DEVNET, a "Drill: ..." strip with Leave, a scrollable body and a pinned bottom. */
 function Frame({ children, footer, date, scrollEndKey }: { children: ReactNode; footer?: ReactNode; date?: string; scrollEndKey?: string | null }) {
   const router = useRouter()
   return (
@@ -47,7 +47,7 @@ function Frame({ children, footer, date, scrollEndKey }: { children: ReactNode; 
 
 const Title = ({ children }: { children: string }) => <Text accessibilityLiveRegion="polite" accessibilityRole="header" variant="title">{children}</Text>
 
-/** Шаг списка: номер mono, заголовок и описание, справа — состояние (галочка, мигающая точка, подпись) или действие. */
+/** List step: number, title and description, plus a state label or a custom `right` action. */
 function Step({ n, total, title, desc, state, right, todoLabel }: { n: string; total: number; title: string; desc: string; state: StepState; right?: ReactNode; todoLabel?: string }) {
   const faint = state === 'todo'
   const stateText = state === 'todo' ? (todoLabel ?? t('drill.state.waiting')) : t(`drill.state.${state}`)
@@ -152,7 +152,7 @@ function Running({ setup, onAgain }: { setup: DrillSetupResponse; onAgain: () =>
   )
 }
 
-/** Режим судьи §8.2: setup → Buy + Arm (Guarded Trade) → Start → статус → звонок → Explorer. */
+/** Judge mode: setup -> Buy + Arm (Guarded Trade) -> Start -> status -> call -> Explorer. */
 export function DrillScreen() {
   const { account, busy, connect } = useWalletSession()
   const setup = useDrillSetup()
@@ -162,11 +162,11 @@ export function DrillScreen() {
   const guards = useGuards(!!s)
   const armed = isArmed(guards.data?.guards, s?.mint ?? '')
   const [arming, setArming] = useState(false)
-  // «Close» после неудачной покупки монтирует TradeCard заново (новая котировка), иначе тупик до Leave.
+  // Dismissing a failed buy remounts TradeCard (a new quote); otherwise the user is stuck until Leave.
   const [tradeKey, setTradeKey] = useState(0)
   const { setCluster } = useAppCluster()
   const [quotedId, setQuotedId] = useState<string | null>(null) // scroll to Buy once per drill, after the first quote has laid out
-  const rp = useRedPhoneGate() // дрилл звонит через Red Phone: набор просим перед настройкой (один раз на заход, Start не гейтим), как у Test call
+  const rp = useRedPhoneGate() // the drill rings through Red Phone: ask for Red Phone setup before drill Setup (once per visit; Start is not gated), as with Test call
 
   if (s && start.isSuccess) {
     return (
@@ -181,7 +181,7 @@ export function DrillScreen() {
     )
   }
 
-  // Действие шага 01 — внизу на всю ширину (нативная кнопка Seeker 56 dp, длинный «Switch to Devnet»); Start — когда setup готов.
+  // The step 01 action is at the bottom, full width (native Seeker button, 56 dp; "Switch to Devnet" is long); Start appears once setup is ready.
   const action =
     net !== 'devnet' ? (
       <Button label={t('drill.switch_devnet')} onPress={() => setCluster('solana:devnet')} testID="drill-switch-devnet" />

@@ -1,7 +1,7 @@
 # sandbox
 
-Посты — `sandbox.config.json` (схема zod в `util/sandbox-config.ts`). `imageText` — текст на картинке.
-PNG рисуется так (из `apps/mobile`):
+Posts live in `sandbox.config.json` (zod schema in `util/sandbox-config.ts`). `imageText` is the text drawn on the image.
+Draw a post PNG like this (from `apps/mobile`):
 
     magick -size 1080x360 xc:white -font DejaVu-Sans-Mono -pointsize 40 -fill black \
       -annotate +40+110 'Fresh gem alert  $JUP' -pointsize 34 \

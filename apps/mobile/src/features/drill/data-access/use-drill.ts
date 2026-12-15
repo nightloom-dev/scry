@@ -10,14 +10,14 @@ export const useDrillSetup = () => useMutation({ mutationFn: (wallet: string) =>
 
 export const useDrillStart = () => useMutation({ mutationFn: (id: string) => api('drillStart', { params: { id }, body: {} }) })
 
-/** Опрос статуса после Start; при executed — один локальный звонок (A-18). */
-// Звонок один на drillId, даже при ремаунте экрана.
+/** Polls the status after Start; on executed, rings one local call. */
+// One call per drillId, even if the screen remounts.
 const rang = new Set<string>()
 
 export function useDrillStatus(setup: DrillSetupResponse) {
   const t0 = useRef(Date.now())
   const q = useQuery({
-    gcTime: 0, // не начинать с кэша прошлого прогона
+    gcTime: 0, // do not start from the previous run's cache
     retry: (n, e) => !isPollTimeout(e) && n < 3,
     queryKey: ['drill', setup.drillId],
     queryFn: () => {

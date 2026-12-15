@@ -19,7 +19,7 @@ import { Text } from '@/lib/ui/text'
 import { color, font, radius, space } from '@/lib/ui/tokens'
 import { targetRoute } from '../util/scan'
 
-/** idle — ничего не отправлено; loading — идёт резолв; settled — ответ (decision) или сбой (error), вид выбирает sheetKind, как в шторке. */
+/** idle: nothing sent; loading: resolving; settled: an answer (decision) or a failure (error), and sheetKind picks the view, as in the sheet. */
 type State = { name: 'idle' } | { name: 'loading' } | { name: 'settled'; text: string; decision?: Decision; error?: unknown }
 
 const MAX_SHOWN = 5
@@ -48,7 +48,7 @@ function RecentRow({ scan, onPress }: { scan: RecentScan; onPress: () => void })
   )
 }
 
-/** Вкладка Scan — дом приложения: вставить адрес/тикер (резолв как в шторке), недавние сканы, входы в Sandbox и Drill. */
+/** Scan tab, the app home: paste an address or ticker (resolved as in the sheet), recent scans, entries to Sandbox and Drill. */
 export function ScanScreen() {
   const router = useRouter()
   const recent = useRecentScans()
@@ -76,7 +76,7 @@ export function ScanScreen() {
     )
   }
 
-  // Те же состояния и тексты, что у шторки (overlay-root): offline, failed/_unavailable, not found, tx-ссылка.
+  // The same states and texts as the sheet (overlay-root): offline, failed/_unavailable, not found, tx link.
   const decision = state.name === 'settled' ? state.decision : undefined
   const kind = state.name === 'settled' ? sheetKind({ payload: { text: state.text }, decision, error: state.error, hasFrame: false }) : null
   const hint = decision?.kind === 'empty' && decision.hint ? t(decision.hint) : undefined

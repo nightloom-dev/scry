@@ -19,7 +19,7 @@ const Stat = ({ label, value, testID }: { label: string; value: string; testID?:
   </View>
 )
 
-/** Профиль §9.5: плашка SGT (SGT_QUERY_KEY / hasSgt), баланс SKR и тариф из skrStatus (JWT), ссылка на стейк. Ссылка видна при подключённом кошельке всегда. */
+/** Profile: the SGT badge (SGT_QUERY_KEY / hasSgt), the SKR balance and the tier from skrStatus (JWT), and a staking link. The link is always visible when a wallet is connected. */
 export function SkrStatus() {
   const { account } = useWalletSession()
   const q = useQuery({ queryKey: ['skr-status', account?.address], queryFn: () => api('skrStatus'), enabled: !!account })

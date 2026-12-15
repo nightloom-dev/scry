@@ -13,7 +13,7 @@ import { ScryNative, type LaunchPayload } from '../../../../modules/scry-native'
 import { assetCacheFileUri } from '../util/asset-file'
 import { type IMAGE_KEYS, sandboxPosts, type SandboxPost, scanText } from '../util/sandbox-config'
 
-// Ключи IMAGE_KEYS -> ассеты (Metro: статический require).
+// IMAGE_KEYS to assets (Metro needs a static require).
 const IMAGES: Record<(typeof IMAGE_KEYS)[number], number> = {
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- Metro needs a static require for bundled images
   'jup-post': require('@/assets/sandbox/jup-post.png') as number,
@@ -29,7 +29,7 @@ async function shareImage(key: keyof typeof IMAGES) {
   }
 }
 
-/** Пост макета SandboxChat: автор над пузырём, пузырь bg-200 с острым левым нижним углом; выделение текста и шаринг как раньше. */
+/** A chat post: the author above the bubble; text selection and sharing work on the bubble. */
 function Post({ post, onScan }: { post: SandboxPost; onScan: () => void }) {
   const { image } = post
   return (
@@ -38,14 +38,14 @@ function Post({ post, onScan }: { post: SandboxPost; onScan: () => void }) {
       <Pressable
         accessibilityHint={t('sandbox.tap_hint')}
         accessibilityRole="button"
-        // Долгое нажатие — системное выделение текста, не тап: без onLongPress Pressability не отменяет onPress, и шторка открылась бы поверх тулбара выделения.
+        // A long press starts system text selection, not a tap. Without onLongPress, Pressability does not cancel onPress and the sheet would open over the selection toolbar.
         onLongPress={() => {}}
         onPress={onScan}
         style={({ pressed }) => ({ backgroundColor: pressed ? color.line : color.bg200, borderBottomLeftRadius: 4, borderBottomRightRadius: 16, borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingHorizontal: 14, paddingVertical: 10 })}
         testID={`sandbox-post-${post.id}`}>
         <Text selectable style={{ fontSize: 15 }}>{post.text}</Text>
         {image ? (
-          // Картинка — 70% пузыря: тап по ней тоже сканирует пост, долгое нажатие делится (accessibilityLabel ищут e2e longPressOn).
+          // Tapping the image also scans the post; a long press shares it (e2e longPressOn finds it by accessibilityLabel).
           <Pressable accessibilityHint={t('sandbox.tap_hint')} accessibilityLabel={t('sandbox.image.share')} onLongPress={() => shareImage(image)} onPress={onScan} style={({ pressed }) => ({ marginTop: space[2], opacity: pressed ? 0.7 : 1 })}>
             <Image resizeMode="contain" source={IMAGES[image]} style={{ borderRadius: 10, height: 128, width: 232 }} />
           </Pressable>
@@ -63,7 +63,7 @@ export function SandboxChat() {
   const insets = useSafeAreaInsets()
   const [scan, setScan] = useState<LaunchPayload | null>(null)
   const closeSheet = useCallback(() => setScan(null), [])
-  // «Назад» как в OverlayActivity (ADR-0009): шторка подписывается, системный back снимает один кадр стека.
+  // Back as in OverlayActivity (ADR-0009): the sheet subscribes, and system back pops one stack frame.
   const backCb = useRef<(() => void) | null>(null)
   const onBack = useCallback((cb: () => void) => {
     backCb.current = cb

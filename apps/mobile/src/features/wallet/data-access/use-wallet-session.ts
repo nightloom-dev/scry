@@ -14,13 +14,13 @@ import { api, secureTokenStore } from '@/lib/api/secure-store'
 import { siwsLogin } from '@/lib/api/session'
 import { t } from '@/lib/i18n'
 
-/** Connect = MWA authorize с sign_in (SIWS) → siwsVerify → JWT в SecureStore. Отмена выбора кошелька — молча; отмена и отказ в подписи — ещё и `declined` (экран онбординга). */
+/** Connect = MWA authorize with sign_in (SIWS) -> siwsVerify -> JWT in SecureStore. Dismissing the wallet picker is silent; canceling or refusing the signature also sets `declined` (onboarding screen). */
 export function useWalletSession() {
   const { account, disconnect, path, signIn } = useWallet()
   const busy = useWalletBusy()
   const net = useNet()
   const qc = useQueryClient()
-  const declined = useWalletDeclined() // общий стор: на Seeker кнопка входа размонтируется
+  const declined = useWalletDeclined() // shared store: on Seeker the sign-in button unmounts
 
   const leave = useCallback(
     () =>
@@ -40,7 +40,7 @@ export function useWalletSession() {
           await siwsLogin(api, net, signIn)
           await qc.invalidateQueries({ queryKey: SGT_QUERY_KEY })
         } catch (e) {
-          // Не оставляем «Connected» без JWT.
+          // Do not stay connected without a JWT.
           await leave()
           const kind = classifyWalletError(e, path)
           if (kind === 'cancelled' || kind === 'declined') setDeclined(true)

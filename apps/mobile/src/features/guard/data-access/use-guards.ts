@@ -11,7 +11,7 @@ import { api } from '@/lib/api/secure-store'
 import { refreshGuards } from '@/lib/refresh-guards'
 import { armBody, exitAllBody, guardLockId, lockedIds } from '../util/guard'
 
-/** §4.9 «Щиты»: список Guard кошелька в выбранной сети. */
+/** Shields: the wallet's Guard list on the selected network. */
 export function useGuards(enabled = true) {
   const net = useNet()
   const wallet = useWallet().account?.address
@@ -28,8 +28,8 @@ export type Prepared = { bundle: TxBundle; expectedOutUsd?: number | null; floor
 type Prep = Omit<Prepared, 'snapshot'> & { snapshot?: Snapshot }
 
 /**
- * §4.7: prepare -> пользователь видит список транзакций -> подтверждение -> подпись ИМЕННО показанного bundle -> txConfirm.
- * Перед подписью ставится замок на затронутые Guard (`sign-lock`, A-60): после неясного итога и ухода с экрана они заблокированы, пока список не покажет смену статуса или не истечёт LOCK_TTL_MS.
+ * prepare -> the user sees the tx list -> confirmation -> sign EXACTLY the bundle that was shown -> txConfirm.
+ * Before signing, a lock is set on the affected Guards (`sign-lock`): after an unclear outcome and leaving the screen they stay locked until the list shows a status change or LOCK_TTL_MS expires.
  */
 export function useGuardActions(list: Guard[] = [], mints: string[] = []) {
   const net = useNet()
@@ -39,7 +39,7 @@ export function useGuardActions(list: Guard[] = [], mints: string[] = []) {
   const [prepared, setPrepared] = useState<Prepared | null>(null)
   // Mints of the last signed bundle: the outcome text covers exactly these rows.
   const [outcomeMints, setOutcomeMints] = useState<string[]>([])
-  const { locks, begin } = useSignLocks([...list.map((g) => guardLockId(g.id)), ...mints], sign) // переживает уход с экрана (A-60)
+  const { locks, begin } = useSignLocks([...list.map((g) => guardLockId(g.id)), ...mints], sign) // survives leaving the screen
   const preparing = useRef(false)
   const prep = useMutation({
     onSettled: () => { preparing.current = false },
@@ -48,7 +48,7 @@ export function useGuardActions(list: Guard[] = [], mints: string[] = []) {
   const start = (f: () => Promise<Prep>) => {
     if (preparing.current || prepared || sign.isPending) return
     preparing.current = true
-    if (canResetOutcome(sign.data)) sign.reset() // после «статус неизвестен» итог не стираем (A-60)
+    if (canResetOutcome(sign.data)) sign.reset() // after "status unknown" the outcome is not cleared
     prep.mutate(f)
   }
   const need = () => {
@@ -67,7 +67,7 @@ export function useGuardActions(list: Guard[] = [], mints: string[] = []) {
       snapshot: Object.fromEntries(list.filter((g) => g.status === 'ARMED' || g.status === 'NEEDS_RESIGN').map((g) => [g.id, g.status])),
       ...(await api('exitPrepare', { body: exitAllBody(net, need()) })),
     })),
-    /** Продажа одной позиции: тот же exit/prepare, предпросмотр и замок (по mint, общий с Trade). */
+    /** Sells one position: the same exit/prepare, preview and lock (keyed by mint, shared with Trade). */
     sell: (mint: string) => start(async () => ({ kind: 'exit', mint, ...(await api('exitPrepare', { body: { target: { kind: 'position' as const, mint }, pct: 100, cluster: net, wallet: need() } })) })),
     dismiss: () => { if (!sign.isPending) { setPrepared(null); if (canResetOutcome(sign.data)) sign.reset() } },
     confirm: () => {
@@ -77,16 +77,16 @@ export function useGuardActions(list: Guard[] = [], mints: string[] = []) {
       begin([...Object.keys(snap).map(guardLockId), ...(mint ? [mint] : [])], Object.fromEntries(Object.entries(snap).map(([id, status]) => [guardLockId(id), status])))
       sign.mutate(bundle, {
         onSuccess: () => setPrepared(null),
-        onSigned: refresh, // из mutationFn — переживает закрытие экрана
-        onRetried: refresh, // повтор txConfirm дал новый статус — список и позиции перезапрашиваем и после него
+        onSigned: refresh, // called from mutationFn, so it survives the screen closing
+        onRetried: refresh, // a txConfirm retry produced a new status: refetch the list and positions after it too
       })
     },
-    /** Id Guard с уже отправленной подписью и неизменившимся статусом в списке. */
+    /** Ids of Guards whose signature was already sent and whose status in the list is unchanged. */
     locked: lockedIds(locks, list, Date.now()),
     outcomeMints,
-    /** mint с отправленной продажей и неясным итогом. */
+    /** Mints with a sent sale and an unclear outcome. */
     lockedMints: new Set(mints.filter((m) => locks[m])),
-    /** Замок mint для PendingExplorerLink. */
+    /** Mint lock for PendingExplorerLink. */
     mintLock: (m: string) => (locks[m] ? { ...locks[m]!, cluster: net } : undefined),
   }
 }

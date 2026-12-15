@@ -6,7 +6,7 @@ import { Icon } from '@/lib/ui/icons'
 import { Text } from '@/lib/ui/text'
 import { color, radius, space } from '@/lib/ui/tokens'
 
-/** Карточка входа в Sandbox/Drill (Judge и вкладка Scan); `compact` — без описания и времени. */
+/** Entry card for Sandbox/Drill (Judge and the Scan tab); `compact` drops the description and the time. */
 export function ModeCard({ n, onPress, testID, compact }: { n: 'sandbox' | 'drill'; onPress: () => void; testID: string; compact: boolean }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ backgroundColor: pressed ? color.bg200 : color.bg100, borderColor: color.line, borderRadius: radius.md, borderWidth: 1, padding: 20 })} testID={testID}>

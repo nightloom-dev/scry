@@ -1,4 +1,4 @@
-// Чистая логика учебной тревоги §8.2: статусы, опрос (A-18: без FCM), локальный звонок, итог.
+// Pure drill logic: statuses, polling (no FCM), the local call, the result.
 import type { DrillResponse, DrillSetupResponse, Guard } from '@scry/shared'
 import { formatUsd } from '../../../lib/format'
 import { t } from '../../../lib/i18n'
@@ -8,32 +8,32 @@ export const POLL_MS = 2000
 export const POLL_TIMEOUT_MS = 5 * 60_000
 export const POLL_TIMEOUT_MSG = 'drill poll timeout'
 export const isPollTimeout = (e: unknown) => e instanceof Error && e.message === POLL_TIMEOUT_MSG
-/** Учебная тревога — всегда devnet (§8.2). */
+/** The drill always runs on devnet. */
 export const DRILL_CLUSTER = 'devnet' as const
 
 export const isTerminal = (s: DrillResponse['status']) => s === 'executed' || s === 'failed'
 
-/** Опрос GET /v1/drill/{id} до executed/failed; пока ответа нет — продолжаем. */
+/** Polls GET /v1/drill/{id} until executed/failed; keeps going while there is no response. */
 export const pollInterval = (d: DrillResponse | undefined, failed = false): number | false => (failed || (d && isTerminal(d.status)) ? false : POLL_MS)
 
-/** Звонок и Explorer — только когда есть подтверждённая транзакция исполнения. */
+/** The call and Explorer link need a confirmed execution transaction. */
 export const isDone = (d: DrillResponse | undefined): d is DrillResponse & { executionTx: string } =>
   d?.status === 'executed' && !!d.executionTx
 
-/** Итог «saved per $100» — null, пока сервер не посчитал. */
+/** The saved-per-$100 line: null until the server has computed it. */
 export const savedLine = (d: DrillResponse) => (d.savedPer100Usd === null ? null : t('drill.saved', { usd: formatUsd(d.savedPer100Usd) }))
 
 export type StepState = 'done' | 'active' | 'open' | 'todo' | 'failed'
 
-/** Четыре шага «Drill running» (Running, Triggered, Executed, Red Phone) по статусу сервера; макет RugDrill. */
+/** The four "Drill running" steps (Running, Triggered, Executed, Red Phone) derived from the server status. */
 export function runSteps(status: DrillResponse['status']): [StepState, StepState, StepState, StepState] {
   if (status === 'ready' || status === 'running') return ['active', 'todo', 'todo', 'todo']
   if (status === 'failed') return ['done', 'done', 'failed', 'todo']
-  // triggered, executed: обнаружено, выход отправлен; звонок и итог — когда isDone
+  // triggered, executed: detected, exit sent; the call and the result come when isDone
   return ['done', 'done', 'active', 'todo']
 }
 
-/** Локальный звонок вместо FCM (A-18): полезная нагрузка как у AlarmPush. */
+/** Local call instead of FCM: the payload has the same shape as AlarmPush. */
 export function alarmPayload(setup: DrillSetupResponse, d: DrillResponse & { executionTx: string }): AlarmPayload {
   const saved = savedLine(d)
   return {
@@ -51,14 +51,14 @@ export function alarmPayload(setup: DrillSetupResponse, d: DrillResponse & { exe
   }
 }
 
-/** Сумма покупки в Drill: сервер даёт кошельку 0.05 devnet SOL (DRIP_LAMPORTS), пресеты ниже дрипа с запасом на комиссии. */
+/** Buy amount in Drill: the server gives the wallet 0.05 devnet SOL (DRIP_LAMPORTS); presets stay below the drip with room for fees. */
 export const DRILL_AMOUNT = { unit: 'SOL', presets: [0.01, 0.02, 0.04], value: 0.02 } as const
 
-/** Start доступен только когда сервер уже видит взведённый Guard на токене учебной тревоги (иначе 409 drill_not_armed). */
+/** Start is available only when the server already sees an armed Guard on the drill token (otherwise 409 drill_not_armed). */
 export const isArmed = (guards: readonly Guard[] | undefined, mint: string) => !!guards?.some((g) => g.mint === mint && g.status === 'ARMED' && g.cluster === 'devnet')
 
-/** Секунды от Start до выдергивания ликвидности — из таймлайна ответа; null, если события нет. */
+/** Seconds from Start to the liquidity pull, from the response timeline; null if there is no such event. */
 export const pullSeconds = (d: DrillResponse) => d.timeline.find((e) => e.kind === 'lp_removed')?.t ?? null
 
-/** Что осталось бы от $100 через 5 минут без Escape Hatch в записанном инциденте (savedPer100Usd = потеря на $100). */
+/** What would be left of $100 after 5 minutes without Escape Hatch in the recorded incident (savedPer100Usd is the loss per $100). */
 export const withoutHatchUsd = (d: DrillResponse) => (d.savedPer100Usd === null ? null : Math.max(0, 100 - d.savedPer100Usd))
