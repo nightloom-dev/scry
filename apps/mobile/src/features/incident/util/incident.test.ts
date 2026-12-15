@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { en } from '../../../lib/i18n/en';
 import fixture from '@scry/shared/fixtures/incident.json';
-import { incidentLevel, sortEvents, tPlus, tPlusSec, triggerAt } from './incident';
+import { chartLabelKey, incidentLevel, sortEvents, tPlus, tPlusSec, triggerAt } from './incident';
 
 describe('incident util', () => {
+  it('chart label: before the alarm only when no point is later than the incident start', () => {
+    const createdAt = '2026-12-15T16:46:39.000Z';
+    const at = Date.parse(createdAt);
+    expect(chartLabelKey({ createdAt, chart: [[at - 60_000, 1], [at - 1000, 2.18]] })).toBe('incident.chart_before');
+    expect(chartLabelKey({ createdAt, chart: [[at - 60_000, 1], [at, 2.18]] })).toBe('incident.chart_before');
+    expect(chartLabelKey({ createdAt, chart: [[at - 60_000, 1], [at + 15_000, 0.2]] })).toBe('incident.chart');
+    expect(chartLabelKey({ createdAt, chart: [] })).toBe('incident.chart');
+  });
   it('level 3 = DANGER, lower = CAUTION', () => {
     expect([1, 2, 3].map(incidentLevel)).toEqual(['CAUTION', 'CAUTION', 'DANGER']);
   });

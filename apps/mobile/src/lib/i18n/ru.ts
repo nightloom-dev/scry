@@ -363,6 +363,7 @@ export const ru: Record<keyof typeof en, string> = {
   'incident.call.missed': 'Пропущенный звонок',
   'incident.call.pending': 'Идёт звонок',
   'incident.chart': 'Цена после тревоги',
+  'incident.chart_before': 'Цена до тревоги',
   'incident.drill': 'DRILL',
   'incident.error': 'Не удалось загрузить инцидент',
   'incident.explorer': 'Открыть в Explorer',

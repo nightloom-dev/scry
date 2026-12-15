@@ -14,7 +14,7 @@ import { Bone, SkeletonRegion } from '@/lib/ui/skeleton'
 import { Text } from '@/lib/ui/text'
 import { color, font, space } from '@/lib/ui/tokens'
 import { useIncident } from '../data-access/use-incident'
-import { sortEvents, tPlus, tPlusSec, triggerAt } from '../util/incident'
+import { chartLabelKey, sortEvents, tPlus, tPlusSec, triggerAt } from '../util/incident'
 
 const Label = ({ children }: { children: string }) => <Text tone="inkFaint" variant="label">{children}</Text>
 
@@ -78,7 +78,7 @@ export function IncidentScreen({ id }: { id: string }) {
       ) : null}
 
       <View style={{ marginTop: space[6] }}>
-        <PriceChart chart={data.chart} label={t('incident.chart')} />
+        <PriceChart chart={data.chart} label={t(chartLabelKey(data))} />
       </View>
 
       <View style={{ alignItems: 'center', flexDirection: 'row', height: space[4], justifyContent: 'space-between', marginTop: space[6] }}>
