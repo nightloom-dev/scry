@@ -80,7 +80,7 @@ export function Button({ label, accessibilityLabel, accessibilityHint, onPress, 
  * "Hold to confirm": caution border, caution-dim fill left to right over 1.5 s (HOLD_MS); releasing earlier rolls it back.
  * Reduced motion: the fill steps by thirds over 500 ms with no animation; the 1.5 s hold stays.
  */
-export function HoldButton({ label, onConfirm, disabled = false, neutral = false, testID }: { neutral?: boolean; label?: string; onConfirm: () => void; disabled?: boolean; testID?: string }) {
+export function HoldButton({ label, onConfirm, onHoldStart, disabled = false, neutral = false, testID }: { neutral?: boolean; label?: string; onConfirm: () => void; /** The press began: time to prepare what `onConfirm` will use. */ onHoldStart?: () => void; disabled?: boolean; testID?: string }) {
   const reduced = useReducedMotion();
   const progress = useSharedValue(0);
   const cancel = useRef<(() => void) | null>(null);
@@ -99,6 +99,7 @@ export function HoldButton({ label, onConfirm, disabled = false, neutral = false
 
   const start = () => {
     stop();
+    onHoldStart?.();
     progress.set(0);
     if (!reduced) progress.set(withTiming(1, { duration: HOLD_MS, easing: Easing.linear }));
     cancel.current = startHold(reduced, (p) => progress.set(p), () => {

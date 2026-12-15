@@ -23,7 +23,7 @@ export function useTradeQuote(mint: string, amount: Amount | null, arm: boolean)
     queryKey: ['trade-quote', mint, wallet, net, debounced?.value, debounced?.unit, arm],
     queryFn: () => api('tradeQuote', { body: { mint, cluster: net, wallet: wallet!, amount: debounced!, arm: arm ? armDefaults(getSensitivity()) : null } }),
     retry: false,
-    // Refetch when the quote goes stale (the price signed must equal the price checked).
+    // Refetch before the quoted transactions get too old to sign (the price signed must equal the price checked).
     refetchInterval: (query) => quoteRefetchMs(query.state),
   })
   const settled = debounced?.value === amount?.value && debounced?.unit === amount?.unit
