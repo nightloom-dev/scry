@@ -1,4 +1,4 @@
-// Словарь EN. Ключи приходят с сервера как I18n.key (§5.5.4).
+// EN dictionary. The server sends the keys as I18n.key (§5.5.4).
 export const en = {
   'alignment.bought_after_post': 'Bought {pct}% of supply {min} min after the post',
   'alignment.no_buy': 'No purchase of this token in the period',
