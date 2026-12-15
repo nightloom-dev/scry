@@ -48,7 +48,8 @@ function Post({ post, onScan }: { post: SandboxPost; onScan: () => void }) {
         {image ? (
           // Tapping the image also scans the post; a long press shares it (e2e longPressOn finds it by accessibilityLabel).
           <Pressable accessibilityHint={t('sandbox.tap_hint')} accessibilityLabel={t('sandbox.image.share')} onLongPress={() => shareImage(image)} onPress={onScan} style={({ pressed }) => ({ marginTop: space[2], opacity: pressed ? 0.7 : 1 })}>
-            <Image source={IMAGES[image]} style={{ aspectRatio: 1080 / 360, borderRadius: 10, width: 232 }} />
+            {/* A bundled image carries its asset height (360) as base style, so the height is set here: aspectRatio alone leaves a 360-tall crop. */}
+            <Image source={IMAGES[image]} style={{ borderRadius: 10, height: (232 * 360) / 1080, width: 232 }} />
           </Pressable>
         ) : null}
         <Pressable accessibilityRole="button" onPress={() => (image ? shareImage(image) : Share.share({ message: post.text }))} style={{ alignSelf: 'flex-start', justifyContent: 'center', marginTop: space[1], minHeight: 48, minWidth: 48 }}>
