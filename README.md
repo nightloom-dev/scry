@@ -21,7 +21,7 @@ Website: [scry-rouge.vercel.app](https://scry-rouge.vercel.app)
 
 [Status](#status) · [How it works](#how-it-works) · [Architecture](#architecture) · [Getting started](#getting-started) · [Testing](#testing) · [Security](#security) · [Documentation](#documentation)
 
-[<img src="docs/screenshots/full-xray.png" width="340" alt="Full X-Ray of the tokenized stock NVDAx: CLEAN, safety 100 of 100, a one-hour price chart and facts about the creator, top traders and holders">](docs/screenshots/full-xray.png)
+[<img src="docs/screenshots/landing-hero.png" width="100%" alt="SCRY landing page: the headline Trust nothing you can't see through, above a scan of the fictional token $QUILL marked DANGER, 8 of 100, a clone whose liquidity was pulled">](https://scry-rouge.vercel.app)
 
 </div>
 
